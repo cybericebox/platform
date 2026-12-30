@@ -5,7 +5,7 @@ FROM events AS e
 LEFT JOIN LATERAL (SELECT s.layout, s.layout_draft
                    FROM event_live_screens AS s
                    WHERE s.event_id = e.id
-                   ORDER BY s.position, s.id
+                   ORDER BY s.standard, s.position, s.id
                    LIMIT 1) AS first ON true
 WHERE e.id = sqlc.arg(event_id);
 
@@ -22,6 +22,16 @@ SET landing_document = sqlc.arg(landing_document),
     updated_at = GREATEST(sqlc.arg(published_at)::timestamptz, coalesce(updated_at, created_at) + interval '1 microsecond'),
     landing_draft = CASE WHEN landing_draft = sqlc.arg(landing_document)::jsonb THEN NULL ELSE landing_draft END
 WHERE id = sqlc.arg(event_id) AND landing_draft IS NOT NULL;
+
+-- Takes the published landing off the site: it becomes the draft (a pending draft stays as it is) and the published one is
+-- empty. An already empty one is left alone.
+-- name: UnpublishEventLanding :execrows
+UPDATE events
+SET landing_draft = COALESCE(landing_draft, landing_document),
+    landing_document = '{"blocks":[]}'::jsonb,
+    updated_at = GREATEST(sqlc.arg(unpublished_at)::timestamptz, coalesce(updated_at, created_at) + interval '1 microsecond')
+WHERE id = sqlc.arg(event_id)
+  AND jsonb_array_length(COALESCE(landing_document -> 'blocks', '[]'::jsonb)) > 0;
 
 -- name: DiscardEventLandingDraft :execrows
 UPDATE events
@@ -77,7 +87,7 @@ WHERE id = sqlc.arg(id) AND event_id = sqlc.arg(event_id);
 -- name: GetEventRenderMetadata :one
 SELECT md5(jsonb_build_array(
         e.id, e.tag, e.name, e.available_from, e.archive_at,
-        e.lifecycle_configured, e.join_policy, e.publish_at, e.start_at,
+        e.lifecycle_configured, e.join_policy, e.publish_at, e.publish_held_at, e.start_at,
         e.finish_at, e.withdraw_at, e.manual_finished_at, e.scoring_mode,
         c.participation, c.registration, c.max_team_size, c.min_team_size, c.max_teams,
         c.scoreboard_visibility, c.participants_visibility,
@@ -118,7 +128,7 @@ WHERE e.id = sqlc.arg(event_id);
 -- name: GetEventRenderDocument :one
 SELECT md5(jsonb_build_array(
         e.id, e.tag, e.name, e.available_from, e.archive_at,
-        e.lifecycle_configured, e.join_policy, e.publish_at, e.start_at,
+        e.lifecycle_configured, e.join_policy, e.publish_at, e.publish_held_at, e.start_at,
         e.finish_at, e.withdraw_at, e.manual_finished_at, e.scoring_mode,
         c.participation, c.registration, c.max_team_size, c.min_team_size, c.max_teams,
         c.scoreboard_visibility, c.participants_visibility,

@@ -168,13 +168,15 @@ describe("hints", () => {
             .rejects.toMatchObject({status: 400, code: ApiErrorCode.HintCostsInvalid});
     });
 
-    it("parses hint unlocks and treats null as empty", async () => {
-        stubFetch({Data: [{TeamID: uid(801), TeamName: "Frost Wolves", EventChallengeID: uid(11), ChallengeName: "Перший крок", HintID: uid(112), HintIndex: 1,
-            UnlockedBy: null, UnlockedByName: "", UnlockedAt: "2026-09-29T10:42:00Z", Cost: 30}]});
-        const [unlock] = await api.getHintUnlocks(eventID);
-        expect(unlock).toMatchObject({HintIndex: 1, Cost: 30, UnlockedBy: null});
-        stubFetch({Data: null});
-        expect(await api.getHintUnlocks(eventID)).toEqual([]);
+    it("reads one page of hint unlocks, asked for in the server's words", async () => {
+        const fetchMock = stubFetch({Data: {Total: 130, NextCursor: "n1", Items: [{TeamID: uid(801), TeamName: "Frost Wolves", EventChallengeID: uid(11), ChallengeName: "Перший крок", HintID: uid(112), HintIndex: 1,
+            UnlockedBy: null, UnlockedByName: "", UnlockedAt: "2026-09-29T10:42:00Z", Cost: 30}]}});
+        const page = await api.getHintUnlocksPage(eventID, {pageSize: 50, cursor: "c1", sortBy: "cost", sortDir: "asc", search: "Wolves", teamID: uid(801)});
+        expect(page).toMatchObject({Total: 130, NextCursor: "n1", Items: [{HintIndex: 1, Cost: 30, UnlockedBy: null}]});
+        const url = new URL(String((fetchMock as unknown as {mock: {calls: unknown[][]}}).mock.calls[0][0]));
+        expect([...url.searchParams]).toEqual([["pageSize", "50"], ["sortBy", "cost"], ["sortDir", "asc"], ["cursor", "c1"], ["q", "Wolves"], ["teamId", uid(801)]]);
+        stubFetch({Data: {Total: 0, Items: null}});
+        expect((await api.getHintUnlocksPage(eventID, {pageSize: 50, sortBy: "time", sortDir: "desc"})).Items).toEqual([]);
     });
 });
 

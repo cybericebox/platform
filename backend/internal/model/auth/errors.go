@@ -21,7 +21,7 @@ const StatusClientClosedRequest = 499
 //     ErrObjectNotFound→404, ...), so "the same fact" needing two statuses is
 //     two different error vars by definition.
 //
-// AuthObjectCode — next free detail code: 50.
+// AuthObjectCode — next free detail code: 51.
 var (
 	// 401
 	// multi-site (category A): sign-in must be timing- and error-
@@ -61,7 +61,7 @@ var (
 	// multi-site: registration and google-unlink both guard "account must keep
 	// at least one login method"; per-site reason via WithError.
 	ErrNoLoginMethod = err.ErrInvalidData.WithObjectCode(model.AuthObjectCode).
-				WithMessage("At least one login method is required").WithDetailCode(8)
+				WithMessage("At least one sign-in method is required").WithDetailCode(8)
 	ErrAuthInvalidPasswordComplexity = err.ErrInvalidData.WithObjectCode(model.AuthObjectCode).
 						WithMessage("Password does not meet complexity requirements").
 						WithDetailCode(9)
@@ -199,17 +199,20 @@ var (
 	// finished, spent its answers or the password changed): sign in again.
 	ErrAuthSecondStepExpired = err.ErrUnauthenticated.WithObjectCode(model.AuthObjectCode).
 					WithMessage("Sign in again").WithDetailCode(49)
+	// ErrAuthGoogleOtherLinked: the account already has another Google identity; nothing is linked or replaced.
+	ErrAuthGoogleOtherLinked = err.ErrInvalidData.WithObjectCode(model.AuthObjectCode).
+					WithMessage("The account is linked to another Google account").WithDetailCode(50)
 )
 
 // AuthRecaptchaObjectCode — next free detail code: 5
 var (
 	ErrAuthInvalidRecaptchaToken = err.ErrInvalidData.WithObjectCode(model.AuthRecaptchaObjectCode).
-					WithMessage("Invalid recaptcha token").WithDetailCode(1)
+					WithMessage("The security check failed. Please try again").WithDetailCode(1)
 	ErrAuthNoRecaptchaToken = err.ErrInvalidData.WithObjectCode(model.AuthRecaptchaObjectCode).
-				WithMessage("No recaptcha token").WithDetailCode(2)
+				WithMessage("The security check did not run. Reload the page and try again").WithDetailCode(2)
 	ErrAuthInvalidRecaptchaAction = err.ErrInvalidData.WithObjectCode(model.AuthRecaptchaObjectCode).
-					WithMessage("Invalid recaptcha action").
+					WithMessage("The security check failed. Please try again").
 					WithDetailCode(3)
 	ErrAuthLowerScore = err.ErrInvalidData.WithObjectCode(model.AuthRecaptchaObjectCode).
-				WithMessage("Lower recaptcha score").WithDetailCode(4)
+				WithMessage("The security check was not passed. Please try again").WithDetailCode(4)
 )

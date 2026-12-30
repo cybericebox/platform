@@ -23,7 +23,7 @@ export function setup() {
             await manage.getManageScoring(E); await manage.getManageContent(E); await manage.getManagePages(E);
             await stages.getManageStages(E); await manageTeams.getManageTeams(E, null); await people.getManageParticipants(E, {kind: "participants"}, null);
             await results.getResultsSettings(E); await results.getModeratorResults(E); await live.getManageLive(E); await live.getLiveScreens(E);
-            await challenges.getEventExerciseAttachments(E); await challenges.getHintUnlocks(E);
+            await challenges.getEventExerciseAttachments(E); await challenges.getHintUnlocksPage(E, {pageSize: 50, sortBy: "time", sortDir: "desc"});
             await forms.getManageGenericForms(E); await pform.getManageParticipantForm(E);
         });
 
@@ -36,18 +36,21 @@ export function setup() {
 
         it("sets the start a little ahead, so that the people can still register", async () => {
             as("org");
-            const lifecycle = await manage.getManageLifecycle(E);
             state.start = new Date(Date.now() + 75_000);
             state.finish = new Date(Date.now() + 150 * 60_000);
-            await manage.putManageLifecycle(E, {PublishAt: lifecycle.PublishAt, StartAt: state.start.toISOString(), FinishAt: state.finish.toISOString(), WithdrawAt: lifecycle.WithdrawAt} as never);
-            expect((await manage.getManageLifecycle(E)).StartAt).toBeTruthy();
         });
 
         it("makes two parts: one by the clock, one by the button, two big tasks each", async () => {
             as("org");
             const start = state.start!, finish = state.finish!;
-            const one = await stages.createManageStage(E, {Name: "Part one", OpensAt: start.toISOString(), ClosesAt: new Date(start.getTime() + 60 * 60_000).toISOString(), StartMode: 0, OpensWithEvent: true});
-            const two = await stages.createManageStage(E, {Name: "Part two", OpensAt: new Date(start.getTime() + 70 * 60_000).toISOString(), ClosesAt: finish.toISOString(), StartMode: 1, CountdownSeconds: 10, ClosesWithEvent: true});
+            const lifecycle = await manage.getManageLifecycle(E);
+            const {Version} = await stages.getManageSchedule(E);
+            const saved = await stages.putManageSchedule(E, {Version, JoinPolicy: lifecycle.JoinPolicy, PublishAt: lifecycle.PublishAt, WithdrawAt: lifecycle.WithdrawAt, Parts: [
+                {ID: null, Name: "Part one", OpensAt: start.toISOString(), ClosesAt: new Date(start.getTime() + 60 * 60_000).toISOString(), StartMode: 0},
+                {ID: null, Name: "Part two", OpensAt: new Date(start.getTime() + 70 * 60_000).toISOString(), ClosesAt: finish.toISOString(), StartMode: 1},
+            ]});
+            expect(saved.Lifecycle.StartAt).toBeTruthy();
+            const [one, two] = saved.Parts;
             state.partOne = one.ID; state.partTwo = two.ID;
             const attachments = await challenges.getEventExerciseAttachments(E);
             expect(attachments.length).toBeGreaterThanOrEqual(4);
@@ -83,7 +86,8 @@ export function setup() {
             const own = (page.Items ?? []).filter(team => /^Contract /.test(team.Name));
             expect(own).toHaveLength(3);
             for (const team of own) await manageTeams.setManageTeamAdmission(E, team.ID, true);
-            await manageTeams.formAllManageTeams(E);
+            const open = ((await manageTeams.getManageTeams(E, null, {}, 100)).Items ?? []).filter(team => !team.Formed && !team.FormedAt);
+            await manageTeams.formManageTeams(E, {Teams: open.length, Outside: open.filter(team => !team.Admitted).map(team => team.ID), AdmitOutside: true});
         });
 
         it("the form of the rule is delivered to each of them after approval", async () => {

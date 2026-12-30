@@ -1,6 +1,7 @@
 import {teamChartSlots} from "@/components/event/charts/teamColors";
 import type {LiveLayout, LiveWidget} from "@/api/manageLive";
 import {liveWidgetName} from "./liveLayout";
+import {liveMarkerOf} from "./liveColors";
 import {liveCardsBox, liveCardsFit, liveFactsFit, liveListGeometry, livePodiumFit, liveTimerFit, liveTitleFit, liveTwoLineRow, type LiveListGeometry} from "./liveFit";
 import {liveSampleStages} from "./liveSample";
 import {liveStageNameChars, type LiveStage} from "./liveStages";
@@ -249,7 +250,8 @@ function fitProblem(item: LiveWidget, boxW: number, boxH: number, heading: numbe
         return fit.readable ? null : t("live.text.podiumFit");
     }
     if (item.type === "podium") {
-        const fit = livePodiumFit({width: boxW, height: boxH - heading, names: [t("live.text.sampleTeam"), t("live.text.sampleTeam"), t("live.text.sampleTeam")], body, caption});
+        const fit = livePodiumFit({width: boxW, height: boxH - heading, names: [t("live.text.sampleTeam"), t("live.text.sampleTeam"), t("live.text.sampleTeam")], body, caption,
+            mark: liveMarkerOf(item) === "numbers" ? "text" : "icon"});
         return fit.readable ? null : t("live.text.podiumFit");
     }
     if (item.type === "facts") {

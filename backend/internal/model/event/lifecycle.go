@@ -31,10 +31,15 @@ type Lifecycle struct {
 	Configured bool // false until a manager explicitly schedules publication
 	JoinPolicy JoinPolicy
 
-	PublishAt  time.Time
-	StartAt    time.Time
-	FinishAt   *time.Time
-	WithdrawAt *time.Time
+	PublishAt time.Time
+	// PublishHeld: publication by schedule waits, something required of the event is missing. It is set and cleared by
+	// the publication gate only; a held event is not published whatever PublishAt says.
+	PublishHeld bool
+	// PublishUnchecked: the schedule came with a copy and nobody has saved it yet; it keeps the publication held.
+	PublishUnchecked bool
+	StartAt          time.Time
+	FinishAt         *time.Time
+	WithdrawAt       *time.Time
 
 	ManualFinishAt *time.Time
 
@@ -113,7 +118,7 @@ func (l Lifecycle) valid() bool {
 	if l.FinishAt != nil && !l.FinishAt.After(l.StartAt) {
 		return false
 	}
-	if l.WithdrawAt != nil && (l.FinishAt == nil || !l.WithdrawAt.After(*l.FinishAt)) {
+	if l.WithdrawAt != nil && (l.FinishAt == nil || l.WithdrawAt.Before(*l.FinishAt)) {
 		return false
 	}
 	return l.validManualFinish(l.WithdrawAt)
@@ -139,7 +144,7 @@ func (l Lifecycle) Status(now time.Time) LifecycleStatus {
 	if l.WithdrawAt != nil && !now.Before(*l.WithdrawAt) {
 		return LifecycleWithdrawn
 	}
-	if now.Before(l.PublishAt) {
+	if now.Before(l.PublishAt) || l.PublishHeld {
 		return LifecycleNotPublished
 	}
 	finished := (l.ManualFinishAt != nil && !now.Before(*l.ManualFinishAt)) ||
@@ -155,6 +160,11 @@ func (l Lifecycle) Status(now time.Time) LifecycleStatus {
 		return LifecycleFinished
 	}
 	return LifecycleStarted
+}
+
+// Published says that the publication has happened: the moment has come and nothing holds it.
+func (l Lifecycle) Published(now time.Time) bool {
+	return l.Configured && !l.PublishHeld && !now.Before(l.PublishAt)
 }
 
 // EffectiveFinishAt is the actual point at which participant runtime ends.

@@ -35,8 +35,8 @@ func TestCatalogClosedByDefault(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { _, _ = m.Close() }()
 	require.NoError(t, m.Migrate(301))
-	// The data is written by today's queries, which name the column of a later migration.
-	_, err = db.Pool.Exec(ctx, `ALTER TABLE exercise_versions ADD COLUMN sources jsonb`)
+	// The data is written by today's queries, which name the columns of later migrations.
+	_, err = db.Pool.Exec(ctx, `ALTER TABLE exercise_versions ADD COLUMN sources jsonb; ALTER TABLE events ADD COLUMN publish_held_at timestamptz; ALTER TABLE events ADD COLUMN publish_unchecked boolean NOT NULL DEFAULT false; ALTER TABLE event_exercises ADD COLUMN shown_before_open boolean NOT NULL DEFAULT true, ADD COLUMN kept_after_close boolean`)
 	require.NoError(t, err)
 
 	now := time.Now()
@@ -67,7 +67,7 @@ func TestCatalogClosedByDefault(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	_, err = db.Pool.Exec(ctx, `ALTER TABLE exercise_versions DROP COLUMN sources`)
+	_, err = db.Pool.Exec(ctx, `ALTER TABLE exercise_versions DROP COLUMN sources; ALTER TABLE events DROP COLUMN publish_held_at; ALTER TABLE events DROP COLUMN publish_unchecked; ALTER TABLE event_exercises DROP COLUMN shown_before_open, DROP COLUMN kept_after_close`)
 	require.NoError(t, err)
 	require.NoError(t, m.Up())
 

@@ -1,9 +1,27 @@
-/* “Stands”: the moderators' stand as its own block above the teams table; counters that never squeeze their labels. */
-.event-stands .event-stands__summary{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
-.event-stands__moderators{display:grid;gap:var(--ib-3)}
-.event-stands__moderators-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--ib-2) var(--ib-6)}
-.event-stands__moderators-head h2{margin:0;font-size:var(--ib-fs-16)}
-.event-stands__moderators-state{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2) var(--ib-4);font-size:var(--ib-fs-13)}
-.event-stands__moderators .event-stands__labs{padding:var(--ib-3);border-radius:var(--ib-r);background:var(--ib-soft)}
-/* Two actions per team row stay on one line from tablets up. */
-@media(min-width:761px){.event-stands .event-manage-table .event-stands__actions{flex-wrap:nowrap}}
+/* «Стенди»: a line of counters, then the table down to the foot of the window. */
+.event-stands__line{display:flex;flex:none;flex-wrap:wrap;gap:var(--ib-1) var(--ib-5);color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-stands__line:empty{display:none}
+.event-stands__line p{margin:0}
+.event-stands__line .is-bad{color:var(--ib-danger)}
+.event-stands__schedule{display:grid;gap:var(--ib-4)}
+.event-stands__foot{display:contents}
+.event-stands__team{padding:0;border:0;background:none;color:var(--ib-ink);font:inherit;font-weight:var(--ib-w-semibold);text-align:left;cursor:pointer}
+.event-stands__team:hover{text-decoration:underline}
+.event-stands__state{display:grid;justify-items:start;gap:var(--ib-1)}
+/* The blocks above the table keep the margins of the table itself. */
+.event-stands>:is(.event-manage-notice,.event-stands__line){margin:0}
+/* A phone: the page is as tall as what is in it, so the foot of the table scrolls clear of the bar of actions. */
+@media(max-width:767px){.event-manage-shell .ib-admin-shell__scroll>.event-stands.event-table-bleed{flex:1 0 auto}}
+@media(max-width:767px){.event-stands>:is(.event-manage-notice,.event-stands__line){margin-inline:var(--ib-3)}}
+/* The stand beside the table: facts as name and value, in the panel's own type. */
+.event-stands__detail{display:grid;gap:var(--ib-3);min-width:0;font-size:var(--ib-fs-13)}
+.event-stands__detail p{margin:0 0 var(--ib-2)}
+.event-stands__detail h3{margin:var(--ib-3) 0 var(--ib-2);font-size:var(--ib-fs-14)}
+.event-stands__detail .event-resources__facts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--ib-2) var(--ib-3);margin:0 0 var(--ib-3)}
+.event-stands__detail .event-resources__facts>div{display:contents}
+.event-stands__detail .event-resources__facts dt{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-stands__detail .event-resources__facts dd{font-size:var(--ib-fs-13);font-weight:var(--ib-w-regular,400)}
+/* The blocks of the panel stand on the same edge as what is above them. */
+.event-stands__detail .people-block{padding-inline:0}
+/* The column is as wide as the «Перестворити» button on a desktop; a phone row with the «⋯» alone keeps only its room. */
+.event-stands .ib-table--rows{--ib-actions-w:56px!important}

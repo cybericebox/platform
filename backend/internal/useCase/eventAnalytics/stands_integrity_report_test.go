@@ -31,24 +31,6 @@ func (s *fakeStore) VPNUsage(context.Context, uuid.UUID, eventAnalyticsModel.Per
 func (s *fakeStore) IntegrityFacts(context.Context, uuid.UUID) (eventAnalyticsModel.IntegrityFacts, error) {
 	return eventAnalyticsModel.IntegrityFacts{}, nil
 }
-func (s *fakeStore) SolveReviews(context.Context, uuid.UUID) ([]eventAnalyticsRepo.SolveReview, error) {
-	return nil, nil
-}
-func (s *fakeStore) SaveSolveReview(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string, time.Time) (bool, error) {
-	return false, nil
-}
-func (s *fakeStore) DeleteSolveReview(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
-	return false, nil
-}
-func (s *fakeStore) Dismissals(context.Context, uuid.UUID) ([]eventAnalyticsRepo.IntegrityDismissal, error) {
-	return nil, nil
-}
-func (s *fakeStore) SaveDismissal(context.Context, uuid.UUID, uuid.UUID, eventAnalyticsModel.DismissScope, eventAnalyticsModel.IntegrityKind, string, string, uuid.UUID, uuid.UUID, time.Time) (bool, error) {
-	return false, nil
-}
-func (s *fakeStore) DeleteDismissal(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
-	return false, nil
-}
 func (s *fakeStore) ReportRanking(context.Context, uuid.UUID) ([]eventAnalyticsRepo.ReportTeam, error) {
 	return nil, nil
 }

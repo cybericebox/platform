@@ -173,11 +173,6 @@ func (w *world) registry(push, pull string) {
 VALUES (true, 'ghcr', 'acme', 'repo', $1, $2, $3)`, push, pull, w.clock)
 }
 
-func (w *world) eventRegistry(n int, ct string) {
-	w.exec(`INSERT INTO event_registry_secrets (id, event_id, host, username, token_ciphertext, created_at, updated_at)
-VALUES ($1, $2, 'ghcr.io', 'u', $3, $4, $4)`, id(n), id(900+n), ct, w.clock)
-}
-
 func (w *world) vpn(n int, user uuid.UUID, scope string, ref uuid.NullUUID, ct string) {
 	w.exec(`INSERT INTO user_vpn_configs (id, user_id, scope, scope_ref, config, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $6)`,
 		id(n), user, scope, ref, ct, w.clock)
@@ -434,7 +429,6 @@ func TestRun_MixedDatabaseEveryFamily(t *testing.T) {
 	w.smtp(5, w.seal(lost, "s5", w.ctxs.SMTP(id(5)))) // sealed by a key that is gone
 	w.agent(1, w.seal(w.oldC, "ck", w.ctxs.AgentKey(id(1))), w.seal(w.oldC, "ak", w.ctxs.AgentAccess(id(1))))
 	w.registry(w.seal(w.oldC, "push", w.ctxs.RegistryPush), w.seal(w.ring, "pull", w.ctxs.RegistryPull))
-	w.eventRegistry(1, w.seal(w.oldC, "tok", w.ctxs.EventRegistry(id(1))))
 	user := id(60)
 	ref := uuid.NullUUID{UUID: id(61), Valid: true}
 	w.vpn(1, user, "event", ref, w.seal(w.oldC, "cfg", w.ctxs.VPN(user, "event", ref)))
@@ -451,7 +445,7 @@ func TestRun_MixedDatabaseEveryFamily(t *testing.T) {
 		require.NoError(t, w.pool.QueryRow(w.ctx, `SELECT count(*) FROM `+table).Scan(&n))
 		return n
 	}
-	tables := []string{"mail_smtp_configs", "infrastructure_agents", "image_registry_settings", "event_registry_secrets", "user_vpn_configs", "exercise_versions"}
+	tables := []string{"mail_smtp_configs", "infrastructure_agents", "image_registry_settings", "user_vpn_configs", "exercise_versions"}
 	rows := map[string]int{}
 	for _, tb := range tables {
 		rows[tb] = count(tb)
@@ -681,7 +675,7 @@ func TestStatus_BeforeDuringAfter(t *testing.T) {
 
 	after, afterText := status()
 	require.Equal(t, map[string]int{"k1": 1, "k2": 5}, smtpCol(after).ByKey, "only the broken value stays on the old key")
-	require.Len(t, after.Rotation, 6, "one row per source of the family")
+	require.Len(t, after.Rotation, 5, "one row per source of the family")
 	for _, r := range after.Rotation {
 		if r.Source == "mail_smtp_configs.password_ciphertext" {
 			require.Equal(t, 1, r.Failed)

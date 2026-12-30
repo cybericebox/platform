@@ -4,16 +4,16 @@
 // expectations. If one side drifts, its copy of this test fails.
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { cleanup, render, screen, waitFor } from "@testing-library/react"
-import { InAppBodyEditor } from "./InAppBodyEditor"
-import { RichTextEditor } from "./RichTextEditor"
-import { VariableRichText } from "./VariableRichText"
-import { htmlToRawSingleLine, rawToHtml } from "./variableUtils"
+import { InAppBodyEditor } from "@ui/templates/editor/InAppBodyEditor"
+import { RichTextEditor } from "@ui/templates/editor/RichTextEditor"
+import { VariableRichText } from "@ui/templates/editor/VariableRichText"
+import { htmlToRawSingleLine, rawToHtml } from "@ui/templates/editor/variableUtils"
 
 afterEach(cleanup)
 
 const VARS = [{ name: "event_name", description: "Event", example: "CTF" }, { name: "user_name", description: "User", example: "Jane" }]
 const NAMES = VARS.map((variable) => variable.name)
-const AMBER = ["border-[var(--ib-warn)]", "bg-[var(--ib-warn-bg)]", "text-[var(--ib-ink)]"]
+const AMBER = ["border-transparent", "bg-[var(--ib-warn-bg)]", "text-[var(--ib-warn)]"]
 
 const text = (value: string) => ({ detail: 0, format: 0, mode: "normal", style: "", text: value, type: "text", version: 1 })
 const TEMPLATE = {

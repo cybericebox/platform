@@ -2,7 +2,7 @@
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { InboxButton } from "./InboxButton"
+import { InboxButton } from "@ui/user-menus/InboxButton"
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/" }))
 const api = vi.hoisted(() => ({ get: vi.fn() }))

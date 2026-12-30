@@ -31,7 +31,7 @@ describe("ChangeRequestsTab", () => {
     expect(apiGet.mock.calls[0][0]).toContain("/change-requests")
     const names = () => screen.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[0].textContent)
     expect(names()).toEqual(["CTF", "Old"])
-    fireEvent.click(screen.getByRole("button", { name: t("admin.table.addFilter") }))
+    fireEvent.click(screen.getByRole("button", { name: t("ui.table.addFilter") }))
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: new RegExp(`^${t("admin.resources.col.state")}`) }))
     fireEvent.click(await screen.findByRole("checkbox", { name: t("admin.resources.requests.status.rejected") }))
     await waitFor(() => expect(names()).toEqual(["Old"]))

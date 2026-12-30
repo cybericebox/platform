@@ -12,9 +12,9 @@ import (
 
 const createBrainConnection = `-- name: CreateBrainConnection :execrows
 INSERT INTO brain_connections (endpoint, grpc_endpoint, tenant, client_cert_pem, client_key_ciphertext, ca_pem, cert_not_after,
-                               created_at, updated_at)
+                               created_at, updated_at, speaks_v2)
 VALUES ($1, $2, $3, $4, $5,
-        $6, $7, $8, $9)
+        $6, $7, $8, $9, $10)
 ON CONFLICT (endpoint) DO NOTHING
 `
 
@@ -28,6 +28,7 @@ type CreateBrainConnectionParams struct {
 	CertNotAfter        time.Time `json:"cert_not_after"`
 	CreatedAt           time.Time `json:"created_at"`
 	UpdatedAt           time.Time `json:"updated_at"`
+	SpeaksV2            bool      `json:"speaks_v2"`
 }
 
 // A connection enrolled at start-up. Two replicas enrolling at once: the first row stays (0 rows for the second).
@@ -42,6 +43,7 @@ func (q *Queries) CreateBrainConnection(ctx context.Context, arg CreateBrainConn
 		arg.CertNotAfter,
 		arg.CreatedAt,
 		arg.UpdatedAt,
+		arg.SpeaksV2,
 	)
 	if err != nil {
 		return 0, err
@@ -50,7 +52,7 @@ func (q *Queries) CreateBrainConnection(ctx context.Context, arg CreateBrainConn
 }
 
 const getBrainConnection = `-- name: GetBrainConnection :one
-SELECT endpoint, tenant, client_cert_pem, client_key_ciphertext, ca_pem, cert_not_after, created_at, updated_at, outbox_seq, grpc_endpoint
+SELECT endpoint, tenant, client_cert_pem, client_key_ciphertext, ca_pem, cert_not_after, created_at, updated_at, outbox_seq, grpc_endpoint, speaks_v2
 FROM brain_connections
 ORDER BY created_at DESC, endpoint
 LIMIT 1
@@ -71,6 +73,7 @@ func (q *Queries) GetBrainConnection(ctx context.Context) (BrainConnection, erro
 		&i.UpdatedAt,
 		&i.OutboxSeq,
 		&i.GrpcEndpoint,
+		&i.SpeaksV2,
 	)
 	return i, err
 }
@@ -78,9 +81,9 @@ func (q *Queries) GetBrainConnection(ctx context.Context) (BrainConnection, erro
 const replaceBrainConnection = `-- name: ReplaceBrainConnection :exec
 WITH gone AS (DELETE FROM brain_connections WHERE brain_connections.endpoint <> $1)
 INSERT INTO brain_connections (endpoint, grpc_endpoint, tenant, client_cert_pem, client_key_ciphertext, ca_pem, cert_not_after,
-                               created_at, updated_at)
+                               created_at, updated_at, speaks_v2)
 VALUES ($1, $2, $3, $4, $5,
-        $6, $7, $8, $9)
+        $6, $7, $8, $9, $10)
 ON CONFLICT (endpoint) DO UPDATE SET grpc_endpoint         = excluded.grpc_endpoint,
                                      tenant                = excluded.tenant,
                                      client_cert_pem       = excluded.client_cert_pem,
@@ -88,7 +91,8 @@ ON CONFLICT (endpoint) DO UPDATE SET grpc_endpoint         = excluded.grpc_endpo
                                      ca_pem                = excluded.ca_pem,
                                      cert_not_after        = excluded.cert_not_after,
                                      created_at            = excluded.created_at,
-                                     updated_at            = excluded.updated_at
+                                     updated_at            = excluded.updated_at,
+                                     speaks_v2             = excluded.speaks_v2
 `
 
 type ReplaceBrainConnectionParams struct {
@@ -101,6 +105,7 @@ type ReplaceBrainConnectionParams struct {
 	CertNotAfter        time.Time `json:"cert_not_after"`
 	CreatedAt           time.Time `json:"created_at"`
 	UpdatedAt           time.Time `json:"updated_at"`
+	SpeaksV2            bool      `json:"speaks_v2"`
 }
 
 // The one connection from now on: every other row goes, with its key and certificate.
@@ -115,6 +120,7 @@ func (q *Queries) ReplaceBrainConnection(ctx context.Context, arg ReplaceBrainCo
 		arg.CertNotAfter,
 		arg.CreatedAt,
 		arg.UpdatedAt,
+		arg.SpeaksV2,
 	)
 	return err
 }
@@ -159,4 +165,22 @@ func (q *Queries) SetBrainConnectionCertificate(ctx context.Context, arg SetBrai
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setBrainConnectionSpeaksV2 = `-- name: SetBrainConnectionSpeaksV2 :exec
+UPDATE brain_connections
+SET speaks_v2 = true
+WHERE endpoint = $1
+  AND created_at = $2
+`
+
+type SetBrainConnectionSpeaksV2Params struct {
+	Endpoint  string    `json:"endpoint"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// The connected brain answered the v2 controller. created_at names the enrollment that was asked.
+func (q *Queries) SetBrainConnectionSpeaksV2(ctx context.Context, arg SetBrainConnectionSpeaksV2Params) error {
+	_, err := q.db.Exec(ctx, setBrainConnectionSpeaksV2, arg.Endpoint, arg.CreatedAt)
+	return err
 }

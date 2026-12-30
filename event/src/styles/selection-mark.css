@@ -2,8 +2,8 @@
    (Platform rule: AGENTS.md «Menus and lists: how the chosen item is marked».)
    - ONE of many (select listbox, variant switcher, radio group in a menu) = FILLED DOT.
        listbox: li[role=option][aria-selected=true]      menu: button.ib-menu__item[role=menuitemradio][aria-checked=true]
-   - SEVERAL independent items (parameters menu, filters) = CHECKBOX: the same 16px square as components/checkbox (empty when off,
-     filled with a check when on), so it is visible that items toggle independently. No bare check mark.
+   - SEVERAL independent items (parameters menu, filters) = a round 16px mark: an empty circle when off, a filled circle with a check
+     when on, so it is visible that items toggle independently. No bare check mark, no square (squares are for forms and tables).
        listbox: ul.ib-listbox[aria-multiselectable=true] > li[role=option][aria-selected=true]
        menu:    button.ib-menu__item[role=menuitemcheckbox][aria-checked=true]
    - The mark is the ::before of the item: a 16px column that is ALWAYS reserved (marked or not), so labels start on one line.
@@ -40,11 +40,11 @@
   border:calc((var(--ib-mark-size) - var(--ib-mark-dot)) / 2) solid transparent;border-radius:50%;
   background:currentColor;background-clip:padding-box}
 
-/* several independent items: checkbox, same drawing and tokens as components/checkbox (.ib-check__box) */
+/* several independent items: a round mark with a check */
 .ib-listbox[aria-multiselectable="true"] .ib-listbox__opt[role="option"]::before,
 .ib-listbox__opt[role="menuitemcheckbox"]::before,
 .ib-menu__item[role="menuitemcheckbox"]::before{
-  border:1px solid var(--ib-control);border-radius:var(--ib-r-sm);background:var(--ib-field-bg,var(--ib-surface));
+  border:1px solid var(--ib-control);border-radius:50%;background:var(--ib-field-bg,var(--ib-surface));
   transition:background-color var(--ib-dur-fast) var(--ib-ease),border-color var(--ib-dur-fast) var(--ib-ease)}
 .ib-listbox[aria-multiselectable="true"] .ib-listbox__opt[role="option"]:hover::before,
 .ib-listbox__opt[role="menuitemcheckbox"]:hover::before,.ib-listbox__opt[role="menuitemcheckbox"][data-highlighted]::before,
@@ -59,7 +59,7 @@
   left:calc(var(--ib-mark-pad-x) + 4.5px);top:calc(var(--ib-mark-pad-y) + (var(--ib-mark-line) - var(--ib-mark-size)) / 2 + 1.5px);
   width:5px;height:9px;border:solid var(--ib-on-action);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
 
-/* disabled item: mark is faint, same as the text (checkbox: half opacity like .ib-check) */
+/* disabled item: mark is faint, same as the text (several: half opacity) */
 .ib-listbox__opt[role="option"][aria-disabled="true"]::before,
 .ib-listbox__opt[role="menuitemradio"]:is([aria-disabled="true"],[data-disabled])::before,
 .ib-menu__item[role="menuitemradio"]:is(:disabled,[aria-disabled="true"])::before{color:var(--ib-faint)}

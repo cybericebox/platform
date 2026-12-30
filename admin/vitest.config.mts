@@ -15,7 +15,10 @@ export default defineConfig({
       NEXT_PUBLIC_COOKIES_URL: "https://example.test/cookies",
     },
     passWithNoTests: true,
+    // the tests of the shared components run here (platform/ui)
+    dir: "..",
+    include: ["admin/src/**/*.test.{ts,tsx}", "admin/{scripts,tests}/**/*.test.{ts,tsx,mjs}", "ui/src/**/*.test.{ts,tsx}"],
     exclude: [...configDefaults.exclude, "**/.claude/worktrees/**", "**/.worktrees/**"],
   },
-  resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
+  resolve: { alias: { "@": path.resolve(import.meta.dirname, "src"), "@ui": path.resolve(import.meta.dirname, "../ui/src"), "@host": path.resolve(import.meta.dirname, "src") } },
 })

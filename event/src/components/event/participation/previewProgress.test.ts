@@ -16,3 +16,14 @@ it("builds statistics and results exclusively from the caller's preview board", 
     expect(results.Scoreboard[0]).toMatchObject({TeamID: "browser-team", TeamName: "Browser team", Points: 10});
     expect(results.Timeline[0].EventTeamID).toBe("browser-team");
 });
+
+it("counts a quiz as done but not as a result", async () => {
+    const {previewProgress, previewResults} = await import("./previewProgress");
+    const solved = {...fixtureChallenge, SolvedAt: "2026-10-16T10:00:00Z", PreviewAttempts: 1, PreviewCorrectAttempts: 1, Hints: []};
+    const flag = {...solved, EventChallengeID: "flag", Points: 100, AwardedPoints: 100, PreviewFirstBlood: true};
+    const quiz = {...solved, EventChallengeID: "quiz", Points: 0, AwardedPoints: 0, PreviewAttempts: 3};
+    const stats = previewProgress([flag, quiz] as never, {userID: "u", name: "Caller"});
+    expect(stats.Team.Solves.map(solve => [solve.EventChallengeID, solve.FirstBlood])).toEqual([["flag", true], ["quiz", false]]);
+    expect(stats.Me).toMatchObject({Attempts: 4, CorrectAttempts: 2, FirstBloods: 1});
+    expect(previewResults(stats).Scoreboard[0]).toMatchObject({Solved: 1, Points: 100});
+});

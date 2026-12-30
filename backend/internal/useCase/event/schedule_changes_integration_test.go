@@ -6,8 +6,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-
-	"github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // A schedule change records who moved it, when, and from what to what; an edit that bypasses the application is
@@ -29,13 +27,7 @@ func TestScheduleChangesRecordWhoMovedTheStartAndHandEdits(t *testing.T) {
 
 	newStart := before.StartAt.Add(20 * time.Minute)
 	finish := before.FinishAt
-	_, err = f.uc.UpdateEventLifecycle(ctx, f.eventID, event.UpdateLifecycleInput{
-		JoinPolicy: before.JoinPolicy,
-		PublishAt:  before.PublishAt,
-		StartAt:    newStart,
-		FinishAt:   finish,
-		WithdrawAt: before.WithdrawAt,
-	}, f.ownerID)
+	_, err = f.setSchedule(ctx, before, newStart, finish, before.WithdrawAt)
 	require.NoError(t, err)
 
 	changes, err = f.uc.ListEventScheduleChanges(ctx, f.eventID)
@@ -53,7 +45,7 @@ func TestScheduleChangesRecordWhoMovedTheStartAndHandEdits(t *testing.T) {
 	// a hand edit that does not stamp the event
 	_, err = f.db.Pool.Exec(
 		ctx,
-		`UPDATE events SET start_at = start_at + interval '5 minutes' WHERE id = $1`,
+		`UPDATE events SET publish_at = publish_at - interval '5 minutes' WHERE id = $1`,
 		f.eventID,
 	)
 	require.NoError(t, err)
@@ -62,7 +54,7 @@ func TestScheduleChangesRecordWhoMovedTheStartAndHandEdits(t *testing.T) {
 	require.Len(t, changes, baseline+2)
 	require.False(t, changes[0].ByApplication, "the application did not stamp the event")
 	require.NotEmpty(t, changes[0].DBRole)
-	require.WithinDuration(t, newStart.Add(5*time.Minute), changes[0].After.StartAt, time.Second)
+	require.WithinDuration(t, newStart, changes[0].After.StartAt, time.Second)
 
 	// a change that touches no schedule column records nothing
 	_, err = f.db.Pool.Exec(ctx, `UPDATE events SET name = 'Renamed' WHERE id = $1`, f.eventID)

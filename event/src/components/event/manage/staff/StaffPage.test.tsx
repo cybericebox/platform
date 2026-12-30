@@ -4,8 +4,13 @@ import {cleanup, fireEvent, render, screen, waitFor, within} from "@testing-libr
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {ManageApiError} from "@/api/manage";
 import {staffListSchema} from "@/api/manageStaff";
+import {registerSecondFactorNeeded} from "@/lib/secondFactorNeeded";
+import {ManagerContext} from "@/components/event/manage/managerContext";
 
 const api = vi.hoisted(() => ({list: vi.fn(), add: vi.fn(), until: vi.fn(), remove: vi.fn(), pass: vi.fn(), toast: vi.fn()}));
+// the column choice is kept only with functional consent
+vi.mock("@/utils/consent", async importOriginal => ({...await importOriginal<typeof import("@/utils/consent")>(), functionalAllowed: () => true}));
+vi.mock("@ui/people/lookup", async importOriginal => ({...await importOriginal<typeof import("@ui/people/lookup")>(), lookupPeople: async (text: string) => text === "Іва" ? [{ID: "u-7", FirstName: "Іван", LastName: "Франко", EmailHint: "iv…@x.test"}] : []}));
 vi.mock("react-hot-toast", () => ({toast: {error: api.toast, success: api.toast}}));
 vi.mock("@/api/manageStaff", async importOriginal => ({
     ...await importOriginal<typeof import("@/api/manageStaff")>(),
@@ -20,7 +25,7 @@ beforeAll(() => {
     HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
     HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) { this.removeAttribute("open"); this.dispatchEvent(new Event("close")); };
 });
-afterEach(() => {cleanup(); Object.values(api).forEach(mock => mock.mockReset());});
+afterEach(() => {cleanup(); Object.values(api).forEach(mock => mock.mockReset()); window.localStorage.clear(); window.history.replaceState(null, "", "/");});
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const row = (n: number, extra: Record<string, unknown>) => ({ID: ID(n), Kind: "person", UserID: ID(100 + n), Email: "", FirstName: "", LastName: "", Role: "event_jury", Until: null, GrantedAt: "2026-12-01T10:00:00Z",
@@ -38,6 +43,60 @@ const list = (extra: Record<string, unknown> = {}) => staffListSchema.parse({Mod
 const mount = () => render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><StaffPage /></QueryClientProvider>);
 
 describe("StaffPage", () => {
+    it("searches by name or address, and says so when nothing is found", async () => {
+        api.list.mockResolvedValue(list());
+        mount();
+        await screen.findByText("Олена К");
+        const search = screen.getByRole("searchbox", {name: "Пошук за імʼям або поштою"});
+        fireEvent.change(search, {target: {value: "ivan@"}});
+        await waitFor(() => expect(screen.queryByText("Олена К")).toBeNull());
+        expect(screen.getByText("Іван П")).toBeTruthy();
+        fireEvent.change(search, {target: {value: "нікого"}});
+        expect(await screen.findByText("Нічого не знайдено серед персоналу")).toBeTruthy();
+    });
+    it("keeps «Додати» when the right waits for a second factor, and says so instead of opening the dialog", async () => {
+        const asked = vi.fn();
+        const off = registerSecondFactorNeeded(asked);
+        api.list.mockResolvedValue(list({CanChange: false, NeedsSecondFactor: true, Roles: roles.map(role => ({...role, Grantable: false}))}));
+        mount();
+        fireEvent.click(await screen.findByRole("button", {name: "Додати"}));
+        expect(asked).toHaveBeenCalled();
+        expect(screen.queryByRole("dialog")).toBeNull();
+        off();
+    });
+    it("keeps passing the event on and removing a role when they wait for a second factor, and sends nothing", async () => {
+        const asked = vi.fn();
+        const off = registerSecondFactorNeeded(asked);
+        api.list.mockResolvedValue(list({CanChange: false, NeedsSecondFactor: true, Items: [{...owner, Self: true}, {...jury, Removable: false, ChangeUntil: false}]}));
+        render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}>
+            <ManagerContext.Provider value={{event: {} as never, canManage: true, canExport: false, inactive: ["event.owner.replace", "event.staff.revoke"]}}><StaffPage /></ManagerContext.Provider>
+        </QueryClientProvider>);
+        await screen.findByText("Олена К");
+        fireEvent.keyDown(screen.getByRole("button", {name: "Дії для Олена К"}), {key: "Enter"});
+        fireEvent.click(await screen.findByRole("menuitem", {name: "Передати захід"}));
+        fireEvent.keyDown(screen.getByRole("button", {name: "Дії для Іван П"}), {key: "Enter"});
+        fireEvent.click(await screen.findByRole("menuitem", {name: "Прибрати"}));
+        expect(asked).toHaveBeenCalledTimes(2);
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(api.remove).not.toHaveBeenCalled();
+        expect(api.pass).not.toHaveBeenCalled();
+        off();
+    });
+    it("sorts by a heading and keeps the chosen columns", async () => {
+        api.list.mockResolvedValue(list({Items: [owner, jury]}));
+        mount();
+        await screen.findByText("Олена К");
+        const names = () => screen.getAllByRole("row").slice(1).map(tr => tr.querySelector("strong")!.textContent);
+        fireEvent.click(screen.getByRole("button", {name: "Імʼя"}));
+        expect(names()).toEqual(["Іван П", "Олена К"]);
+        fireEvent.click(screen.getByRole("button", {name: "Колонки"}));
+        fireEvent.click(screen.getByRole("checkbox", {name: "Роль"}));
+        expect(screen.queryByRole("columnheader", {name: "Роль"})).toBeNull();
+        cleanup();
+        mount();
+        await screen.findByText("Олена К");
+        expect(screen.queryByRole("columnheader", {name: "Роль"})).toBeNull();
+    });
     it("lets the owner pass the event on, saying they leave the team; an invited address changes nothing", async () => {
         api.list.mockResolvedValue(list({CanTransferHead: true, Items: [{...owner, Self: true}, jury]})); api.pass.mockResolvedValue({Pending: true});
         mount();
@@ -46,7 +105,7 @@ describe("StaffPage", () => {
         fireEvent.click(await screen.findByRole("menuitem", {name: "Передати захід"}));
         const dialog = await screen.findByRole("alertdialog");
         expect(within(dialog).queryByRole("switch")).toBeNull();
-        expect(within(dialog).getByText(/owner@x\.test покине команду/)).toBeTruthy();
+        expect(within(dialog).getByText(/owner@x\.test залишить свою команду/)).toBeTruthy();
         fireEvent.change(within(dialog).getByLabelText("Пошта нового власника"), {target: {value: " next@x.test "}});
         fireEvent.click(within(dialog).getByRole("button", {name: "Передати захід"}));
         await waitFor(() => expect(api.pass).toHaveBeenCalledWith("e1", {Email: "next@x.test"}));
@@ -100,9 +159,10 @@ describe("StaffPage", () => {
         await screen.findByText("Олена К");
         fireEvent.click(screen.getByRole("button", {name: "Додати"}));
         const dialog = await screen.findByRole("dialog");
-        fireEvent.keyDown(within(dialog).getByRole("button", {name: "Роль"}), {key: "ArrowDown"});
-        const names = (await screen.findAllByRole("menuitemradio")).map(item => item.textContent);
-        expect(names).toEqual(["Модератор", "Спостерігач", "Журі"].sort((a, b) => names.indexOf(a) - names.indexOf(b)));
+        const trigger = within(dialog).getByRole("button", {name: "Роль"});
+        fireEvent.keyDown(trigger, {key: "Enter"});
+        // Each option says what the role may do under its name.
+        const names = (await screen.findAllByRole("menuitemradio")).map(item => item.querySelector(".whitespace-nowrap")!.textContent);
         expect(names.sort()).toEqual(["Журі", "Модератор", "Спостерігач"].sort());
     });
     it("asks for a valid address beside its field and sends nothing without it", async () => {
@@ -111,11 +171,11 @@ describe("StaffPage", () => {
         await screen.findByText("Олена К");
         fireEvent.click(screen.getByRole("button", {name: "Додати"}));
         const dialog = await screen.findByRole("dialog");
-        fireEvent.change(within(dialog).getByLabelText("Електронна пошта"), {target: {value: "not-an-address"}});
+        fireEvent.change(within(dialog).getByRole("textbox", {name: /^Людина/}), {target: {value: "not-an-address"}});
         fireEvent.click(within(dialog).getByRole("button", {name: "Додати"}));
-        const field = within(dialog).getByLabelText("Електронна пошта");
+        const field = within(dialog).getByRole("textbox", {name: /^Людина/});
         expect(field.getAttribute("aria-invalid")).toBe("true");
-        expect(within(dialog).getByText("Вкажіть адресу електронної пошти.")).toBeTruthy();
+        expect(within(dialog).getByText("Виберіть людину або введіть повну адресу.")).toBeTruthy();
         expect(api.add).not.toHaveBeenCalled();
     });
     it("adds a person and refreshes the list; the word is the same whoever the address belongs to", async () => {
@@ -124,11 +184,22 @@ describe("StaffPage", () => {
         await screen.findByText("Олена К");
         fireEvent.click(screen.getByRole("button", {name: "Додати"}));
         const dialog = await screen.findByRole("dialog");
-        fireEvent.change(within(dialog).getByLabelText("Електронна пошта"), {target: {value: " Judge@X.test "}});
+        fireEvent.change(within(dialog).getByRole("textbox", {name: /^Людина/}), {target: {value: " Judge@X.test "}});
         fireEvent.click(within(dialog).getByRole("button", {name: "Додати"}));
         await waitFor(() => expect(api.add).toHaveBeenCalledWith("e1", {Email: "Judge@X.test", Role: "event_moderator", Until: null}));
         await waitFor(() => expect(api.toast).toHaveBeenCalledWith("Додано"));
         await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
+    });
+    it("adds a person chosen from the search by their account, never by the hidden address", async () => {
+        api.list.mockResolvedValue(list()); api.add.mockResolvedValue(undefined);
+        mount();
+        await screen.findByText("Олена К");
+        fireEvent.click(screen.getByRole("button", {name: "Додати"}));
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.change(within(dialog).getByRole("textbox", {name: /^Людина/}), {target: {value: "Іва"}});
+        fireEvent.click(await within(dialog).findByRole("button", {name: /Іван Франко/}));
+        fireEvent.click(within(dialog).getByRole("button", {name: "Додати"}));
+        await waitFor(() => expect(api.add).toHaveBeenCalledWith("e1", {UserID: "u-7", Role: "event_moderator", Until: null}));
     });
     it("shows a refusal that belongs to the address beside it (a participant cannot become staff)", async () => {
         api.list.mockResolvedValue(list()); api.add.mockRejectedValue(new ManageApiError(409, 3912));
@@ -136,10 +207,10 @@ describe("StaffPage", () => {
         await screen.findByText("Олена К");
         fireEvent.click(screen.getByRole("button", {name: "Додати"}));
         const dialog = await screen.findByRole("dialog");
-        fireEvent.change(within(dialog).getByLabelText("Електронна пошта"), {target: {value: "player@x.test"}});
+        fireEvent.change(within(dialog).getByRole("textbox", {name: /^Людина/}), {target: {value: "player@x.test"}});
         fireEvent.click(within(dialog).getByRole("button", {name: "Додати"}));
         const alert = await within(dialog).findByRole("alert");
-        expect(within(dialog).getByLabelText("Електронна пошта").getAttribute("aria-describedby")).toBe(alert.id);
+        expect(within(dialog).getByRole("textbox", {name: /^Людина/}).getAttribute("aria-describedby")).toBe(alert.id);
         expect(screen.getByRole("dialog")).toBeTruthy();
     });
     it("changes the end of a grant through the menu of its row", async () => {

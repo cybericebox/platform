@@ -5,7 +5,7 @@ import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {useEffect} from "react";
 import {readPreviewCookie} from "@/utils/previewCookie";
-import {ParticipantPreviewProvider, ParticipantPreviewEntry, previewAnswerFile, useParticipantPreview} from "./ParticipantPreview";
+import {ParticipantPreviewProvider, previewAnswerFile, useParticipantPreview} from "./ParticipantPreview";
 
 const api = vi.hoisted(() => ({pathname: "/join", reset: vi.fn(), board: vi.fn(), start: vi.fn(), stop: vi.fn(), toastError: vi.fn(), push: vi.fn(), access: vi.fn(async () => ({CanManage: true}))}));
 vi.mock("@/api/participantPreview", async () => {
@@ -22,19 +22,20 @@ const storageKey = "event-participant-preview-v1";
 const state = {eventID: "event-1", userID: "user-1", status: 2, outcome: "approved", answers: {school: "School"}, team: null};
 function Status() {
     const preview = useParticipantPreview("event-1");
-    return <><output data-testid="state">{preview.active ? JSON.stringify(preview.state) : "inactive"}</output><button onClick={() => preview.start("event-1")}>Re-enter directly</button><button onClick={() => void preview.exit()}>Exit directly</button><button onClick={() => void preview.reset()}>Reset directly</button><button onClick={() => void preview.setTasks(false)}>Stop directly</button><button onClick={() => preview.update({status: 2, answers: {school: "Edited"}})}>Update local answers</button></>;
+    return <><output data-testid="state">{preview.active ? JSON.stringify(preview.state) : "inactive"}</output><button onClick={() => preview.start("event-1")}>Re-enter directly</button><button onClick={() => void preview.exit()}>Exit directly</button><button onClick={() => void preview.reset()}>Reset directly</button><button onClick={() => preview.update({status: 2, answers: {school: "Edited"}})}>Update local answers</button></>;
+}
+// The mode's own mechanics, whichever way it was entered.
+function DemoStart({eventID}: {eventID: string}) {
+    const preview = useParticipantPreview();
+    return <button type="button" disabled={preview.exiting} onClick={() => preview.start(eventID)}>{preview.exiting ? "Завершуємо…" : "Тестувати як учасник"}</button>;
 }
 function view() {
     const client = new QueryClient({defaultOptions: {queries: {retry: false, staleTime: Infinity}}});
     client.setQueryData(["event-current-user"], {ID: "user-1"});
     client.setQueryData(["event-management-access", "event-1"], {CanManage: true});
-    const tree = () => <QueryClientProvider client={client}><ParticipantPreviewProvider><ParticipantPreviewEntry eventID="event-1" /><Status /></ParticipantPreviewProvider></QueryClientProvider>;
+    const tree = () => <QueryClientProvider client={client}><ParticipantPreviewProvider><DemoStart eventID="event-1" /><Status /></ParticipantPreviewProvider></QueryClientProvider>;
     const mounted = render(tree());
     return {...mounted, client, refreshRoute: () => mounted.rerender(tree())};
-}
-async function openMenu() {
-    fireEvent.pointerDown(screen.getByRole("button", {name: "Дії тестового режиму"}), {button: 0, ctrlKey: false});
-    return screen.findByRole("menu");
 }
 
 beforeEach(() => {document.cookie = "cib_participant_preview=; Path=/; Max-Age=0"; localStorage.clear(); sessionStorage.clear(); api.pathname = "/join"; vi.clearAllMocks(); api.board.mockReset(); api.start.mockReset(); api.stop.mockReset(); api.reset.mockResolvedValue(undefined); api.access.mockResolvedValue({CanManage: true});});
@@ -48,12 +49,10 @@ it("persists local state, clears owned server runs before resetting registration
     first.unmount();
     view();
     expect(screen.getByTestId("state").textContent).toContain("Edited");
-    await openMenu();
-    fireEvent.click(screen.getByRole("menuitem", {name: "Почати спочатку"}));
+    fireEvent.click(screen.getByRole("button", {name: "Почати спочатку"}));
     await waitFor(() => expect(JSON.parse(localStorage.getItem(storageKey)!)).toMatchObject({status: 0, team: null, answers: {}}));
     expect(api.reset).toHaveBeenCalledWith("event-1");
-    await openMenu();
-    fireEvent.click(screen.getByRole("menuitem", {name: "Вийти з тестування"}));
+    fireEvent.click(screen.getByRole("button", {name: "Завершити"}));
     await waitFor(() => expect(JSON.parse(localStorage.getItem(storageKey) ?? "null")).toBeNull());
     expect(screen.getByTestId("state").textContent).toBe("inactive");
     expect(api.push).toHaveBeenLastCalledWith("/manage");
@@ -77,10 +76,9 @@ it("serializes owned cleanup actions, keeps local fields enabled, and clears onl
     const {client} = view();
     client.setQueryData(["event-participant-preview-board", "event-1"], {Challenges: ["old"]});
     client.setQueryData(["event-own-challenges", "event-1"], {Challenges: ["competition"]});
-    await openMenu();
-    fireEvent.click(screen.getByRole("menuitem", {name: "Почати спочатку"}));
-    expect(screen.getByRole("menuitem", {name: "Скидаємо тестування…"}).getAttribute("aria-busy")).toBe("true");
-    expect(screen.getByRole("menuitem", {name: "Вийти з тестування"}).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("button", {name: "Почати спочатку"}));
+    expect(screen.getByRole("button", {name: "Скидаємо…"}).querySelector(".ib-busy-mark")).toBeTruthy();
+    expect(screen.getByRole("button", {name: "Завершити"}).hasAttribute("disabled")).toBe(true);
     expect(screen.getByText("Update local answers").closest("button")).toHaveProperty("disabled", false);
     expect(JSON.parse(localStorage.getItem(storageKey)!).status).toBe(2);
     await act(async () => {finish();});
@@ -94,8 +92,7 @@ it("preserves browser state and progress if owned cleanup fails", async () => {
     localStorage.setItem(storageKey, JSON.stringify(state));
     const {client} = view();
     client.setQueryData(["event-participant-preview-board", "event-1"], {Challenges: ["old"]});
-    await openMenu();
-    fireEvent.click(screen.getByRole("menuitem", {name: "Почати спочатку"}));
+    fireEvent.click(screen.getByRole("button", {name: "Почати спочатку"}));
     await waitFor(() => expect(api.toastError).toHaveBeenCalled());
     expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(state);
     expect(client.getQueryData(["event-participant-preview-board", "event-1"])).toEqual({Challenges: ["old"]});
@@ -134,7 +131,7 @@ it("keeps test state saved but disables all simulation hooks inside management r
     refreshRoute();
     expect(screen.getByTestId("state").textContent).toBe("inactive");
     expect(localStorage.getItem(storageKey)).toContain("School");
-    api.pathname = "/participation";
+    api.pathname = "/profile";
     refreshRoute();
     expect(screen.getByTestId("state").textContent).toContain("School");
 });
@@ -149,36 +146,28 @@ it("turns off preview after a permission refresh fails even while the old succes
     await waitFor(() => expect(screen.getByTestId("state").textContent).toBe("inactive"));
 });
 
-it("collapses preview controls into one title row and a single accessible menu button", async () => {
-    localStorage.setItem(storageKey, JSON.stringify(state));
-    view();
-    const bar = screen.getByRole("region", {name: "Режим тестового учасника"});
-    expect(bar.textContent).toBe("Режим тестового учасника");
-    expect(within(bar).getAllByRole("button")).toHaveLength(1);
-    expect(screen.queryByText("Почати спочатку")).toBeNull();
-    expect(screen.queryByText("Вийти з тестування")).toBeNull();
-    const trigger = screen.getByRole("button", {name: "Дії тестового режиму"});
-    fireEvent.keyDown(trigger, {key: "Enter"});
-    const menu = await screen.findByRole("menu");
-    expect(within(menu).getByRole("menuitem", {name: "Почати спочатку"})).toBeTruthy();
-    fireEvent.keyDown(menu, {key: "Escape"});
-    await waitFor(() => expect(trigger.getAttribute("aria-expanded")).toBe("false"));
+it("leads back to the panel page the mode was started from and folds into a pill", async () => {
+    api.pathname = "/manage/modules";
+    const mounted = view();
+    fireEvent.click(screen.getByRole("button", {name: "Тестувати як учасник"}));
+    api.pathname = "/challenges";
+    mounted.refreshRoute();
+    fireEvent.click(screen.getByRole("button", {name: "Згорнути"}));
+    expect(screen.queryByRole("button", {name: "Завершити"})).toBeNull();
+    fireEvent.click(screen.getByRole("button", {name: /^Розгорнути/}));
+    fireEvent.click(screen.getByRole("button", {name: "Завершити"}));
+    await waitFor(() => expect(api.push).toHaveBeenLastCalledWith("/manage/modules"));
 });
 
-it.each([
-    ["/join", 2, true],
-    ["/participation", 1, true],
-    ["/participation", 2, false],
-    ["/challenges", 2, false],
-    ["/", 0, false],
-])("shows registration outcomes only in the relevant context (%s, status %s)", async (pathname, status, relevant) => {
-    api.pathname = pathname;
-    localStorage.setItem(storageKey, JSON.stringify({...state, status, outcome: status === 1 ? "pending" : "approved"}));
+it("has two plain actions in the window and nothing about a test mode", () => {
+    localStorage.setItem(storageKey, JSON.stringify({...state, tests: true}));
     view();
-    await openMenu();
-    expect(screen.queryAllByRole("menuitemradio")).toHaveLength(relevant ? 3 : 0);
-    expect(screen.getByRole("menuitem", {name: "Почати спочатку"})).toBeTruthy();
-    expect(screen.getByRole("menuitem", {name: "Вийти з тестування"})).toBeTruthy();
+    const bar = screen.getByRole("complementary", {name: "Демонстрація"});
+    // folding, the start over and the end
+    expect(within(bar).getAllByRole("button")).toHaveLength(3);
+    expect(within(bar).getByRole("button", {name: "Почати спочатку"})).toBeTruthy();
+    expect(within(bar).getByRole("button", {name: "Завершити"})).toBeTruthy();
+    expect(bar.textContent).not.toMatch(/тест/i);
 });
 
 it("sets the mode cookie when the mode starts and clears it on exit", async () => {
@@ -186,8 +175,7 @@ it("sets the mode cookie when the mode starts and clears it on exit", async () =
     expect(readPreviewCookie()).toBeNull();
     fireEvent.click(screen.getByRole("button", {name: "Тестувати як учасник"}));
     expect(readPreviewCookie()).toBe("event-1");
-    await openMenu();
-    fireEvent.click(screen.getByRole("menuitem", {name: "Вийти з тестування"}));
+    fireEvent.click(screen.getByRole("button", {name: "Завершити"}));
     await waitFor(() => expect(readPreviewCookie()).toBeNull());
 });
 
@@ -212,17 +200,6 @@ const staticTask = {PreviewSelectionID: "sel-static", PreviewDynamic: false, Pre
 const boardOf = (...Challenges: object[]) => ({Challenges, Stages: [], ServerNow: "2026-10-20T10:00:00Z"});
 const on = {...state, tasks: true};
 
-it("offers one switch, 'Show tasks', off by default, and no separate infrastructure item", async () => {
-    localStorage.setItem(storageKey, JSON.stringify(state));
-    api.board.mockResolvedValue(boardOf());
-    view();
-    await openMenu();
-    const item = screen.getByRole("menuitemcheckbox", {name: "Показати завдання"});
-    expect(item.getAttribute("aria-checked")).toBe("false");
-    expect(screen.queryByRole("menuitemcheckbox", {name: /інфраструктуру/})).toBeNull();
-    fireEvent.click(item);
-    await waitFor(() => expect(JSON.parse(localStorage.getItem(storageKey)!).tasks).toBe(true));
-});
 
 it("launches only the dynamic tasks without a run once the switch is on, once per task", async () => {
     localStorage.setItem(storageKey, JSON.stringify(on));
@@ -237,13 +214,6 @@ it("launches only the dynamic tasks without a run once the switch is on, once pe
     expect(api.start).toHaveBeenCalledTimes(1);
 });
 
-it("launches nothing while the switch is off, however many dynamic tasks wait", async () => {
-    localStorage.setItem(storageKey, JSON.stringify(state));
-    api.board.mockResolvedValue(boardOf(dynamic("sel-a")));
-    view();
-    await new Promise(resolve => setTimeout(resolve, 30));
-    expect(api.start).not.toHaveBeenCalled();
-});
 
 it("tells the user once when a launch fails and does not retry in a loop", async () => {
     localStorage.setItem(storageKey, JSON.stringify(on));
@@ -267,43 +237,8 @@ it("says nothing about a laboratory that is already starting and launches the ne
     expect(api.toastError).not.toHaveBeenCalled();
 });
 
-it("ends the running dynamic labs when the switch goes off, shows the work, and keeps static progress", async () => {
-    let finish!: () => void;
-    localStorage.setItem(storageKey, JSON.stringify(on));
-    api.board.mockResolvedValue(boardOf(dynamic("sel-a", "run-a"), dynamic("sel-b"), staticTask));
-    api.stop.mockReturnValue(new Promise<void>(resolve => {finish = resolve;}));
-    api.start.mockResolvedValue({ID: "run-b", SelectionID: "sel-b", Dynamic: true, ExpiresAt: "2026-10-20T11:00:00Z"});
-    view();
-    await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
-    await openMenu();
-    fireEvent.click(screen.getByRole("menuitemcheckbox", {name: "Показати завдання"}));
-    await waitFor(() => expect(api.stop).toHaveBeenCalled());
-    expect(screen.getByRole("menuitemcheckbox", {name: "Зупиняємо інфраструктуру…"}).getAttribute("aria-busy")).toBe("true");
-    expect(JSON.parse(localStorage.getItem(storageKey)!).tasks).toBe(true);
-    await act(async () => {finish();});
-    await waitFor(() => expect(JSON.parse(localStorage.getItem(storageKey)!).tasks).toBe(false));
-    expect(api.stop.mock.calls.map(call => call[1]).sort()).toEqual(["sel-a", "sel-b"]);
-    expect(api.reset).not.toHaveBeenCalled();
-});
 
-it("keeps the switch on and says so when ending a lab fails", async () => {
-    localStorage.setItem(storageKey, JSON.stringify(on));
-    api.board.mockResolvedValue(boardOf(dynamic("sel-a", "run-a")));
-    api.stop.mockRejectedValue(new Error("cleanup failed"));
-    view();
-    await openMenu();
-    fireEvent.click(screen.getByRole("menuitemcheckbox", {name: "Показати завдання"}));
-    await waitFor(() => expect(api.toastError).toHaveBeenCalled());
-    expect(JSON.parse(localStorage.getItem(storageKey)!).tasks).toBe(true);
-});
 
-it("entering the test mode and starting over both leave the switch off", async () => {
-    localStorage.setItem(storageKey, JSON.stringify(on));
-    view();
-    await openMenu();
-    fireEvent.click(screen.getByRole("menuitem", {name: "Почати спочатку"}));
-    await waitFor(() => expect(JSON.parse(localStorage.getItem(storageKey)!).tasks).toBe(false));
-});
 
 it.each([true,false])("ends every owned preview run before exiting even when tasks=%s", async tasks => {
     let finish!: () => void;
@@ -314,11 +249,11 @@ it.each([true,false])("ends every owned preview run before exiting even when tas
     client.setQueryData(["event-challenge-lab","preview","event-1","task"], {Ready:true});
     client.setQueryData(["event-own-challenges","event-1"], {Challenges:["competition"]});
     client.setQueryData(["event-current-user"], {ID:"user-1"});
-    await openMenu(); fireEvent.click(screen.getByRole("menuitem", {name:"Вийти з тестування"}));
+    fireEvent.click(screen.getByRole("button", {name: "Завершити"}));
     await waitFor(() => expect(api.reset).toHaveBeenCalledWith("event-1"));
     expect(localStorage.getItem(storageKey)).not.toBeNull(); expect(api.push).not.toHaveBeenCalledWith("/manage");
-    const busy = screen.getByRole("menuitem", {name:"Виходимо з тестування…"});
-    expect(busy.getAttribute("aria-busy")).toBe("true"); expect(busy.querySelector(".ib-busy-mark")).toBeTruthy();
+    const busy = within(screen.getByRole("complementary")).getByRole("button", {name: /Завершуємо…/});
+    expect(busy.querySelector(".ib-busy-mark")).toBeTruthy();
     fireEvent.click(busy); expect(api.reset).toHaveBeenCalledTimes(1);
     await act(async () => {finish();});
     await waitFor(() => expect(JSON.parse(localStorage.getItem(storageKey) ?? "null")).toBeNull());
@@ -330,10 +265,10 @@ it.each([true,false])("ends every owned preview run before exiting even when tas
 it("retains test mode and progress on failed exit cleanup and lets the same action retry", async () => {
     localStorage.setItem(storageKey, JSON.stringify(state));
     api.reset.mockRejectedValueOnce(new Error("cleanup refused"));
-    view(); await openMenu(); fireEvent.click(screen.getByRole("menuitem", {name:"Вийти з тестування"}));
-    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Не вдалося завершити тестування. Спробуйте ще раз.");
+    view(); fireEvent.click(screen.getByRole("button", {name: "Завершити"}));
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Не вдалося завершити демонстрацію. Спробуйте ще раз.");
     expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(state); expect(api.push).not.toHaveBeenCalledWith("/manage");
-    fireEvent.click(screen.getByRole("menuitem", {name:"Вийти з тестування"}));
+    fireEvent.click(screen.getByRole("button", {name: "Завершити"}));
     await waitFor(() => expect(JSON.parse(localStorage.getItem(storageKey) ?? "null")).toBeNull()); expect(api.reset).toHaveBeenCalledTimes(2);
 });
 
@@ -345,13 +280,13 @@ it.each(["exit","reset"])("fences delayed starts before final %s cleanup and nev
     localStorage.setItem(storageKey, JSON.stringify(on));
     api.board.mockResolvedValue(boardOf(dynamic("sel-a"),dynamic("sel-b")));
     view(); await waitFor(() => expect(api.start).toHaveBeenCalledTimes(1));
-    await openMenu(); fireEvent.click(screen.getByRole("menuitem", {name:kind==="exit"?"Вийти з тестування":"Почати спочатку"}));
+    fireEvent.click(screen.getByRole("button", {name:kind==="exit"?"Завершити":"Почати спочатку"}));
     expect(api.reset).not.toHaveBeenCalled();
     await act(async () => {launch({ID:"late-run", ExpiresAt:null});});
     await waitFor(() => expect(api.reset).toHaveBeenCalledTimes(1));
     expect(order).toEqual(["started","cleanup"]); expect(api.start).toHaveBeenCalledTimes(1);
     if (kind==="exit") await waitFor(() => expect(JSON.parse(localStorage.getItem(storageKey) ?? "null")).toBeNull());
-    else await waitFor(() => expect(JSON.parse(localStorage.getItem(storageKey)!).tasks).toBe(false));
+    else await waitFor(() => expect(JSON.parse(localStorage.getItem(storageKey)!).status).toBe(0));
 });
 
 it("blocks same-account re-entry while the old exit is pending", async () => {
@@ -359,24 +294,24 @@ it("blocks same-account re-entry while the old exit is pending", async () => {
     localStorage.setItem(storageKey,JSON.stringify(state)); const mounted=view();
     fireEvent.click(screen.getByText("Exit directly")); await waitFor(()=>expect(api.reset).toHaveBeenCalledOnce());
     api.pathname="/manage"; mounted.refreshRoute();
-    expect(screen.getByRole("button",{name:"Виходимо з тестування…"})).toHaveProperty("disabled",true);
+    expect(screen.getByRole("button",{name:"Завершуємо…"})).toHaveProperty("disabled",true);
     fireEvent.click(screen.getByText("Re-enter directly"));
     expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(state); expect(api.push).not.toHaveBeenCalledWith("/");
     await act(async()=>{finish();}); await waitFor(()=>expect(JSON.parse(localStorage.getItem(storageKey) ?? "null")).toBeNull());
 });
-it.each(["Exit","Reset","Stop"])("fences %s completion against a new instance for the same account/event", async kind=>{
+it.each(["Exit","Reset"])("fences %s completion against a new instance for the same account/event", async kind=>{
     let finish!:()=>void;
     api.reset.mockImplementation(()=>new Promise<void>(resolve=>{finish=resolve;})); api.stop.mockImplementation(()=>new Promise<void>(resolve=>{finish=resolve;}));
-    localStorage.setItem(storageKey,JSON.stringify({...state,tasks:kind==="Stop"}));
+    localStorage.setItem(storageKey,JSON.stringify({...state,tasks:true}));
     api.board.mockResolvedValue(boardOf(dynamic("sel-a","run-a"))); const {client}=view();
-    fireEvent.click(screen.getByText(`${kind} directly`)); await waitFor(()=>expect(kind==="Stop"?api.stop:api.reset).toHaveBeenCalledOnce());
+    fireEvent.click(screen.getByText(`${kind} directly`)); await waitFor(()=>expect(api.reset).toHaveBeenCalledOnce());
     const fresh={...state,tasks:true,sessionID:"fresh-instance",answers:{fresh:"progress"}};
     act(()=>{localStorage.setItem(storageKey,JSON.stringify(fresh));window.dispatchEvent(new Event("event-participant-preview-change"));client.setQueryData(["event-participant-preview-board","event-1"],boardOf(dynamic("sel-a","new-run")));});
     await act(async()=>{finish();});
     expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(fresh);
     expect(client.getQueryData(["event-participant-preview-board","event-1"])).toEqual(boardOf(dynamic("sel-a","new-run"))); expect(api.push).not.toHaveBeenCalled();
 });
-it.each(["Exit","Reset","Stop"])("does not dispatch delayed %s cleanup after logout/account replacement during a start drain", async kind=>{
+it.each(["Exit","Reset"])("does not dispatch delayed %s cleanup after logout/account replacement during a start drain", async kind=>{
     for(const actor of [null,"other-user","bounce"]){
         let launch!:(value:unknown)=>void; api.start.mockImplementation(()=>new Promise(resolve=>{launch=resolve;}));
         localStorage.setItem(storageKey,JSON.stringify(on)); api.board.mockResolvedValue(boardOf(dynamic("sel-a"),dynamic("sel-b")));
@@ -388,7 +323,7 @@ it.each(["Exit","Reset","Stop"])("does not dispatch delayed %s cleanup after log
         mounted.unmount();api.start.mockClear();api.reset.mockClear();api.stop.mockClear();
     }
 });
-it.each(["Exit","Reset","Stop"])("fences a manual task start drain against account change before %s cleanup", async kind=>{
+it.each(["Exit","Reset"])("fences a manual task start drain against account change before %s cleanup", async kind=>{
     let launch!:(value:unknown)=>void;api.start.mockImplementation(()=>new Promise(resolve=>{launch=resolve;}));
     localStorage.setItem(storageKey,JSON.stringify(state));const {client}=view();
     const {startPreviewRun}=await import("@/api/participantPreview");const pending=startPreviewRun("event-1","manual");await waitFor(()=>expect(api.start).toHaveBeenCalledOnce());
@@ -396,10 +331,10 @@ it.each(["Exit","Reset","Stop"])("fences a manual task start drain against accou
     await act(async()=>{launch({ID:"manual-late",ExpiresAt:null});await pending;});expect(api.reset).not.toHaveBeenCalled();expect(api.push).not.toHaveBeenCalled();
 });
 
-it.each(["Exit","Reset","Stop"])("does not mutate replacement-account caches after a dispatched %s cleanup settles", async kind=>{
+it.each(["Exit","Reset"])("does not mutate replacement-account caches after a dispatched %s cleanup settles", async kind=>{
     let finish!:()=>void;api.reset.mockImplementation(()=>new Promise<void>(resolve=>{finish=resolve;}));api.stop.mockImplementation(()=>new Promise<void>(resolve=>{finish=resolve;}));
-    localStorage.setItem(storageKey,JSON.stringify({...state,tasks:kind==="Stop"}));api.board.mockResolvedValue(boardOf(dynamic("sel-a","old-run")));const {client}=view();
-    fireEvent.click(screen.getByText(`${kind} directly`));await waitFor(()=>expect(kind==="Stop"?api.stop:api.reset).toHaveBeenCalledOnce());
+    localStorage.setItem(storageKey,JSON.stringify({...state,tasks:true}));api.board.mockResolvedValue(boardOf(dynamic("sel-a","old-run")));const {client}=view();
+    fireEvent.click(screen.getByText(`${kind} directly`));await waitFor(()=>expect(api.reset).toHaveBeenCalledOnce());
     const replacement=boardOf(dynamic("sel-a","other-account-run"));
     act(()=>{client.setQueryData(["event-current-user"],{ID:"other-user"});client.setQueryData(["event-participant-preview-board","event-1"],replacement);client.setQueryData(["event-challenge-lab","preview","event-1","task"],{actor:"other-user"});});
     await act(async()=>{finish();});
@@ -417,12 +352,6 @@ it.each(["Exit","Reset"])("rechecks the preview instance after asynchronous quer
     await act(async()=>{finish();});
     expect(remove).not.toHaveBeenCalled();expect(client.getQueryData(["event-participant-preview-board","event-1"])).toEqual({fresh:true});
     expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(fresh);expect(api.push).not.toHaveBeenCalled();cancel.mockRestore();remove.mockRestore();
-});
-it("checks current authority after an awaited board read before stopping preview labs", async()=>{
-    let finish!:(value:unknown)=>void;api.board.mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));
-    localStorage.setItem(storageKey,JSON.stringify(state));const {client}=view();fireEvent.click(screen.getByText("Stop directly"));await waitFor(()=>expect(api.board).toHaveBeenCalledOnce());
-    act(()=>client.setQueryData(["event-current-user"],{ID:"other-user"}));
-    await act(async()=>{finish(boardOf(dynamic("sel-a","old-run")));});expect(api.stop).not.toHaveBeenCalled();expect(api.reset).not.toHaveBeenCalled();expect(api.push).not.toHaveBeenCalled();
 });
 
 

@@ -85,6 +85,7 @@ func TestTheoryMediaFollowsTheAccessRuleOfTheTask(t *testing.T) {
 	// A part that is not open answers as it does for the task itself.
 	exec(`UPDATE team_challenges SET snapshot = $3 WHERE event_team_id = $1 AND event_challenge_id = $2`, f.blueID, f.staticChallenge, snapshot)
 	part := uuid.Must(uuid.NewV7())
+	f.openingPart(t)
 	exec(`INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, created_at, updated_at)
 		VALUES ($1, $2, 'Final', now() + interval '1 hour', now() + interval '2 hours', now(), now())`, part, f.eventID)
 	exec(`UPDATE event_exercises SET stage_id = $2 WHERE id = (SELECT event_exercise_id FROM event_challenges WHERE id = $1)`, f.staticChallenge, part)
@@ -95,7 +96,7 @@ func TestTheoryMediaFollowsTheAccessRuleOfTheTask(t *testing.T) {
 	// The moderators' board serves the same pictures to show them inside the page; a downloadable block stays a download.
 	exec(`UPDATE event_exercises SET stage_id = NULL WHERE id = (SELECT event_exercise_id FROM event_challenges WHERE id = $1)`, f.staticChallenge)
 	moderators := func(fileID uuid.UUID) (bool, error) {
-		content, _, err := uc.StreamModeratorsChallengeAttachment(ctx, f.eventID, f.staticChallenge, fileID)
+		content, _, err := uc.StreamModeratorsChallengeAttachment(f.signedInFrom(ctx, f.ownerID), f.eventID, f.staticChallenge, fileID)
 		if err != nil {
 			return false, err
 		}

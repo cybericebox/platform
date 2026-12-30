@@ -24,6 +24,14 @@ func (q *fakeQueries) ListEventTeamsTable(_ context.Context, arg postgres.ListEv
 	q.table = arg
 	return []postgres.ListEventTeamsTableRow{{EventTeam: postgres.EventTeam{ID: arg.EventID, EventID: arg.EventID, Name: "Blue", ExtraFields: []byte(`{"city":"Kyiv"}`)}, Admitted: true}}, nil
 }
+func (q *fakeQueries) ListEventTeamsLosingAdmission(context.Context, postgres.ListEventTeamsLosingAdmissionParams) ([]postgres.ListEventTeamsLosingAdmissionRow, error) {
+	return nil, nil
+}
+
+func (q *fakeQueries) GetModeratorsTeam(context.Context, uuid.UUID) (postgres.EventTeam, error) {
+	return postgres.EventTeam{}, nil
+}
+
 func (q *fakeQueries) CountEventTeamsTable(context.Context, postgres.CountEventTeamsTableParams) (int64, error) {
 	return 1, nil
 }
@@ -78,7 +86,7 @@ func (q *fakeQueries) GetEventTeamFormed(context.Context, postgres.GetEventTeamF
 func (q *fakeQueries) FormEventTeam(context.Context, postgres.FormEventTeamParams) (int64, error) {
 	return 1, nil
 }
-func (q *fakeQueries) FormAllEventTeams(context.Context, postgres.FormAllEventTeamsParams) ([]uuid.UUID, error) {
+func (q *fakeQueries) ListUnformedEventTeams(context.Context, uuid.UUID) ([]postgres.ListUnformedEventTeamsRow, error) {
 	return nil, nil
 }
 func (q *fakeQueries) GetEventTeamAdmitted(context.Context, postgres.GetEventTeamAdmittedParams) (bool, error) {

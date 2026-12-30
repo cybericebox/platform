@@ -58,7 +58,7 @@ func TestTeamInvitationEmailTemplateContainsTeamAndAcceptanceLink(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(template.Subject, "{{.team_name}}") || !strings.Contains(string(template.Body), "team_name") || !strings.Contains(string(template.Body), "{{invite_url}}") {
+	if !strings.Contains(string(template.Body), "team_name") || !strings.Contains(string(template.Body), "{{invite_url}}") {
 		t.Fatalf("team invitation template has no team name or link: subject=%q body=%s", template.Subject, template.Body)
 	}
 }

@@ -100,6 +100,9 @@ func (h *Handler) updateParticipantStaffFields(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
+	if !h.allowSeenValues(ctx, eventID, false, req.Values) {
+		return
+	}
 	view, err := h.useCase.UpdateParticipantStaffFields(ctx, eventID, userID, claims.UserID, req.Values)
 	if err != nil {
 		response.AbortWithError(ctx, err)
@@ -158,6 +161,9 @@ func (h *Handler) updateTeamStaffFields(ctx *gin.Context) {
 	var req updateStaffFieldsRequest
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	if !h.allowSeenValues(ctx, eventID, true, req.Values) {
 		return
 	}
 	view, err := h.useCase.UpdateTeamStaffFields(ctx, eventID, teamID, claims.UserID, req.Values)

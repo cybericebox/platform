@@ -38,3 +38,6 @@
   font-size:var(--ib-fs-14);color:var(--ib-ink);line-height:var(--ib-lh-ui)}
 .ib-form__error:empty{display:none}
 .ib-form__error>svg{width:16px;height:16px;flex:none;margin-top:2px;color:var(--ib-danger);stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* The date field has the same frame as the fields beside it. */
+.ib-field .event-date-picker__trigger:not([aria-invalid="true"]){border-color:var(--ib-control)}

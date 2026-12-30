@@ -86,7 +86,7 @@ func (u *EventAnalyticsUseCase) loadOverview(ctx context.Context, e eventModel.E
 	if err != nil {
 		return OverviewView{}, err
 	}
-	freezeAt := eventAnalyticsModel.FreezeAt(finish, config.Results.FreezeEnabled, config.Results.FreezeMinutes)
+	freezeAt := config.Results.FrozenAt(finish)
 	return OverviewView{
 		Participants: ParticipantCountsView{
 			Registered: counts.ParticipantsRegistered, Approved: counts.ParticipantsApproved,

@@ -50,26 +50,6 @@ func TestRegistryCredentialBrokenPlatformTokenGoesToEveryPlatformAdmin(t *testin
 	assert.Nil(t, got.options.ScopeEventID, "a platform token is not scoped to an event")
 }
 
-func TestRegistryCredentialBrokenSecretGoesToTheEventsManagersOnly(t *testing.T) {
-	router, repo, notifier := registryRouter(t)
-	eventID, owner, moderator, secretID := tools.NewUUIDv7(), tools.NewUUIDv7(), tools.NewUUIDv7(), tools.NewUUIDv7()
-	repo.EXPECT().ListEventRightHolderUserIDs(gomock.Any(), postgres.ListEventRightHolderUserIDsParams{EventID: eventID, RightKey: string(rights.EventRegistryEdit)}).Return([]uuid.UUID{owner, moderator}, nil)
-
-	require.NoError(t, router.RegistryCredentialBroken(context.Background(), inboxUseCase.RegistryCredentialAlert{
-		Key: "event_secret:" + secretID.String(), Kind: "event_secret", Label: "registry.example.org/acme",
-		EventID: eventID, EventName: "Spring CTF", EventTag: "ctf-2026", Reason: "unauthorized", At: registryAt,
-	}))
-	require.Len(t, notifier.sent, 2)
-	got := notifier.sent[1]
-	assert.Equal(t, moderator, got.userID)
-	assert.Equal(t, notificationTypes.NotificationType(inboxModel.TypeRegistrySecretBroken), got.typ)
-	assert.Equal(t, "Spring CTF", got.vars["event_name"])
-	assert.Equal(t, inboxModel.RoleManager, got.options.Inbox.Role)
-	assert.Equal(t, inboxModel.CategoryRequests, got.options.Inbox.Category)
-	require.NotNil(t, got.options.ScopeEventID)
-	assert.Equal(t, eventID, *got.options.ScopeEventID)
-}
-
 func TestRegistryCredentialRestoredClosesTheRequestAndSendsOneNote(t *testing.T) {
 	router, repo, notifier := registryRouter(t)
 	admin := tools.NewUUIDv7()
@@ -99,10 +79,10 @@ func TestRegistryCredentialClosedOnlyResolves(t *testing.T) {
 func TestRegistryTypesSupportInAppAndBrokenOnesAreDismissable(t *testing.T) {
 	for _, typ := range []string{
 		inboxModel.TypeRegistryPushBroken, inboxModel.TypeRegistryPushRestored, inboxModel.TypeRegistryPullBroken,
-		inboxModel.TypeRegistryPullRestored, inboxModel.TypeRegistrySecretBroken, inboxModel.TypeRegistrySecretRestored,
+		inboxModel.TypeRegistryPullRestored,
 	} {
 		assert.True(t, notificationTypes.Supports(notificationTypes.NotificationType(typ), notificationTypes.NotificationChannelInApp), typ)
 	}
-	assert.True(t, inboxModel.ManuallyResolvable(inboxModel.TypeRegistrySecretBroken))
+	assert.True(t, inboxModel.ManuallyResolvable(inboxModel.TypeRegistryPushBroken))
 	assert.False(t, inboxModel.ManuallyResolvable(inboxModel.TypeRegistryPushRestored))
 }

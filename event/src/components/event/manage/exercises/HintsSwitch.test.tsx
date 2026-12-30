@@ -22,9 +22,9 @@ const view = (running = false) => render(<QueryClientProvider client={new QueryC
     <HintsSwitch eventID="e" running={running} canManage onSwitched={() => undefined} /></QueryClientProvider>);
 
 it.each([
-    [0, "Підказки вимкнено", false],
-    [3, "Підказки увімкнено", true],
-    [2, "Підказки увімкнено в 2 з 3", false],
+    [0, "Вимкнені", false],
+    [3, "Увімкнені", true],
+    [2, "Увімкнені в 2 з 3", false],
 ])("says the state: %i of 3", async (enabled, text, checked) => {
     server.state = {WithHints: 3, Enabled: enabled};
     view();
@@ -35,7 +35,7 @@ it.each([
 it("switches everything with one press before the start", async () => {
     view();
     fireEvent.click(await screen.findByRole("switch"));
-    expect(await screen.findByText("Підказки увімкнено")).toBeTruthy();
+    expect(await screen.findByText("Увімкнені")).toBeTruthy();
     await waitFor(() => expect(server.set).toHaveBeenCalledWith(true));
 });
 

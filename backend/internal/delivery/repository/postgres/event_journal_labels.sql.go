@@ -39,7 +39,10 @@ SELECT 'form', f.id, f.title::text
 FROM event_forms f
 WHERE f.event_id = $1 AND f.id = ANY ($7::uuid[])
 UNION ALL
-SELECT 'person', u.id, concat_ws(' ', u.first_name, u.last_name)::text
+SELECT 'person', u.id,
+       (CASE WHEN event_shown_name($1, u.id, 'named') = ''
+                 THEN event_participant_public_name($1, u.id)
+             ELSE concat_ws(' ', u.first_name, u.last_name) END)::text
 FROM users u
 WHERE $8::boolean
   AND u.id = ANY ($9::uuid[])
@@ -93,6 +96,70 @@ func (q *Queries) ListEventJournalLabels(ctx context.Context, arg ListEventJourn
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchEventJournalNames = `-- name: SearchEventJournalNames :many
+SELECT t.id::uuid AS id
+FROM event_teams t
+WHERE t.event_id = $1
+  AND strpos(lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text), lower($2::text)) > 0
+UNION
+SELECT c.id
+FROM event_challenges c
+         JOIN event_exercises ee ON ee.id = c.event_exercise_id
+WHERE ee.event_id = $1 AND strpos(lower(COALESCE(c.snapshot ->> 'name', '')), lower($2::text)) > 0
+UNION
+SELECT ee.id
+FROM event_exercises ee
+         JOIN exercise_versions v ON v.id = ee.exercise_version_id
+WHERE ee.event_id = $1 AND strpos(lower(v.name), lower($2::text)) > 0
+UNION
+SELECT p.id
+FROM event_pages p
+WHERE p.event_id = $1 AND strpos(lower(p.title), lower($2::text)) > 0
+UNION
+SELECT s.id
+FROM event_stages s
+WHERE s.event_id = $1 AND strpos(lower(s.name), lower($2::text)) > 0
+UNION
+SELECT f.id
+FROM event_forms f
+WHERE f.event_id = $1 AND strpos(lower(f.title), lower($2::text)) > 0
+UNION
+SELECT u.id
+FROM users u
+WHERE $3::boolean
+  AND strpos(lower(concat_ws(' ', event_shown_name($1, u.id, u.first_name), event_shown_name($1, u.id, u.last_name))), lower($2::text)) > 0
+  AND (EXISTS (SELECT 1 FROM event_participants p WHERE p.event_id = $1 AND p.user_id = u.id)
+    OR EXISTS (SELECT 1 FROM access_granted h WHERE h.event_id = $1::uuid AND h.user_id = u.id))
+`
+
+type SearchEventJournalNamesParams struct {
+	EventID    uuid.UUID `json:"event_id"`
+	Search     string    `json:"search"`
+	WithPeople bool      `json:"with_people"`
+}
+
+// The ids of the event's objects whose name contains the search text, for the search of the journal: the same names as
+// ListEventJournalLabels gives, so a search finds exactly what a page shows. People only for who may see them.
+func (q *Queries) SearchEventJournalNames(ctx context.Context, arg SearchEventJournalNamesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, searchEventJournalNames, arg.EventID, arg.Search, arg.WithPeople)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

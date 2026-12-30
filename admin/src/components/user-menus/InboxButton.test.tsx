@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
-import { InboxButton } from "./InboxButton"
+import { InboxButton } from "@ui/user-menus/InboxButton"
 
 const api = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn(), post: vi.fn() }))
 const access = vi.hoisted(() => ({ allowed: true }))
@@ -69,6 +69,13 @@ describe("top-bar inbox", () => {
   })
 
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
+
+  it("opens when a page asks for the window", async () => {
+    render(<InboxButton />)
+    await screen.findByText("1")
+    act(() => { window.dispatchEvent(new Event("cybericebox:inbox-open", { cancelable: true })) })
+    expect(await screen.findByRole("listitem")).toBeInTheDocument()
+  })
 
   it("shows the message in place and marks it read without opening a detail view", async () => {
     render(<InboxButton />)
@@ -327,18 +334,16 @@ describe("top-bar inbox", () => {
     await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/events"))
   })
 
-  it("centers the framed shared icon and disables read-all when the inbox is empty", async () => {
+  it("shows its own drawing and no read-all when the inbox is empty", async () => {
     mockInbox([])
     render(<InboxButton />)
     fireEvent.click(screen.getByRole("button", { name: "Вхідні" }))
     const empty = await screen.findByText("Немає сповіщень")
-    expect(empty.closest("[data-empty-state]")?.querySelector("svg path")?.getAttribute("d"))
-      .toBe("M4.5 5.5h15L21.5 18a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2l2-12.5Z")
-    expect(empty.closest("[data-empty-state]")?.querySelector("span")).toHaveClass("border")
-    expect(empty.closest("[data-empty-state]")?.querySelector("svg")).toHaveClass("h-5", "w-5")
-    expect(empty.closest("[data-empty-state]")?.parentElement).toHaveClass("ib-head-panel__state")
-    expect(screen.getByRole("button", { name: "Прочитати все" })).toBeDisabled()
-    expect(document.querySelectorAll("svg.lucide-bell")).toHaveLength(2)
+    expect(empty.closest(".ib-head-empty")?.querySelector("svg .ib-head-empty__tray")).not.toBeNull()
+    expect(empty.closest(".ib-head-empty")?.parentElement).toHaveClass("ib-head-panel__state")
+    expect(screen.getByRole("heading", { name: "Вхідні" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Прочитати все" })).not.toBeInTheDocument()
+    expect(document.querySelectorAll("svg.lucide-bell")).toHaveLength(1)
   })
 
   describe("categories", () => {

@@ -11,7 +11,8 @@ export async function getManageTeamFields(eventID: string): Promise<ParticipantF
     }));
     if (response.status === 404) return null;
     if (!response.ok) throw await manageApiError(response);
-    return z.object({Data: participantFormSchema}).parse(await response.json()).Data;
+    // No form yet: an empty answer, or «not found» from an older server.
+    return z.object({Data: participantFormSchema.nullish()}).parse(await response.json()).Data ?? null;
 }
 
 export async function putManageTeamFields(eventID: string, input: ParticipantFormInput): Promise<ParticipantForm> {

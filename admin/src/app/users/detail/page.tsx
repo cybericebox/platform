@@ -19,7 +19,7 @@ import { PageTabs, usePageTab } from "@/components/ui/page-tabs"
 import { Participations } from "@/components/users/Participations"
 import { RoleBadge, StatusBadge } from "@/components/users/RoleStatusBadge"
 import { Button } from "@/components/ui/button"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { LoadingArea } from "@/components/ui/spinner"
 import { NotFoundBlock } from "@/components/ErrorPage"
@@ -229,7 +229,7 @@ function Detail() {
             acts && canDelete && { label: t("admin.userDetail.delete"), icon: Trash2, danger: true, onSelect: () => access.act("users.delete", () => { setDeleteError(null); setDeleting(true) }) },
           ]} />
           {acts && canStatus && blocked && <Button variant="outline" onClick={() => access.act("users.status", () => setStatus("active"))}>{t("admin.userDetail.unblock")}</Button>}
-          {tab === "rights" && canGrant && <Button onClick={() => access.act("roles.grant", () => setGranting(true))}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.access.grants.add")}</Button>}
+          {tab === "rights" && canGrant && <Button onClick={() => access.act("roles.grant", () => setGranting(true))}><Plus aria-hidden="true" className="h-4 w-4" />{t("admin.access.grants.add")}</Button>}
         </>} />
 
       <PageTabs value={tab === "rights" && !seesRoles ? "about" : tab} onChange={setTab} label={t("admin.userDetail.tabs")} tabs={[

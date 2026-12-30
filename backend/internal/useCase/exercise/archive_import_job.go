@@ -17,6 +17,7 @@ import (
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 	jobsModel "github.com/cybericebox/platform/backend/internal/model/jobs"
 	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
 	"github.com/cybericebox/platform/backend/internal/secretctx"
 	imageRegistryUseCase "github.com/cybericebox/platform/backend/internal/useCase/imageRegistry"
 	inboxUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/inbox"
@@ -202,13 +203,9 @@ func (u *ExerciseUseCase) importArchiveBundle(ctx context.Context, contents []by
 			return nil, err
 		}
 	}
-	scope, err := u.importImageScope(ctx, ownerEventID, ImportTarget{Mode: "new"})
-	if err != nil {
-		return nil, err
-	}
 	pinDeadline := time.Now().Add(importPinBudget)
 	for i := range tasks {
-		if err = u.pinImportImages(ctx, pinDeadline, scope, tasks[i].Versions); err != nil {
+		if err = u.pinImportImages(ctx, pinDeadline, tasks[i].Versions); err != nil {
 			return nil, err
 		}
 	}
@@ -291,7 +288,7 @@ func (u *ExerciseUseCase) QueueArchiveImport(ctx context.Context, in QueueImport
 			return uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to record the import").Err()
 		}
 	}
-	args := jobsModel.ExerciseImportArgs{JobID: job.ID, Generation: attemptGeneration(job.Generation)}
+	args := jobsModel.ExerciseImportArgs{JobID: job.ID, Generation: attemptGeneration(job.Generation), Language: usertext.Language(ctx)}
 	// The sealed password stays in river_job.args (sealed, never plain) until River prunes the finished job.
 	if in.Password != "" {
 		if args.SealedPassword, err = u.importSealer.EncryptWithContext([]byte(in.Password), passwordContext(job.ID)); err != nil {
@@ -397,6 +394,7 @@ func (u *ExerciseUseCase) DismissArchiveImport(ctx context.Context, id, user uui
 // retries then). The outcome is written on a context of its own, so an import cut off by its timeout still ends
 // recorded as failed.
 func (u *ExerciseUseCase) RunArchiveImport(ctx context.Context, args jobsModel.ExerciseImportArgs) error {
+	ctx = usertext.WithLanguage(ctx, args.Language)
 	job, err := u.exercises.GetImportJob(ctx, args.JobID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {

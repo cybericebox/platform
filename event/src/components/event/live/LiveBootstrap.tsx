@@ -1,11 +1,11 @@
 "use client";
 
 import { useT } from "@/i18n/useT"
-import {useEffect, useState, useSyncExternalStore} from "react";
+import {useEffect, useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {ClientEventInfoError, getClientEventInfo} from "@/api/clientEventInfo";
 import {getManageAccess, ManageApiError} from "@/api/manage";
-import {getLiveScreenByLink, liveScreenTokenFromHash, LiveScreenLinkError} from "@/api/manageLive";
+import {getLiveScreenByLink, LiveScreenLinkError} from "@/api/manageLive";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import type {LiveScreenStart} from "@/api/liveScreenServer";
 import {LiveFailure, LiveLinkClosed, LiveLinkNotFound, LiveScreen, LiveState} from "./LiveScreen";
@@ -18,13 +18,10 @@ import {loadFailure} from "@/utils/loadFailure";
 import {EventUnavailableScreen} from "@/components/event/EventUnavailableScreen";
 import {NoAccessScreen} from "@/components/event/NoAccessScreen";
 import {SignInRedirect} from "@/components/event/SignInRedirect";
+import {applyEventTheme} from "@/utils/applyEventTheme";
 
-function applyEventTheme(event: PublicEventInfo) {
-    const root = document.documentElement;
-    root.style.setProperty("--ev-brand", event.Theme.Brand);
-    root.style.setProperty("--ev-accent-light", event.Theme.AccentLight);
-    root.style.setProperty("--ev-accent-dark", event.Theme.AccentDark);
-    root.style.setProperty("--ev-accent-live", event.Theme.AccentLive);
+function applyEventLook(event: PublicEventInfo) {
+    applyEventTheme(event.Theme);
     document.title = t("live.documentTitle", {name: event.Name});
 }
 
@@ -59,7 +56,7 @@ function LiveLinkBootstrap({token, start}: {token: string; start?: LiveScreenSta
         ...(start?.kind === "ok" ? {initialData: start.screen, initialDataUpdatedAt: start.serverNow, staleTime: liveEventRefreshMs} : {}),
         refetchInterval: query => linkStatus(query.state.error) === 404 && !query.state.data ? liveNotFoundRecheckMs : liveEventRefreshMs,
     });
-    useEffect(() => {if (screen.data) applyEventTheme(screen.data.Event);}, [screen.data]);
+    useEffect(() => {if (screen.data) applyEventLook(screen.data.Event);}, [screen.data]);
     usePartNamesAtTheirTime({
         queryKey: ["event-live-link", token], screen: screen.data, readAt: screen.dataUpdatedAt,
         read: (at, signal) => getLiveScreenByLink(token, at, signal),
@@ -78,31 +75,8 @@ function LiveLinkBootstrap({token, start}: {token: string; start?: LiveScreenSta
     return <LiveScreen event={screen.data.Event} token={token} link={screen.data} serverNow={start?.kind === "ok" ? start.serverNow : undefined} />;
 }
 
-function subscribeHash(onChange: () => void) {
-    window.addEventListener("hashchange", onChange);
-    return () => window.removeEventListener("hashchange", onChange);
-}
-
-// A link of the older form (/live#screen=…): the token moves into the query
-// once and the page loads again, now rendered by the server.
-function useFragmentMigration(): boolean {
-    const legacy = useSyncExternalStore(subscribeHash, () => liveScreenTokenFromHash(window.location.hash), () => null);
-    useEffect(() => {
-        if (!legacy) return;
-        const url = new URL(window.location.href);
-        url.hash = "";
-        url.searchParams.set("token", legacy);
-        window.history.replaceState(null, "", url);
-        window.location.reload();
-    }, [legacy]);
-    return !!legacy;
-}
-
 export function LiveBootstrap({link}: {link?: {token: string; start: LiveScreenStart}}) {
-    const t = useT()
-    const migrating = useFragmentMigration();
     if (link) return <LiveLinkBootstrap token={link.token} start={link.start} />;
-    if (migrating) return <LiveState><EventLoading label={t("live.link.checking")} /></LiveState>;
     return <LiveStaffBootstrap />;
 }
 
@@ -117,7 +91,7 @@ function LiveStaffBootstrap() {
         queryKey: ["event-management-access", event.data?.EventID], queryFn: () => getManageAccess(event.data!.EventID),
         enabled: !!event.data, retry: false, refetchOnWindowFocus: false,
     });
-    useEffect(() => {if (event.data) applyEventTheme(event.data);}, [event.data]);
+    useEffect(() => {if (event.data) applyEventLook(event.data);}, [event.data]);
 
     // Only the first load decides: a failed re-read keeps the open screen.
     const failed = (event.data ? null : event.error) ?? (access.data ? null : access.error);

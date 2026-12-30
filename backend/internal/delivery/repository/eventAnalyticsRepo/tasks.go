@@ -71,6 +71,7 @@ type (
 		Attempts      int64
 		LastAttemptAt time.Time
 		HintsOpened   int64
+		Hidden        bool
 	}
 
 	WrongAnswer struct {
@@ -202,7 +203,7 @@ func (r *Repository) TaskFailedTeams(ctx context.Context, eventID, challengeID u
 	}
 	out := make([]FailedTeam, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, FailedTeam{TeamID: row.TeamID, TeamName: row.TeamName, Attempts: row.Attempts, LastAttemptAt: row.LastAttemptAt, HintsOpened: row.HintsOpened})
+		out = append(out, FailedTeam{TeamID: row.TeamID, TeamName: row.TeamName, Attempts: row.Attempts, LastAttemptAt: row.LastAttemptAt, HintsOpened: row.HintsOpened, Hidden: row.Hidden})
 	}
 	return out, nil
 }

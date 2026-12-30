@@ -3,8 +3,9 @@
 import { useLang, useT } from "@/i18n/useT"
 import {getLocale} from "@/utils/language";
 import {useCallback, useEffect, useRef, useState, type JSX} from "react";
+import {createPortal} from "react-dom";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import {AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Braces, Code, Code2, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Italic, Link2, List, ListOrdered, Pilcrow, Quote, RemoveFormatting, Strikethrough, Underline} from "lucide-react";
+import {AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Braces, Code, Code2, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Italic, Link2, List, ListOrdered, MoreHorizontal, Pilcrow, Quote, RemoveFormatting, Strikethrough, Underline} from "lucide-react";
 import {$createParagraphNode, $createTextNode, $getRoot, $getSelection, $isRangeSelection, $isTextNode, $setSelection, COMMAND_PRIORITY_LOW, FORMAT_ELEMENT_COMMAND, FORMAT_TEXT_COMMAND, PASTE_COMMAND, SELECTION_CHANGE_COMMAND, TextNode, type BaseSelection, type EditorState, type LexicalEditor, type TextFormatType} from "lexical";
 import {$createCodeNode, $isCodeNode, CodeNode} from "@lexical/code";
 import {$createHeadingNode, $createQuoteNode, $isHeadingNode, $isQuoteNode, HeadingNode, QuoteNode} from "@lexical/rich-text";
@@ -26,15 +27,24 @@ import type {ContentVariableDefinition} from "../content/variableCatalog";
 import {EventTooltip} from "../../ui/EventTooltip";
 import {EventVariableNode, EventVariableProvider, $createEventVariableNode, $isEventVariableNode, $toggleSelectedEventVariableFormat} from "./EventVariableNode";
 import {t} from "@/i18n/t";
-import {useRovingToolbar} from "./useRovingToolbar";
+import {useRovingToolbar} from "@ui/templates/editor/useRovingToolbar";
+import {documentKey, type DocumentOrigin} from "@ui/templates/editor/documentOrigin";
 
 export type EventRichTextEditorProps = {
+    /** A short text: bold, italic, link and lists only. */
+    minimal?: boolean;
+    /** False: no list buttons and no lists from pasted text; a list already saved stays as it is. */
+    lists?: boolean;
     value: ContentRichText | null;
     onChange: (value: ContentRichText) => void;
     variables: ContentVariableDefinition[];
     values: Record<string, string | number | boolean | null>;
     onInsertVariable?: (insert: (name: string) => void) => void;
     onEditLink?: (insert: (href: string) => void) => void;
+    /** Where the bar stands instead of the head of the field. */
+    toolbarHost?: HTMLElement | null;
+    /** A bar for a narrow place: the rarer tools are under «⋯». */
+    compact?: boolean;
     dateDisplays?: Record<string, {format: "date-time" | "date" | "time" | "short" | "custom"; pattern?: string}>;
     disabled?: boolean;
     placeholder?: string;
@@ -71,23 +81,25 @@ export function insertEventVariable(editor: LexicalEditor, selection: BaseSelect
         }
     });
 }
-function Sync({value, emittedRef}: {value: ContentRichText | null; emittedRef: React.RefObject<string | null>}) {
+function Sync({value, emittedRef, originRef}: {value: ContentRichText | null; emittedRef: React.RefObject<string | null>; originRef: React.RefObject<DocumentOrigin<ContentRichText | null>>}) {
     const [editor] = useLexicalComposerContext();
     useEffect(() => {
         const serialized = value ? JSON.stringify(value) : null;
         if (serialized === emittedRef.current) return;
+        originRef.current = {key: documentKey(value), value};
         queueMicrotask(() => {
             try {
                 if (serialized) {
                     const state = editor.parseEditorState(serialized);
                     emittedRef.current = JSON.stringify(state.toJSON());
+                    originRef.current = {key: documentKey(state.toJSON()), value};
                     editor.setEditorState(state);
                 } else {
                     editor.update(() => $getRoot().clear().append($createParagraphNode()));
                 }
             } catch { /* Preserve editor if a malformed external value slips through. */ }
         });
-    }, [editor, value, emittedRef]);
+    }, [editor, value, emittedRef, originRef]);
     return null;
 }
 function Editable({disabled}: {disabled: boolean}) {
@@ -95,15 +107,15 @@ function Editable({disabled}: {disabled: boolean}) {
     useEffect(() => editor.setEditable(!disabled), [editor, disabled]);
     return null;
 }
-function MarkdownPaste() {
+function MarkdownPaste({lists}: {lists: boolean}) {
     const [editor] = useLexicalComposerContext();
     useEffect(() => editor.registerCommand(PASTE_COMMAND, event => {
         const text = (event as ClipboardEvent).clipboardData?.getData("text/plain") ?? "";
         if (!MARKDOWN_HINT.test(text)) return false;
         event.preventDefault();
-        editor.update(() => $getSelection()?.insertNodes($generateNodesFromMarkdownString(text.replace(/\r\n?/g, "\n"), MARKDOWN_TRANSFORMERS)));
+        editor.update(() => $getSelection()?.insertNodes($generateNodesFromMarkdownString(text.replace(/\r\n?/g, "\n"), lists ? MARKDOWN_TRANSFORMERS : MARKDOWN_TRANSFORMERS.filter(rule => rule !== UNORDERED_LIST && rule !== ORDERED_LIST))));
         return true;
-    }, COMMAND_PRIORITY_LOW), [editor]);
+    }, COMMAND_PRIORITY_LOW), [editor, lists]);
     return null;
 }
 function Tool({label, active = false, onClick, icon}: {label: string; active?: boolean; onClick: () => void; icon: JSX.Element}) {
@@ -114,7 +126,7 @@ function Menu({label, icon, options, onSelect, onOpen}: {label: string; icon: JS
         <Dropdown.Portal><Dropdown.Content className="ib-listbox event-lexical__menu" sideOffset={5} align="start" collisionPadding={12} onCloseAutoFocus={event => event.preventDefault()}>{options.map(option => <Dropdown.Item key={option.value} className="ib-listbox__opt" onSelect={() => onSelect(option.value)}>{option.icon}{option.label}</Dropdown.Item>)}</Dropdown.Content></Dropdown.Portal>
     </Dropdown.Root>;
 }
-function Toolbar({variables, onInsertVariable, onEditLink}: Pick<EventRichTextEditorProps, "variables" | "onInsertVariable" | "onEditLink">) {
+function Toolbar({variables, onInsertVariable, onEditLink, minimal, lists, compact}: Pick<EventRichTextEditorProps, "variables" | "onInsertVariable" | "onEditLink" | "minimal" | "lists" | "compact">) {
     const t = useT()
     const [editor] = useLexicalComposerContext();
     const [formats, setFormats] = useState<Set<string>>(new Set());
@@ -168,29 +180,46 @@ function Toolbar({variables, onInsertVariable, onEditLink}: Pick<EventRichTextEd
     const headingOptions = [{value: "h1", label: t("manage.editor.toolbar.heading1"), icon: <Heading1 size={16} />}, {value: "h2", label: t("manage.editor.toolbar.heading2"), icon: <Heading2 size={16} />}, {value: "h3", label: t("manage.editor.toolbar.heading3"), icon: <Heading3 size={16} />}, {value: "h4", label: t("manage.editor.toolbar.heading4"), icon: <Heading4 size={16} />}, {value: "h5", label: t("manage.editor.toolbar.heading5"), icon: <Heading5 size={16} />}, {value: "h6", label: t("manage.editor.toolbar.heading6"), icon: <Heading6 size={16} />}];
     const alignmentOptions = [{value: "left", label: t("manage.editor.toolbar.alignLeft"), icon: <AlignLeft size={16} />}, {value: "center", label: t("manage.editor.toolbar.alignCenter"), icon: <AlignCenter size={16} />}, {value: "right", label: t("manage.editor.toolbar.alignRight"), icon: <AlignRight size={16} />}, {value: "justify", label: t("manage.editor.toolbar.alignJustify"), icon: <AlignJustify size={16} />}];
     const AlignIcon = ({left: AlignLeft, center: AlignCenter, right: AlignRight, justify: AlignJustify} as const)[alignment as "left" | "center" | "right" | "justify"] ?? AlignLeft;
+    const moreOptions = [{value: "strikethrough", label: t("manage.editor.toolbar.strikethrough"), icon: <Strikethrough size={16} />}, {value: "quote", label: t("manage.editor.toolbar.quote"), icon: <Quote size={16} />},
+        {value: "code", label: t("manage.editor.toolbar.codeBlock"), icon: <Code2 size={16} />}, {value: "inlineCode", label: t("manage.editor.toolbar.inlineCode"), icon: <Code size={16} />}, {value: "clear", label: t("manage.editor.toolbar.clear"), icon: <RemoveFormatting size={16} />}];
     return <div className="event-lexical__toolbar-wrap"><div className="event-lexical__toolbar" role="toolbar" aria-label={t("manage.editor.toolbar.label")} ref={toolbarRef}>
-        <span className="event-lexical__group"><Tool label={t("manage.editor.toolbar.bold")} active={formats.has("bold")} onClick={() => formatText("bold")} icon={<Bold size={16} />} /><Tool label={t("manage.editor.toolbar.italic")} active={formats.has("italic")} onClick={() => formatText("italic")} icon={<Italic size={16} />} /><Tool label={t("manage.editor.toolbar.underline")} active={formats.has("underline")} onClick={() => formatText("underline")} icon={<Underline size={16} />} /><Tool label={t("manage.editor.toolbar.strikethrough")} active={formats.has("strikethrough")} onClick={() => formatText("strikethrough")} icon={<Strikethrough size={16} />} /></span>
-        <span className="event-lexical__group"><Menu label={t("manage.editor.toolbar.heading")} icon={<Heading1 size={16} />} options={headingOptions} onOpen={remember} onSelect={value => restore(() => formatBlock(value))} /><Tool label={t("manage.editor.toolbar.paragraph")} active={block === "paragraph"} onClick={() => formatBlock("paragraph")} icon={<Pilcrow size={16} />} /></span>
-        <span className="event-lexical__group"><Menu label={t("manage.editor.toolbar.alignment")} icon={<AlignIcon size={16} />} options={alignmentOptions} onOpen={remember} onSelect={value => restore(() => editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, value as "left" | "center" | "right" | "justify"))} /></span>
-        <span className="event-lexical__group"><Tool label={t("manage.editor.toolbar.bulletList")} active={block === "ul"} onClick={() => list("ul")} icon={<List size={16} />} /><Tool label={t("manage.editor.toolbar.numberedList")} active={block === "ol"} onClick={() => list("ol")} icon={<ListOrdered size={16} />} /></span>
-        <span className="event-lexical__group"><Tool label={t("manage.editor.toolbar.quote")} active={block === "quote"} onClick={() => formatBlock(block === "quote" ? "paragraph" : "quote")} icon={<Quote size={16} />} /><Tool label={t("manage.editor.toolbar.codeBlock")} active={block === "code"} onClick={() => formatBlock(block === "code" ? "paragraph" : "code")} icon={<Code2 size={16} />} /><Tool label={t("manage.editor.toolbar.inlineCode")} active={formats.has("code")} onClick={() => formatText("code")} icon={<Code size={16} />} /></span>
+        <span className="event-lexical__group"><Tool label={t("manage.editor.toolbar.bold")} active={formats.has("bold")} onClick={() => formatText("bold")} icon={<Bold size={16} />} /><Tool label={t("manage.editor.toolbar.italic")} active={formats.has("italic")} onClick={() => formatText("italic")} icon={<Italic size={16} />} />{!minimal && <><Tool label={t("manage.editor.toolbar.underline")} active={formats.has("underline")} onClick={() => formatText("underline")} icon={<Underline size={16} />} />{!compact && <Tool label={t("manage.editor.toolbar.strikethrough")} active={formats.has("strikethrough")} onClick={() => formatText("strikethrough")} icon={<Strikethrough size={16} />} />}</>}</span>
+        {!minimal && <span className="event-lexical__group"><Menu label={t("manage.editor.toolbar.heading")} icon={<Heading1 size={16} />} options={headingOptions} onOpen={remember} onSelect={value => restore(() => formatBlock(value))} /><Tool label={t("manage.editor.toolbar.paragraph")} active={block === "paragraph"} onClick={() => formatBlock("paragraph")} icon={<Pilcrow size={16} />} /></span>}
+        {!minimal && <span className="event-lexical__group"><Menu label={t("manage.editor.toolbar.alignment")} icon={<AlignIcon size={16} />} options={alignmentOptions} onOpen={remember} onSelect={value => restore(() => editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, value as "left" | "center" | "right" | "justify"))} /></span>}
+        {lists && <span className="event-lexical__group"><Tool label={t("manage.editor.toolbar.bulletList")} active={block === "ul"} onClick={() => list("ul")} icon={<List size={16} />} /><Tool label={t("manage.editor.toolbar.numberedList")} active={block === "ol"} onClick={() => list("ol")} icon={<ListOrdered size={16} />} /></span>}
+        {!minimal && !compact && <span className="event-lexical__group"><Tool label={t("manage.editor.toolbar.quote")} active={block === "quote"} onClick={() => formatBlock(block === "quote" ? "paragraph" : "quote")} icon={<Quote size={16} />} /><Tool label={t("manage.editor.toolbar.codeBlock")} active={block === "code"} onClick={() => formatBlock(block === "code" ? "paragraph" : "code")} icon={<Code2 size={16} />} /><Tool label={t("manage.editor.toolbar.inlineCode")} active={formats.has("code")} onClick={() => formatText("code")} icon={<Code size={16} />} /></span>}
         <span className="event-lexical__group"><Tool label={t("manage.editor.toolbar.link")} active={linkOpen} onClick={() => {remember(); if (onEditLink) onEditLink(insertLink); else setLinkOpen(!linkOpen);}} icon={<Link2 size={16} />} /></span>
-        <span className="event-lexical__group"><Tool label={t("manage.editor.toolbar.clear")} onClick={clear} icon={<RemoveFormatting size={16} />} /></span>
+        {!minimal && !compact && <span className="event-lexical__group"><Tool label={t("manage.editor.toolbar.clear")} onClick={clear} icon={<RemoveFormatting size={16} />} /></span>}
+        {!minimal && compact && <span className="event-lexical__group"><Menu label={t("manage.editor.toolbar.more")} icon={<MoreHorizontal size={16} />} options={moreOptions} onOpen={remember} onSelect={value => restore(() => {
+            if (value === "strikethrough") formatText("strikethrough");
+            else if (value === "inlineCode") formatText("code");
+            else if (value === "clear") clear();
+            else formatBlock(block === value ? "paragraph" : value);
+        })} /></span>}
         {(variables.length > 0 || onInsertVariable) && <span className="event-lexical__group event-lexical__group--end"><Tool label={t("manage.editor.toolbar.insertVariable")} active={variableOpen} onClick={() => {remember(); if (onInsertVariable) onInsertVariable(insertVar); else setVariableOpen(!variableOpen);}} icon={<Braces size={16} />} /></span>}
     </div>
     {linkOpen && <div className="event-lexical__link-input"><input aria-label={t("manage.editor.linkAddress")} value={link} placeholder={t("manage.editor.linkPlaceholder")} onChange={event => setLink(event.target.value)} onKeyDown={event => {if (event.key === "Enter") insertLink(link);}} /><button type="button" disabled={!validHref(link)} onClick={() => insertLink(link)}>{t("common.add")}</button></div>}
     {variableOpen && !onInsertVariable && <div className="event-lexical__picker"><input aria-label={t("manage.editor.findVariable")} placeholder={t("manage.editor.findVariable")} value={search} onChange={event => setSearch(event.target.value)} />{variables.filter(variable => `${variable.label} ${variable.name}`.toLocaleLowerCase(getLocale()).includes(search.toLocaleLowerCase(getLocale()))).map(variable => <button type="button" key={variable.name} onClick={() => insertVar(variable.name)}><strong>{variable.label}</strong><code>{variable.name}</code></button>)}</div>}
     </div>;
 }
-export function EventRichTextEditor({value, onChange, variables, values, onInsertVariable, onEditLink, dateDisplays, disabled = false, placeholder = t("manage.editor.placeholder"), ariaLabel}: EventRichTextEditorProps) {
+export function EventRichTextEditor({value, onChange, variables, values, onInsertVariable, onEditLink, dateDisplays, disabled = false, placeholder = t("manage.editor.placeholder"), ariaLabel, minimal, lists = true, toolbarHost, compact}: EventRichTextEditorProps) {
     useLang()
     const emittedRef = useRef<string | null>(null);
-    const handleChange = useCallback((state: EditorState) => {const next = state.toJSON() as unknown as ContentRichText; const serialized = JSON.stringify(next); if (serialized !== emittedRef.current) {emittedRef.current = serialized; onChange(next);}}, [onChange]);
+    const origin = useRef<DocumentOrigin<ContentRichText | null>>({key: documentKey(value), value});
+    const handleChange = useCallback((state: EditorState) => {
+        const written = state.toJSON() as unknown as ContentRichText;
+        // Back to what was given: hand the given document back, so nothing counts as changed.
+        if (JSON.stringify(written) === emittedRef.current) return;
+        const next = origin.current.value && documentKey(written) === origin.current.key ? origin.current.value : written;
+        const serialized = JSON.stringify(next);
+        if (serialized !== emittedRef.current) {emittedRef.current = serialized; onChange(next);}
+    }, [onChange]);
     const labels = Object.fromEntries(variables.map(variable => [variable.name, variable.label]));
+    const bar = <Toolbar variables={variables} onInsertVariable={onInsertVariable} onEditLink={onEditLink} minimal={minimal} lists={lists} compact={compact} />;
     return <EventVariableProvider values={values} labels={labels} dateDisplays={dateDisplays}><LexicalComposer initialConfig={{namespace: "EventRichTextEditor", theme, nodes: eventRichTextNodes, editable: !disabled, onError: error => {throw error;}}}>
-        <div className="event-lexical">{!disabled && <Toolbar variables={variables} onInsertVariable={onInsertVariable} onEditLink={onEditLink} />}
+        <div className="event-lexical">{!disabled && (toolbarHost ? createPortal(bar, toolbarHost) : bar)}
             <div className="event-lexical__body"><RichTextPlugin contentEditable={<div className="event-lexical__content"><ContentEditable className="event-lexical__editor" role="textbox" aria-label={ariaLabel} aria-placeholder={placeholder} placeholder={<span className="event-lexical__placeholder">{placeholder}</span>} /></div>} ErrorBoundary={LexicalErrorBoundary} /></div>
-            <OnChangePlugin onChange={handleChange} ignoreSelectionChange /><HistoryPlugin /><ListPlugin /><LinkPlugin /><MarkdownPaste /><Editable disabled={disabled} /><Sync value={value} emittedRef={emittedRef} />
+            <OnChangePlugin onChange={handleChange} ignoreSelectionChange /><HistoryPlugin /><ListPlugin /><LinkPlugin /><MarkdownPaste lists={lists} /><Editable disabled={disabled} /><Sync value={value} emittedRef={emittedRef} originRef={origin} />
         </div>
     </LexicalComposer></EventVariableProvider>;
 }

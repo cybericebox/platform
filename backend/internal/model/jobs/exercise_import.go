@@ -12,6 +12,8 @@ type ExerciseImportArgs struct {
 	JobID          uuid.UUID `json:"job_id" river:"unique"`
 	Generation     int64     `json:"generation,omitempty" river:"unique"`
 	SealedPassword string    `json:"sealed_password,omitempty"`
+	// Language of the person who imports: the suffix of a taken name is written in it.
+	Language string `json:"language,omitempty"`
 }
 
 func (ExerciseImportArgs) Kind() string { return "exercise_import" }

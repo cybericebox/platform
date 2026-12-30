@@ -67,6 +67,9 @@ func newRunCalendarFixture(t *testing.T) *runCalendarFixture {
 		_, execErr := db.Pool.Exec(ctx, `UPDATE events SET lifecycle_configured = true, publish_at = $2, start_at = $3, finish_at = $4, withdraw_at = $5,
 			start_mode = 1, countdown_seconds = 10 WHERE id = $1`, created.ID, now.Add(-48*time.Hour), now.Add(startIn), now.Add(finishIn), now.Add(finishIn+24*time.Hour))
 		require.NoError(t, execErr)
+		_, execErr = db.Pool.Exec(ctx, `INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, start_mode, countdown_seconds, created_at, updated_at)
+			SELECT gen_random_uuid(), id, '', start_at, finish_at, start_mode, countdown_seconds, now(), now() FROM events WHERE id = $1`, created.ID)
+		require.NoError(t, execErr)
 		teams := 4
 		from, to := now.Add(windowFrom), now.Add(windowTo)
 		_, setErr := calendar.SetEventResourceReservation(ctx, created.ID, calendarUseCase.EventReservationInput{WindowStart: &from, WindowEnd: &to, Teams: &teams}, creator.ID)

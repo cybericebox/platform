@@ -37,15 +37,16 @@ func (u *AuthUseCase) SignIn(
 	account := normalizeEmail(emailAddr)
 	// Throttled BEFORE any lookup or hashing: a locked address costs the server
 	// nothing and answers the same whether or not the account exists.
-	if wait := u.limits.signInAccount.Locked(account); wait > 0 {
+	wait, refund := u.limits.signInAccount.Take(account)
+	if wait > 0 {
 		return "", "", tooManyRequests(wait)
 	}
 	defer func() {
 		switch {
 		case err == nil:
 			u.limits.signInAccount.Reset(account)
-		case errors.Is(err, authModel.ErrAuthInvalidUserCredentials.Err()):
-			u.limits.signInAccount.Fail(account)
+		case !errors.Is(err, authModel.ErrAuthInvalidUserCredentials.Err()):
+			refund()
 		}
 	}()
 

@@ -83,7 +83,7 @@ describe("preview scenario", () => {
         expect(previewPageAccess(0, "guest")).toBeNull();
         expect(previewPageAccess(1, "guest")).toContain("учасників");
         expect(previewPageAccess(1, "participant")).toBeNull();
-        expect(previewPageAccess(2, "participant")).toContain("модератори");
+        expect(previewPageAccess(2, "participant")).toContain("організатори");
         expect(previewPageAccess(2, "moderator")).toBeNull();
     });
 });

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/platform/backend/internal/model"
@@ -103,6 +104,13 @@ func (u *AuthUseCase) GoogleAuth(
 			return "", safeRedirect, err
 		}
 	}
+	// An account left in the middle of the registration goes on with it, not to an error.
+	if user.IsIncomplete() {
+		return "", safeRedirect, u.backToSetup(ctx, user.ID, u.trustedReturnTo(stateRedirect))
+	}
+	setAttemptUser, attemptDone := u.trackSignIn(attemptMethodGoogle, meta)
+	setAttemptUser(user.ID)
+	defer func() { attemptDone(err) }()
 	if err = refuseBlocked(&user); err != nil {
 		return "", safeRedirect, err
 	}
@@ -133,7 +141,18 @@ func (u *AuthUseCase) linkGoogleByVerifiedEmail(ctx context.Context, googleUser 
 		}
 		return userModel.User{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get user by email").Err()
 	}
-	if account.Status != userModel.UserStatusActive || normalizeEmail(account.Email) != email {
+	if normalizeEmail(account.Email) != email {
+		return userModel.User{}, authModel.ErrAuthGoogleNotRegistered.Err()
+	}
+	// An unfinished account holds nothing of anybody else (no password, no data); Google vouches for the address, so
+	// its owner goes on with the registration.
+	if account.Status == userModel.UserStatusIncomplete {
+		if err = u.resumeUnfinished(ctx, account, googleUser); err != nil {
+			return userModel.User{}, err
+		}
+		return account, nil
+	}
+	if account.Status != userModel.UserStatusActive {
 		return userModel.User{}, authModel.ErrAuthGoogleNotRegistered.Err()
 	}
 	// An address nobody confirmed proves nothing about its owner: an attacker may have set the victim's address on
@@ -159,11 +178,15 @@ func (u *AuthUseCase) linkGoogleByVerifiedEmail(ctx context.Context, googleUser 
 		}
 		return userModel.User{}, &GoogleLinkConfirmError{Ticket: ticket, ReturnTo: returnTo}
 	}
-	if err = u.linkGoogleProvider(ctx, account.ID, googleUser.GoogleID); err != nil {
+	added, err := u.linkGoogleProvider(ctx, account.ID, googleUser.GoogleID)
+	if err != nil {
 		if errors.Is(err, userModel.ErrUserExists.Err()) {
 			return userModel.User{}, authModel.ErrAuthGoogleNotRegistered.Err()
 		}
 		return userModel.User{}, err
+	}
+	if added {
+		u.noticeGoogleAdded(ctx, account.ID, account.FirstName, email)
 	}
 	return account, nil
 }
@@ -196,11 +219,15 @@ func (u *AuthUseCase) BeginGoogleRegistration(
 			}
 			return u.setupResult(ctx, linked.ID, returnTo)
 		}
+		setAttemptUser, attemptDone := u.trackSignIn(attemptMethodGoogle, meta)
+		setAttemptUser(linked.ID)
 		if err = refuseBlocked(&linked); err != nil {
+			attemptDone(err)
 			return GoogleRegistrationResult{}, err
 		}
 		// Same session path as GoogleAuth's sign-in.
 		cookie, err := u.firstStepPassed(ctx, linked.ID, firstStepGoogle, u.resolveRedirect(stateRedirect), meta)
+		attemptDone(err)
 		if err != nil {
 			return GoogleRegistrationResult{}, err
 		}
@@ -234,58 +261,128 @@ func (u *AuthUseCase) BeginGoogleRegistration(
 		// 3. an active account already owns this email — block (link from profile instead).
 		return GoogleRegistrationResult{}, authModel.ErrAuthAccountExistsSignIn.Err()
 
+	// A blocked account is answered as any account that exists, and nothing of it is touched.
+	case existing.IsBlocked():
+		return GoogleRegistrationResult{}, authModel.ErrAuthAccountExistsSignIn.Err()
+
 	default:
 		// 4. incomplete account exists — link Google, confirm email, backfill name.
-		// The profile's email is verified by Google (rejected upstream otherwise)
-		// and is the very address this account was found by, so the mailbox
-		// owner is the one linking.
-		if err = u.users.LinkProvider(ctx, tools.NewUUIDv7(), existing.ID, userModel.GoogleProvider, googleUser.GoogleID); err != nil {
-			if ce, ok := repositoryTools.UniqueViolationError(err, userModel.ErrUserExists); ok {
-				return GoogleRegistrationResult{}, ce.Err()
-			}
-			return GoogleRegistrationResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create user provider").Err()
-		}
-		// One aggregate write: provider-verified email confirmation plus the
-		// adopted display name (when the account had none).
-		if err = u.mutateUser(ctx, existing.ID, func(user *userModel.User) error {
-			user.ConfirmEmail(time.Now())
-			firstName, lastName := googleUser.FirstLastName()
-			// A name from the provider cannot be sent back for correction: what a name must not hold is dropped.
-			firstName, lastName = tools.StripUnsafeDisplayText(firstName), tools.StripUnsafeDisplayText(lastName)
-			if user.FirstName == "" && user.LastName == "" && (firstName != "" || lastName != "") {
-				return user.UpdateProfile(firstName, lastName, time.Now())
-			}
-			return nil
-		}); err != nil {
+		if err = u.resumeUnfinished(ctx, existing, googleUser); err != nil {
 			return GoogleRegistrationResult{}, err
-		}
-		if existing.Picture == "" {
-			u.adoptProviderAvatar(ctx, existing.ID, googleUser.Picture)
 		}
 		return u.setupResult(ctx, existing.ID, returnTo)
 	}
 }
 
+// resumeUnfinished binds the Google identity to the unfinished account of its address: the address is confirmed and the
+// name and the photo are adopted when the account has none. The profile's email is verified by Google (rejected upstream
+// otherwise) and is the very address the account was found by, so the owner of the mailbox is the one linking.
+func (u *AuthUseCase) resumeUnfinished(ctx context.Context, existing userModel.User, googleUser *oauth.GoogleUser) error {
+	if err := u.users.LinkProvider(ctx, tools.NewUUIDv7(), existing.ID, userModel.GoogleProvider, googleUser.GoogleID); err != nil {
+		if hasOtherGoogle(err) {
+			return authModel.ErrAuthGoogleOtherLinked.Err()
+		}
+		if ce, ok := repositoryTools.UniqueViolationError(err, userModel.ErrUserExists); ok {
+			return ce.Err()
+		}
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to create user provider").Err()
+	}
+	// One aggregate write: provider-verified email confirmation plus the adopted display name.
+	if err := u.mutateUser(ctx, existing.ID, func(user *userModel.User) error {
+		user.ConfirmEmail(time.Now())
+		firstName, lastName := googleUser.FirstLastName()
+		// A name from the provider cannot be sent back for correction: what a name must not hold is dropped.
+		firstName, lastName = tools.StripUnsafeDisplayText(firstName), tools.StripUnsafeDisplayText(lastName)
+		if user.FirstName == "" && user.LastName == "" && (firstName != "" || lastName != "") {
+			return user.UpdateProfile(firstName, lastName, time.Now())
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	if existing.Picture == "" {
+		u.adoptProviderAvatar(ctx, existing.ID, googleUser.Picture)
+	}
+	return nil
+}
+
+// SetupRequiredError: a Google sign-in found an unfinished account; the browser goes on with the registration.
+type SetupRequiredError struct {
+	Token    string
+	ReturnTo string
+}
+
+func (e *SetupRequiredError) Error() string { return "google: the registration is not finished" }
+
+func (u *AuthUseCase) backToSetup(ctx context.Context, userID uuid.UUID, returnTo string) error {
+	token, err := u.issueSetupToken(ctx, userID)
+	if err != nil {
+		return err
+	}
+	return &SetupRequiredError{Token: token, ReturnTo: returnTo}
+}
+
+// FinishSetupWithGoogle is the return from Google on the setup page: the identity is linked and the registration is
+// finished at once with the documents accepted before the button, so that nothing is left to lose when the tab is
+// closed. A profile without a first or last name stays linked and unfinished, and the page asks for the name.
+func (u *AuthUseCase) FinishSetupWithGoogle(
+	ctx context.Context,
+	setupToken, code, state string,
+	accepted []string,
+	meta authModel.SessionMetadata,
+) (sessionCookie, redirect, returnTo string, err error) {
+	if returnTo, err = u.LinkGoogleToSetupFromOAuth(ctx, setupToken, code, state); err != nil {
+		return "", "", returnTo, err
+	}
+	userID, err := u.setupTokens.Verify(ctx, setupToken)
+	if err != nil {
+		return "", "", returnTo, err
+	}
+	user, err := u.users.GetByID(ctx, userID)
+	if err != nil {
+		return "", "", returnTo, model.ErrPlatform.WithError(err).WithMessage("Failed to get user for setup").Err()
+	}
+	sessionCookie, redirect, err = u.CompleteRegistration(ctx, setupToken, user.FirstName, user.LastName, "", accepted, returnTo, meta)
+	return sessionCookie, redirect, returnTo, err
+}
+
+// DocumentsAccepted says whether accepted covers what the installation requires.
+func (u *AuthUseCase) DocumentsAccepted(accepted []string) error {
+	if !userModel.CoversDocuments(accepted, u.cfg.RequiredDocuments()) {
+		return authModel.ErrTosNotAccepted.WithPublicContext("required_documents", userModel.CanonicalDocuments(u.cfg.RequiredDocuments())).Err()
+	}
+	return nil
+}
+
+// hasOtherGoogle says that a link was refused because the account already has a Google identity (one per account).
+func hasOtherGoogle(err error) bool {
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+	return ok && pgErr.ConstraintName == "user_provider_user_kind_uidx"
+}
+
 // linkGoogleProvider links googleProviderID to userID. Idempotent if already linked
 // to this same user; returns ErrUserExists if linked to a different account.
-func (u *AuthUseCase) linkGoogleProvider(ctx context.Context, userID uuid.UUID, googleProviderID string) error {
+func (u *AuthUseCase) linkGoogleProvider(ctx context.Context, userID uuid.UUID, googleProviderID string) (added bool, err error) {
 	existing, provErr := u.users.GetByProvider(ctx, userModel.GoogleProvider, googleProviderID)
 	if provErr != nil {
 		if !repositoryTools.IsObjectNotFoundError(provErr) {
-			return model.ErrPlatform.WithError(provErr).WithMessage("Failed to get user by provider").Err()
+			return false, model.ErrPlatform.WithError(provErr).WithMessage("Failed to get user by provider").Err()
 		}
 		if err := u.users.LinkProvider(ctx, tools.NewUUIDv7(), userID, userModel.GoogleProvider, googleProviderID); err != nil {
-			if ce, ok := repositoryTools.UniqueViolationError(err, userModel.ErrUserExists); ok {
-				return ce.Err()
+			if hasOtherGoogle(err) {
+				return false, authModel.ErrAuthGoogleOtherLinked.Err()
 			}
-			return model.ErrPlatform.WithError(err).WithMessage("Failed to create user provider").Err()
+			if ce, ok := repositoryTools.UniqueViolationError(err, userModel.ErrUserExists); ok {
+				return false, ce.Err()
+			}
+			return false, model.ErrPlatform.WithError(err).WithMessage("Failed to create user provider").Err()
 		}
-		return nil
+		return true, nil
 	}
 	if existing.ID != userID {
-		return userModel.ErrUserExists.WithError(errors.New("google-link: provider already linked to a different account")).Err()
+		return false, userModel.ErrUserExists.WithError(errors.New("google-link: provider already linked to a different account")).Err()
 	}
-	return nil
+	return false, nil
 }
 
 // LinkGoogleToSetup links a Google provider to an incomplete account identified by a
@@ -322,7 +419,7 @@ func (u *AuthUseCase) linkGoogleToSetup(
 	if err = requireAccountGoogleEmail(user.Email, googleEmail); err != nil {
 		return err
 	}
-	if err = u.linkGoogleProvider(ctx, userID, googleProviderID); err != nil {
+	if _, err = u.linkGoogleProvider(ctx, userID, googleProviderID); err != nil {
 		return err
 	}
 	// The setup form opens prefilled with Google's name when the account has no name at all (a name from the
@@ -382,7 +479,14 @@ func (u *AuthUseCase) LinkGoogleToAccountFromOAuth(ctx context.Context, sessionC
 	if err = requireAccountGoogleEmail(user.Email, googleUser.Email); err != nil {
 		return err
 	}
-	return u.linkGoogleProvider(ctx, res.Claims.UserID, googleUser.GoogleID)
+	added, err := u.linkGoogleProvider(ctx, res.Claims.UserID, googleUser.GoogleID)
+	if err != nil {
+		return err
+	}
+	if added {
+		u.noticeGoogleAdded(ctx, user.ID, user.FirstName, normalizeEmail(googleUser.Email))
+	}
+	return nil
 }
 
 // requireAccountGoogleEmail is the one rule of every Google link (setup and profile): an account links exactly

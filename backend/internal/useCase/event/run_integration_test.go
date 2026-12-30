@@ -27,6 +27,7 @@ func (f *standFixture) buttonEvent(t *testing.T, start, finish time.Duration, co
 	if _, err := f.db.Pool.Exec(context.Background(), `UPDATE events SET start_mode = 1, countdown_seconds = $2 WHERE id = $1`, f.eventID, countdown); err != nil {
 		t.Fatal(err)
 	}
+	f.onePart(t)
 }
 
 func (f *standFixture) dbNow(t *testing.T) time.Time {
@@ -93,7 +94,7 @@ func TestRun_PressCancelKeepsThePlan(t *testing.T) {
 		t.Fatalf("keeping the end time: %+v err=%v", keep.Event, err)
 	}
 	// the log has the start (with the reason it was allowed), the cancel and the second start, newest first
-	items := f.journal(t, event.JournalFilter{Action: "run"})
+	items := f.journal(t, event.JournalFilter{Actions: []string{"run"}})
 	if len(items) != 3 || items[0].Action != "run.started" || items[1].Action != "run.cancelled" || items[2].Action != "run.started" || items[0].ActorID != f.ownerID {
 		t.Fatalf("journal of the run: %+v", items)
 	}
@@ -114,27 +115,21 @@ func TestRun_CancelNeedsMoreThanASecondByTheDatabaseClock(t *testing.T) {
 		t.Fatalf("T0 has come: %v", err)
 	}
 	// the statement itself: half a second left is too late, five seconds is fine
-	repo := eventRepo.New(f.db.Queries)
+	stages := eventStageRepo.New(f.db.Queries)
 	for _, c := range []struct {
 		left time.Duration
-		want int64
-	}{{500 * time.Millisecond, 0}, {5 * time.Second, 1}} {
-		if _, err := f.db.Pool.Exec(ctx, `UPDATE events SET started_at = clock_timestamp() + $2 * interval '1 millisecond' WHERE id = $1`, f.eventID, c.left.Milliseconds()); err != nil {
+		late bool
+	}{{500 * time.Millisecond, true}, {5 * time.Second, false}} {
+		if _, err := f.db.Pool.Exec(ctx, `UPDATE event_stages SET started_at = clock_timestamp() + $2 * interval '1 millisecond' WHERE event_id = $1`, f.eventID, c.left.Milliseconds()); err != nil {
 			t.Fatal(err)
 		}
-		e, err := repo.GetByID(ctx, f.eventID)
+		parts, err := stages.List(ctx, f.eventID)
 		if err != nil {
 			t.Fatal(err)
 		}
-		back, err := e.Lifecycle.WithRunWindow(eventModel.RunWindow{StartMode: eventModel.StartByButton, StartAt: *e.Lifecycle.PlannedStartAt, EndAt: e.Lifecycle.PlannedFinishAt, CountdownSeconds: 0})
-		if err != nil {
-			t.Fatal(err)
-		}
-		expected := e.UpdatedAt
-		e.UpdateLifecycle(back, f.ownerID, expected.Add(time.Second))
-		n, err := repo.UpdateRun(ctx, e, expected, true, false)
-		if err != nil || n != c.want {
-			t.Fatalf("left=%v: rows=%d err=%v, want %d", c.left, n, err, c.want)
+		back := parts[0].WithWindow(eventModel.RunWindow{StartMode: eventModel.StartByButton, StartAt: *parts[0].PlannedOpensAt, EndAt: parts[0].PlannedClosesAt}, time.Now())
+		if _, err = stages.UpdateGuarded(ctx, back, eventStageRepo.StageGuard{Cancel: true}); (err != nil) != c.late {
+			t.Fatalf("left=%v: err=%v", c.left, err)
 		}
 	}
 }
@@ -188,6 +183,7 @@ func TestRun_ExtendMovesTheEndOnly(t *testing.T) {
 	f := newStandFixture(t)
 	ctx := context.Background()
 	f.shiftLifecycle(t, -10*time.Minute, time.Hour)
+	f.onePart(t)
 	before, err := f.uc.GetRunState(ctx, f.eventID)
 	if err != nil || before.Event.Phase != event.RunOpen {
 		t.Fatalf("state=%+v err=%v", before.Event, err)
@@ -201,7 +197,7 @@ func TestRun_ExtendMovesTheEndOnly(t *testing.T) {
 	if err != nil || after.Event.EndAt.Sub(*before.Event.EndAt) != 30*time.Minute || !after.Event.StartAt.Equal(before.Event.StartAt) {
 		t.Fatalf("extended: %+v err=%v", after.Event, err)
 	}
-	if items := f.journal(t, event.JournalFilter{Action: "run.extended"}); len(items) != 1 || !strings.Contains(strings.ReplaceAll(string(items[0].After), " ", ""), `"minutes":30`) {
+	if items := f.journal(t, event.JournalFilter{Actions: []string{"run.extended"}}); len(items) != 1 || !strings.Contains(strings.ReplaceAll(string(items[0].After), " ", ""), `"minutes":30`) {
 		t.Fatalf("journal of the extension: %+v", items)
 	}
 	f.shiftLifecycle(t, -2*time.Hour, -time.Hour)
@@ -214,7 +210,7 @@ func TestRun_ExtendMovesTheEndOnly(t *testing.T) {
 func TestRun_PartButton(t *testing.T) {
 	f := newStandFixture(t)
 	ctx := context.Background()
-	f.buttonEvent(t, -time.Minute, 3*time.Hour, 0)
+	f.buttonEvent(t, -time.Minute, 30*time.Minute, 0)
 	e, err := f.uc.GetEventLifecycle(ctx, f.eventID)
 	if err != nil {
 		t.Fatal(err)
@@ -223,10 +219,10 @@ func TestRun_PartButton(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := e.StartAt
-	if _, err = f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Duel", Kind: eventModel.StageKindAttackDefense, OpensAt: start.Add(time.Hour), ClosesAt: start.Add(2 * time.Hour)}); !f.is(err, eventModel.ErrEventStageKindUnsupported.Err()) {
+	if _, err = f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Duel", Kind: eventModel.StageKindAttackDefense, OpensAt: start.Add(time.Hour), ClosesAt: partEnd(start.Add(2 * time.Hour))}); !f.is(err, eventModel.ErrEventStageKindUnsupported.Err()) {
 		t.Fatalf("attack-defense must be refused for now: %v", err)
 	}
-	part, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Part one", StartMode: eventModel.StartByButton, OpensAt: start.Add(time.Hour), ClosesAt: start.Add(2 * time.Hour)})
+	part, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Part one", StartMode: eventModel.StartByButton, OpensAt: start.Add(time.Hour), ClosesAt: partEnd(start.Add(2 * time.Hour))})
 	if err != nil || part.StartMode != eventModel.StartByButton {
 		t.Fatalf("part=%+v err=%v", part, err)
 	}
@@ -236,6 +232,7 @@ func TestRun_PartButton(t *testing.T) {
 	if _, err = f.uc.PressRun(ctx, f.eventID, event.RunPressInput{StartAnyway: true}, f.ownerID); err != nil {
 		t.Fatal(err)
 	}
+	f.endFirstPart(t, part.ID)
 	time.Sleep(50 * time.Millisecond)
 	v, err := f.uc.PressRun(ctx, f.eventID, event.RunPressInput{PartID: &part.ID, StartAnyway: true}, f.ownerID)
 	if err != nil {
@@ -255,8 +252,11 @@ func TestRun_PartButton(t *testing.T) {
 		t.Fatalf("during the countdown the part is not open yet: phase=%d err=%v", phase, err)
 	}
 	cancelled, err := f.uc.CancelRun(ctx, f.eventID, event.RunPartInput{PartID: &part.ID}, f.ownerID)
-	if err != nil || cancelled.Parts[0].Phase != event.RunWaiting || !cancelled.Parts[0].StartAt.Equal(part.OpensAt) || !cancelled.Parts[0].EndAt.Equal(part.ClosesAt) {
-		t.Fatalf("the part's plan comes back: %+v err=%v", cancelled.Parts, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if back := f.partView(t, cancelled, part.ID); back.Phase != event.RunWaiting || !back.StartAt.Equal(part.OpensAt) || !back.EndAt.Equal(*part.ClosesAt) {
+		t.Fatalf("the part's plan comes back: %+v", back)
 	}
 }
 
@@ -264,7 +264,7 @@ func TestRun_PartButton(t *testing.T) {
 func (f *standFixture) partFixture(t *testing.T) event.EventStageView {
 	t.Helper()
 	ctx := context.Background()
-	f.buttonEvent(t, -time.Minute, 3*time.Hour, 0)
+	f.buttonEvent(t, -time.Minute, 30*time.Minute, 0)
 	if _, err := f.db.Pool.Exec(ctx, `UPDATE events SET available_from = publish_at - interval '1 hour'`); err != nil {
 		t.Fatal(err)
 	}
@@ -277,10 +277,11 @@ func (f *standFixture) partFixture(t *testing.T) event.EventStageView {
 	}
 	thirty := 30
 	part, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Part", StartMode: eventModel.StartByButton, CountdownSeconds: &thirty,
-		OpensAt: e.StartAt.Add(time.Hour), ClosesAt: e.StartAt.Add(2 * time.Hour)})
+		OpensAt: e.StartAt.Add(time.Hour), ClosesAt: partEnd(e.StartAt.Add(2 * time.Hour))})
 	if err != nil {
 		t.Fatal(err)
 	}
+	f.endFirstPart(t, part.ID)
 	return part
 }
 
@@ -348,6 +349,30 @@ func TestRun_ConcurrentExtensionsOfAPartAreNotLost(t *testing.T) {
 	}
 }
 
+// The event row changes between the read and the write of an extension (another organiser saves something): the
+// attempt is repeated, not answered with "the part has ended".
+func TestRun_ExtensionRetriesWhenTheEventChangedUnderIt(t *testing.T) {
+	f := newStandFixture(t)
+	ctx := context.Background()
+	part := f.partFixture(t)
+	// The sequence is not rolled back with the lost attempt, so only the first write meets the change.
+	if _, err := f.db.Pool.Exec(ctx, `CREATE SEQUENCE stale_event_once;
+		CREATE FUNCTION stale_event() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+			IF nextval('stale_event_once') = 1 THEN UPDATE events SET updated_at = clock_timestamp() WHERE id = NEW.event_id; END IF;
+			RETURN NEW;
+		END $$;
+		CREATE TRIGGER stale_event AFTER UPDATE ON event_stages FOR EACH ROW EXECUTE FUNCTION stale_event();`); err != nil {
+		t.Fatal(err)
+	}
+	v, err := f.uc.ExtendRun(ctx, f.eventID, event.RunExtendInput{PartID: &part.ID, Minutes: 10}, f.ownerID)
+	if err != nil {
+		t.Fatalf("extend: %v", err)
+	}
+	if got := f.partView(t, v, part.ID).EndAt; !got.Equal(part.ClosesAt.Add(10 * time.Minute)) {
+		t.Fatalf("end = %v, want %v", got, part.ClosesAt.Add(10*time.Minute))
+	}
+}
+
 // The end is checked in the statement by the database clock: an end that has passed is not moved, however the row was read.
 func TestRun_ExtensionOfWhatEndedWritesNothing(t *testing.T) {
 	f := newStandFixture(t)
@@ -358,10 +383,14 @@ func TestRun_ExtensionOfWhatEndedWritesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err = f.db.Pool.Exec(ctx, `UPDATE event_stages SET opens_at = clock_timestamp() - interval '3 hours', closes_at = clock_timestamp() - interval '2 hours' WHERE event_id = $1 AND id <> $2`, f.eventID, part.ID); err != nil {
+		t.Fatal(err)
+	}
 	if _, err = f.db.Pool.Exec(ctx, `UPDATE event_stages SET closes_at = clock_timestamp() - interval '1 second', opens_at = clock_timestamp() - interval '1 hour' WHERE id = $1`, part.ID); err != nil {
 		t.Fatal(err)
 	}
-	read.ClosesAt = read.ClosesAt.Add(time.Hour)
+	later := read.ClosesAt.Add(time.Hour)
+	read.ClosesAt = &later
 	if _, err = stages.UpdateGuarded(ctx, read, eventStageRepo.StageGuard{RequireOpen: true}); err == nil {
 		t.Fatal("a part that has ended must not be extended by the statement")
 	}
@@ -480,7 +509,7 @@ func TestParts_ChosenTeamsDecideWhoSeesAPart(t *testing.T) {
 		t.Fatal("during the countdown nothing of the part is on any board")
 	}
 	// T0 has come
-	if _, err := f.db.Pool.Exec(ctx, `UPDATE event_stages SET opens_at = (SELECT start_at FROM events WHERE id = event_id), started_at = (SELECT start_at FROM events WHERE id = event_id) WHERE id = $1`, part.ID); err != nil {
+	if _, err := f.db.Pool.Exec(ctx, `UPDATE event_stages SET opens_at = clock_timestamp(), started_at = clock_timestamp() WHERE id = $1`, part.ID); err != nil {
 		t.Fatal(err)
 	}
 	if f.boardRows(t, f.blueID) != 1 || f.boardRows(t, f.redID) != 1 {
@@ -531,9 +560,22 @@ func TestParts_ChosenTeamsDecideWhoSeesAPart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	next, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Final", OpensAt: e.StartAt.Add(150 * time.Minute), ClosesAt: e.StartAt.Add(170 * time.Minute)})
+	next, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Final", OpensAt: e.StartAt.Add(150 * time.Minute), ClosesAt: partEnd(e.StartAt.Add(170 * time.Minute))})
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The preview names who took part and writes nothing; it takes one part and no rating rule.
+	preview, err := f.uc.PreviewStageTeamsFromRating(ctx, f.eventID, next.ID, event.RatingPreviewInput{FromPartID: &part.ID, TookPart: true})
+	if err != nil || len(preview.Teams) != 1 || preview.Teams[0].TeamID != f.redID || preview.Teams[0].Name == "" || preview.Total != 1 {
+		t.Fatalf("who took part: %+v err=%v", preview, err)
+	}
+	for _, in := range []event.RatingPreviewInput{{TookPart: true}, {FromPartID: &part.ID, TookPart: true, Top: 1}} {
+		if _, err = f.uc.PreviewStageTeamsFromRating(ctx, f.eventID, next.ID, in); !f.is(err, eventModel.ErrEventRatingPreview.Err()) {
+			t.Fatalf("who took part needs one part and no rule: %+v err=%v", in, err)
+		}
+	}
+	if before, listErr := f.uc.GetStageTeams(ctx, f.eventID, next.ID); listErr != nil || before.Mode != eventModel.ParticipantsEverybody || len(before.Teams) != 0 {
+		t.Fatalf("a preview wrote: %+v err=%v", before, listErr)
 	}
 	copied, err := f.uc.CopyStageTeams(ctx, f.eventID, next.ID, event.CopyStageTeamsInput{FromPartID: part.ID, TookPartOnly: true}, f.ownerID)
 	if err != nil || len(copied.Teams) != 1 || copied.Teams[0].ReasonCode != "took_part" || copied.Teams[0].TeamID != f.redID || copied.Mode != eventModel.ParticipantsChosen {
@@ -542,7 +584,7 @@ func TestParts_ChosenTeamsDecideWhoSeesAPart(t *testing.T) {
 	if _, err = f.uc.CopyStageTeams(ctx, f.eventID, next.ID, event.CopyStageTeamsInput{FromPartID: next.ID}, f.ownerID); !f.is(err, eventModel.ErrEventStageInvalid.Err()) {
 		t.Fatalf("a part cannot be copied from itself: %v", err)
 	}
-	if items := f.journal(t, event.JournalFilter{Action: "stage.teams_changed"}); len(items) != 2 || items[0].ObjectID != next.ID && items[1].ObjectID != next.ID {
+	if items := f.journal(t, event.JournalFilter{Actions: []string{"stage.teams_changed"}}); len(items) != 2 || items[0].ObjectID != next.ID && items[1].ObjectID != next.ID {
 		t.Fatalf("journal of the teams: %+v", items)
 	}
 	all, err := f.uc.SetStageTeams(ctx, f.eventID, part.ID, event.SetStageTeamsInput{Mode: eventModel.ParticipantsEverybody}, f.ownerID)

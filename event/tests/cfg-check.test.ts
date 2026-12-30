@@ -6,7 +6,7 @@ import path from "node:path"
 import vectors from "./cfg-vectors.json"
 import { flagSettingError, urlSettingError } from "@/utils/settingRules"
 
-const SCRIPT = path.resolve(import.meta.dirname, "../deploy/cfg-check.sh")
+const SCRIPT = path.resolve(import.meta.dirname, "../../deploy/cfg-check.sh")
 
 // The rule runs in the container under busybox ash (nginx alpine). The POSIX shells of this machine stand in for it: `sh` (dash on Debian,
 // bash on macOS), dash, and busybox ash where installed. A shell that is not installed is skipped, never silently replaced.

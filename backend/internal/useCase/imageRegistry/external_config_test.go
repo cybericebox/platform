@@ -11,41 +11,35 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"go.uber.org/mock/gomock"
 
 	imageRegistryRepo "github.com/cybericebox/platform/backend/internal/delivery/repository/imageRegistryRepo"
-	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 	"github.com/cybericebox/platform/backend/pkg/ociregistry"
 )
 
-type storedExternal struct{ reference, scope string }
+type storedExternal struct{ reference string }
 
 type memoryExternalConfigs struct {
 	rows map[storedExternal]imageRegistryRepo.ExternalImageConfig
 	err  error
 }
 
-func (m *memoryExternalConfigs) Save(_ context.Context, reference, scope, digest string, service exerciseModel.ImageService, now time.Time) error {
+func (m *memoryExternalConfigs) Save(_ context.Context, reference, digest string, service exerciseModel.ImageService, now time.Time) error {
 	if m.err != nil {
 		return m.err
 	}
 	if m.rows == nil {
 		m.rows = map[storedExternal]imageRegistryRepo.ExternalImageConfig{}
 	}
-	m.rows[storedExternal{reference, scope}] = imageRegistryRepo.ExternalImageConfig{Digest: digest, Service: service, ResolvedAt: now}
+	m.rows[storedExternal{reference}] = imageRegistryRepo.ExternalImageConfig{Digest: digest, Service: service, ResolvedAt: now}
 	return nil
 }
 
-func (m *memoryExternalConfigs) Get(_ context.Context, references, scopes []string) (map[string]imageRegistryRepo.ExternalImageConfig, error) {
+func (m *memoryExternalConfigs) Get(_ context.Context, references []string) (map[string]imageRegistryRepo.ExternalImageConfig, error) {
 	out := map[string]imageRegistryRepo.ExternalImageConfig{}
-	for _, scope := range scopes {
-		for _, reference := range references {
-			if row, ok := m.rows[storedExternal{reference, scope}]; ok {
-				if _, taken := out[reference]; !taken {
-					out[reference] = row
-				}
-			}
+	for _, reference := range references {
+		if row, ok := m.rows[storedExternal{reference}]; ok {
+			out[reference] = row
 		}
 	}
 	return out, nil
@@ -92,24 +86,24 @@ func TestResolveImageServicesReadsAndStoresAnExternalImage(t *testing.T) {
 	f := newExternalFixture(t, "")
 	digest := pushConfigImage(t, publicClient(f.hub.host(), "acme/app", "", ""), configJSON("linux", "amd64", "1000:1000"), "1")
 
-	infos := f.uc.ResolveImageServices(ctx, Scope{}, []string{"registry.example/acme/app:1"})
+	infos := f.uc.ResolveImageServices(ctx, []string{"registry.example/acme/app:1"})
 	require.Len(t, infos, 1)
 	require.True(t, infos[0].Known, "reason %q", infos[0].Reason)
 	require.Equal(t, "1000:1000", infos[0].Service.User)
 	require.Equal(t, []string{"/app"}, infos[0].Service.Entrypoint)
 	require.Equal(t, "/srv", infos[0].Service.WorkingDir)
-	row, ok := f.store.rows[storedExternal{"registry.example/acme/app:1", ""}]
-	require.True(t, ok, "stored by the normalized reference, in the public scope")
+	row, ok := f.store.rows[storedExternal{"registry.example/acme/app:1"}]
+	require.True(t, ok, "stored by the normalized reference")
 	require.Equal(t, digest, row.Digest, "with the digest the reference had")
 
 	// The registry is gone: the stored configuration serves the next publish and the deploy.
 	f.hub.srv.Close()
-	infos = f.uc.ResolveImageServices(ctx, Scope{}, []string{"registry.example/acme/app:1"})
+	infos = f.uc.ResolveImageServices(ctx, []string{"registry.example/acme/app:1"})
 	require.True(t, infos[0].Known)
 	original := topo("registry.example/acme/app:1")
 	out := original
 	out.Devices = append(out.Devices[:0:0], original.Devices...)
-	f.uc.fillImageServices(ctx, Scope{}, original, &out)
+	f.uc.fillImageServices(ctx, original, &out)
 	require.NotNil(t, out.Devices[0].ImageService)
 	require.Equal(t, "1000:1000", out.Devices[0].ImageService.User)
 	user, known := out.Devices[0].ResolveServiceUser(out.Devices[0].ImageService)
@@ -144,14 +138,14 @@ func TestResolveImageServicesOfAnIndex(t *testing.T) {
 		"registry.example/acme/root:1":   {true, "", ""}, // "" and "root" are the same account
 		"registry.example/acme/differ:1": {false, ServicePlatformDependent, ""},
 	} {
-		got := f.uc.ResolveImageServices(ctx, Scope{}, []string{image})[0]
+		got := f.uc.ResolveImageServices(ctx, []string{image})[0]
 		require.Equal(t, want.known, got.Known, image)
 		require.Equal(t, want.reason, got.Reason, image)
 		if want.known {
 			require.Equal(t, want.user, got.Service.User, image)
 		}
 	}
-	require.NotContains(t, f.store.rows, storedExternal{"registry.example/acme/differ:1", ""}, "nothing is stored for a user that depends on the platform")
+	require.NotContains(t, f.store.rows, storedExternal{"registry.example/acme/differ:1"}, "nothing is stored for a user that depends on the platform")
 }
 
 // What the registry does with a request, and what it holds, decides the reason; none of them stores anything.
@@ -168,7 +162,7 @@ func TestResolveImageServicesReasons(t *testing.T) {
 		"registry.example/acme/big:1":     ServiceUnsupported,
 		"not a reference":                 ServiceUnsupported,
 	} {
-		got := f.uc.ResolveImageServices(ctx, Scope{}, []string{image})[0]
+		got := f.uc.ResolveImageServices(ctx, []string{image})[0]
 		require.False(t, got.Known, image)
 		require.Equal(t, want, got.Reason, image)
 	}
@@ -176,42 +170,27 @@ func TestResolveImageServicesReasons(t *testing.T) {
 	f.hub.mu.Lock()
 	f.hub.status = 503
 	f.hub.mu.Unlock()
-	got := f.uc.ResolveImageServices(ctx, Scope{}, []string{"registry.example/acme/app:2"})[0]
+	got := f.uc.ResolveImageServices(ctx, []string{"registry.example/acme/app:2"})[0]
 	require.False(t, got.Known)
 	require.Equal(t, ServiceUnreachable, got.Reason)
 	require.Empty(t, f.store.rows)
 
 	// A platform image the platform never read is not something the registry can tell.
-	got = f.uc.ResolveImageServices(ctx, Scope{}, []string{"platform:old@sha256:" + strings.Repeat("a", 64)})[0]
+	got = f.uc.ResolveImageServices(ctx, []string{"platform:old@sha256:" + strings.Repeat("a", 64)})[0]
 	require.False(t, got.Known)
 	require.Equal(t, ServiceNotRead, got.Reason)
 }
 
-// A private image: refused without a credential, read with the event's registry secret and then kept for that event only.
+// A private image is refused: the platform keeps no credential for an external registry, and stores nothing.
 func TestResolveImageServicesOfAPrivateImage(t *testing.T) {
 	ctx := context.Background()
 	f := newExternalFixture(t, "bob")
 	pushConfigImage(t, publicClient(f.hub.host(), "acme/app", "bob", secretToken), configJSON("linux", "amd64", "deploy"), "1")
-	f.q.EXPECT().ListEventRegistrySecrets(gomock.Any(), eventA).Return([]postgres.EventRegistrySecret{
-		f.row(t, secID, "registry.example", "acme", secretToken),
-	}, nil).AnyTimes()
-	f.q.EXPECT().ListEventRegistrySecrets(gomock.Any(), eventB).Return(nil, nil).AnyTimes()
-	image := "registry.example/acme/app:1"
 
-	got := f.uc.ResolveImageServices(ctx, Scope{}, []string{image})[0]
+	got := f.uc.ResolveImageServices(ctx, []string{"registry.example/acme/app:1"})[0]
 	require.False(t, got.Known)
-	require.Equal(t, ServiceUnauthorized, got.Reason, "the catalog has no credential for it")
-
-	got = f.uc.ResolveImageServices(ctx, eventScope(eventA), []string{image})[0]
-	require.True(t, got.Known, "reason %q", got.Reason)
-	require.Equal(t, "deploy", got.Service.User)
-	require.Contains(t, f.store.rows, storedExternal{"registry.example/acme/app:1", eventA.String()})
-	require.NotContains(t, f.store.rows, storedExternal{"registry.example/acme/app:1", ""}, "a private image's configuration is not public")
-
-	// Another scope does not get it from the store.
-	other := f.uc.ResolveImageServices(ctx, eventScope(eventB), []string{image})[0]
-	require.False(t, other.Known)
-	require.False(t, f.uc.ImageServices(ctx, []string{image})[0].Known)
+	require.Equal(t, ServiceUnauthorized, got.Reason)
+	require.Empty(t, f.store.rows)
 }
 
 // The reference is the author's: a registry on a loopback address is never contacted by the default (guarded) client.
@@ -225,7 +204,7 @@ func TestExternalConfigsDoNotDialInternalAddresses(t *testing.T) {
 	loopback := newTestRegistry(t, "", "")
 	pushConfigImage(t, publicClient(loopback.host(), "acme/app", "", ""), configJSON("linux", "amd64", "app"), "1")
 
-	got := f.uc.ResolveImageServices(ctx, Scope{}, []string{loopback.host() + "/acme/app:1"})[0]
+	got := f.uc.ResolveImageServices(ctx, []string{loopback.host() + "/acme/app:1"})[0]
 	require.False(t, got.Known)
 	require.Equal(t, ServiceUnsupported, got.Reason, "plain http is refused before any request")
 	require.Empty(t, store.rows)
@@ -240,10 +219,10 @@ func TestResolveImageServicesWithoutAStore(t *testing.T) {
 	f := newExternalFixture(t, "")
 	pushConfigImage(t, publicClient(f.hub.host(), "acme/app", "", ""), configJSON("linux", "amd64", "app"), "1")
 	f.store.err = fmt.Errorf("database down")
-	got := f.uc.ResolveImageServices(ctx, Scope{}, []string{"registry.example/acme/app:1"})[0]
+	got := f.uc.ResolveImageServices(ctx, []string{"registry.example/acme/app:1"})[0]
 	require.False(t, got.Known)
 	require.Equal(t, ServiceNotRead, got.Reason)
 
 	bare := newAccessFixture(t, true)
-	require.Equal(t, ServiceNotRead, bare.uc.ResolveImageServices(ctx, Scope{}, []string{"registry.example/acme/app:1"})[0].Reason)
+	require.Equal(t, ServiceNotRead, bare.uc.ResolveImageServices(ctx, []string{"registry.example/acme/app:1"})[0].Reason)
 }

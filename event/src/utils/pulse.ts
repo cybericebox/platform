@@ -13,6 +13,8 @@ export type PulseLoop = {
     subscribe(listener: PulseListener): () => void;
     /** One pulse now (a local change such as «inbox updated»); joins one already in flight. */
     now(): void;
+    /** While held the loop asks by its period no more (the signals say when); the answer releases it. */
+    hold(): () => void;
 };
 
 export function createPulseLoop(fetchPulse: () => Promise<Pulse>, random: () => number = Math.random): PulseLoop {
@@ -23,12 +25,13 @@ export function createPulseLoop(fetchPulse: () => Promise<Pulse>, random: () => 
     let rerun = false;
     let startedAt = -Infinity;
     let last: Pulse | null = null;
+    let held = 0;
 
     const visible = () => document.visibilityState !== "hidden";
     const unschedule = () => { if (timer !== undefined) { clearTimeout(timer); timer = undefined; } };
     const schedule = () => {
         unschedule();
-        if (!running || !visible()) return;
+        if (!running || !visible() || held > 0) return;
         timer = setTimeout(() => { timer = undefined; if (visible()) void run(); }, jitter(PULSE_INTERVAL_MS, random));
     };
 
@@ -52,7 +55,7 @@ export function createPulseLoop(fetchPulse: () => Promise<Pulse>, random: () => 
     }
 
     const wake = () => {
-        if (!running || !visible()) return;
+        if (!running || !visible() || held > 0) return;
         if (Date.now() - startedAt >= PULSE_MIN_GAP_MS) void run(); else schedule();
     };
     const onVisibility = () => { if (visible()) wake(); else unschedule(); };
@@ -62,12 +65,13 @@ export function createPulseLoop(fetchPulse: () => Promise<Pulse>, random: () => 
         document.addEventListener("visibilitychange", onVisibility);
         window.addEventListener("focus", wake);
         window.addEventListener("online", wake);
-        void run();
+        // Left and taken up again (a frame drawn anew): a pulse on its way, or one just answered, is the answer.
+        if (inFlight) return;
+        if (last && Date.now() - startedAt < PULSE_MIN_GAP_MS) schedule(); else void run();
     }
     function stop() {
         running = false;
         rerun = false;
-        last = null;
         unschedule();
         document.removeEventListener("visibilitychange", onVisibility);
         window.removeEventListener("focus", wake);
@@ -78,7 +82,8 @@ export function createPulseLoop(fetchPulse: () => Promise<Pulse>, random: () => 
         subscribe(listener) {
             listeners.add(listener);
             if (!running) start();
-            else if (last) {
+            // Whoever comes after the first is told what is already known.
+            if (last) {
                 const replay = last;
                 queueMicrotask(() => { if (listeners.has(listener)) listener(replay); });
             }
@@ -88,6 +93,17 @@ export function createPulseLoop(fetchPulse: () => Promise<Pulse>, random: () => 
             };
         },
         now() { void run(); },
+        hold() {
+            held += 1;
+            unschedule();
+            let released = false;
+            return () => {
+                if (released) return;
+                released = true;
+                held -= 1;
+                if (held === 0 && !inFlight) schedule();
+            };
+        },
     };
 }
 
@@ -99,7 +115,13 @@ function loopFor(eventID: string): PulseLoop {
 }
 
 export function subscribePulse(eventID: string, listener: PulseListener): () => void {
+    // A screen without an event (not found, no access) has nothing to ask about: the server refuses such a pulse.
+    if (!eventID) return () => {};
     return loopFor(eventID).subscribe(listener);
+}
+
+export function holdPulse(eventID: string): () => void {
+    return eventID ? loopFor(eventID).hold() : () => {};
 }
 
 export function pulseNow(eventID: string): void {

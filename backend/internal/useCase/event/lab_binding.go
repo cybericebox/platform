@@ -111,7 +111,11 @@ func (u *EventUseCase) GetOwnLabVPNConfig(ctx context.Context, eventID, userID u
 	if config == "" {
 		return "", eventStandModel.ErrStandLabClientMissing.Err()
 	}
-	u.recordVPNConfigDownload(ctx, eventID, userID, eventActivityModel.VPNConfigParticipant)
+	kind := eventActivityModel.VPNConfigParticipant
+	if _, organiser := participantModel.HiddenTeamOf(ctx, eventID, userID); organiser {
+		kind = eventActivityModel.VPNConfigModerator
+	}
+	u.recordVPNConfigDownload(ctx, eventID, userID, kind)
 	return config, nil
 }
 
@@ -168,7 +172,7 @@ func (u *EventUseCase) requireOwnVPNGroup(ctx context.Context, eventID, userID u
 	if !taskAccessModel.VPNWindow(access.Status) {
 		return "", eventModel.ErrEventRuntimeNotOpen.Err()
 	}
-	if access.Gates.Lab || access.Gates.View {
+	if access.Gates.View {
 		return "", participantModel.ErrEventFormRequired.Err()
 	}
 	if !access.Event.InfrastructureAllowed {

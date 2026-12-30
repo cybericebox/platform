@@ -12,7 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
+import { Textarea } from "@ui/controls/textarea"
 import { toast } from "@/components/ui/toast"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { uploadExerciseAttachment } from "@/api/exercises/files"
@@ -378,7 +378,7 @@ export function AddVariantWizard({ onClose }: { onClose: () => void }) {
   const step2 = <>
     {preset !== "image" && ownAnswers(own).length > 0 && <div className="flex flex-wrap gap-2">
       {ownAnswers(own).map((position) => <Button key={position} type="button" variant="outline" aria-expanded={paste === position} onClick={() => setPaste(paste === position ? null : position)}>
-        <ListPlus aria-hidden="true" className="mr-1 h-4 w-4" />{t("ed.a.wizard.pasteOpen", { name: baseVariant.Tasks[position].Name })}
+        <ListPlus aria-hidden="true" className="h-4 w-4" />{t("ed.a.wizard.pasteOpen", { name: baseVariant.Tasks[position].Name })}
       </Button>)}
     </div>}
     {paste !== null && <div role="group" aria-label={t("ed.a.wizard.pasteTitle")} className="flex flex-col gap-2 rounded-md border border-border p-3">

@@ -23,7 +23,7 @@ function module(extra: Record<string, unknown>) {
     return buildBigTasks(board.Challenges, board.BigTasks)[0];
 }
 const modal = {eventID: "event-a", mode: "participant" as const, teamMode: true, finished: false, showDifficulty: true, showHints: true, onAccepted: () => {}};
-const open = (task: ReturnType<typeof module>) => render(<QueryClientProvider client={new QueryClient()}><TaskPage task={task} stages={[]} modal={modal} onBack={() => {}} /></QueryClientProvider>);
+const open = (task: ReturnType<typeof module>) => render(<QueryClientProvider client={new QueryClient()}><TaskPage tasks={[task]} task={task} shown={new Set(task.challenges.map(item => item.EventChallengeID))} named stages={[]} modal={modal} onModule={() => {}} /></QueryClientProvider>);
 
 afterEach(() => {window.history.replaceState(null, "", "/"); cleanup();});
 
@@ -31,13 +31,13 @@ describe("the intro of a module", () => {
     it("opens a module with a legend and files, and leads on to the first task", () => {
         const task = module({Story: story, Files: [{FileID: fileID, Name: "hosts.txt", Size: 12}]});
         open(task);
-        expect(screen.getByRole("heading", {name: "Вступ"})).toBeTruthy();
+        expect(screen.getByRole("heading", {name: "Легенда"})).toBeTruthy();
         expect(screen.getByText("The server was broken into.")).toBeTruthy();
         expect(screen.getByRole("button", {name: /hosts\.txt/})).toBeTruthy();
         expect(screen.queryByRole("heading", {name: "First task"})).toBeNull();
-        fireEvent.click(screen.getByRole("button", {name: "До завдань"}));
+        fireEvent.click(screen.getByRole("button", {name: /First task/}));
         expect(screen.getByRole("heading", {name: "First task"})).toBeTruthy();
-        expect(window.location.search).toContain(`q=${question.EventChallengeID}`);
+        expect(window.location.pathname).toContain(`/first-task-${question.EventChallengeID.slice(-8)}`);
     });
 
     it("shows a value of the lab the legend names as not there yet while no stand runs", () => {
@@ -52,6 +52,6 @@ describe("the intro of a module", () => {
         expect(hasIntro(task)).toBe(false);
         open(task);
         expect(screen.getByRole("heading", {name: "First task"})).toBeTruthy();
-        expect(screen.queryByRole("button", {name: "Вступ"})).toBeNull();
+        expect(screen.queryByRole("button", {name: "Легенда"})).toBeNull();
     });
 });

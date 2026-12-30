@@ -116,20 +116,21 @@ export function AuthSidePanel({
     <aside className={cn("ib-mass relative hidden overflow-hidden lg:block", className)}>
       <PanelArt />
       {/* wide screens only: crest, per-page copy, legal line */}
-      <div className="mx-auto flex h-full max-w-xl flex-col px-12 py-14">
-        <div className="flex flex-col items-start gap-4">
+      {/* A short window: the panel closes its gaps so that the page does not scroll for its decoration. */}
+      <div className="mx-auto flex h-full max-w-xl flex-col px-12 py-14 [@media(max-height:850px)]:py-6">
+        <div className="flex flex-col items-start gap-4 [@media(max-height:850px)]:gap-2 [@media(max-height:850px)]:[&>:first-child]:!h-16 [@media(max-height:850px)]:[&>:first-child]:!w-16">
           <Logo size={104} />
           <span className="whitespace-nowrap text-lg font-semibold tracking-tight text-on-brand">
             {BRAND_HEAD}<span className="text-ice-on-brand">ICE</span>{BRAND_TAIL}
           </span>
         </div>
 
-        <div className="my-auto flex flex-col gap-8 py-12">
+        <div className="my-auto flex flex-col gap-8 py-12 [@media(max-height:850px)]:gap-5 [@media(max-height:850px)]:py-5">
           <h2 className="text-balance text-[clamp(28px,3vw,40px)] font-semibold leading-[1.1] text-on-brand">
             {t(`authPanel.${variant}.title1`)}{" "}
             {t(`authPanel.${variant}.title2`)}
           </h2>
-          <ul className="flex flex-col gap-4">
+          <ul className="flex flex-col gap-4 [@media(max-height:850px)]:gap-2">
             {items.map(({ icon: Icon, key }) => (
               <li key={key} className="flex items-start gap-3">
                 <Icon size={20} className="mt-px shrink-0 text-on-brand-3" />
@@ -139,20 +140,20 @@ export function AuthSidePanel({
           </ul>
         </div>
 
-        <footer className="flex flex-col items-start gap-3 border-t border-brand-line pt-5 text-xs leading-relaxed text-on-brand-3">
+        <footer className="flex flex-col items-start gap-3 border-t border-brand-line pt-5 text-xs leading-relaxed text-on-brand-3 [@media(max-height:850px)]:gap-1.5 [@media(max-height:850px)]:pt-3">
           <p className="auth-legal text-2xs xl:text-xs">
             <span className="cfg-ice-support-off">{t("authPanel.legalPlain", { year: YEAR })}</span>
             <span className="cfg-ice-support">{tSegments("authPanel.legal", {
               year: YEAR,
               department: (
-                <Tooltip content={t("authPanel.departmentFull")} align="start">
+                <Tooltip content={t("authPanel.departmentFull")}>
                   <a href={PARTNER_ICE_NURE_URL} target="_blank" rel="noopener noreferrer" className="rounded-xs font-medium whitespace-nowrap text-on-brand underline decoration-current/45 decoration-1 underline-offset-3 hover:text-ice-on-brand hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-brand">
                     {t("authPanel.legalLink")}
                   </a>
                 </Tooltip>
               ),
               nure: (
-                <Tooltip content={t("authPanel.nureFull")} align="start">
+                <Tooltip content={t("authPanel.nureFull")}>
                   <a href={PARTNER_NURE_URL} target="_blank" rel="noopener noreferrer" className="rounded-xs font-medium whitespace-nowrap text-on-brand underline decoration-current/45 decoration-1 underline-offset-3 hover:text-ice-on-brand hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-brand">
                     {t("authPanel.nure")}
                   </a>

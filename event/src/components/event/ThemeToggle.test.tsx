@@ -6,7 +6,8 @@ vi.mock("@/utils/theme", () => ({readThemeChoice: () => "light", setThemeChoice:
 const {ThemeToggle} = await import("./ThemeToggle");
 const {setThemeChoice} = await import("@/utils/theme");
 
-beforeEach(() => { vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => { cb(0); return 0; }); });
+// A frame runs at once, but not the loop of an open tooltip that follows its trigger (it would never end).
+beforeEach(() => { vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => { if (cb.name !== "follow") cb(0); return 0; }); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it("is one tab stop: only the checked radio is tabbable, and it carries no duplicate description", () => {

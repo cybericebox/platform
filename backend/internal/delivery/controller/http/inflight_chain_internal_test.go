@@ -15,15 +15,12 @@ import (
 	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
 	errorJournal "github.com/cybericebox/platform/backend/internal/model/errorJournal"
 	authUseCase "github.com/cybericebox/platform/backend/internal/useCase/auth"
-	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
 // chainUseCase is just enough of the use case for NewController to build its chain: no event tags, and every
 // session cookie fails to open. Any other call panics on the nil embedded interface.
 type chainUseCase struct{ IUseCase }
 
-func (chainUseCase) EventTagExists(context.Context, string) (bool, error) { return false, nil }
-func (chainUseCase) SetTagListener(eventUseCase.TagListener)              {}
 func (chainUseCase) OpenSession(string) (authUseCase.SessionPass, error) {
 	return authUseCase.SessionPass{}, authModel.ErrAuthInvalidSession.Err()
 }

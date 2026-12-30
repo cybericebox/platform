@@ -5,7 +5,7 @@ const h = vi.hoisted(() => ({ me: "author" }))
 vi.mock("@/i18n/t", () => ({ t: (key: string, vars?: Record<string, unknown>) => vars ? `${key} ${JSON.stringify(vars)}` : key }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ me: { ID: h.me } }) }))
 vi.mock("@/components/ui/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
-vi.mock("@/api/people", () => ({ lookupPeople: vi.fn() }))
+vi.mock("@ui/people/lookup", async (original) => ({ ...await original<typeof import("@ui/people/lookup")>(), lookupPeople: vi.fn() }))
 vi.mock("@/api/exercises/grants", async (orig) => ({
   ...(await orig<typeof import("@/api/exercises/grants")>()),
   listModuleGrants: vi.fn(), giveModuleAccess: vi.fn(), changeModuleRole: vi.fn(), takeModuleAccess: vi.fn(), setModuleAuthor: vi.fn(),
@@ -13,7 +13,7 @@ vi.mock("@/api/exercises/grants", async (orig) => ({
 }))
 
 import { ApiError } from "@/api/client"
-import { lookupPeople } from "@/api/people"
+import { lookupPeople } from "@ui/people/lookup"
 import { toast } from "@/components/ui/toast"
 import { changeModuleRole, giveModuleAccess, listGroupOptions, listModuleGrants, setModuleAuthor, takeModuleAccess, type ModuleGrant } from "@/api/exercises/grants"
 import { ModuleAccessDialog } from "./ModuleAccessDialog"

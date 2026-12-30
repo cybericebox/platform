@@ -20,6 +20,7 @@ type fieldPolicyQueries interface {
 	GetEventParticipantFieldsMissing(ctx context.Context, arg postgres.GetEventParticipantFieldsMissingParams) (int32, error)
 	CountEventRegistrationAnswers(ctx context.Context, eventID uuid.UUID) (int64, error)
 	GetLatestEventRegistrationAnswerRow(ctx context.Context, arg postgres.GetLatestEventRegistrationAnswerRowParams) (postgres.GetLatestEventRegistrationAnswerRowRow, error)
+	LockLatestEventRegistrationAnswerRow(ctx context.Context, arg postgres.LockLatestEventRegistrationAnswerRowParams) (postgres.LockLatestEventRegistrationAnswerRowRow, error)
 	UpdateEventFormAnswerValues(ctx context.Context, arg postgres.UpdateEventFormAnswerValuesParams) (int64, error)
 	InsertEventStaffFieldChange(ctx context.Context, arg postgres.InsertEventStaffFieldChangeParams) error
 	GetLastEventStaffFieldChange(ctx context.Context, arg postgres.GetLastEventStaffFieldChangeParams) (postgres.GetLastEventStaffFieldChangeRow, error)
@@ -80,6 +81,19 @@ func (r *Repository) CountAnswered(ctx context.Context, eventID uuid.UUID) (int6
 // version it belongs to.
 func (r *Repository) LatestAnswerRow(ctx context.Context, eventID, userID uuid.UUID) (Answer, error) {
 	row, err := r.q.GetLatestEventRegistrationAnswerRow(ctx, postgres.GetLatestEventRegistrationAnswerRowParams{EventID: eventID, UserID: userID})
+	if err != nil {
+		return Answer{}, err
+	}
+	var values map[string]any
+	if err = json.Unmarshal(row.Answers, &values); err != nil {
+		return Answer{}, err
+	}
+	return Answer{EventID: eventID, UserID: userID, FormVersionID: row.FormVersionID, Values: values}, nil
+}
+
+// LockLatestAnswerRow is LatestAnswerRow with the row held until the transaction ends.
+func (r *Repository) LockLatestAnswerRow(ctx context.Context, eventID, userID uuid.UUID) (Answer, error) {
+	row, err := r.q.LockLatestEventRegistrationAnswerRow(ctx, postgres.LockLatestEventRegistrationAnswerRowParams{EventID: eventID, UserID: userID})
 	if err != nil {
 		return Answer{}, err
 	}

@@ -120,7 +120,7 @@ SELECT (count(*) FILTER (WHERE st = 'not_available' OR st = 'not_published'))::b
 FROM (SELECT created_at,
              CASE WHEN archive_at IS NOT NULL AND archive_at <= $5::timestamptz THEN 'archived'
                   WHEN available_from > $5::timestamptz THEN 'not_available'
-                  WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz THEN 'not_published'
+                  WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz OR publish_held_at IS NOT NULL THEN 'not_published'
                   WHEN withdraw_at IS NOT NULL AND withdraw_at <= $5::timestamptz THEN 'withdrawn'
                   WHEN NOT event_started(start_at, start_mode, started_at, $5::timestamptz) THEN 'published'
                   WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $5::timestamptz)

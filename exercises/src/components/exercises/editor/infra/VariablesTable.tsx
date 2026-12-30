@@ -1,7 +1,8 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import { Fragment, useEffect, useRef, useState } from "react"
+import { ModuleReadsContext } from "../../ModuleReadsContext"
+import { Fragment, useEffect, useRef, useState, useContext } from "react"
 import { Controller, get, useFieldArray, useFormContext, useWatch } from "react-hook-form"
 import { useErrorsAt } from "../fieldErrors"
 import { ChevronRight, Trash2, Upload } from "lucide-react"
@@ -9,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Input } from "@/components/ui/input"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 import { Table, TABLE_CELL, TABLE_HEAD_CELL, TABLE_HEAD_ROW } from "@/components/ui/table"
 import { MAX_VARIABLES, TASK_KEY_RE } from "@/api/exercises/model"
 import { emptyVariable } from "@/lib/editor/schemas/infra"
@@ -31,6 +32,7 @@ const REPORT_MS = 8000
  */
 export function VariablesTable({ variantIndex, disabled, onOpenUse }: { variantIndex: number; disabled: boolean; onOpenUse: (use: VariableUse) => void }) {
   const t = useT()
+  const { standContent } = useContext(ModuleReadsContext)
   const { control, getValues } = useFormContext<DraftFormValues>()
   const base = `Variants.${variantIndex}.Topology.Variables` as const
   const { fields, append, remove, replace } = useFieldArray({ control, name: base })
@@ -104,7 +106,7 @@ export function VariablesTable({ variantIndex, disabled, onOpenUse }: { variantI
     <InActionsSlot>
       {!disabled && <>
         <input ref={inputRef} type="file" accept=".env,text/plain" aria-hidden="true" tabIndex={-1} className="hidden" onChange={(event) => void importFile(event.target.files?.[0])} />
-        <Button type="button" variant="outline" onClick={() => inputRef.current?.click()}><Upload aria-hidden="true" className="mr-1 h-4 w-4" />{t("ed.c.env.import")}</Button>
+        <Button type="button" variant="outline" onClick={() => inputRef.current?.click()}><Upload aria-hidden="true" className="h-4 w-4" />{t("ed.c.env.import")}</Button>
         <AddButton label={t("ed.c.vars.add")} onClick={add} blockedReason={full ? t("ed.c.val.variablesMax", { max: MAX_VARIABLES }) : null} />
       </>}
     </InActionsSlot>
@@ -113,13 +115,13 @@ export function VariablesTable({ variantIndex, disabled, onOpenUse }: { variantI
     {fields.length === 0
       ? <div className="flex min-h-48 flex-1 items-center justify-center rounded-lg border border-border bg-card"><EmptyState picture="table" message={t(disabled ? "ed.c.vars.empty" : "ed.c.vars.emptyEditable")} /></div>
       : <Table label={t("ed.c.vars.title")} className="min-w-[44rem] table-fixed" regionClassName="flex-1 rounded-lg border border-border bg-card">
-        <colgroup><col className="w-11" /><col className="w-[20%]" /><col className="w-[21%]" /><col className="w-[26%]" /><col /><col className="w-14" /></colgroup>
+        <colgroup><col className="w-11" /><col className="w-[20%]" /><col className="w-[21%]" />{standContent && <col className="w-[26%]" />}<col /><col className="w-14" /></colgroup>
         <thead>
           <tr className={TABLE_HEAD_ROW}>
             <th scope="col" className={cn(TABLE_HEAD_CELL, "px-0")}><span className="sr-only">{t("ed.ui.expand")}</span></th>
             <th scope="col" className={TABLE_HEAD_CELL}>{t("ed.c.vars.name")}</th>
             <th scope="col" className={TABLE_HEAD_CELL}>{t("ed.c.vars.kind")}</th>
-            <th scope="col" className={TABLE_HEAD_CELL}>{t("ed.c.vars.valueOrTemplate")}</th>
+            {standContent && <th scope="col" className={TABLE_HEAD_CELL}>{t("ed.c.vars.valueOrTemplate")}</th>}
             <th scope="col" className={TABLE_HEAD_CELL}>{t("ed.c.vars.usedIn")}</th>
             <th scope="col" className={cn(TABLE_HEAD_CELL, "px-1")}><span className="sr-only">{t("admin.exTopo.overview.actions")}</span></th>
           </tr>
@@ -168,6 +170,7 @@ function VariableRow({ base, index, open, onToggle, row, variantIndex, disabled,
   const [draft, setDraft] = useState<string | null>(null)
   const nameFormError = useFieldError(`${path}.Name`)
   const textError = useFieldError(`${path}.Text`)
+  const { standContent } = useContext(ModuleReadsContext)
   if (!row) return null
   const template = row.Kind === "template"
   const others = (getValues(base) ?? []).filter((_, other) => other !== index).map((variable) => variable.Name)
@@ -208,7 +211,7 @@ function VariableRow({ base, index, open, onToggle, row, variantIndex, disabled,
         <td className={cn(TABLE_CELL, "px-0")}>{chevron}</td>
         <td className={cn(TABLE_CELL, "font-mono text-[13px]")}>{row.Name || <span className="text-muted-foreground">{t("ed.c.vars.noName")}</span>}</td>
         <td className={TABLE_CELL}>{t(template ? "ed.c.vars.kindTemplate" : "ed.c.vars.kindValue")}</td>
-        <td className={TABLE_CELL}><MaskedText value={row.Text} className="font-mono text-[13px]" /></td>
+        {standContent && <td className={TABLE_CELL}><MaskedText value={row.Text} className="font-mono text-[13px]" /></td>}
         <td className={TABLE_CELL}>{chips}</td>
         <td className={cn(TABLE_CELL, "px-1")}>{trash}</td>
       </tr>
@@ -232,11 +235,11 @@ function VariableRow({ base, index, open, onToggle, row, variantIndex, disabled,
           if (next === "value" && wasTemplate) setValue(`${path}.Text` as `Variants.${number}.Topology.Variables.${number}.Text`, "", { shouldDirty: true, shouldValidate: true })
         }} />} />
     </td>
-    <td className={cn(TABLE_CELL, "py-2")}>
+    {standContent && <td className={cn(TABLE_CELL, "py-2")}>
       <Controller control={control} name={`${path}.Text` as `Variants.${number}.Topology.Variables.${number}.Text`} render={({ field }) => <MaskedInput {...textProps} value={field.value} onChange={(event) => field.onChange(event.target.value)} onBlur={field.onBlur} disabled={disabled}
         aria-label={template ? t("ed.c.vars.template") : t("ed.c.vars.value")} placeholder={template ? "[a-z0-9]{16}" : t("ed.c.vars.valuePlaceholder")} spellCheck={false} className="font-mono text-[13px]" />} />
       <FieldError path={`${path}.Text`} />
-    </td>
+    </td>}
     <td className={cn(TABLE_CELL, "py-2.5")}>{chips}</td>
     <td className={cn(TABLE_CELL, "px-1 pt-2")}>{trash}</td>
   </tr>

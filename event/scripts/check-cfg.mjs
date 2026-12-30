@@ -116,9 +116,11 @@ const report = (message) => {
     console.error(`check-cfg: ${message}`);
 };
 
+// npm workspaces: the standalone tree starts at the platform root, the app is a folder of it
+const APP = "event";
 const rebuild = !process.argv.includes("--no-build");
 if (rebuild) build(placeholders);
-if (!existsSync(join(NEXT, "standalone/server.js"))) fail("no standalone build in .next/ (run without --no-build)");
+if (!existsSync(join(NEXT, "standalone", APP, "server.js"))) fail("no standalone build in .next/ (run without --no-build)");
 
 // 1. the tokens in the build output; a prerendered page must carry the attributes
 const output = [...textFiles(join(NEXT, "server")), ...textFiles(join(NEXT, "static"))];
@@ -140,11 +142,11 @@ const base = {NEXT_PUBLIC_DOMAIN: HOST, NEXT_PUBLIC_SUPPORT_EMAIL: "support@exam
 for (const [label, values] of [["set", valuesSet], ["empty", valuesEmpty]]) {
     const copy = mkdtempSync(join(tmpdir(), "check-cfg-"));
     cpSync(join(NEXT, "standalone"), copy, {recursive: true, dereference: true});
-    cpSync(join(NEXT, "static"), join(copy, ".next/static"), {recursive: true});
-    substitute(join(copy, ".next"), {...base, ...values});
-    const left = textFiles(join(copy, ".next")).filter((file) => /__NEXT_PUBLIC_[A-Z0-9_]+__/.test(readFileSync(file, "utf8")));
+    cpSync(join(NEXT, "static"), join(copy, APP, ".next/static"), {recursive: true});
+    substitute(join(copy, APP, ".next"), {...base, ...values});
+    const left = textFiles(join(copy, APP, ".next")).filter((file) => /__NEXT_PUBLIC_[A-Z0-9_]+__/.test(readFileSync(file, "utf8")));
     if (left.length > 0) report(`${label} values: a placeholder is left in ${left[0].slice(copy.length + 1)}`);
-    const tag = await renderedHtmlTag(copy);
+    const tag = await renderedHtmlTag(join(copy, APP));
     for (const {attr, name} of settings) {
         if (!tag.includes(`${attr}="${values[name]}"`)) report(`${label} values: the rendered ${PROBE} has no ${attr}="${values[name]}" in <html>`);
     }
@@ -154,7 +156,7 @@ for (const [label, values] of [["set", valuesSet], ["empty", valuesEmpty]]) {
 // 3. a build with empty values keeps the attribute, empty
 if (rebuild) {
     build({...Object.fromEntries(Object.keys(placeholders).map((name) => [name, ""])), ...base, ...Object.fromEntries(settings.map(({name}) => [name, ""]))});
-    const tag = await renderedHtmlTag(join(NEXT, "standalone"));
+    const tag = await renderedHtmlTag(join(NEXT, "standalone", APP));
     for (const {attr} of settings) if (!tag.includes(`${attr}=""`)) report(`empty build: the rendered ${PROBE} has no ${attr}="" in <html>`);
 }
 

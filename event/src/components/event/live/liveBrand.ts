@@ -4,6 +4,7 @@ import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {colorContrast} from "@/components/event/manage/deriveTheme";
 import {liveAccentContrastMin, liveHex, liveTextContrastMin} from "./liveColors";
 import {liveLogoURL} from "./liveLayout";
+import {themeVars} from "@/utils/themeVars";
 
 // The look of one screen. The organizer sets a background, a text colour and
 // an accent, optionally a picture (darkened with the background colour) and
@@ -43,8 +44,9 @@ function lightInk(text: string): boolean {
 export function liveThemeBackground(mode: LiveLayout["theme"], event: PublicEventInfo): string {
     return mode === "light" ? "#F7F7F9" : liveHex(event.Theme.Brand) ?? "#211A52";
 }
-export function liveThemeText(mode: LiveLayout["theme"]): string {
-    return mode === "light" ? "#16152B" : "#FFFFFF";
+export function liveThemeText(mode: LiveLayout["theme"], event: PublicEventInfo): string {
+    if (mode === "light") return "#16152B";
+    return themeVars(event.Theme)["--ev-on-brand"] ?? "#FFFFFF";
 }
 
 // CSS variables of the canvas for a brand. Without a picture the colour is
@@ -53,7 +55,7 @@ export function liveThemeText(mode: LiveLayout["theme"]): string {
 export function liveBrandStyle(brand: LiveBrand | undefined, mode: LiveLayout["theme"], event: PublicEventInfo): CSSProperties {
     if (!liveBranded(brand)) return {};
     const background = liveHex(brand.background) ?? liveThemeBackground(mode, event);
-    const text = liveHex(brand.text) ?? (brand.background ? (lightInk(background) ? "#16152B" : "#FFFFFF") : liveThemeText(mode));
+    const text = liveHex(brand.text) ?? (brand.background ? (lightInk(background) ? "#16152B" : "#FFFFFF") : liveThemeText(mode, event));
     const accent = liveHex(brand.accent) ?? text;
     const style: Record<string, string> = {
         "--live-bg": background, "--live-ink": text, "--live-accent": accent, ...derived,

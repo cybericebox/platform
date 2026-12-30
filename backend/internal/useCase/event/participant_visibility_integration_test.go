@@ -100,17 +100,15 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 }
 
 type visibilityCase struct {
-	solves    eventConfigModel.SolvesVisibility
-	ownPoints bool
-	detail    eventConfigModel.ResultsDetail
-	team      eventConfigModel.TeamDetail
+	solves eventConfigModel.SolvesVisibility
+	team   eventConfigModel.TeamDetail
 }
 
 // apply saves the settings through the organizer's use case, as the endpoint does.
 func (v *visibilityFixture) apply(t *testing.T, c visibilityCase, freeze bool) {
 	t.Helper()
 	s := eventConfigModel.DefaultResultsSettings()
-	s.SolvesVisibility, s.ShowOwnPoints, s.ResultsDetail, s.TeamDetail = c.solves, c.ownPoints, c.detail, c.team
+	s.SolvesVisibility, s.TeamDetail = c.solves, c.team
 	if freeze {
 		// the freeze started 10 minutes ago: Blue's solve (20 minutes ago) is before it, Red's (5 minutes ago) after
 		s.FreezeEnabled, s.FreezeMinutes = true, 130
@@ -132,14 +130,14 @@ func TestParticipantVisibilityOnTheBoardAndTheSolvesList(t *testing.T) {
 		wantLast   bool
 		wantPageIs eventConfigModel.SolvesVisibility
 	}{
-		{"names", visibilityCase{eventConfigModel.SolvesNames, true, eventConfigModel.DetailFull, eventConfigModel.TeamDetailNormal}, false, ptr(int64(2)), 2, 2, true, eventConfigModel.SolvesNames},
-		{"count", visibilityCase{eventConfigModel.SolvesCount, true, eventConfigModel.DetailFull, eventConfigModel.TeamDetailNormal}, false, ptr(int64(2)), 0, 2, true, eventConfigModel.SolvesCount},
-		{"hidden", visibilityCase{eventConfigModel.SolvesHidden, true, eventConfigModel.DetailFull, eventConfigModel.TeamDetailNormal}, false, nil, 0, 0, true, eventConfigModel.SolvesHidden},
-		{"no last answer", visibilityCase{eventConfigModel.SolvesNames, true, eventConfigModel.DetailFull, eventConfigModel.TeamDetailMinimal}, false, ptr(int64(2)), 2, 2, false, eventConfigModel.SolvesNames},
+		{"names", visibilityCase{eventConfigModel.SolvesNames, eventConfigModel.TeamDetailNormal}, false, ptr(int64(2)), 2, 2, true, eventConfigModel.SolvesNames},
+		{"count", visibilityCase{eventConfigModel.SolvesCount, eventConfigModel.TeamDetailNormal}, false, ptr(int64(2)), 0, 2, true, eventConfigModel.SolvesCount},
+		{"hidden", visibilityCase{eventConfigModel.SolvesHidden, eventConfigModel.TeamDetailNormal}, false, nil, 0, 0, true, eventConfigModel.SolvesHidden},
+		{"no last answer", visibilityCase{eventConfigModel.SolvesNames, eventConfigModel.TeamDetailMinimal}, false, ptr(int64(2)), 2, 2, false, eventConfigModel.SolvesNames},
 		// the freeze cut-off applies in every mode that shows anything
-		{"names frozen", visibilityCase{eventConfigModel.SolvesNames, true, eventConfigModel.DetailFull, eventConfigModel.TeamDetailNormal}, true, ptr(int64(1)), 1, 1, true, eventConfigModel.SolvesNames},
-		{"count frozen", visibilityCase{eventConfigModel.SolvesCount, true, eventConfigModel.DetailFull, eventConfigModel.TeamDetailNormal}, true, ptr(int64(1)), 0, 1, true, eventConfigModel.SolvesCount},
-		{"hidden frozen", visibilityCase{eventConfigModel.SolvesHidden, true, eventConfigModel.DetailFull, eventConfigModel.TeamDetailNormal}, true, nil, 0, 0, true, eventConfigModel.SolvesHidden},
+		{"names frozen", visibilityCase{eventConfigModel.SolvesNames, eventConfigModel.TeamDetailNormal}, true, ptr(int64(1)), 1, 1, true, eventConfigModel.SolvesNames},
+		{"count frozen", visibilityCase{eventConfigModel.SolvesCount, eventConfigModel.TeamDetailNormal}, true, ptr(int64(1)), 0, 1, true, eventConfigModel.SolvesCount},
+		{"hidden frozen", visibilityCase{eventConfigModel.SolvesHidden, eventConfigModel.TeamDetailNormal}, true, nil, 0, 0, true, eventConfigModel.SolvesHidden},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -172,14 +170,14 @@ func TestParticipantVisibilityOnTheBoardAndTheSolvesList(t *testing.T) {
 func TestParticipantVisibilityLastAnswerIsOnlyTheOwnTeams(t *testing.T) {
 	v := newVisibilityFixture(t)
 	ctx := rights.WithChecker(context.Background(), rights.NewChecker(rightsRepo.New(v.f.db.Queries), rights.FactorsOff, nil))
-	v.apply(t, visibilityCase{eventConfigModel.SolvesNames, true, eventConfigModel.DetailFull, eventConfigModel.TeamDetailNormal}, false)
+	v.apply(t, visibilityCase{eventConfigModel.SolvesNames, eventConfigModel.TeamDetailNormal}, false)
 	extras, err := v.uc.GetSubmitExtras(ctx, v.f.eventID, v.captainID, v.f.staticChallenge)
 	require.NoError(t, err)
 	require.NotNil(t, extras.LastAnswer)
 	require.Equal(t, "ICE{right}", extras.LastAnswer.Answer)
 	require.True(t, extras.FirstSolveShown)
 	// The other team answered nothing: nothing of Blue's reaches a Red reader (and Blue has no answer to leak to Red).
-	v.apply(t, visibilityCase{eventConfigModel.SolvesCount, true, eventConfigModel.DetailFull, eventConfigModel.TeamDetailMinimal}, false)
+	v.apply(t, visibilityCase{eventConfigModel.SolvesCount, eventConfigModel.TeamDetailMinimal}, false)
 	extras, err = v.uc.GetSubmitExtras(ctx, v.f.eventID, v.captainID, v.f.staticChallenge)
 	require.NoError(t, err)
 	require.Nil(t, extras.LastAnswer)
@@ -192,87 +190,49 @@ func TestParticipantVisibilityOnTheResults(t *testing.T) {
 	reader := event.ResultsAccess{UserID: &v.captainID, Block: v.readerBlock(t)}
 	ownerAccess := event.ResultsAccess{UserID: &v.f.ownerID}
 	screen := v.screenLinkAccess(t)
-	ownRow := func(rows []event.ScoreboardEntryView) event.ScoreboardEntryView {
-		for _, row := range rows {
-			if row.TeamID == v.f.blueID {
-				return row
-			}
-		}
-		t.Fatalf("own row missing: %+v", rows)
-		return event.ScoreboardEntryView{}
-	}
-	full := visibilityCase{eventConfigModel.SolvesNames, true, eventConfigModel.DetailFull, eventConfigModel.TeamDetailNormal}
-	tests := []struct {
-		name            string
-		c               visibilityCase
-		wantSolved      bool // the rows carry solves per team and the last-solve time
-		wantTimeline    bool
-		wantTaskInfo    bool // the timeline names the task
-		wantOwnPoints   bool
-		wantOwnRank     bool
-		wantOwnTimeline bool
+	for _, tc := range []struct {
+		solves    eventConfigModel.SolvesVisibility
+		taskNamed bool // the timeline names the task
 	}{
-		{"full", full, true, true, true, true, true, true},
-		{"count", visibilityCase{eventConfigModel.SolvesCount, true, eventConfigModel.DetailFull, eventConfigModel.TeamDetailNormal}, true, true, false, true, true, true},
-		{"hidden", visibilityCase{eventConfigModel.SolvesHidden, true, eventConfigModel.DetailFull, eventConfigModel.TeamDetailNormal}, true, true, false, true, true, true},
-		{"totals", visibilityCase{eventConfigModel.SolvesNames, true, eventConfigModel.DetailTotals, eventConfigModel.TeamDetailNormal}, false, false, false, true, true, true},
-		{"own points hidden", visibilityCase{eventConfigModel.SolvesNames, false, eventConfigModel.DetailFull, eventConfigModel.TeamDetailNormal}, true, true, true, false, false, false},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			v.apply(t, tc.c, false)
+		{eventConfigModel.SolvesNames, true},
+		{eventConfigModel.SolvesCount, false},
+		{eventConfigModel.SolvesHidden, false},
+	} {
+		t.Run(string(tc.solves), func(t *testing.T) {
+			v.apply(t, visibilityCase{tc.solves, eventConfigModel.TeamDetailNormal}, false)
 			// effective at once: no wait for the shared cache
 			snap, err := v.uc.GetResultsSnapshot(ctx, v.f.eventID, reader, false)
 			require.NoError(t, err)
 			require.Len(t, snap.Scoreboard, 2)
+			// The table and the own results are the same for everybody who reads it: points, places and solves.
 			for _, row := range snap.Scoreboard {
-				require.Equal(t, tc.wantSolved, row.Solved > 0 || row.LastSolveAt != nil, "solves of %s", row.TeamName)
+				require.Positive(t, row.Points)
+				require.Positive(t, row.Rank)
+				require.Positive(t, row.Solved)
 			}
-			require.Equal(t, tc.wantTimeline, len(snap.Timeline) > 0)
+			require.NotEmpty(t, snap.Timeline)
 			for _, item := range snap.Timeline {
-				require.Equal(t, tc.wantTaskInfo, item.EventChallengeID != uuid.Nil || item.ChallengeName != "")
-				if item.EventTeamID == v.f.blueID {
-					require.True(t, tc.wantOwnTimeline)
-				}
+				require.Equal(t, tc.taskNamed, item.EventChallengeID != uuid.Nil || item.ChallengeName != "")
 			}
-			own := ownRow(snap.Scoreboard)
-			require.Equal(t, tc.wantOwnPoints, own.Points > 0)
-			require.Equal(t, tc.wantOwnRank, own.Rank > 0)
-			require.Equal(t, !tc.wantOwnPoints, snap.Display.OwnPointsHidden)
-			// The other team's row stays.
-			for _, row := range snap.Scoreboard {
-				if row.TeamID == v.f.redID {
-					require.Positive(t, row.Points)
-					require.Positive(t, row.Rank)
-				}
-			}
-			// The own results answer follows the same switch.
 			mine, err := v.uc.GetOwnTeamResults(ctx, v.f.eventID, v.captainID)
 			require.NoError(t, err)
-			require.Equal(t, tc.wantOwnPoints, mine.Entry.Points > 0)
-			require.Equal(t, tc.wantOwnRank, mine.Entry.Rank > 0)
+			require.Positive(t, mine.Entry.Points)
+			require.Positive(t, mine.Entry.Rank)
 			stats, err := v.uc.GetParticipationStats(ctx, v.f.eventID, v.captainID)
 			require.NoError(t, err)
-			require.Equal(t, tc.wantOwnPoints, stats.Points > 0)
-			require.Equal(t, tc.wantOwnRank, stats.Rank > 0)
+			require.Positive(t, stats.Points)
+			require.Positive(t, stats.Rank)
 			// "you were first" is a fact about other teams: told only with names
-			require.Equal(t, tc.c.solves.ShowsNames(), stats.Team.FirstBloods > 0 && anyFirstBlood(stats.Team.Solves))
+			require.Equal(t, tc.solves.ShowsNames(), stats.Team.FirstBloods > 0 && anyFirstBlood(stats.Team.Solves))
 
 			// Staff and the live screen always see everything, whatever is set.
 			for name, access := range map[string]event.ResultsAccess{"staff": ownerAccess, "screen": screen} {
 				snap, err = v.uc.GetResultsSnapshot(ctx, v.f.eventID, access, name == "screen")
 				require.NoError(t, err, name)
-				require.True(t, len(snap.Timeline) > 0, name)
+				require.NotEmpty(t, snap.Timeline, name)
 				for _, item := range snap.Timeline {
 					require.NotEqual(t, uuid.Nil, item.EventChallengeID, name)
 				}
-				for _, row := range snap.Scoreboard {
-					require.Positive(t, row.Rank, name)
-					require.Positive(t, row.Points, name)
-					require.Positive(t, row.Solved, name)
-					require.NotNil(t, row.LastSolveAt, name)
-				}
-				require.False(t, snap.Display.OwnPointsHidden, name)
 			}
 		})
 	}
@@ -318,10 +278,9 @@ func TestParticipantVisibilityOnTheChangeStream(t *testing.T) {
 		c    visibilityCase
 		want []string
 	}{
-		{"names", visibilityCase{eventConfigModel.SolvesNames, true, eventConfigModel.DetailFull, eventConfigModel.TeamDetailNormal}, []string{solved}},
-		{"count", visibilityCase{eventConfigModel.SolvesCount, true, eventConfigModel.DetailFull, eventConfigModel.TeamDetailNormal}, []string{reload}},
-		{"hidden", visibilityCase{eventConfigModel.SolvesHidden, true, eventConfigModel.DetailFull, eventConfigModel.TeamDetailNormal}, []string{reload}},
-		{"totals", visibilityCase{eventConfigModel.SolvesNames, true, eventConfigModel.DetailTotals, eventConfigModel.TeamDetailNormal}, []string{reload}},
+		{"names", visibilityCase{eventConfigModel.SolvesNames, eventConfigModel.TeamDetailNormal}, []string{solved}},
+		{"count", visibilityCase{eventConfigModel.SolvesCount, eventConfigModel.TeamDetailNormal}, []string{reload}},
+		{"hidden", visibilityCase{eventConfigModel.SolvesHidden, eventConfigModel.TeamDetailNormal}, []string{reload}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			v.apply(t, tc.c, false)
@@ -339,32 +298,31 @@ func TestParticipantVisibilityOnTheChangeStream(t *testing.T) {
 	}
 }
 
-// The moderators board is the organizers' preview of the participants' board: it follows the same settings, while the
-// moderators' own results stay complete.
+// The organisers read what the settings keep from participants, and are told that participants do not see it.
 func TestParticipantVisibilityOnThePreview(t *testing.T) {
 	v := newVisibilityFixture(t)
 	ctx := rights.WithChecker(context.Background(), rights.NewChecker(rightsRepo.New(v.f.db.Queries), rights.FactorsOff, nil))
 	for _, tc := range []struct {
-		name      string
-		c         visibilityCase
-		wantCount bool
-		wantItems int
+		name   string
+		c      visibilityCase
+		marked bool
 	}{
-		{"names", visibilityCase{eventConfigModel.SolvesNames, true, eventConfigModel.DetailFull, eventConfigModel.TeamDetailNormal}, true, 2},
-		{"count", visibilityCase{eventConfigModel.SolvesCount, true, eventConfigModel.DetailFull, eventConfigModel.TeamDetailNormal}, true, 0},
-		{"hidden", visibilityCase{eventConfigModel.SolvesHidden, true, eventConfigModel.DetailFull, eventConfigModel.TeamDetailNormal}, false, 0},
+		{"names", visibilityCase{eventConfigModel.SolvesNames, eventConfigModel.TeamDetailNormal}, false},
+		{"count", visibilityCase{eventConfigModel.SolvesCount, eventConfigModel.TeamDetailNormal}, true},
+		{"hidden", visibilityCase{eventConfigModel.SolvesHidden, eventConfigModel.TeamDetailNormal}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			v.apply(t, tc.c, false)
-			board, err := v.uc.ListModeratorsBoard(ctx, v.f.eventID)
+			board, err := v.uc.ListModeratorsBoard(v.f.signedInFrom(ctx, v.f.ownerID), v.f.eventID)
 			require.NoError(t, err)
 			for _, item := range board {
-				require.Equal(t, tc.wantCount, item.SolveCount != nil)
+				require.NotNil(t, item.SolveCount)
 			}
-			page, err := v.uc.ListModeratorsChallengeSolves(ctx, v.f.eventID, v.f.staticChallenge, uuid.Nil, 30)
+			page, err := v.uc.ListModeratorsChallengeSolves(v.f.signedInFrom(ctx, v.f.ownerID), v.f.eventID, v.f.staticChallenge, uuid.Nil, 30)
 			require.NoError(t, err)
-			require.Len(t, page.Items, tc.wantItems)
-			require.Equal(t, tc.c.solves, page.Visibility)
+			require.Len(t, page.Items, 2)
+			require.Equal(t, eventConfigModel.SolvesNames, page.Visibility)
+			require.Equal(t, tc.marked, page.HiddenFromParticipants)
 			// the organizers' own results are never cut
 			manage, err := v.uc.GetManageResults(ctx, v.f.eventID)
 			require.NoError(t, err)
@@ -378,19 +336,19 @@ func TestParticipantVisibilityOnThePreview(t *testing.T) {
 	}
 }
 
-func TestTeamDetailLevels(t *testing.T) {
+func TestLastAnswerSetting(t *testing.T) {
 	v := newVisibilityFixture(t)
 	ctx := rights.WithChecker(context.Background(), rights.NewChecker(rightsRepo.New(v.f.db.Queries), rights.FactorsOff, nil))
 	for _, tc := range []struct {
-		detail                 eventConfigModel.TeamDetail
-		wantLast, wantAttempts bool
+		detail   eventConfigModel.TeamDetail
+		wantLast bool
 	}{
-		{eventConfigModel.TeamDetailMinimal, false, false},
-		{eventConfigModel.TeamDetailNormal, true, false},
-		{eventConfigModel.TeamDetailFull, true, true},
+		{eventConfigModel.TeamDetailMinimal, false},
+		{eventConfigModel.TeamDetailNormal, true},
+		{eventConfigModel.TeamDetailFull, true}, // a value of earlier versions
 	} {
 		t.Run(string(tc.detail), func(t *testing.T) {
-			v.apply(t, visibilityCase{eventConfigModel.SolvesNames, true, eventConfigModel.DetailFull, tc.detail}, false)
+			v.apply(t, visibilityCase{eventConfigModel.SolvesNames, tc.detail}, false)
 			board, err := v.uc.ListOwnChallenges(ctx, v.f.eventID, v.captainID)
 			require.NoError(t, err)
 			require.Len(t, board, 1)
@@ -399,58 +357,87 @@ func TestTeamDetailLevels(t *testing.T) {
 			extras, err := v.uc.GetSubmitExtras(ctx, v.f.eventID, v.captainID, v.f.staticChallenge)
 			require.NoError(t, err)
 			require.Equal(t, tc.wantLast, extras.LastAnswer != nil)
-
-			page, err := v.uc.ListOwnChallengeAttempts(ctx, v.f.eventID, v.captainID, v.f.staticChallenge)
+			settings, err := v.uc.GetResultsSettings(ctx, v.f.eventID)
 			require.NoError(t, err)
-			require.Equal(t, tc.detail, page.Detail)
-			if tc.wantAttempts {
-				require.Len(t, page.Items, 2)
-				require.Equal(t, "ICE{right}", page.Items[0].Answer, "newest first")
-				require.True(t, page.Items[0].Correct)
-				require.Equal(t, "ICE{wrong}", page.Items[1].Answer)
-			} else {
-				require.Empty(t, page.Items)
-			}
-
-			// results/team: the log of answers only at the full level
-			mine, err := v.uc.GetOwnTeamResults(ctx, v.f.eventID, v.captainID)
-			require.NoError(t, err)
-			require.Equal(t, tc.wantAttempts, len(mine.Attempts) > 0, "attempt log")
-			for _, a := range mine.Attempts {
-				require.Equal(t, v.f.blueID, a.EventTeamID, "only the own team")
-			}
+			require.Equal(t, tc.wantLast, settings.ShowLastAnswer)
 		})
 	}
 }
 
-// results/team follows the settings: the place only while results are visible and the own total is shown, the points
-// by the own-points setting.
-func TestOwnTeamResultsFollowTheSettings(t *testing.T) {
+// The own total is always told; the place only while the table is visible to participants.
+func TestOwnTeamResultsFollowTheScoreboardVisibility(t *testing.T) {
 	v := newVisibilityFixture(t)
 	ctx := rights.WithChecker(context.Background(), rights.NewChecker(rightsRepo.New(v.f.db.Queries), rights.FactorsOff, nil))
-	full := eventConfigModel.TeamDetailFull
 	for _, tc := range []struct {
-		name       string
 		scoreboard eventConfigModel.Visibility
-		ownPoints  bool
 		wantRank   bool
-		wantPoints bool
 	}{
-		{"visible, own points on", eventConfigModel.VisibilityPublic, true, true, true},
-		{"visible, own points off", eventConfigModel.VisibilityPublic, false, false, false},
-		{"hidden scoreboard, own points on", eventConfigModel.VisibilityHidden, true, false, true},
-		{"hidden scoreboard, own points off", eventConfigModel.VisibilityHidden, false, false, false},
+		{eventConfigModel.VisibilityPublic, true},
+		{eventConfigModel.VisibilityHidden, false},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			s := eventConfigModel.DefaultResultsSettings()
-			s.ShowOwnPoints, s.TeamDetail = tc.ownPoints, full
-			_, err := v.uc.UpdateResultsSettings(ctx, v.f.eventID, tc.scoreboard, s, v.f.ownerID)
-			require.NoError(t, err)
-			mine, err := v.uc.GetOwnTeamResults(ctx, v.f.eventID, v.captainID)
-			require.NoError(t, err)
-			require.Equal(t, tc.wantRank, mine.Entry.Rank > 0, "rank")
-			require.Equal(t, tc.wantPoints, mine.Entry.Points > 0, "points")
-			require.NotEmpty(t, mine.Attempts, "the full level keeps the log")
-		})
+		_, err := v.uc.UpdateResultsSettings(ctx, v.f.eventID, tc.scoreboard, eventConfigModel.DefaultResultsSettings(), v.f.ownerID)
+		require.NoError(t, err)
+		mine, err := v.uc.GetOwnTeamResults(ctx, v.f.eventID, v.captainID)
+		require.NoError(t, err)
+		require.Equal(t, tc.wantRank, mine.Entry.Rank > 0, "rank")
+		require.Positive(t, mine.Entry.Points)
 	}
+}
+
+// A fixed freeze time works for an event with and without an end; minutes before the end need one.
+func TestFreezeAtAFixedTime(t *testing.T) {
+	v := newVisibilityFixture(t)
+	ctx := rights.WithChecker(context.Background(), rights.NewChecker(rightsRepo.New(v.f.db.Queries), rights.FactorsOff, nil))
+	update := func(s eventConfigModel.ResultsSettings) (event.ResultsSettingsView, error) {
+		return v.uc.UpdateResultsSettings(ctx, v.f.eventID, eventConfigModel.VisibilityPublic, s, v.f.ownerID)
+	}
+	fixed := func(at time.Time) eventConfigModel.ResultsSettings {
+		s := eventConfigModel.DefaultResultsSettings()
+		s.FreezeEnabled, s.FreezeStartMode, s.FreezeAt = true, eventConfigModel.FreezeStartAtTime, &at
+		return s
+	}
+	// outside the event: refused
+	for _, at := range []time.Time{time.Now().Add(-time.Hour), time.Now().Add(3 * time.Hour)} {
+		_, err := update(fixed(at))
+		require.ErrorIs(t, err, eventConfigModel.ErrResultsSettingsInvalid.Err())
+	}
+	// Blue solved 20 minutes ago, Red 5 minutes ago: a freeze of 8 minutes ago holds Red back.
+	at := time.Now().Add(-8 * time.Minute).Truncate(time.Second)
+	view, err := update(fixed(at))
+	require.NoError(t, err)
+	require.Equal(t, eventConfigModel.FreezeStartAtTime, view.FreezeStartMode)
+	require.True(t, view.Freeze.FrozenAt.Equal(at))
+	reader := event.ResultsAccess{UserID: &v.captainID, Block: v.readerBlock(t)}
+	solves := func() (n int64) {
+		snap, err := v.uc.GetResultsSnapshot(ctx, v.f.eventID, reader, false)
+		require.NoError(t, err)
+		for _, row := range snap.Scoreboard {
+			n += int64(row.Solved)
+		}
+		return n
+	}
+	require.EqualValues(t, 1, solves())
+
+	v.exec(`UPDATE events SET finish_at = NULL, withdraw_at = NULL WHERE id = $1`, v.f.eventID)
+	view, err = update(fixed(at))
+	require.NoError(t, err)
+	require.Nil(t, view.Freeze.FinishAt)
+	require.True(t, view.Freeze.FrozenAt.Equal(at))
+	require.True(t, view.Freeze.Active)
+	require.EqualValues(t, 1, solves())
+
+	// an event without an end saves a freeze that is off with no time yet
+	off := eventConfigModel.DefaultResultsSettings()
+	off.FreezeStartMode = eventConfigModel.FreezeStartAtTime
+	_, err = update(off)
+	require.NoError(t, err)
+	off.FreezeEnabled = true
+	_, err = update(off)
+	require.ErrorIs(t, err, eventConfigModel.ErrResultsSettingsInvalid.Err())
+
+	// without an end there is nothing to count back from
+	minutes := eventConfigModel.DefaultResultsSettings()
+	minutes.FreezeEnabled = true
+	_, err = update(minutes)
+	require.ErrorIs(t, err, eventConfigModel.ErrResultsSettingsInvalid.Err())
 }

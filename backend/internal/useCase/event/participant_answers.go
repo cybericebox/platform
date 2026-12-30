@@ -67,6 +67,9 @@ func (u *EventUseCase) UpdateOwnParticipantAnswers(ctx context.Context, eventID,
 	if err = validate(bound.values); err != nil {
 		return OwnParticipantAnswersView{}, participantAnswersError(err)
 	}
+	if err = state.form.Form.CheckAnswers(bound.values, state.answers); err != nil {
+		return OwnParticipantAnswersView{}, participantAnswersError(err)
+	}
 	saved, err := u.forms.SaveAnswer(ctx, eventFormRepo.Answer{EventID: eventID, UserID: userID, FormVersionID: state.form.ID, Values: bound.values, SubmittedAt: time.Now().UTC()})
 	if err != nil {
 		return OwnParticipantAnswersView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to save participant form answer").Err()

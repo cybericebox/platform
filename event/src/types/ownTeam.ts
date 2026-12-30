@@ -1,7 +1,8 @@
+import {moderatorsFlag, organisersNamed} from "@/utils/teamName";
 import {z} from "zod";
 
 export const ownTeamSchema = z.object({
-    ID: z.string().uuid(), Name: z.string(), MemberCount: z.number().int(),
+    Moderators: moderatorsFlag, ID: z.string().uuid(), Name: z.string(), MemberCount: z.number().int(),
     // The join code and its expiry are sent to the captain only.
     JoinCode: z.string().nullish().transform(value => value ?? ""), JoinCodeExpiresAt: z.string().nullish().transform(value => value ?? null),
     CaptainID: z.string().uuid().optional(),
@@ -19,6 +20,6 @@ export const ownTeamSchema = z.object({
     Notice: z.string().nullish(),
     // There is a decision about the team the person may disagree with (the button of the disagreement shows only then).
     CanAppeal: z.boolean().optional(),
-});
+}).transform(organisersNamed("Name"));
 export type OwnTeam = z.infer<typeof ownTeamSchema>;
 

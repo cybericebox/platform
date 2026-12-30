@@ -136,7 +136,7 @@ export function ErrorNotifySettings() {
             setRecipients((previous) => ({ ...previous, [email.toLowerCase()]: recipient }))
             set({ emails: [...draft.emails, email] })
           }} />
-          : <Button type="button" variant="outline" disabled={draft.emails.length >= MAX_NOTIFY_EMAILS} onClick={() => setPickerOpen(true)}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.errors.settings.addEmail")}</Button>)}
+          : <Button type="button" variant="outline" disabled={draft.emails.length >= MAX_NOTIFY_EMAILS} onClick={() => setPickerOpen(true)}><Plus aria-hidden="true" className="h-4 w-4" />{t("admin.errors.settings.addEmail")}</Button>)}
       </div></AnalyticsBlock>
 
       <AnalyticsBlock title={t("admin.errors.settings.telegram")} hint={t("admin.errors.settings.telegramHelp")}><div className="space-y-3">
@@ -157,7 +157,7 @@ export function ErrorNotifySettings() {
         })}
         {draft.chats.length === 0 && <EmptyState picture="list" message={t("admin.errors.settings.noChats")} />}
         {issuesOf("chats").filter((issue) => issue.vars?.value === undefined).map((issue, index) => <p key={index} role="alert" className="text-sm text-destructive">{t(issue.key, issue.vars)}</p>)}
-        {writable && <Button type="button" variant="outline" disabled={draft.chats.length >= MAX_NOTIFY_CHATS} onClick={() => set({ chats: [...draft.chats, { chatID: "", label: "" }] })}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.errors.settings.addChat")}</Button>}
+        {writable && <Button type="button" variant="outline" disabled={draft.chats.length >= MAX_NOTIFY_CHATS} onClick={() => set({ chats: [...draft.chats, { chatID: "", label: "" }] })}><Plus aria-hidden="true" className="h-4 w-4" />{t("admin.errors.settings.addChat")}</Button>}
       </div></AnalyticsBlock>
 
       {writable && (

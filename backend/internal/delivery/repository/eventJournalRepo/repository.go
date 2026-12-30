@@ -17,21 +17,34 @@ import (
 type Queries interface {
 	CreateEventJournalEntry(context.Context, postgres.CreateEventJournalEntryParams) error
 	ListEventJournal(context.Context, postgres.ListEventJournalParams) ([]postgres.ListEventJournalRow, error)
+	ListEventJournalOldestFirst(context.Context, postgres.ListEventJournalOldestFirstParams) ([]postgres.ListEventJournalOldestFirstRow, error)
+	CountEventJournal(context.Context, postgres.CountEventJournalParams) (int64, error)
+	ListEventJournalActors(context.Context, uuid.UUID) ([]postgres.ListEventJournalActorsRow, error)
 	ListEventJournalLabels(context.Context, postgres.ListEventJournalLabelsParams) ([]postgres.ListEventJournalLabelsRow, error)
+	SearchEventJournalNames(context.Context, postgres.SearchEventJournalNamesParams) ([]uuid.UUID, error)
 }
 
 type Repository struct{ q Queries }
 
 func New(q Queries) *Repository { return &Repository{q: q} }
 
-// Filter narrows a read; a zero value means no filter. Action matches the whole action or its dotted prefix.
+// Filter narrows a read; a zero value means no filter. Actions and ActorIDs match any of their values; an action matches
+// the whole action or its dotted prefix.
 type Filter struct {
 	From, To   *time.Time
-	Action     string
+	Actions    []string
 	ObjectType string
 	ObjectID   uuid.UUID
-	ActorID    uuid.UUID
-	After      uuid.UUID
+	ActorIDs   []uuid.UUID
+	// Search is a case-insensitive "contains" on what a row shows; NamedIDs are the objects whose name matches it
+	// (SearchNames).
+	Search   string
+	NamedIDs []uuid.UUID
+	// OldestFirst turns the order round; After is the last row of the previous page in that order.
+	OldestFirst bool
+	After       uuid.UUID
+	// Offset skips rows for a numbered page; used without After.
+	Offset int32
 }
 
 // Row is one entry as it is read.
@@ -74,20 +87,40 @@ func (r *Repository) Append(ctx context.Context, e eventJournalModel.Entry) erro
 	})
 }
 
-// List reads up to limit rows, newest first, after the row Filter.After names.
-func (r *Repository) List(ctx context.Context, eventID uuid.UUID, f Filter, limit int32) ([]Row, error) {
-	p := postgres.ListEventJournalParams{EventID: eventID, RowLimit: limit, AfterID: nullable(f.After),
-		ObjectID: nullable(f.ObjectID), ActorID: nullable(f.ActorID),
-		Action: text(f.Action), ObjectType: text(f.ObjectType)}
+func (f Filter) params(eventID uuid.UUID) postgres.ListEventJournalParams {
+	p := postgres.ListEventJournalParams{EventID: eventID, AfterID: nullable(f.After), ObjectID: nullable(f.ObjectID),
+		Actions: f.Actions, ActorIds: f.ActorIDs, ObjectType: text(f.ObjectType), Search: text(f.Search), NamedIds: nonNil(f.NamedIDs)}
+	if p.Actions == nil {
+		p.Actions = []string{}
+	}
+	p.ActorIds = nonNil(p.ActorIds)
 	if f.From != nil {
 		p.FromAt = pgtype.Timestamptz{Time: *f.From, Valid: true}
 	}
 	if f.To != nil {
 		p.ToAt = pgtype.Timestamptz{Time: *f.To, Valid: true}
 	}
-	rows, err := r.q.ListEventJournal(ctx, p)
-	if err != nil {
-		return nil, err
+	return p
+}
+
+// List reads up to limit rows in the order of the filter: after the row Filter.After names, or past Filter.Offset rows.
+func (r *Repository) List(ctx context.Context, eventID uuid.UUID, f Filter, limit int32) ([]Row, error) {
+	p := f.params(eventID)
+	p.RowLimit, p.RowOffset = limit, f.Offset
+	var rows []postgres.ListEventJournalRow
+	if f.OldestFirst {
+		oldest, err := r.q.ListEventJournalOldestFirst(ctx, postgres.ListEventJournalOldestFirstParams(p))
+		if err != nil {
+			return nil, err
+		}
+		for _, v := range oldest {
+			rows = append(rows, postgres.ListEventJournalRow(v))
+		}
+	} else {
+		var err error
+		if rows, err = r.q.ListEventJournal(ctx, p); err != nil {
+			return nil, err
+		}
 	}
 	out := make([]Row, 0, len(rows))
 	for _, v := range rows {
@@ -97,6 +130,37 @@ func (r *Repository) List(ctx context.Context, eventID uuid.UUID, f Filter, limi
 		})
 	}
 	return out, nil
+}
+
+// Count says how many entries the filter matches, whatever the page.
+func (r *Repository) Count(ctx context.Context, eventID uuid.UUID, f Filter) (int64, error) {
+	p := f.params(eventID)
+	return r.q.CountEventJournal(ctx, postgres.CountEventJournalParams{EventID: eventID, FromAt: p.FromAt, ToAt: p.ToAt,
+		Actions: p.Actions, ObjectType: p.ObjectType, ObjectID: p.ObjectID, ActorIds: p.ActorIds, Search: p.Search, NamedIds: p.NamedIds})
+}
+
+// Actor is a person who has acted in the event.
+type Actor struct {
+	ID   uuid.UUID
+	Name string
+}
+
+// Actors lists the people who have acted in the event, by name.
+func (r *Repository) Actors(ctx context.Context, eventID uuid.UUID) ([]Actor, error) {
+	rows, err := r.q.ListEventJournalActors(ctx, eventID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Actor, 0, len(rows))
+	for _, v := range rows {
+		out = append(out, Actor{ID: v.ID, Name: v.Name})
+	}
+	return out, nil
+}
+
+// SearchNames finds the objects of the event whose name contains the text; people only with withPeople.
+func (r *Repository) SearchNames(ctx context.Context, eventID uuid.UUID, search string, withPeople bool) ([]uuid.UUID, error) {
+	return r.q.SearchEventJournalNames(ctx, postgres.SearchEventJournalNamesParams{EventID: eventID, Search: search, WithPeople: withPeople})
 }
 
 // LabelIDs are the ids of one page of the log by what they name.

@@ -72,7 +72,7 @@ func (s *sharedResults) changesAfter(after int64) ([]eventResultRepo.Change, boo
 }
 
 func (s *sharedResults) policy(viewer resultsViewer) resultsPolicy {
-	return resultsPolicy{cfg: s.cfg, event: s.event, manager: viewer.manager, participant: viewer.participant}
+	return resultsPolicy{cfg: s.cfg, event: s.event, manager: viewer.manager, participant: viewer.participant, organiser: viewer.organiser, tasksClosed: viewer.tasksClosed}
 }
 
 type cachedValue struct {

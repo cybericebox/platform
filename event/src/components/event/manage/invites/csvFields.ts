@@ -7,6 +7,7 @@
 
 import type {FormField, ParticipantForm} from "@/api/manageParticipantForm";
 import type {ParticipantAnswer, ParticipantAnswers} from "@/api/participantForm";
+import {answerError} from "@/components/event/answerCheck";
 import {visibleFieldKeys} from "@/components/event/formVisibility";
 import {dateModeOf, isFormField, parseDateAnswer} from "@/components/event/manage/participantFormEditor";
 import {t} from "@/i18n/t";
@@ -21,7 +22,7 @@ export type CsvSchema = {
     // “File” questions cannot be imported: people upload them themselves.
     skipped: Array<{scope: FieldScope; field: FormField}>;
 };
-export type FieldIssue = {code: "invalidNumber" | "invalidOption" | "invalidChoice" | "invalidBool" | "invalidDate" | "dateRange"; column: string; value: string};
+export type FieldIssue = {code: "invalidNumber" | "invalidOption" | "invalidChoice" | "invalidBool" | "invalidDate" | "dateRange" | "check"; column: string; value: string; reason?: string};
 
 export const emptySchema: CsvSchema = {team: [], participant: [], teamForm: null, participantForm: null, skipped: []};
 
@@ -124,8 +125,15 @@ function normalizeDate(field: FormField, raw: string): string | null {
     return match ? `${match[1]}T${pad(Number(match[2]))}:${match[3]}:${match[4] ?? "00"}Z` : null;
 }
 
-// Parses one cell. undefined means «not given» (blank). A bad value is an issue.
+// Parses one cell. undefined means «not given» (blank). A bad value is an issue, and so is one that does not pass
+// the check of its question.
 export function parseFieldCell(column: FieldColumn, raw: string): {value?: ParticipantAnswer; issue?: FieldIssue} {
+    const parsed = parseCellType(column, raw);
+    const reason = parsed.value === undefined ? undefined : answerError(column.field, parsed.value);
+    return reason ? {issue: {code: "check", column: column.code, value: raw, reason}} : parsed;
+}
+
+function parseCellType(column: FieldColumn, raw: string): {value?: ParticipantAnswer; issue?: FieldIssue} {
     const text = raw.trim();
     if (!text) return {};
     const {field, code} = column;

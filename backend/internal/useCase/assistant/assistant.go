@@ -47,6 +47,7 @@ type (
 		Create(ctx context.Context, c assistantModel.Connection) (bool, error)
 		Replace(ctx context.Context, c assistantModel.Connection) error
 		SetCertificate(ctx context.Context, c assistantModel.Connection, certPEM, keyCiphertext, caPEM string, notAfter, at time.Time) (bool, error)
+		MarkSpeaksV2(ctx context.Context, c assistantModel.Connection) error
 	}
 
 	// SubjectStore keeps the random pseudonym of each user.
@@ -175,6 +176,8 @@ type (
 	clients struct {
 		http    *brain.Client
 		control *brain.Control
+		// v2 is the client of the new protocol on the gRPC endpoint (nil without one).
+		v2 *v2Brain
 		// sessions are the clients of the proxies the brain serves its sessions at.
 		sessions *sessionClients
 		// life ends when the connection they belong to is removed or replaced (not when its certificate is renewed):
@@ -192,6 +195,7 @@ func (c *clients) stop() {
 	if c.control != nil {
 		_ = c.control.Close()
 	}
+	c.v2.close()
 }
 
 // New builds the use case. It reads nothing and dials nothing.
@@ -322,6 +326,15 @@ func (u *UseCase) BootstrapBrain(ctx context.Context) (bool, error) {
 // server certificate and our client certificate, is the one pinned trust anchor.
 func (u *UseCase) enrollAt(ctx context.Context, endpoint, grpcEndpoint string, ca []byte, token string) (assistantModel.Connection, error) {
 	none := assistantModel.Connection{}
+	if grpcEndpoint != "" {
+		conn, old, err := u.enrollV2(ctx, endpoint, grpcEndpoint, ca, token)
+		if err == nil {
+			return conn, nil
+		}
+		if !old {
+			return none, fmt.Errorf("enroll at cyber-brain: %w", err)
+		}
+	}
 	key, err := agentcrypto.NewClientKey()
 	if err != nil {
 		return none, fmt.Errorf("generate the client key: %w", err)
@@ -494,6 +507,9 @@ func (u *UseCase) connection(ctx context.Context) (*clients, error) {
 		if old.control != nil {
 			time.AfterFunc(connectionTTL, func() { _ = old.control.Close() })
 		}
+		if old.v2 != nil {
+			time.AfterFunc(connectionTTL, old.v2.close)
+		}
 	}
 	u.cached, u.from, u.loadedAt = c, conn, u.now()
 	return c, nil
@@ -545,6 +561,12 @@ func (u *UseCase) buildClients(conn assistantModel.Connection) (*clients, error)
 			h.Close()
 			return nil, model.ErrPlatform.WithError(err).WithMessage("The stored cyber-brain gRPC endpoint is unusable").Err()
 		}
+		if out.v2, err = newV2Brain(grpcEndpoint, []byte(conn.CertPEM), key, []byte(conn.CAPEM), conn.SpeaksV2,
+			func(ctx context.Context) error { return u.store.MarkSpeaksV2(ctx, conn) }); err != nil {
+			h.Close()
+			_ = out.control.Close()
+			return nil, model.ErrPlatform.WithError(err).WithMessage("The stored cyber-brain gRPC endpoint is unusable").Err()
+		}
 	}
 	out.life, out.end = context.WithCancel(context.Background())
 	return out, nil
@@ -573,10 +595,17 @@ func (u *UseCase) RenewBrainCertificate(ctx context.Context) (bool, error) {
 		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to open the cyber-brain client key").Err()
 	}
 	key := agentcrypto.ClientKey{KeyPEM: string(keyPEM)}
-	if key.CSRPEM, err = agentcrypto.CSRForKey(key.KeyPEM); err != nil {
-		return false, err
+	// A brain that cannot be asked is renewed with as before.
+	modern, _ := built.v2.ask(ctx)
+	var out assistantModel.Enrollment
+	if modern {
+		out, err = renewV2(ctx, built.v2)
+	} else {
+		if key.CSRPEM, err = agentcrypto.CSRForKey(key.KeyPEM); err != nil {
+			return false, err
+		}
+		out, err = built.http.Renew(ctx, key.CSRPEM)
 	}
-	out, err := built.http.Renew(ctx, key.CSRPEM)
 	if err != nil {
 		return false, fmt.Errorf("renew the cyber-brain certificate: %w", err)
 	}
@@ -592,8 +621,11 @@ func (u *UseCase) RenewBrainCertificate(ctx context.Context) (bool, error) {
 	if strings.TrimSpace(out.CAPEM) != "" {
 		pinned = out.CAPEM
 	}
-	if err = verifyIssuedBy(out.CertPEM, pinned, u.now()); err != nil {
-		return false, err
+	// In v2 the CA verifies the servers; who signed the client certificate is the server's business.
+	if !modern {
+		if err = verifyIssuedBy(out.CertPEM, pinned, u.now()); err != nil {
+			return false, err
+		}
 	}
 	sealed, err := u.sealKey(conn.Endpoint, key.KeyPEM)
 	if err != nil {

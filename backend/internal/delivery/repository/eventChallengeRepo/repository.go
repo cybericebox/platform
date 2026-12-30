@@ -17,10 +17,12 @@ import (
 )
 
 type Queries interface {
+	EventTasksUseTimeDecay(ctx context.Context, eventID uuid.UUID) (bool, error)
 	CreateEventChallenge(ctx context.Context, arg postgres.CreateEventChallengeParams) (postgres.EventChallenge, error)
 	ListEventChallenges(ctx context.Context, eventExerciseID uuid.UUID) ([]postgres.EventChallenge, error)
 	GetEventContentStatistics(ctx context.Context, arg postgres.GetEventContentStatisticsParams) (postgres.GetEventContentStatisticsRow, error)
 	ListEventBigTaskQuestions(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventBigTaskQuestionsRow, error)
+	ListEventHidingModules(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventHidingModulesRow, error)
 	GetEventChallengeByID(ctx context.Context, arg postgres.GetEventChallengeByIDParams) (postgres.EventChallenge, error)
 	GetEventChallengeForEvent(ctx context.Context, arg postgres.GetEventChallengeForEventParams) (postgres.EventChallenge, error)
 	IsEventChallengePublished(ctx context.Context, id uuid.UUID) (bool, error)
@@ -45,6 +47,7 @@ type Queries interface {
 	ListEventModuleShowing(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventModuleShowingRow, error)
 	MarkEventModuleNotice(ctx context.Context, arg postgres.MarkEventModuleNoticeParams) (int64, error)
 	ListEventsNearStart(ctx context.Context, now time.Time) ([]uuid.UUID, error)
+	ListOpenModuleNoticeRefs(ctx context.Context) ([]string, error)
 	SetEventExerciseChallengesPublished(ctx context.Context, arg postgres.SetEventExerciseChallengesPublishedParams) error
 	MaxEventChallengeOrder(ctx context.Context, eventExerciseID uuid.UUID) (int32, error)
 	ListUnpublishedEventChallenges(
@@ -100,8 +103,9 @@ func (r *Repository) List(ctx context.Context, eventExerciseID uuid.UUID) ([]eve
 
 // ContentStatistics counts the published tasks and the solves of visible teams for the public page; cutoff,
 // when set (results are frozen), leaves out solves made at or after it.
-func (r *Repository) ContentStatistics(ctx context.Context, eventID uuid.UUID, cutoff *time.Time) (eventContentModel.Statistics, error) {
-	params := postgres.GetEventContentStatisticsParams{EventID: eventID}
+func (r *Repository) ContentStatistics(ctx context.Context, eventID uuid.UUID, cutoff *time.Time, without ...uuid.UUID) (eventContentModel.Statistics, error) {
+	// An empty list, never NULL: "not among NULL" would count nothing.
+	params := postgres.GetEventContentStatisticsParams{EventID: eventID, Hidden: append([]uuid.UUID{}, without...)}
 	if cutoff != nil {
 		params.Cutoff = pgtype.Timestamptz{Time: *cutoff, Valid: true}
 	}
@@ -132,6 +136,30 @@ type BigTaskQuestion struct {
 	// StageChosen: the part takes the chosen teams only.
 	StageChosen bool
 	At          time.Time
+	// HiddenBeforeOpen and HiddenAfterClose: the settings of the module that take it from the board.
+	HiddenBeforeOpen, HiddenAfterClose bool
+}
+
+// HidingModule is a module whose settings may take it from the board, with the facts of the one rule at the database
+// clock and its tasks.
+type HidingModule struct {
+	BigTaskQuestion
+	ChallengeIDs []uuid.UUID
+}
+
+// HidingModules lists the modules of the event that their settings may hide now.
+func (r *Repository) HidingModules(ctx context.Context, eventID uuid.UUID) ([]HidingModule, error) {
+	rows, err := r.q.ListEventHidingModules(ctx, eventID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]HidingModule, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, HidingModule{ChallengeIDs: row.ChallengeIds, BigTaskQuestion: BigTaskQuestion{TaskID: row.EventExerciseID,
+			OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: knownTime(row.OpenAt), OpenedAt: optionalTime(row.OpenedAt), CloseAt: knownTime(row.CloseAt),
+			Stage: eventModel.StagePhase(row.StagePhase), At: row.At, HiddenBeforeOpen: !row.ShownBeforeOpen, HiddenAfterClose: !row.KeptAfterClose}})
+	}
+	return out, nil
 }
 
 func optionalTime(value pgtype.Timestamptz) *time.Time {
@@ -152,7 +180,7 @@ func (r *Repository) BigTaskQuestions(ctx context.Context, eventID uuid.UUID) ([
 	for _, row := range rows {
 		out = append(out, BigTaskQuestion{TaskID: row.EventExerciseID, TaskName: row.Name, TaskOrder: row.SortOrder, ChallengeID: row.EventChallengeID,
 			OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: knownTime(row.OpenAt), OpenedAt: optionalTime(row.OpenedAt), CloseAt: knownTime(row.CloseAt),
-			Stage: eventModel.StagePhase(row.StagePhase), StageChosen: row.StageChosen, At: row.At})
+			Stage: eventModel.StagePhase(row.StagePhase), StageChosen: row.StageChosen, At: row.At, HiddenBeforeOpen: !row.ShownBeforeOpen, HiddenAfterClose: !row.KeptAfterClose})
 	}
 	return out, nil
 }
@@ -404,4 +432,9 @@ func (r *Repository) UnpublishedForEvent(
 		out = append(out, item)
 	}
 	return out, nil
+}
+
+// UsesTimeDecay reports whether a task of the event is scored by time on its own.
+func (r *Repository) UsesTimeDecay(ctx context.Context, eventID uuid.UUID) (bool, error) {
+	return r.q.EventTasksUseTimeDecay(ctx, eventID)
 }

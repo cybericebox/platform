@@ -14,6 +14,8 @@ const CancelWindow = time.Second
 type PressOptions struct {
 	// KeepEnd keeps the end time; the default keeps the duration (the end moves with the start).
 	KeepEnd bool
+	// NotAfter is where the next part begins: a press that would run into it keeps the end there instead.
+	NotAfter *time.Time
 }
 
 // RunWindow is the start and the end of what is started (an event or a part) with the plan kept by a press.
@@ -54,6 +56,15 @@ func (w RunWindow) PlanPress(dbNow time.Time, opts PressOptions) (PressResult, e
 	if w.EndAt != nil && !opts.KeepEnd {
 		end := micro(t0.Add(w.EndAt.Sub(w.StartAt)))
 		next.EndAt = &end
+	}
+	if opts.NotAfter != nil {
+		if !opts.NotAfter.After(t0) {
+			return PressResult{}, ErrEventRunEndBeforeStart.Err()
+		}
+		if next.EndAt != nil && next.EndAt.After(*opts.NotAfter) {
+			end := *opts.NotAfter
+			next.EndAt = &end
+		}
 	}
 	if next.EndAt != nil && !next.EndAt.After(t0) {
 		return PressResult{}, ErrEventRunEndBeforeStart.Err()
@@ -99,25 +110,4 @@ func (w RunWindow) PlanExtend(dbNow time.Time, minutes int) (RunWindow, error) {
 func (l Lifecycle) RunWindow() RunWindow {
 	return RunWindow{StartMode: l.StartMode, StartAt: l.StartAt, EndAt: cloneTime(l.FinishAt), StartedAt: cloneTime(l.StartedAt),
 		PlannedStartAt: cloneTime(l.PlannedStartAt), PlannedEndAt: cloneTime(l.PlannedFinishAt), CountdownSeconds: l.CountdownSeconds}
-}
-
-// WithRunWindow writes the window of a press, a cancel or an extension into the lifecycle. A withdrawal that the later
-// end would pass moves by the same shift as the end, so the order publish < start < finish < withdraw holds; a manual
-// finish that is not after the start is refused. The result must be a valid lifecycle.
-func (l Lifecycle) WithRunWindow(w RunWindow) (Lifecycle, error) {
-	next := l
-	shift := time.Duration(0)
-	if w.EndAt != nil && l.FinishAt != nil {
-		shift = w.EndAt.Sub(*l.FinishAt)
-	}
-	next.StartAt, next.FinishAt = w.StartAt, cloneTime(w.EndAt)
-	next.StartedAt, next.PlannedStartAt, next.PlannedFinishAt = cloneTime(w.StartedAt), cloneTime(w.PlannedStartAt), cloneTime(w.PlannedEndAt)
-	if next.FinishAt != nil && next.WithdrawAt != nil && !next.WithdrawAt.After(*next.FinishAt) && shift > 0 {
-		moved := next.WithdrawAt.Add(shift)
-		next.WithdrawAt = &moved
-	}
-	if !next.valid() {
-		return Lifecycle{}, ErrEventRunEndBeforeStart.Err()
-	}
-	return next, nil
 }

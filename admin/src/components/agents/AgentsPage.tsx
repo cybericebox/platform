@@ -7,15 +7,15 @@ import {
   checkAgent, deleteAgent, listAgents, previewAgentDelete, renewAgentCertificate, rotateAgentAccessKey, updateAgent,
   type Agent, type DeletePreview,
 } from "@/api/agents"
-import { IndexTable } from "@/components/table/IndexTable"
-import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
-import { useRowSaves } from "@/components/table/useRowSaves"
-import { localFacets, localPage, matchChoice, matchNumber, type LocalSpec } from "@/components/table/localList"
-import type { FilterDef } from "@/components/table/filters"
+import { IndexTable } from "@ui/table/IndexTable"
+import { useIndexList, type ColumnDef } from "@ui/table/useIndexList"
+import { useRowSaves } from "@ui/table/useRowSaves"
+import { localFacets, localPage, matchChoice, matchNumber, type LocalSpec } from "@ui/table/localList"
+import type { FilterDef } from "@ui/table/filters"
 import { Button } from "@/components/ui/button"
 import { Badge as UiBadge, type BadgeTone } from "@/components/ui/badge"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@ui/controls/dropdown-menu"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
@@ -52,9 +52,11 @@ function problems(agent: Agent): string[] {
 
 const IDENTITY = "name"
 const COLUMNS = [
-  { key: IDENTITY, width: 260 }, { key: "state", width: 240 }, { key: "enabled", width: 120 }, { key: "capacity", width: 180 }, { key: "groups", width: 190 },
-  { key: "priority", width: 130 }, { key: "cert", width: 220 }, { key: "source", width: 170 }, { key: "features", width: 380 },
+  { key: IDENTITY, width: 220 }, { key: "state", width: 200 }, { key: "enabled", width: 110 }, { key: "capacity", width: 170 }, { key: "groups", width: 170 },
+  { key: "priority", width: 110 }, { key: "cert", width: 220 }, { key: "source", width: 170 }, { key: "features", width: 380 },
 ]
+// Off until asked for in «Колонки»: the default set fits a 1440 screen beside the menu.
+const HIDDEN = ["cert", "source", "features"]
 const rowKey = (agent: Agent) => agent.ID
 const SPEC: LocalSpec<Agent> = {
   search: (agent) => `${agent.Name} ${agent.Endpoint ?? ""} ${agent.Tenant ?? ""}`,
@@ -79,7 +81,8 @@ export function AgentsPage() {
   const canWrite = can("infrastructure.write")
 
   const [busy, setBusy] = useState<Record<string, Action | undefined>>({})
-  const [enrolling, setEnrolling] = useState(false)
+  // Another page sends here to add an agent: the form opens at once.
+  const [enrolling, setEnrolling] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("add") === "1")
   const [editing, setEditing] = useState<Agent | null>(null)
   const [reconnecting, setReconnecting] = useState<Agent | null>(null)
   const [blocked, setBlocked] = useState<{ agent: Agent; preview: DeletePreview } | null>(null)
@@ -97,7 +100,7 @@ export function AgentsPage() {
   // The removed agents are history: they are shown only when the state filter asks for them.
   const read = async (withArchived: boolean) => { await saves.settled(); const all = (await listAgents(withArchived)).Items ?? []; saves.remember(all, rowKey); return all }
   const list = useIndexList<Agent>({
-    table: "admin.agents", columns: COLUMNS, identity: IDENTITY, defs, defaultSort: { key: "priority", dir: "asc" }, rowId: rowKey,
+    table: "admin.agents", columns: COLUMNS, identity: IDENTITY, hidden: HIDDEN, defs, defaultSort: { key: "priority", dir: "asc" }, rowId: rowKey,
     fetch: async (query) => localPage(await read(!!query.bag.state?.v.includes("archived")), query, SPEC),
   })
   const { refresh } = usePolling(async () => { list.reload() }, true)
@@ -191,7 +194,7 @@ export function AgentsPage() {
         {why.length > 0 && <HoverTooltip text={why.join("\n")}><button type="button" aria-label={why.join(", ")} data-testid="agent-problem"><Badge tone="warn">{t("admin.agents.col.problem")}</Badge></button></HoverTooltip>}
       </span>
     } },
-    { key: "enabled", label: t("admin.agents.col.enabled"), sort: "enabled", firstDesc: true, width: width.enabled, text: (agent) => t(agent.Enabled ? "admin.table.yes" : "admin.table.no"), cell: (agent) => agent.ArchivedAt ? "—"
+    { key: "enabled", label: t("admin.agents.col.enabled"), sort: "enabled", firstDesc: true, width: width.enabled, text: (agent) => t(agent.Enabled ? "ui.table.yes" : "ui.table.no"), cell: (agent) => agent.ArchivedAt ? "—"
       : <Switch checked={agent.Enabled} onCheckedChange={(Enabled) => saves.change(list.patch, agent, { Enabled })} disabled={!canWrite} aria-label={t("admin.agents.enabledLabel", { name: agent.Name })} /> },
     { key: "capacity", label: t("admin.agents.fact.capacity"), sort: "capacity", firstDesc: true, width: width.capacity, text: capacityText, cell: capacityText },
     { key: "groups", label: t("admin.agents.fact.groups"), sort: "groups", firstDesc: true, width: width.groups, text: (agent) => String(agent.Groups), cell: (agent) => agent.Groups },
@@ -206,10 +209,12 @@ export function AgentsPage() {
       defs={defs} facets={async (def, others) => localFacets(await read(true), def, others, SPEC)} searchLabel={t("admin.agents.search")} errorLabel={t("admin.agents.error.load")}
       emptyLabel={t("admin.agents.emptyFiltered")} emptyInitialLabel={t(canWrite ? "admin.agents.empty" : "admin.agents.emptyReadonly")} actionsLabel={t("admin.resources.col.actions")} actionsWidth={96}
       exportName="agents" menuItems={[{ label: t("admin.labs.refresh"), icon: RefreshCw, onSelect: () => void refresh(true) }]}
-      actions={canWrite && <Button type="button" onClick={() => setEnrolling(true)}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.agents.add")}</Button>}
+      actions={canWrite && <Button type="button" onClick={() => setEnrolling(true)}><Plus aria-hidden="true" className="h-4 w-4" />{t("admin.agents.add")}</Button>}
+      emptyAction={canWrite && <Button type="button" onClick={() => setEnrolling(true)}><Plus aria-hidden="true" className="h-4 w-4" />{t("admin.agents.add")}</Button>}
       rowActions={(agent) => <span className="flex items-center justify-end gap-1">{busy[agent.ID] && <Spinner size="sm" label={t(`admin.agents.working.${busy[agent.ID]}`)} />}{editable(agent) && menu(agent)}</span>} />
 
-    {enrolling && <EnrollDialog onClose={() => setEnrolling(false)} onDone={(agent) => { setEnrolling(false); toast.success(t("admin.agents.add.done", { name: agent.Name })); void refresh(true) }} />}
+    {/* The address alone opens nothing for someone without the right to add. */}
+    {enrolling && canWrite && <EnrollDialog onClose={() => setEnrolling(false)} onDone={(agent) => { setEnrolling(false); toast.success(t("admin.agents.add.done", { name: agent.Name })); void refresh(true) }} />}
     {editing && <EditAgentDialog agent={editing} onClose={() => setEditing(null)} onDone={(agent, close) => { upsert(agent); setEditing(close ? null : agent); toast.success(t("admin.agents.edit.done", { name: agent.Name })) }} />}
     {reconnecting && <ReconnectDialog agent={reconnecting} onClose={() => setReconnecting(null)} onDone={(agent) => { upsert(agent); setReconnecting(null); toast.success(t("admin.agents.reconnect.done", { name: agent.Name })) }} />}
     {blocked && <DeleteBlockedDialog agent={blocked.agent} preview={blocked.preview} onClose={() => setBlocked(null)} />}

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
-import { VariablePickerMenu } from './VariablePickerMenu'
+import { VariablePickerMenu } from '@ui/templates/editor/VariablePickerMenu'
 import { t } from '@/i18n/t'
 
 const variables = [

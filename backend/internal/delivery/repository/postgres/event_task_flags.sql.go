@@ -40,7 +40,11 @@ const listEventModuleShowing = `-- name: ListEventModuleShowing :many
 SELECT ee.id,
        ee.open_mode,
        COALESCE(event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at), 'epoch')::timestamptz AS shown_at,
-       (SELECT count(*) FROM event_challenges ec WHERE ec.event_exercise_id = ee.id AND ec.published)::integer AS tasks
+       (SELECT count(*) FROM event_challenges ec WHERE ec.event_exercise_id = ee.id AND ec.published)::integer AS tasks,
+       ee.stage_id,
+       ee.open_at,
+       ee.open_after_seconds,
+       ee.opened_at
 FROM event_exercises ee
 WHERE ee.event_id = $1
   AND ee.status = 0
@@ -48,10 +52,14 @@ ORDER BY ee.sort_order, ee.created_at, ee.id
 `
 
 type ListEventModuleShowingRow struct {
-	ID       uuid.UUID `json:"id"`
-	OpenMode int16     `json:"open_mode"`
-	ShownAt  time.Time `json:"shown_at"`
-	Tasks    int32     `json:"tasks"`
+	ID               uuid.UUID          `json:"id"`
+	OpenMode         int16              `json:"open_mode"`
+	ShownAt          time.Time          `json:"shown_at"`
+	Tasks            int32              `json:"tasks"`
+	StageID          uuid.NullUUID      `json:"stage_id"`
+	OpenAt           pgtype.Timestamptz `json:"open_at"`
+	OpenAfterSeconds pgtype.Int4        `json:"open_after_seconds"`
+	OpenedAt         pgtype.Timestamptz `json:"opened_at"`
 }
 
 // Every active module of the event with what says whether participants see it: the setting, the moment it shows (NULL:
@@ -70,6 +78,10 @@ func (q *Queries) ListEventModuleShowing(ctx context.Context, eventID uuid.UUID)
 			&i.OpenMode,
 			&i.ShownAt,
 			&i.Tasks,
+			&i.StageID,
+			&i.OpenAt,
+			&i.OpenAfterSeconds,
+			&i.OpenedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -82,16 +94,22 @@ func (q *Queries) ListEventModuleShowing(ctx context.Context, eventID uuid.UUID)
 }
 
 const listEventsNearStart = `-- name: ListEventsNearStart :many
-SELECT id
-FROM events
-WHERE lifecycle_configured
-  AND manual_finished_at IS NULL
-  AND finish_at > $1::timestamptz
-  AND start_at > $1::timestamptz - INTERVAL '1 hour'
-  AND start_at <= $1::timestamptz + INTERVAL '24 hours'
+SELECT e.id
+FROM events e
+WHERE e.lifecycle_configured
+  AND e.manual_finished_at IS NULL
+  AND (e.finish_at IS NULL OR e.finish_at > $1::timestamptz)
+  AND ((e.start_at > $1::timestamptz - INTERVAL '1 hour'
+        AND e.start_at <= $1::timestamptz + INTERVAL '24 hours')
+    OR EXISTS (SELECT 1
+               FROM event_stages s
+               WHERE s.event_id = e.id
+                 AND s.opens_at > $1::timestamptz - INTERVAL '1 hour'
+                 AND s.opens_at <= $1::timestamptz + INTERVAL '24 hours'))
 `
 
-// Events whose start is within a day ahead or an hour behind and which nobody finished by hand.
+// Events with a start, or an opening of a part, within a day ahead or an hour behind, with or without an end, which
+// nobody finished by hand.
 func (q *Queries) ListEventsNearStart(ctx context.Context, now time.Time) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listEventsNearStart, now)
 	if err != nil {
@@ -112,10 +130,40 @@ func (q *Queries) ListEventsNearStart(ctx context.Context, now time.Time) ([]uui
 	return items, nil
 }
 
+const listOpenModuleNoticeRefs = `-- name: ListOpenModuleNoticeRefs :many
+SELECT DISTINCT subject_ref::text AS subject_ref
+FROM in_app_notifications
+WHERE notification_type = 'event.modules.none_visible'
+  AND action_required
+  AND resolved_at IS NULL
+  AND subject_ref IS NOT NULL
+`
+
+// The subjects of the notices "participants see no task" that nobody closed yet.
+func (q *Queries) ListOpenModuleNoticeRefs(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listOpenModuleNoticeRefs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var subject_ref string
+		if err := rows.Scan(&subject_ref); err != nil {
+			return nil, err
+		}
+		items = append(items, subject_ref)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markEventModuleNotice = `-- name: MarkEventModuleNotice :execrows
-INSERT INTO event_module_notice_states AS st (event_id, day_sent_for, hour_sent_for, start_sent_for)
-VALUES ($1, $2, $3, $4)
-ON CONFLICT (event_id) DO UPDATE
+INSERT INTO event_module_notice_states AS st (event_id, part_id, day_sent_for, hour_sent_for, start_sent_for)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (event_id, part_id) DO UPDATE
     SET day_sent_for   = COALESCE(excluded.day_sent_for, st.day_sent_for),
         hour_sent_for  = COALESCE(excluded.hour_sent_for, st.hour_sent_for),
         start_sent_for = COALESCE(excluded.start_sent_for, st.start_sent_for)
@@ -126,15 +174,17 @@ WHERE (excluded.day_sent_for IS NOT NULL AND st.day_sent_for IS DISTINCT FROM ex
 
 type MarkEventModuleNoticeParams struct {
 	EventID  uuid.UUID          `json:"event_id"`
+	PartID   uuid.UUID          `json:"part_id"`
 	DayFor   pgtype.Timestamptz `json:"day_for"`
 	HourFor  pgtype.Timestamptz `json:"hour_for"`
 	StartFor pgtype.Timestamptz `json:"start_for"`
 }
 
-// Claims one of the three notices for this start; 0 rows: another pass already told it.
+// Claims one of the three notices for this opening of a part; 0 rows: another pass already told it.
 func (q *Queries) MarkEventModuleNotice(ctx context.Context, arg MarkEventModuleNoticeParams) (int64, error) {
 	result, err := q.db.Exec(ctx, markEventModuleNotice,
 		arg.EventID,
+		arg.PartID,
 		arg.DayFor,
 		arg.HourFor,
 		arg.StartFor,
@@ -152,10 +202,13 @@ SET open_mode           = $1,
     open_after_seconds  = $3,
     close_at            = $4,
     close_after_seconds = $5,
+    -- A setting left out of the call stays.
+    shown_before_open   = COALESCE($6, shown_before_open),
+    kept_after_close    = CASE WHEN $7::boolean THEN $8 ELSE kept_after_close END,
     opened_at           = CASE WHEN $1::smallint = 2 THEN opened_at END
-WHERE event_id = $6
+WHERE event_id = $9
   AND status = 0
-  AND id = ANY ($7::uuid[])
+  AND id = ANY ($10::uuid[])
 `
 
 type SetEventExerciseShowingParams struct {
@@ -164,6 +217,9 @@ type SetEventExerciseShowingParams struct {
 	OpenAfterSeconds  pgtype.Int4        `json:"open_after_seconds"`
 	CloseAt           pgtype.Timestamptz `json:"close_at"`
 	CloseAfterSeconds pgtype.Int4        `json:"close_after_seconds"`
+	ShownBeforeOpen   pgtype.Bool        `json:"shown_before_open"`
+	SetKept           bool               `json:"set_kept"`
+	KeptAfterClose    pgtype.Bool        `json:"kept_after_close"`
 	EventID           uuid.UUID          `json:"event_id"`
 	Ids               []uuid.UUID        `json:"ids"`
 }
@@ -177,6 +233,9 @@ func (q *Queries) SetEventExerciseShowing(ctx context.Context, arg SetEventExerc
 		arg.OpenAfterSeconds,
 		arg.CloseAt,
 		arg.CloseAfterSeconds,
+		arg.ShownBeforeOpen,
+		arg.SetKept,
+		arg.KeptAfterClose,
 		arg.EventID,
 		arg.Ids,
 	)

@@ -39,9 +39,15 @@ func (h *Handler) setEventExercisePlacement(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
+	kept, err := req.keptAfterClose()
+	if err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
 	view, err := h.useCase.SetEventExercisePlacement(ctx, eventID, exerciseID, eventUseCase.SetEventExercisePlacementInput{
 		SortOrder: req.SortOrder, OpenMode: eventExerciseModel.OpenMode(req.OpenMode), OpenAt: req.OpenAt, OpenAfterSeconds: req.OpenAfterSeconds,
 		CloseAt: req.CloseAt, CloseAfterSeconds: req.CloseAfterSeconds, After: req.After,
+		ShownBeforeOpen: req.ShownBeforeOpen, KeptAfterClose: kept,
 	})
 	if err != nil {
 		response.AbortWithError(ctx, err)

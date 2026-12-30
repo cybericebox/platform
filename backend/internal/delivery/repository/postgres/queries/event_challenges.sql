@@ -83,6 +83,8 @@ WITH challenges AS (
     JOIN events e ON e.id = ee.event_id
     WHERE ee.event_id = sqlc.arg(event_id)
       AND ec.task_type <> 6
+      -- the tasks a module's setting hides now are not counted
+      AND NOT ec.id = ANY (COALESCE(sqlc.arg(hidden)::uuid[], '{}'))
 ), solves AS (
     SELECT count(DISTINCT tc.event_challenge_id)::bigint AS solved_challenge_count,
            count(*)::bigint AS solve_count
@@ -91,6 +93,7 @@ WITH challenges AS (
     JOIN event_challenges ec ON ec.id = tc.event_challenge_id AND ec.published
     JOIN event_teams team ON team.id = tc.event_team_id
     WHERE tc.event_id = sqlc.arg(event_id)
+      AND NOT ec.id = ANY (COALESCE(sqlc.arg(hidden)::uuid[], '{}'))
       AND event_team_visible(team.hidden, team.moderators, team.event_id, team.individual, team.admitted_manually, team.admission_locked, team.member_count)
       AND (sqlc.narg(cutoff)::timestamptz IS NULL OR solved.solved_at < sqlc.narg(cutoff)::timestamptz)
 )
@@ -191,11 +194,12 @@ ORDER BY ee.created_at, ec.order_index, ec.id;
 
 -- name: CopyEventChallenge :exec
 -- A board challenge copied into another event's set: same task, order, points, scoring, hints and attempt limit; the
--- copy is not published and has no team copies, attempts or solves.
+-- copy has no team copies, attempts or solves. Whether participants see it is decided by when its set shows; nothing
+-- publishes a task later, so the mark is copied as it is.
 INSERT INTO event_challenges (id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at,
                               scoring_mode, dynamic_algorithm, dynamic_min_percent,
                               dynamic_floor_at_percent, hints, hint_costs, max_flag_attempts, task_type, points_manual)
-SELECT sqlc.arg(new_id), sqlc.arg(new_event_exercise_id), src.task_id, src.order_index, src.points, src.hints_enabled, false, src.snapshot, sqlc.arg(now),
+SELECT sqlc.arg(new_id), sqlc.arg(new_event_exercise_id), src.task_id, src.order_index, src.points, src.hints_enabled, src.published, src.snapshot, sqlc.arg(now),
        src.scoring_mode, src.dynamic_algorithm, src.dynamic_min_percent,
        src.dynamic_floor_at_percent, src.hints, src.hint_costs, src.max_flag_attempts, src.task_type, src.points_manual
 FROM event_challenges src
@@ -225,3 +229,12 @@ WHERE ec.event_exercise_id = ee.id
   AND (e.points_by_difficulty ->> (ec.snapshot ->> 'difficulty')) IS NOT NULL
   -- only what moves is written, so the count says whether any value changed
   AND ec.points IS DISTINCT FROM (e.points_by_difficulty ->> (ec.snapshot ->> 'difficulty'))::integer;
+
+-- name: EventTasksUseTimeDecay :one
+-- Whether a task of a connected set is scored by time on its own; such a task needs the end of the last part.
+SELECT EXISTS (SELECT 1
+               FROM event_challenges ec
+                        JOIN event_exercises ee ON ee.id = ec.event_exercise_id
+               WHERE ee.event_id = sqlc.arg(event_id)
+                 AND ee.status = 0
+                 AND ec.scoring_mode = 3);

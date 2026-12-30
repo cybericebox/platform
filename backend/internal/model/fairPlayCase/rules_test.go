@@ -27,42 +27,29 @@ func TestForeignFlagIgnoresShortTemplates(t *testing.T) {
 	}
 	require.Empty(t, ForeignFlagCases([]ForeignFlagHit{hit(big.NewInt(1000)), hit(big.NewInt(10))}), "a short template is shared by chance")
 	cases := ForeignFlagCases([]ForeignFlagHit{hit(nil), hit(new(big.Int).Lsh(big.NewInt(1), 80)), hit(big.NewInt(1000))})
-	require.Len(t, cases, 1, "one case per pair of teams")
+	require.Len(t, cases, 2, "one case per team and task")
 	require.Equal(t, LevelStrong, cases[0].Level)
-	require.Len(t, cases[0].Facts, 2)
+	require.Len(t, cases[0].Facts, 1)
 	require.Equal(t, RoleSubject, cases[0].Teams[0].Role)
 	require.Equal(t, a, cases[0].Teams[0].TeamID)
 }
 
-func TestRareWrongNeedsThreeTasksOfTheSameTwoTeams(t *testing.T) {
-	a, b, c := id(), id(), id()
-	t0 := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
-	shared := func(task uuid.UUID, value string, teams ...uuid.UUID) []SharedWrong {
-		var out []SharedWrong
-		for i, tm := range teams {
-			out = append(out, SharedWrong{TeamID: tm, ChallengeID: task, Value: value, FirstAt: t0.Add(time.Duration(i) * time.Minute)})
-		}
-		return out
+func TestOneCasePerTeamAndTask(t *testing.T) {
+	a, b, c, task := id(), id(), id(), id()
+	hit := func(owner uuid.UUID) ForeignFlagHit {
+		return ForeignFlagHit{AttemptID: id(), TeamID: a, ChallengeID: task, At: time.Now(), OwnerTeamID: owner, OwnerChallengeID: id()}
 	}
-	t1, t2, t3 := id(), id(), id()
-	var rows []SharedWrong
-	rows = append(rows, shared(t1, "decoy one", a, b)...)
-	rows = append(rows, shared(t2, "decoy two", a, b)...)
-	require.Empty(t, RareWrongCases(rows), "two tasks are not enough: 11-34 of 100 honest events at 30 teams")
-	rows = append(rows, shared(t3, "decoy three", b, a)...)
-	cases := RareWrongCases(rows)
+	cases := ForeignFlagCases([]ForeignFlagHit{hit(b), hit(c), hit(b)})
 	require.Len(t, cases, 1)
-	require.Equal(t, LevelCheck, cases[0].Level, "worth a look, never a proof")
 	require.Len(t, cases[0].Facts, 3)
+	require.Equal(t, []CaseTeam{{TeamID: a, Role: RoleSubject}, {TeamID: b, Role: RoleRelated}, {TeamID: c, Role: RoleRelated}}, cases[0].Teams)
 
-	// three teams sharing one value on three tasks make three pairs; a team that shares with only one of them on one task is no case
-	var many []SharedWrong
-	for _, task := range []uuid.UUID{t1, t2, t3} {
-		many = append(many, shared(task, "same", a, b, c)...)
-	}
-	require.Len(t, RareWrongCases(many), 3)
-	require.Empty(t, RareWrongCases(shared(t1, "four", a, b, c, id())), "a value sent by four teams is a common mistake")
-	require.Empty(t, RareWrongCases(shared(t1, "alone", a)))
+	noWork := NoWorkCases([]NoWork{{TeamID: a, ChallengeID: task, NoLab: true}})
+	require.Len(t, noWork, 1)
+	require.Equal(t, RuleNoWork, noWork[0].Rule)
+	require.Equal(t, LevelCheck, noWork[0].Level, "worth a look, never a proof")
+	require.Equal(t, TeamTaskKey(a, task), noWork[0].Key)
+	require.Equal(t, map[string]any{"no_access": false, "no_lab": true}, noWork[0].Facts[0].Payload)
 }
 
 func TestOutcomes(t *testing.T) {

@@ -14,10 +14,6 @@ button.event-sortable__main{cursor:pointer}
 .event-group-order__position{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:var(--ib-r);background:var(--ib-soft);color:var(--ib-dim);font-size:var(--ib-fs-12)}
 
 /* “Task”: collapsible sets with thin task rows. */
-.event-exercise-set__head{cursor:pointer}
-.event-exercise-set__side{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--ib-2)}
-.event-exercise-set__title h3{cursor:pointer}
-.event-exercise-set__toggle{margin-left:-6px}
 /* Icon-only row actions (set, task, group), like the constructor block
    actions; removing last in danger colour. */
 .event-row-actions{display:flex;align-items:center;gap:var(--ib-1);flex:none}
@@ -26,68 +22,55 @@ button.event-sortable__main{cursor:pointer}
 .event-row-actions__button.is-danger{color:var(--ib-danger)}
 .event-row-actions__button.is-danger:hover:not(:disabled,[aria-disabled="true"]){background:var(--ib-danger-bg);color:var(--ib-danger)}
 .event-row-actions__button:disabled,.event-row-actions__button[aria-disabled="true"]{opacity:.35;cursor:not-allowed}
-.event-exercise-set__chevron,.event-task__chevron{flex:none;color:var(--ib-dim);transition:transform .15s ease}
-.event-exercise-set.is-open .event-exercise-set__chevron,.event-task.is-open .event-task__chevron{transform:rotate(90deg)}
-.event-exercise-set__body{display:grid;gap:var(--ib-3)}
+.event-exercise-set__chevron,.event-task-list .event-task__chevron{flex:none;color:var(--ib-dim);transition:transform .15s ease}
+.event-exercise-set.is-open .event-exercise-set__chevron,.event-task-list .event-task.is-open .event-task__chevron{transform:rotate(90deg)}
 .event-exercise-set__warning{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:var(--ib-3);padding:var(--ib-2) var(--ib-3);border-radius:var(--ib-r);background:var(--ib-danger-bg);color:var(--ib-danger);font-size:var(--ib-fs-13);cursor:default}
 .event-exercise-set__warning strong{margin-right:var(--ib-1);font-weight:var(--ib-w-semibold)}
 .event-exercise-set__warning .ib-btn{flex:none}
 .event-exercise-picker .event-exercise-editor__search{width:100%}
 .event-exercise-picker .event-exercise-editor__search .event-manage-field{max-width:none}
 .event-exercise-picker__notice{margin:0;padding:var(--ib-2) var(--ib-3);border-radius:var(--ib-r);background:var(--ib-warn-bg);color:var(--ib-ink);font-size:var(--ib-fs-13);line-height:var(--ib-lh-ui)}
-.event-exercise-picker__shown{grid-column:1/-1;color:var(--ib-dim);font-size:var(--ib-fs-12)}
-.event-exercise-picker__reason{grid-column:1/-1;color:var(--ib-danger);font-size:var(--ib-fs-12)}
-.event-manage-blockers{display:grid;gap:var(--ib-2);margin-bottom:var(--ib-5);padding:var(--ib-3) var(--ib-4);border-radius:var(--ib-r);background:var(--ib-danger-bg);color:var(--ib-danger)}
-.event-manage-blockers p{margin:0;font-size:var(--ib-fs-13)}
-.event-manage-blockers h2{margin:0;font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
-.event-manage-blockers ul{display:grid;gap:var(--ib-1);margin:0;padding:0;list-style:none;font-size:var(--ib-fs-13)}
-.event-manage-blockers a{color:inherit;font-weight:var(--ib-w-semibold)}
 .event-task-list{display:grid;gap:var(--ib-1);margin:0;padding:0;list-style:none}
-.event-task{border:1px solid var(--ib-line);border-radius:var(--ib-r)}
-.event-task.is-open{border-color:var(--ib-control)}
+.event-task-list .event-task{border:1px solid var(--ib-line);border-radius:var(--ib-r)}
+.event-task-list .event-task.is-open{border-color:var(--ib-control)}
 /* Two class names: the participant task list styles a row of the same name as a grid. */
-.event-task .event-task__row{display:flex;align-items:center;gap:var(--ib-2);width:100%;min-height:44px;padding:var(--ib-1) var(--ib-2);cursor:pointer}
-.event-task__toggle{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:var(--ib-r-sm);background:transparent;color:inherit;cursor:pointer}
-.event-task__toggle:hover{background:var(--ib-soft)}
-.event-task__text{display:flex;align-items:baseline;gap:var(--ib-3);flex:1;min-width:0}
-.event-task__text strong{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
-.event-task__text span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ib-dim);font-size:var(--ib-fs-13)}
-.event-task__badges{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--ib-1);flex:none}
-.event-task__row>.ib-tip:last-child{margin-left:auto}
-.event-task__hints{display:inline-flex;align-items:center;gap:4px;min-height:22px;padding:0 var(--ib-1);color:var(--ib-ink);font-size:var(--ib-fs-12);font-weight:var(--ib-w-medium)}
-.event-task__hints.is-hidden{color:var(--ib-dim);text-decoration:line-through;opacity:.7}
-.event-task__panel{display:grid;gap:var(--ib-5);padding:var(--ib-4) var(--ib-4) var(--ib-4) calc(var(--ib-3) + 16px + var(--ib-3));border-top:1px solid var(--ib-line)}
-.event-task__section{display:grid;gap:var(--ib-3)}
-.event-task__section+.event-task__section{padding-top:var(--ib-5);border-top:1px solid var(--ib-line)}
-.event-task__section h4{margin:0;font-size:var(--ib-fs-13);font-weight:var(--ib-w-semibold)}
-.event-task__fields{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--ib-4)}
-.event-task__kind{width:240px}
-.event-task__number{width:220px}
-.event-task__summary{margin:0;align-self:flex-end;padding-bottom:10px;color:var(--ib-dim);font-size:var(--ib-fs-13)}
-.event-task__note{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
-.event-task__save{justify-self:start}
+.event-task-list .event-task .event-task__row{display:flex;align-items:center;gap:var(--ib-2);width:100%;min-height:44px;padding:var(--ib-1) var(--ib-2);cursor:pointer}
+.event-task-list .event-task__toggle{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:var(--ib-r-sm);background:transparent;color:inherit;cursor:pointer}
+.event-task-list .event-task__toggle:hover{background:var(--ib-soft)}
+.event-task-list .event-task__text{display:flex;align-items:baseline;gap:var(--ib-3);flex:1;min-width:0}
+.event-task-list .event-task__text strong{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
+.event-task-list .event-task__text>span:not(.event-task__name-tip){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-task-list .event-task__badges{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--ib-1);flex:none}
+.event-task-list .event-task__row>.ib-tip:last-child{margin-left:auto}
+.event-task-list .event-task__hints{display:inline-flex;align-items:center;gap:4px;min-height:22px;padding:0 var(--ib-1);color:var(--ib-ink);font-size:var(--ib-fs-12);font-weight:var(--ib-w-medium)}
+.event-task-list .event-task__wrong{display:inline-flex;align-items:center;min-height:22px;padding:0 var(--ib-1);color:var(--ib-warn)}
+.event-task-wrong{display:grid;gap:var(--ib-3)}
+.event-task-list .event-task__hints.is-hidden{color:var(--ib-dim);text-decoration:line-through;opacity:.7}
+.event-task-list .event-task__panel{display:grid;gap:var(--ib-5);padding:var(--ib-4) var(--ib-4) var(--ib-4) calc(var(--ib-3) + 16px + var(--ib-3));border-top:1px solid var(--ib-line)}
+.event-task-list .event-task__section{display:grid;gap:var(--ib-3)}
+.event-task-list .event-task__section+.event-task__section{padding-top:var(--ib-5);border-top:1px solid var(--ib-line)}
+.event-task-list .event-task__section h4{margin:0;font-size:var(--ib-fs-13);font-weight:var(--ib-w-semibold)}
+.event-task-list .event-task__fields{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--ib-4)}
+.event-task-list .event-task__kind{width:240px}
+.event-task-list .event-task__number{width:220px}
+.event-task-list .event-task__summary{margin:0;align-self:flex-end;padding-bottom:10px;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-task-list .event-task__note{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-task-list .event-task__save{justify-self:start}
 
 /* “Settings”. */
-.event-challenge-settings__kind{margin:0;padding:0;border:0}
-.event-challenge-settings__fields{display:grid;gap:var(--ib-4);min-width:0;margin:0;padding:0;border:0}
-.event-challenge-settings__fields>legend{float:left;padding:0;font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
-.event-challenge-settings__fields>legend+*{clear:left}
-@media(max-width:640px){.event-challenge-settings .event-score-table{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.event-task__toggle-space{flex:none;width:28px}
-.event-challenge-settings__fields>.event-manage-field{max-width:280px}
-.event-challenge-settings__force{display:grid;gap:var(--ib-1);padding-top:var(--ib-4);border-top:1px solid var(--ib-line)}
-.event-challenge-settings__switch{display:grid;gap:var(--ib-1)}
-.event-challenge-settings__force p,.event-challenge-settings__switch p{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-12)}
+/* Five difficulty fields on one even grid: a column is never narrower than the longest name, so no field sticks out. */
+/* The five levels stand in one row wherever the card is wide enough for them. */
+.event-task-list .event-task__toggle-space{flex:none;width:28px}
 
 @media(max-width:640px){
-  .event-task .event-task__row{flex-wrap:wrap}
-  .event-task__text{flex-basis:calc(100% - 80px);flex-direction:column;align-items:stretch;gap:2px}
-  .event-task__row>.event-task__badges{order:1;flex-basis:100%}
-  .event-task__badges:empty{display:none}
-  .event-task__text strong{max-width:100%}
-  .event-task__badges{justify-content:flex-start;padding-left:28px}
-  .event-task__panel{padding:var(--ib-4)}
-  .event-task__kind,.event-task__number{width:100%}
+  .event-task-list .event-task .event-task__row{flex-wrap:wrap}
+  .event-task-list .event-task__text{flex-basis:calc(100% - 80px);flex-direction:column;align-items:stretch;gap:2px}
+  .event-task-list .event-task__row>.event-task__badges{order:1;flex-basis:100%}
+  .event-task-list .event-task__badges:empty{display:none}
+  .event-task-list .event-task__text strong,.event-task-list .event-task__text>.event-task__name-tip{max-width:100%}
+  .event-task-list .event-task__badges{justify-content:flex-start;padding-left:28px}
+  .event-task-list .event-task__panel{padding:var(--ib-4)}
+  .event-task-list .event-task__kind,.event-task-list .event-task__number{width:100%}
 }
 
 /* A set's state (shown / hidden / cannot work) as one icon with a tooltip. */
@@ -97,35 +80,21 @@ button.event-sortable__main{cursor:pointer}
 /* Row actions show on hover or keyboard focus (always on touch, and on an
    expanded set); they keep their space, so nothing jumps. The status icon
    and the chevron always show. */
-.event-sortable__actions,.event-exercise-set__head .event-row-actions{opacity:0;transition:opacity .12s ease}
-.event-sortable__row:hover .event-sortable__actions,.event-sortable__row:focus-within .event-sortable__actions,
-.event-exercise-set__head:hover .event-row-actions,.event-exercise-set__head:focus-within .event-row-actions,
-.event-exercise-set.is-open>.event-exercise-set__head .event-row-actions{opacity:1}
-@media (hover:none),(pointer:coarse){.event-sortable__actions,.event-exercise-set__head .event-row-actions{opacity:1}}
-@media (prefers-reduced-motion:reduce){.event-sortable__actions,.event-exercise-set__head .event-row-actions{transition:none}}
+.event-sortable__row:hover .event-sortable__actions,.event-sortable__row:focus-within .event-sortable__actions{opacity:1}
 
 /* The stage of one set (an instant select next to the board switch). */
 .event-exercise-set__stage{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2) var(--ib-3)}
 .event-exercise-set__stage-label{color:var(--ib-dim);font-size:var(--ib-fs-13)}
-.event-exercise-set__stage .event-select{min-width:200px}
+.event-exercise-set__stage .event-select{min-width:min(200px,100%)}
 .event-exercise-set__stage-note{flex-basis:100%;margin:0}
 .event-exercise-set__images{flex-wrap:wrap;align-items:flex-start}
 .event-exercise-set__images ul{margin:0;padding:0;list-style:none;display:grid;gap:var(--ib-1);flex:1 1 280px;min-width:0}
 .event-exercise-set__images li{overflow-wrap:anywhere}
 
-.event-preview-picker{position:relative}
-.event-preview-picker__list{position:absolute;z-index:20;left:0;right:0;top:100%;display:flex;flex-direction:column;min-height:160px;max-height:320px;overflow:auto;background:var(--ib-surface,#fff);border:1px solid var(--ib-line,currentColor);border-radius:var(--ib-r-sm)}
-.event-preview-picker__list>.event-block-state,.event-preview-picker__list>*:only-child{flex:1}
-.event-preview-picker__option{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px}
-.event-preview-picker__option.is-active{background:var(--ib-soft,rgba(127,127,127,.12))}
-.event-preview-picker__option.is-muted{display:grid;gap:2px;color:var(--ib-dim)}
-.event-preview-picker__option.is-muted span{font-size:var(--ib-fs-12)}
 /* Phones: the sets column never grows past the page; long rows wrap or scroll inside their own block. */
-.event-sets{grid-template-columns:minmax(0,1fr)}
 .event-exercise-set,.event-exercise-set>*,.event-exercise-set__body>*{min-width:0}
-.event-exercise-set__body,.event-exercise-set .event-task-list{grid-template-columns:minmax(0,1fr)}
 /* The participant task page has a two-column «.event-task»: here it is a plain card, as wide as the list. */
-.event-exercise-set .event-task{display:block;min-width:0;padding-top:0}
+.event-exercise-set__body .event-task-list .event-task{display:block;min-width:0;padding-top:0}
 .event-exercise-set__stage .event-select{max-width:100%}
 .event-exercise-set .ib-switch{flex-wrap:wrap}
 /* Flag repeat: a warning (DS warn tone), never the error red; collapsed sets show only the mark. */
@@ -150,37 +119,13 @@ button.event-sortable__main{cursor:pointer}
 .event-resource-plan__table thead .ib-num{font-family:inherit}
 /* A set is one thin row: name and marks on the left, stats, short resources, badges and actions on the right;
    the meta line, the long resource line and the flag warning live in the open details. Phones: two lines at most. */
-.event-exercise-set__head{grid-template-columns:minmax(0,1fr) auto;row-gap:var(--ib-2)}
-.event-exercise-set__title{flex-wrap:nowrap}
-.event-exercise-set__title h3{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.event-exercise-set__title>:not(h3){flex:none}
-.event-exercise-set__side{flex-wrap:nowrap}
 .event-exercise-set__res{color:var(--ib-dim);font-size:var(--ib-fs-12);white-space:nowrap;font-variant-numeric:tabular-nums}
-.event-exercise-set__side .event-catalog-stats{display:flex;align-items:center;gap:var(--ib-3);margin:0}
-.event-exercise-set__side .event-catalog-stats>div{display:flex;align-items:baseline;gap:var(--ib-1)}
-.event-exercise-set__side .event-catalog-stats dt{color:var(--ib-dim);font-size:var(--ib-fs-12)}
-.event-exercise-set__side .event-catalog-stats dd{margin:0;font-size:var(--ib-fs-13);white-space:nowrap}
-.event-exercise-set__details{display:grid;gap:var(--ib-1)}
 /* The labels stay for screen readers; the values say enough in one row (the count names itself on focus). */
-.event-exercise-set__side .event-catalog-stats dt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media(max-width:640px){
   /* Line 1: the name with its marks (the name shortens); line 2: stats, badges and actions. */
-  .event-exercise-set__head{grid-template-columns:minmax(0,1fr)}
-  .event-exercise-set__side{flex-wrap:wrap;justify-content:flex-start;gap:var(--ib-1) var(--ib-2)}
-  .event-exercise-set__side .event-task__badges{margin-left:0;padding-left:0}
-  .event-exercise-set__side .event-catalog-stats{gap:var(--ib-2)}
   /* The level word stays in the open details' stats; the number is enough on the card. */
-  .event-exercise-set__side .event-catalog-stat__difficulty>:first-child{display:none}
-  .event-exercise-set__side .event-exercise-set__res,.event-exercise-set__head .event-exercise-set__tags{display:none}
-  .event-exercise-set__details .event-exercise-set__tags--details{display:block}
-  .event-exercise-set__side .event-row-actions{margin-left:auto}
 }
-.event-exercise-set__tags{display:inline-flex;align-items:center;gap:var(--ib-2)}
-.event-exercise-set__tags--details{display:none;color:var(--ib-dim);font-size:var(--ib-fs-12)}
 /* Bulk selection: “Select all” above the sets; the bar with the count and the actions while something is selected. */
-.event-bulk-select{display:grid;gap:var(--ib-2)}
-.event-bulk-select__all{display:inline-flex;align-items:center;gap:var(--ib-2);font-size:var(--ib-fs-13);color:var(--ib-dim);cursor:pointer}
-.event-bulk-select__all input,.event-exercise-set__pick{width:16px;height:16px;margin:0;accent-color:var(--ib-action);flex:none;cursor:pointer}
 .event-bulk-bar{display:grid;gap:var(--ib-2);padding:var(--ib-2) var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-soft)}
 .event-bulk-bar__row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ib-2) var(--ib-4)}
 .event-bulk-bar__count{font-size:var(--ib-fs-13)}
@@ -193,13 +138,7 @@ button.event-sortable__main{cursor:pointer}
 /* “Resources per team” and the task list are two blocks: a clear gap between them. */
 .event-challenge-manager .event-resource-plan{margin-bottom:var(--ib-4)}
 /* The lab mark next to the name: the catalog's three-node icon; it opens the lab's resources. */
-.event-exercise-infra-trigger{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:var(--ib-r-sm);background:transparent;color:var(--ib-action);cursor:pointer}
-.event-exercise-infra-trigger.is-warn{color:var(--ib-warn)}
-.event-exercise-infra-trigger:hover{background:var(--ib-soft)}
-.event-exercise-infra-trigger:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px}
 /* Right side: difficulty, the labelled subtask count and the scoring badge, each a compact item. */
-.event-exercise-set__side .event-exercise-set__stats{display:inline-flex;align-items:center;gap:var(--ib-3);white-space:nowrap;font-size:var(--ib-fs-13)}
-.event-exercise-set__side .event-subtask-count__trigger{height:24px;padding:0 var(--ib-2);font-size:var(--ib-fs-12)}
 .event-set-popover__badge{cursor:pointer;font:inherit;font-size:var(--ib-fs-12);border:1px solid var(--ib-line)}
 .event-set-popover__badge:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px}
 .event-set-popover__facts{display:grid;gap:2px;margin:0}
@@ -212,8 +151,8 @@ button.event-sortable__main{cursor:pointer}
 .event-set-popover__stand.is-warn{color:var(--ib-warn)}
 /* Touch: the small triggers get a 44px hit area without growing. */
 @media (pointer:coarse){
-  .event-exercise-infra-trigger,.event-exercise-set__side .event-subtask-count__trigger,.event-set-popover__badge{position:relative}
-  .event-exercise-infra-trigger::after,.event-exercise-set__side .event-subtask-count__trigger::after,.event-set-popover__badge::after{content:"";position:absolute;inset:50% auto auto 50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
+  .event-exercise-set__side .event-subtask-count__trigger,.event-set-popover__badge{position:relative}
+  .event-exercise-set__side .event-subtask-count__trigger::after,.event-set-popover__badge::after{content:"";position:absolute;inset:50% auto auto 50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
 }
 @media(max-width:640px){.event-exercise-set__side .event-exercise-set__stats{gap:var(--ib-2)}}
 /* Phones: the scoring badge in one word (“Own”, “Event”), so the card keeps two lines. */
@@ -232,15 +171,133 @@ button.event-sortable__main{cursor:pointer}
 .event-filter-chips>button[aria-pressed="true"]{border-color:var(--ib-action);background:color-mix(in srgb,var(--ib-action) 12%,var(--ib-paper));color:var(--ib-ink)}
 .event-filter-chips>button:focus-visible{outline:2px solid var(--ib-action);outline-offset:1px}
 .event-exercise-picker__count{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-exercise-picker__selection>.event-exercise-picker__count{margin-right:auto}
 /* Multi-select: the counter with «select all shown» / clear, a checkbox on every card, the failed sets after a run. */
 .event-exercise-picker__selection{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2);color:var(--ib-dim);font-size:var(--ib-fs-13)}
 .event-exercise-picker__selected{font-variant-numeric:tabular-nums}
-.event-exercise-picker__check{width:16px;height:16px;margin:0;accent-color:var(--ib-action);flex:none;cursor:pointer}
-.event-exercise-picker__row.is-disabled .event-exercise-picker__item,.event-exercise-picker__check:disabled{cursor:default}
+.event-exercise-picker__row.is-disabled .event-exercise-picker__item,.event-exercise-picker__pick:has(input:disabled){cursor:default}
 .event-exercise-picker__failures p{margin:0}
 .event-exercise-picker__failures ul{display:grid;gap:var(--ib-1);margin:var(--ib-1) 0 0;padding-left:var(--ib-4)}
 .event-exercise-picker__failures li{display:flex;flex-wrap:wrap;gap:0 var(--ib-2)}
-/* «View and order»: the choice stands apart from what it shows, and a task keeps its number beside the name. */
-.event-board-view{display:grid;gap:var(--ib-4);min-width:0}
-.event-board-order__task{display:flex;flex:1 1 auto;align-items:center;gap:var(--ib-3);width:100%;min-width:0}
-.event-board-order__task strong{min-width:0;font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold);overflow-wrap:anywhere}
+/* «Правила»: three columns without cards; the scoring is saved by the button of the page line, the rest at once. */
+.event-challenge-manager .event-sets__strip{display:grid;flex:none;gap:var(--ib-2)}
+.event-challenge-manager .event-sets__strip:not(:has(*)){display:none}
+.event-challenge-manager .ib-details__head{align-items:center}
+.event-challenge-manager .ib-details .event-exercise-set__body{padding:0}
+/* In the details a task is a plain row: name, points, hints. A click opens it in place, with no card. */
+.ib-details .event-task-list{display:block}
+.ib-details .event-exercise-set__body .event-task-list .event-task{border:0;border-bottom:1px solid var(--ib-line);border-radius:0}
+.ib-details .event-exercise-set__body .event-task-list .event-task:last-child{border-bottom:0}
+.ib-details .event-task-list .event-task .event-task__row{flex-wrap:nowrap;padding:var(--ib-2) 0}
+.ib-details .event-task-list .event-task__text{display:block}
+.ib-details .event-task-list .event-task__text strong{max-width:100%;white-space:normal}
+.ib-details .event-task-list .event-task__text>span:not(.event-task__name-tip){display:none}
+.ib-details .event-task-list .event-task__badges{order:0;flex-basis:auto;justify-content:flex-end;padding-left:0}
+.ib-details .event-task-list .event-task__badges .ib-tag:not([class*="ib-tag--warn"],[class*="ib-tag--bad"],[class*="ib-tag--danger"]){padding:0;border:0;background:none;color:var(--ib-dim)}
+.ib-details .event-task-list .event-task__panel{padding:var(--ib-2) 0 var(--ib-4) calc(28px + var(--ib-2));border-top:0}
+.ib-details .event-task-list .event-task__kind,.ib-details .event-task-list .event-task__number{width:100%}
+/* The facts of a module: one column of names, one left edge of values. */
+.event-set-facts{display:grid;grid-template-columns:7rem minmax(0,1fr);align-items:center;gap:var(--ib-2) var(--ib-3);font-size:var(--ib-fs-13)}
+.event-set-facts dl,.event-set-facts dl>div,.event-set-facts .event-exercise-set__stage{display:contents}
+.event-set-facts dt,.event-set-facts .event-exercise-set__stage-label{grid-column:1;margin:0;color:var(--ib-dim)}
+.event-set-facts dd{display:flex;grid-column:2;align-items:center;justify-self:start;min-height:22px;margin:0}
+.event-set-facts .event-exercise-set__stage>:not(label){grid-column:2;justify-self:start;margin:0}
+.event-stand-sign{display:inline-flex;align-items:center;color:var(--ib-dim)}
+.event-stand-sign.is-warn{color:var(--ib-warn)}
+.event-exercise-set__details:empty{display:none}
+.event-exercise-set__update{display:inline-flex;align-items:center;color:var(--ib-warn);cursor:help}
+.event-exercise-set__update:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px;border-radius:var(--ib-r-sm)}
+/* A row's own buttons come with the pointer or the keyboard; a touch screen always shows them. */
+@media(hover:hover) and (min-width:768px){
+  .ib-details .event-task-list .event-task__action{opacity:0}
+  .ib-details .event-task-list .event-task__row:is(:hover,:has(:focus-visible)) .event-task-list .event-task__action,.ib-details .event-task-list .event-task__action[data-state="open"]{opacity:1}
+}
+.event-sets__back{display:none}
+@media(max-width:767px){
+  .event-manage-shell:has(.event-challenge-manager .ib-split.has-details) .event-page-line__actions>:not(.event-sets__back){display:none}
+  .event-sets__back{display:inline-flex}
+}
+.event-showing-cell{gap:var(--ib-1);max-width:100%}
+/* «When to show»: two groups of choices; the words of a choice and its field stand in one line. */
+.event-showing{display:grid;gap:var(--ib-4);font-size:var(--ib-fs-13)}
+.event-showing fieldset{display:grid;gap:var(--ib-1);min-width:0;margin:0;padding:0;border:0}
+.event-showing fieldset:disabled{opacity:.5}
+.event-showing legend{margin:0 0 var(--ib-2);padding:0;font-weight:var(--ib-w-semibold)}
+.event-showing__line{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2);min-height:var(--ib-control-h)}
+.event-showing__line label{display:flex;align-items:center;gap:var(--ib-2);cursor:pointer}
+.event-showing__line input[type=radio]{width:14px;height:14px;margin:0;accent-color:var(--ib-action);flex:none}
+.event-showing__line .event-showing__number{width:72px}
+.event-showing__date{display:flex;flex:1 1 200px;min-width:0}
+.event-showing__date>*{flex:1;min-width:0}
+.event-showing__choice>.event-manage-validation,.event-showing fieldset>.event-manage-validation{margin:0;padding-left:calc(14px + var(--ib-2))}
+.event-exercise-picker__row .event-exercise-picker__pick{display:flex;align-items:center;justify-content:center;align-self:stretch;width:28px;cursor:pointer}
+.event-exercise-picker__row .event-exercise-picker__item{cursor:pointer}
+.event-exercise-picker__facts{display:flex;flex-direction:column;align-items:flex-end;gap:2px;color:var(--ib-dim);font-size:var(--ib-fs-12);white-space:nowrap}
+.event-showing-cell.is-warn{color:var(--ib-warn)}
+.event-task-list .event-task__fold summary{display:flex;align-items:center;gap:var(--ib-2);min-height:var(--ib-control-h);cursor:pointer;list-style:none}
+.event-task-list .event-task__fold summary::-webkit-details-marker{display:none}
+.event-task-list .event-task__fold summary>svg{flex:none;color:var(--ib-dim)}
+.event-task-list .event-task__fold[open] summary>svg{transform:rotate(90deg)}
+.event-task-list .event-task__fold summary>span{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-task-list .event-task__fold-body{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ib-3);padding-top:var(--ib-2)}
+.ib-details .event-task-list,.ib-details .event-task-list .event-task__panel{grid-template-columns:minmax(0,1fr)}
+.ib-details .event-task-list .event-task,.ib-details .event-task-list .event-task__section,.ib-details .event-task-list .event-task__fold{min-width:0}
+.event-task-preview{display:grid;gap:var(--ib-4);overflow-wrap:anywhere}
+.event-task-preview section{display:grid;gap:var(--ib-2)}
+.event-task-preview section+section{padding-top:var(--ib-4);border-top:1px solid var(--ib-line)}
+.event-task-preview h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--ib-2);margin:0;font-size:var(--ib-fs-16)}
+.event-task-preview h3 small{color:var(--ib-dim);font-size:var(--ib-fs-13);font-weight:var(--ib-w-regular,400)}
+.event-task-preview h4{margin:var(--ib-2) 0 0;font-size:var(--ib-fs-13)}
+.event-task-preview p,.event-task-preview ul,.event-task-preview ol{margin:0}
+.event-exercise-set__menu{display:flex;justify-content:flex-end;min-width:0}
+.event-sortable__actions{opacity:0;transition:opacity .12s ease}
+@media (hover:none),(pointer:coarse){.event-sortable__actions{opacity:1}}
+@media (prefers-reduced-motion:reduce){.event-sortable__actions{transition:none}}
+.event-set-menu .ib-listbox__opt{display:flex;align-items:center;gap:var(--ib-2);text-decoration:none;color:var(--ib-ink)}
+.event-set-menu .ib-listbox__opt.is-danger{color:var(--ib-danger)}
+.event-set-menu .ib-listbox__opt[data-disabled]{color:var(--ib-dim)}
+.event-set-menu small{display:block;max-width:260px;font-size:var(--ib-fs-12);color:var(--ib-dim)}
+.event-exercise-set__note{margin:0;font-size:var(--ib-fs-13);color:var(--ib-warn)}
+/* Rules: the two numbers on one line; a note stands under the words of its switch. */
+/* The card of the bonus holds nothing above its switch, so no divider there. */
+.event-exercise-set__body{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ib-3);padding:var(--ib-3) var(--ib-6) var(--ib-4) calc(var(--ib-6) + 36px)}
+.event-exercise-set__body>*{min-width:0}
+.event-exercise-set__details{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2) var(--ib-5);font-size:var(--ib-fs-13)}
+.event-exercise-set__details p{margin:0}
+.event-exercise-set__tags,.event-exercise-set__stats{display:inline-flex;align-items:center;gap:var(--ib-2)}
+.event-exercise-set__details .event-catalog-stats{margin:0}
+.event-exercise-set__details .event-catalog-stats dt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.event-exercise-set__details .event-catalog-stats dd{margin:0}
+.event-exercise-set__meta{color:var(--ib-dim)}
+/* The modules table: the name, its marks and what is not the normal case stand in one line. */
+.event-module{display:flex;align-items:center;gap:var(--ib-2);min-width:0}
+.event-module>*{flex:none}
+.event-module__name{flex:0 1 auto;min-width:0;padding:0;overflow:hidden;border:0;background:none;color:inherit;font:inherit;font-weight:var(--ib-w-semibold);text-align:left;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.event-module.is-detached{opacity:.62}
+.event-module.is-detached .event-module__name{cursor:default}
+.event-module__notes{display:inline-flex;flex:0 1 auto;align-items:center;gap:var(--ib-2);min-width:0;overflow:hidden;font-size:var(--ib-fs-13);white-space:nowrap}
+.event-module__notes .is-warn{color:var(--ib-warn)}
+.event-module__notes .is-bad,.event-exercise-set__note.is-bad{color:var(--ib-danger)}
+.event-challenge-manager .ib-table .event-showing-cell{max-width:calc(100% - var(--ib-2))}
+@media(max-width:767px){.event-module{flex-wrap:wrap}}
+/* The way out of a refused choice stands on its own line and looks like a link. */
+.event-decay-problem a{display:block;width:max-content;color:var(--ib-link,var(--ib-action));text-decoration:underline}
+
+/* A narrow module panel: a task's name has a line of its own, the points and buttons under it; words break only between
+   words, and one too long for the line ends with «…» (its tooltip has the whole). */
+.ib-details .event-task-list{container:task-rows / inline-size}
+.ib-details .event-task-list .event-task__name-tip{display:block;min-width:0}
+.event-task-list .event-task__text>.event-task__name-tip{min-width:0;max-width:45%}
+.ib-details .event-task-list .event-task__text>.event-task__name-tip{max-width:100%}
+.event-task-list .event-task__name-tip>strong{display:block;max-width:100%}
+.ib-details .event-task-list .event-task__text strong{display:block;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;word-break:normal}
+@container task-rows (max-width:310px){
+  .ib-details .event-task-list .event-task .event-task__row{flex-wrap:wrap}
+  .ib-details .event-task-list .event-task__text{flex:1 0 calc(100% - 28px - var(--ib-2))}
+  .ib-details .event-task-list .event-task__row>.event-task__badges{order:1;flex:1 1 0;justify-content:flex-start;padding-left:calc(28px + var(--ib-2))}
+  .ib-details .event-task-list .event-task__row>:is(.ib-tip:not(:first-child),.event-task__action){order:2}
+  .ib-details .event-task-list .event-task__panel{padding-left:0}
+  .ib-details .event-task-list .event-exercise-hints__item{grid-template-columns:minmax(0,1fr) auto}
+  .ib-details .event-task-list .event-exercise-hints__item>:is(.event-exercise-hints__tip,.event-exercise-hints__text){grid-row:2;grid-column:1 / -1}
+  .ib-details .event-task-list .event-exercise-hints__cost{grid-row:1;grid-column:2}
+}

@@ -1,10 +1,11 @@
 "use client"
+import { LoadErrorPicture } from "@ui/state-pictures/StatePicture"
 
 import React, { useId, useState, useEffect, useMemo, useRef } from "react"
 import { useForm, type SubmitHandler } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
-import { CircleCheck, LinkIcon } from "lucide-react"
+import { CircleCheck } from "lucide-react"
 
 import {
   Form,
@@ -121,7 +122,7 @@ export function ResetPasswordScreen() {
     return (
       <AuthLayout reversed={false} variant="reset">
         <AuthPane>
-          <LinkIcon size={32} className="text-danger" aria-hidden />
+          <LoadErrorPicture />
           <AuthHeading
             title={t("resetPassword.missingCodeTitle")}
             subtitle={t("resetPassword.missingCodeDescription")}
@@ -153,7 +154,7 @@ export function ResetPasswordScreen() {
         <AuthHeading title={t("resetPassword.title")} subtitle={t("resetPassword.subtitle")} />
 
         <Form {...form}>
-          <form
+          <form method="post"
             onSubmit={form.handleSubmit(onSubmit)}
             className="space-y-4"
             noValidate

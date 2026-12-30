@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import {afterEach, beforeAll, beforeEach, expect, it, vi} from "vitest";
-import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 
 const api = vi.hoisted(() => ({create: vi.fn(), join: vi.fn(), fields: null as unknown}));
@@ -30,19 +30,25 @@ beforeAll(() => {
 beforeEach(() => {api.create.mockReset(); api.join.mockReset(); api.fields = null; sessionStorage.clear();});
 afterEach(cleanup);
 
-it("joins and creates from one card, with a single-line code field", () => {
+it("holds one form, creating first; the switch opens joining with a single-line code field", () => {
     view();
-    const card = screen.getByRole("region", {name: "Приєднатися за посиланням"});
-    const field = within(card).getByRole("textbox", {name: "Посилання або код команди"});
-    expect(field.tagName).toBe("INPUT");
-    expect(within(card).getByRole("button", {name: "Приєднатися"})).toBeTruthy();
-    expect(within(card).getByRole("button", {name: "Створити команду"})).toBeTruthy();
-    expect(screen.getAllByRole("region")).toHaveLength(1);
+    expect(screen.getByRole("button", {name: "Створити команду"}).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("textbox", {name: /Назва команди/})).toBeTruthy();
+    expect(screen.queryByRole("textbox", {name: "Посилання або код запрошення"})).toBeNull();
+    fireEvent.click(screen.getByRole("button", {name: "Приєднатися", pressed: false}));
+    expect(screen.getByRole("textbox", {name: "Посилання або код запрошення"}).tagName).toBe("INPUT");
+    expect(screen.queryByRole("textbox", {name: /Назва команди/})).toBeNull();
+});
+
+it("opens joining, filled in, for a link with a code", () => {
+    render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}>
+        <NoTeam event={event} rosterOpen closedReason="" linkCode="ABC123" preview={false} />
+    </QueryClientProvider>);
+    expect((screen.getByRole("textbox", {name: "Посилання або код запрошення"}) as HTMLInputElement).value).toBe("ABC123");
 });
 
 async function openCreate() {
     view();
-    fireEvent.click(screen.getByRole("button", {name: "Створити команду"}));
     // The submit waits for the team questions.
     const submit = screen.getByRole("button", {name: "Створити"}) as HTMLButtonElement;
     await waitFor(() => expect(submit.disabled).toBe(false));

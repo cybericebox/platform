@@ -1,0 +1,77 @@
+# Title: A story, theory, choices and pairs
+schema: cib-exercise/2.0
+exercise:
+  name: "Example: theory and kinds of answers"
+  description: "A module without a lab: a story, theory, choices, pairs, text and hints."
+  tags: [example, theory]
+versions:
+  # A note for the authors; participants do not see it.
+  - admin_note: "Check that the order of the choices does not give away the right one."
+    narrative:
+      # A cover and shared files go here too (cover: files/cover.png, files: [{file: files/brief.txt}]);
+      # every named file has to lie in the archive next to this document.
+      story: |
+        You are on your first shift in the network department.
+
+        First recall how devices find each other.
+    variants:
+      - tasks:
+          - key: basics
+            name: "How an address is found"
+            kind: theory
+            content:
+              - {type: text, doc: "ARP finds a neighbour's MAC address by its IP address."}
+              - {type: text, doc: "DNS finds an IP address by a name, DHCP gives an address to a new device."}
+          - key: one_of
+            name: "One right choice"
+            description: "Which protocol finds a MAC address by an IP address?"
+            difficulty: elementary
+            check:
+              answer:
+                type: one
+                options:
+                  - {text: "ARP", correct: true}
+                  - {text: "DNS"}
+                  - {text: "DHCP"}
+            hints:
+              - {text: "Read the theory again.", level: nudge}
+              - {text: "It is a protocol inside one network.", level: direction}
+          - key: several
+            name: "Several right choices"
+            description: "Which of these addresses are private?"
+            difficulty: easy
+            check:
+              answer:
+                type: many
+                options:
+                  - {text: "10.1.2.3", correct: true}
+                  - {text: "192.168.0.10", correct: true}
+                  - {text: "8.8.8.8"}
+                  - {text: "1.1.1.1"}
+          - key: pairs
+            name: "Pairs: service and port"
+            description: "Match each service with its usual port."
+            difficulty: easy
+            check:
+              answer:
+                type: match
+                pairs:
+                  - {left: "HTTP", right: "80"}
+                  - {left: "HTTPS", right: "443"}
+                  - {left: "SSH", right: "22"}
+                # An extra item on the right: the last pair cannot be found by elimination.
+                distractors:
+                  - {text: "25"}
+          - key: word
+            name: "An answer in words"
+            description: "What is the device that forwards packets between networks called?"
+            difficulty: easy
+            # It opens after the choice above is solved. A theory task cannot be named here.
+            requires: [one_of]
+            check:
+              answer:
+                type: text
+                accept: ["router"]
+                ignore_case: true
+            hints:
+              - {text: "It stands at the border of two networks.", level: nudge}

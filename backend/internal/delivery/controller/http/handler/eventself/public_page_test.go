@@ -58,6 +58,10 @@ func TestPublicPageResponseContainsOnlyPublishedContent(t *testing.T) {
 		},
 		"Variables": {"event.title": "Event title"},
 		"AwaitsConfirmation": false,
+		"AgreeText": "",
+		"AgreeAlign": "",
+		"AgreedAt": null,
+		"AgreedText": "",
 		"ServerNow": "0001-01-01T00:00:00Z",
 		"NextChangeAt": null
 	}`, string(body.Data))

@@ -1,19 +1,10 @@
 // @vitest-environment jsdom
 import {afterEach, describe, expect, it} from "vitest";
 import {resolveChartTokens} from "./chartTokens";
-import {pointsChartOption} from "@/components/event/participation/participationCharts";
 
 afterEach(() => {document.documentElement.removeAttribute("style");});
 
 describe("chart colours come from DS tokens", () => {
-    it("options name tokens, never hard-coded greys", () => {
-        const option = JSON.stringify([
-            pointsChartOption([{name: "A", color: "#000", points: []}], {from: 0, to: 1}),
-        ]);
-        expect(option).toContain("var(--ib-chart-axis)");
-        expect(option).not.toMatch(/#64748b|#cbd5e1|#e2e8f0/i);
-    });
-
     it("resolves var(--token) strings in a deep copy using the current value of the token", () => {
         document.documentElement.style.setProperty("--ib-dim", "rgb(1, 2, 3)");
         const source = {legend: {textStyle: {color: "var(--ib-dim)"}}, series: [{color: "#123456", name: "x"}]};

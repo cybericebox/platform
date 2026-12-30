@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/gofrs/uuid"
@@ -78,7 +79,10 @@ func (p *NotificationPlanner) Handle(ctx context.Context, signal signalModel.Sig
 	subjectRef := inboxSubjectRef(payload)
 
 	for _, recipient := range recipients.order {
-		channels := recipients.channels[recipient]
+		channels := channelsOf(signalModel.Type(signal.Type), routing, recipients.channels[recipient])
+		if len(channels) == 0 {
+			continue
+		}
 		user, profileErr := p.queries.GetUserByID(ctx, recipient)
 		if profileErr != nil {
 			return fmt.Errorf("notification planner: load recipient profile: %w", profileErr)
@@ -98,6 +102,18 @@ func (p *NotificationPlanner) Handle(ctx context.Context, signal signalModel.Sig
 		}
 	}
 	return nil
+}
+
+// channelsOf drops what a signal would only repeat to the person. Somebody who has just accepted an invitation sees it
+// on the page, so the inbox notice goes only when an organiser added them or accepted for them (the signal then names
+// who did it).
+func channelsOf(typ signalModel.Type, routing signalModel.Routing, channels []notificationTypes.NotificationChannel) []notificationTypes.NotificationChannel {
+	if typ != signalModel.TypeParticipantInvitationAccepted || routing.ActorUserID != nil {
+		return channels
+	}
+	return slices.DeleteFunc(slices.Clone(channels), func(channel notificationTypes.NotificationChannel) bool {
+		return channel == notificationTypes.NotificationChannelInApp
+	})
 }
 
 // noticeRecipients are the people one Event signal reaches: who, by which channels and in which inbox role.
@@ -186,6 +202,9 @@ func inboxSubjectRef(payload signalModel.Payload) string {
 	if failed, ok := payload.(*signalModel.EventLabFailedPayload); ok {
 		return inboxModel.StandRef(failed.ScopeEventID, failed.TeamID)
 	}
+	if empty, ok := payload.(*signalModel.EventModulesNoneVisiblePayload); ok {
+		return inboxModel.ModulesRef(empty.ScopeEventID, empty.PartID)
+	}
 	return ""
 }
 
@@ -254,6 +273,7 @@ func init() {
 		signalModel.TypeEventHeadRemoved,
 		signalModel.TypeEventModulesUnscheduled,
 		signalModel.TypeEventModulesNoneVisible,
+		signalModel.TypeEventPublicationHeld,
 		signalModel.TypeParticipantApprovalRegistrationSubmitted,
 		signalModel.TypeParticipantApprovalRegistrationApproved,
 		signalModel.TypeParticipantApprovalRegistrationRejected,
@@ -267,6 +287,7 @@ func init() {
 		signalModel.TypeParticipantEventStartReminder,
 		signalModel.TypeParticipantEventFinished,
 		signalModel.TypeParticipantEventResultsPublished,
+		signalModel.TypeParticipantTeamSizeChanged,
 		signalModel.TypeParticipantFairPlayDecision,
 		signalModel.TypeParticipantFairPlayAnswer,
 		signalModel.TypeParticipantRequirementReminder,

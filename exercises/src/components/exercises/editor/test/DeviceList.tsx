@@ -9,7 +9,7 @@ import type { NormalizedDevice, NormalizedTopology } from "@/api/exercises/versi
 import { DeviceFailure, DeviceLiveInfo } from "@/components/exercises/DeviceLiveInfo"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@ui/controls/dropdown-menu"
 import { FieldLabel } from "@/components/ui/field-label"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Spinner } from "@/components/ui/spinner"
@@ -153,7 +153,7 @@ function DeviceRow({ device, live, status, topology, expanded, onToggle, actions
           <span><Button type="button" variant="ghost" size="icon" className="h-8 w-8" disabled={!ready} aria-label={t("ed.d.dev.openScreenNamed", { device: device.Name })} onClick={() => actions.openScreen(device.Name)}><Monitor aria-hidden="true" size={16} /></Button></span>
         </HoverTooltip>}
         {web.length > 0 && <HoverTooltip text={t(ready ? "ed.d.dev.openWeb" : "ed.d.dev.webLater", { device: device.Name })}>
-          <span><Button type="button" variant="ghost" size="icon" className="h-8 w-8" busy={actions.openingKey === `${web[0].Device}:${web[0].Port}`} disabled={!ready || actions.openingKey !== null}
+          <span><Button type="button" variant="ghost" size="icon" className="h-8 w-8" busy={actions.openingKey === `${web[0].Device}:${web[0].Port}`} busyLabel={t("ed.d.dev.openingWeb")} disabled={!ready || actions.openingKey !== null}
             aria-label={t("ed.d.dev.openWebNamed", { device: device.Name })} onClick={() => actions.openWeb(web[0].Device, web[0].Port)}><ExternalLink aria-hidden="true" size={16} /></Button></span>
         </HoverTooltip>}
         <DropdownMenu>
@@ -180,7 +180,7 @@ function DeviceRow({ device, live, status, topology, expanded, onToggle, actions
       {stage.kind === "initFailed" && <div role="alert" className="space-y-2 rounded-md bg-destructive/10 p-3 text-xs text-foreground">
         <div className="flex items-start gap-2 font-medium"><TriangleAlert aria-hidden="true" size={14} className="mt-0.5 shrink-0 text-destructive" />
           <span>{stage.reason ? t("ed.d.dev.initFailedReason", { reason: stage.reason }) : t("ed.d.dev.initFailed")}</span></div>
-        <Button type="button" variant="outline" onClick={() => actions.askReset(device.Name)}><History aria-hidden="true" size={14} className="mr-1.5" />{t("admin.exLive.reset")}</Button>
+        <Button type="button" variant="outline" onClick={() => actions.askReset(device.Name)}><History aria-hidden="true" size={14} />{t("admin.exLive.reset")}</Button>
       </div>}
       {live && stage.kind === "ready" && <DeviceLiveInfo deployId={deployId} device={live} />}
     </div>}

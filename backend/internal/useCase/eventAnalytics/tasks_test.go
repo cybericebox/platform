@@ -79,6 +79,11 @@ func (s *taskStore) ScoreEvents(_ context.Context, _ uuid.UUID, ids []uuid.UUID)
 	s.scoreIDs = ids
 	return s.scores, nil
 }
+
+// Teams lists what the table of teams has: the hidden one among them.
+func (s *taskStore) Teams(context.Context, uuid.UUID, *uuid.UUID) ([]eventAnalyticsRepo.TeamStats, error) {
+	return []eventAnalyticsRepo.TeamStats{{TeamID: id(2), Name: "Ghost", Hidden: true}}, nil
+}
 func (s *taskStore) Matrix(context.Context, uuid.UUID, eventAnalyticsModel.Period) ([]eventAnalyticsRepo.MatrixCell, error) {
 	return s.cells, nil
 }
@@ -279,7 +284,8 @@ func TestGetEventAnalyticsProgressMatrix_KeepsRankedTeamsAndKnownTasks(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(v.Teams) != 1 || len(v.Tasks) != 2 || len(v.Cells) != 2 || v.Cells[0].SolvedAt == nil || v.Cells[1].SolvedAt != nil {
+	// The hidden team stands after the ranked ones, marked, with its cell.
+	if len(v.Teams) != 2 || !v.Teams[1].Hidden || len(v.Tasks) != 2 || len(v.Cells) != 3 || v.Cells[0].SolvedAt == nil || v.Cells[1].SolvedAt != nil {
 		t.Fatalf("matrix: %+v", v)
 	}
 }

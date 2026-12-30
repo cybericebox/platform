@@ -78,6 +78,8 @@ type (
 		Attempts      int64
 		LastAttemptAt time.Time
 		HintsOpened   int64
+		// Hidden: a hidden team, listed and marked.
+		Hidden bool
 	}
 
 	// HintEffectView compares the teams that unlocked a hint before solving
@@ -162,6 +164,8 @@ type (
 		Name   string
 		Points int64
 		Solved int64
+		// Hidden: a hidden team, listed and marked; it has no points in the ranking.
+		Hidden bool
 	}
 
 	// MatrixCellView is solved when SolvedAt is set, otherwise tried.

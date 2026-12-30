@@ -1,5 +1,6 @@
 "use client";
 
+import {CancelChanges} from "@ui/page/CancelChanges";
 import { useT } from "@/i18n/useT"
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 
@@ -17,13 +18,16 @@ import {
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {ManageFieldLabel} from "./ManageFieldLabel";
+import {ManageFieldHelp, ManageFieldLabel} from "./ManageFieldLabel";
 import {MailErrorText} from "./MailJournalParts";
 import {useManager} from "./ManagerShell";
+import {PageAction} from "./PageLine";
+import {Mail, Server, TriangleAlert} from "lucide-react";
 import {EventButton} from "@/components/ui/EventButton";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {PasswordInput} from "@/components/ui/PasswordInput";
 import {EventNumberInput} from "@/components/ui/EventNumberInput";
+import "./mailSettings.css";
 
 function errorText(error: unknown, fallback: string) {
     return apiErrorText(error, fallback);
@@ -47,6 +51,8 @@ export function MailSettingsPanel() {
     const [saveFailure, setSaveFailure] = useState({identity: "", smtp: ""});
     const [confirmReset, setConfirmReset] = useState(false);
     const [resetError, setResetError] = useState("");
+    // The tile pressed here; without it the saved settings say which way the mail goes.
+    const [picked, setPicked] = useState<"platform" | "own" | null>(null);
 
     if (query.isPending) return <EventLoading event={event} label={t("manage.mail.settings.loading")} />;
     if (query.isError) return <EventLoadError message={t("manage.mail.settings.loadError")} error={query.error} onRetry={() => void query.refetch()} />;
@@ -86,8 +92,21 @@ export function MailSettingsPanel() {
         changeSMTP({tlsMode, port});
     }
 
-    async function saveIdentity(submit: FormEvent<HTMLFormElement>) {
+    const identitySaves = identityDirty && !identityInvalid;
+    const smtpSaves = smtpDirty && !smtpValidation;
+    // One “Save” for the page: what changed is saved, unless a changed part cannot be.
+    const dirty = identityDirty || smtpDirty;
+    const blocked = (identityDirty && !!identityInvalid) || (smtpDirty && !!smtpValidation);
+
+    async function saveAll(submit: FormEvent<HTMLFormElement>) {
         submit.preventDefault();
+        if (disabled || busy.identity || busy.smtp || blocked) return;
+        // One after another: each answer is the whole settings, so the later one must be read later.
+        if (identitySaves) await saveIdentity();
+        if (smtpSaves) await saveSMTP();
+    }
+
+    async function saveIdentity() {
         if (disabled || busy.identity || !identityDirty || identityInvalid) return;
         const submitted = idForm;
         setBusy("identity", true);
@@ -101,8 +120,7 @@ export function MailSettingsPanel() {
         finally {setBusy("identity", false);}
     }
 
-    async function saveSMTP(submit: FormEvent<HTMLFormElement>) {
-        submit.preventDefault();
+    async function saveSMTP() {
         if (disabled || busy.smtp || !smtpDirty || smtpValidation) return;
         const submitted = form;
         setBusy("smtp", true);
@@ -140,48 +158,62 @@ export function MailSettingsPanel() {
             applied(await deleteEventMailSMTP(eventID));
             setSMTPDraft(null);
             setTest(null);
+            setPicked(null);
             setConfirmReset(false);
             toast.success(t("manage.mail.smtp.resetDone"));
         } catch (error) {setResetError(errorText(error, t("manage.mail.smtp.resetError")));}
         finally {setBusy("reset", false);}
     }
 
+    const own = picked === "own" || (picked === null && (!!settings.SMTP || !!smtpDraft));
+    function pickPlatform() {
+        if (settings.SMTP) {setResetError(""); setConfirmReset(true); return;}
+        setSMTPDraft(null);
+        setTest(null);
+        setPicked("platform");
+    }
+    const tile = (value: "platform" | "own", Icon: typeof Mail, help: string, onPick: () => void) => {
+        const checked = own === (value === "own");
+        const title = t(`manage.mail.way.${value}`);
+        return <div className={`event-mail-tile${checked ? " is-on" : ""}`}>
+            <button type="button" role="radio" aria-checked={checked} aria-label={title} disabled={disabled} onClick={checked ? undefined : onPick}>
+                <span className="event-mail-tile__picture" aria-hidden="true"><Icon size={28} /></span>
+                <span><b>{title}</b><small>{t(value === "platform" && !settings.PlatformConfigured ? "manage.mail.way.platformOff" : `manage.mail.way.${value}Note`)}</small></span>
+                <span className="event-mail-tile__dot" aria-hidden="true" />
+            </button>
+            <ManageFieldHelp title={title} help={help} />
+        </div>;
+    };
+    const fromName = idForm.senderName.trim() || inherited.Sender.Name || event.Name;
+    const fromAddress = idForm.senderAddress.trim() || inherited.Sender.Address;
+    const replyName = idForm.replyToName.trim() || inherited.ReplyTo.Name;
+    const replyAddress = idForm.replyToAddress.trim() || inherited.ReplyTo.Address;
+    const mailbox = (name: string, address: string) => address ? `${name} <${address}>`.trim() : name || "—";
+
+    const preview = <section className="event-mail-card event-mail-preview" aria-labelledby="mail-preview-title">
+            <h2 id="mail-preview-title">{t("manage.mail.preview.title")}</h2>
+            <div className="event-mail-letter">
+                <div className="event-mail-letter__row"><span aria-hidden="true">{(fromName.match(/[\p{L}\p{N}]/u)?.[0] ?? "@").toUpperCase()}</span><p><b>{fromName}</b><small>{t("manage.mail.preview.subject")}</small></p></div>
+                <dl>
+                    <div><dt>{t("manage.mail.preview.from")}</dt><dd>{mailbox(fromName, fromAddress)}</dd></div>
+                    <div><dt>{t("manage.mail.preview.replyTo")}</dt><dd>{mailbox(replyName, replyAddress)}</dd></div>
+                    <div><dt>{t("manage.mail.preview.subjectLabel")}</dt><dd>{t("manage.mail.preview.subject")}</dd></div>
+                </dl>
+            </div>
+        </section>;
+
     return <div className="event-manage-mail__panel">
         {!canManage && <p className="event-manage-notice">{t("common.viewOnly")}</p>}
-        <form className="event-manage-section" onSubmit={saveIdentity} aria-labelledby="mail-sender-title">
-            <div className="event-manage-section__head"><h2 id="mail-sender-title">{t("manage.mail.sender.title")}</h2><p>{t("manage.mail.sender.intro")}</p></div>
-            <div className="event-manage-fields-two">
-                <div className="event-manage-field">
-                    <ManageFieldLabel htmlFor="mail-sender-name" title={t("manage.mail.identity.name")} help={withSource(t("manage.mail.sender.nameHelp"), settings.InheritedSources.SenderName)} />
-                    <input id="mail-sender-name" className="event-manage-input" value={idForm.senderName} placeholder={inherited.Sender.Name} disabled={disabled} maxLength={maxMailNameLength} aria-invalid={!!identityErrors.senderName || undefined} aria-describedby={identityErrors.senderName ? "mail-sender-name-error" : undefined} onChange={change => setIdentityDraft({...idForm, senderName: change.target.value})} />
-                    {identityErrors.senderName && <p id="mail-sender-name-error" className="event-manage-validation" role="alert">{identityErrors.senderName}</p>}
-                </div>
-                <div className="event-manage-field">
-                    <ManageFieldLabel htmlFor="mail-sender-address" title={t("manage.mail.identity.address")} help={withSource(t("manage.mail.sender.addressHelp"), settings.InheritedSources.SenderAddress)} />
-                    <input id="mail-sender-address" className="event-manage-input" type="email" value={idForm.senderAddress} placeholder={inherited.Sender.Address} disabled={disabled} maxLength={254} aria-invalid={!!identityErrors.senderAddress || undefined} aria-describedby={identityErrors.senderAddress ? "mail-sender-address-error" : undefined} onChange={change => setIdentityDraft({...idForm, senderAddress: change.target.value})} />
-                    {identityErrors.senderAddress && <p id="mail-sender-address-error" className="event-manage-validation" role="alert">{identityErrors.senderAddress}</p>}
-                </div>
-            </div>
-            <div className="event-manage-section__head"><h2 id="mail-replyto-title">{t("manage.mail.replyTo.title")}</h2><p>{t("manage.mail.replyTo.intro")}</p></div>
-            <div className="event-manage-fields-two">
-                <div className="event-manage-field">
-                    <ManageFieldLabel htmlFor="mail-replyto-name" title={t("manage.mail.identity.name")} help={withSource(t("manage.mail.replyTo.nameHelp"), settings.InheritedSources.ReplyToName)} />
-                    <input id="mail-replyto-name" className="event-manage-input" value={idForm.replyToName} placeholder={inherited.ReplyTo.Name} disabled={disabled} maxLength={maxMailNameLength} aria-invalid={!!identityErrors.replyToName || undefined} aria-describedby={identityErrors.replyToName ? "mail-replyto-name-error" : undefined} onChange={change => setIdentityDraft({...idForm, replyToName: change.target.value})} />
-                    {identityErrors.replyToName && <p id="mail-replyto-name-error" className="event-manage-validation" role="alert">{identityErrors.replyToName}</p>}
-                </div>
-                <div className="event-manage-field">
-                    <ManageFieldLabel htmlFor="mail-replyto-address" title={t("manage.mail.identity.address")} help={withSource(t("manage.mail.replyTo.addressHelp"), settings.InheritedSources.ReplyToAddress)} />
-                    <input id="mail-replyto-address" className="event-manage-input" type="email" value={idForm.replyToAddress} placeholder={inherited.ReplyTo.Address} disabled={disabled} maxLength={254} aria-invalid={!!identityErrors.replyToAddress || undefined} aria-describedby={identityErrors.replyToAddress ? "mail-replyto-address-error" : undefined} onChange={change => setIdentityDraft({...idForm, replyToAddress: change.target.value})} />
-                    {identityErrors.replyToAddress && <p id="mail-replyto-address-error" className="event-manage-validation" role="alert">{identityErrors.replyToAddress}</p>}
-                </div>
-            </div>
-            <small>{t("manage.mail.identity.inheritHint")}</small>
-            {!settings.PlatformConfigured && !settings.SMTP && <p className="event-manage-feedback event-manage-feedback--error" role="alert">{t("manage.mail.sender.notConfigured")}</p>}
-            {canManage && <div className="event-manage-section__actions">{saveFailure.identity && <p className="event-manage-validation" role="alert">{saveFailure.identity}</p>}<EventButton saveDirty={identityDirty} className="ib-btn ib-btn--primary" type="submit" disabled={disabled || busy.identity || !!identityInvalid} busy={busy.identity} busyLabel={t("common.busy.saving")}>{t("common.save")}</EventButton></div>}
-        </form>
-
-        <form className="event-manage-section" onSubmit={saveSMTP} aria-labelledby="mail-smtp-title">
-            <div className="event-manage-section__head"><h2 id="mail-smtp-title">{t("manage.mail.smtp.title")}</h2><p>{settings.SMTP ? t("manage.mail.smtp.via", {host: settings.SMTP.Host, port: settings.SMTP.Port}) : t("manage.mail.smtp.notConfigured")} {t("manage.mail.smtp.fallbackNote")}</p></div>
+        <form method="post" id="event-mail-form" className="event-mail-settings" onSubmit={saveAll} noValidate>
+        {!settings.PlatformConfigured && !settings.SMTP && <div className="ib-banner ib-banner--warning" role="alert"><span className="ib-banner__icon"><TriangleAlert aria-hidden="true" /></span><span className="ib-banner__text">{t("manage.mail.sender.notConfigured")}</span></div>}
+        <div className="event-mail-ways" role="radiogroup" aria-label={t("manage.mail.way.label")}>
+            {tile("platform", Mail, t("manage.mail.way.platformHelp"), pickPlatform)}
+            {tile("own", Server, t("manage.mail.smtp.fallbackNote"), () => setPicked("own"))}
+        </div>
+        <div className="event-mail-columns">
+        {own && <div className="event-mail-column">
+        <section className="event-mail-card" aria-labelledby="mail-smtp-title">
+            <h2 id="mail-smtp-title">{t("manage.mail.smtp.server")}</h2>
             <div className="event-manage-mail__smtp">
                 <div className="event-manage-field event-manage-mail__host">
                     <ManageFieldLabel htmlFor="mail-smtp-host" title={t("manage.mail.smtp.host")} help={t("manage.mail.smtp.hostHelp")} required />
@@ -204,40 +236,79 @@ export function MailSettingsPanel() {
                     <input id="mail-smtp-username" className="event-manage-input" value={form.username} autoComplete="off" spellCheck={false} disabled={disabled} onChange={change => changeSMTP({username: change.target.value})} />
                 </div>
                 <div className="event-manage-field">
-                    <ManageFieldLabel htmlFor="mail-smtp-password" title={t("manage.mail.smtp.password")} help={t("manage.mail.smtp.passwordHelp")} />
-                    <PasswordInput id="mail-smtp-password" aria-describedby={retypePassword ? "mail-smtp-password-retype" : undefined} value={form.password} autoComplete="new-password" placeholder={settings.SMTP?.PasswordSet && !form.clearPassword ? t("manage.mail.smtp.passwordSaved") : ""} disabled={disabled || form.clearPassword} onChange={change => changeSMTP({password: change.target.value})} />
+                    <ManageFieldLabel htmlFor="mail-smtp-password" title={t("manage.mail.smtp.password")} help={settings.SMTP?.PasswordSet ? `${t("manage.mail.smtp.passwordHelp")} ${t("manage.mail.smtp.passwordKeep")}` : t("manage.mail.smtp.passwordHelp")} />
+                    <PasswordInput id="mail-smtp-password" aria-describedby={retypePassword ? "mail-smtp-password-retype" : undefined} value={form.password} placeholder={settings.SMTP?.PasswordSet && !form.clearPassword ? t("manage.mail.smtp.passwordSaved") : undefined} autoComplete="new-password" disabled={disabled || form.clearPassword} onChange={change => changeSMTP({password: change.target.value})} />
                     {retypePassword && <p id="mail-smtp-password-retype" className="event-manage-validation event-manage-validation--warning" role="status">{t("manage.mail.smtp.passwordRetype")}</p>}
                     {settings.SMTP?.PasswordSet && <div className="event-manage-mail__password">
-                        <small>{t(form.clearPassword ? "manage.mail.smtp.passwordWillClear" : "manage.mail.smtp.passwordKeep")}</small>
-                        {canManage && <button className="ib-btn ib-btn--sm ib-btn--ghost" type="button" disabled={disabled} onClick={() => changeSMTP({clearPassword: !form.clearPassword, password: ""})}>{t(form.clearPassword ? "manage.mail.smtp.keepPassword" : "manage.mail.smtp.clearPassword")}</button>}
+                        {form.clearPassword && <small>{t("manage.mail.smtp.passwordWillClear")}</small>}
+                        {canManage && <button className="ib-btn" type="button" disabled={disabled} onClick={() => changeSMTP({clearPassword: !form.clearPassword, password: ""})}>{t(form.clearPassword ? "manage.mail.smtp.keepPassword" : "manage.mail.smtp.clearPassword")}</button>}
                     </div>}
                 </div>
             </div>
-            <div className="event-manage-fields-two">
-                <div className="event-manage-field">
-                    <ManageFieldLabel htmlFor="mail-smtp-max-per-second" title={t("manage.mail.smtp.maxPerSecond")} help={withLimitSource(t("manage.mail.smtp.maxPerSecondHelp"), settings.Limits.PerSecondSource)} />
-                    <EventNumberInput id="mail-smtp-max-per-second" aria-invalid={!!smtpErrors.maxPerSecond || undefined} aria-describedby={smtpErrors.maxPerSecond ? "mail-smtp-max-per-second-error" : undefined} decimal value={form.maxPerSecond} placeholder={t("manage.mail.smtp.limitPlaceholder")} disabled={disabled} onChange={value => changeSMTP({maxPerSecond: value})} />
-                    {smtpErrors.maxPerSecond && <p id="mail-smtp-max-per-second-error" className="event-manage-validation" role="alert">{smtpErrors.maxPerSecond}</p>}
+                <div className="event-manage-fields-two">
+                    <div className="event-manage-field">
+                        <ManageFieldLabel htmlFor="mail-smtp-max-per-second" title={t("manage.mail.smtp.maxPerSecond")} help={withLimitSource(t("manage.mail.smtp.maxPerSecondHelp"), settings.Limits.PerSecondSource)} />
+                        <EventNumberInput id="mail-smtp-max-per-second" aria-invalid={!!smtpErrors.maxPerSecond || undefined} aria-describedby={smtpErrors.maxPerSecond ? "mail-smtp-max-per-second-error" : undefined} decimal value={form.maxPerSecond} placeholder={t("manage.mail.smtp.limitPlaceholder")} disabled={disabled} onChange={value => changeSMTP({maxPerSecond: value})} />
+                        {smtpErrors.maxPerSecond && <p id="mail-smtp-max-per-second-error" className="event-manage-validation" role="alert">{smtpErrors.maxPerSecond}</p>}
+                    </div>
+                    <div className="event-manage-field">
+                        <ManageFieldLabel htmlFor="mail-smtp-daily-quota" title={t("manage.mail.smtp.dailyQuota")} help={withLimitSource(t("manage.mail.smtp.dailyQuotaHelp"), settings.Limits.DailyQuotaSource)} />
+                        <EventNumberInput id="mail-smtp-daily-quota" aria-invalid={!!smtpErrors.dailyQuota || undefined} aria-describedby={smtpErrors.dailyQuota ? "mail-smtp-daily-quota-error" : undefined} value={form.dailyQuota} placeholder={t("manage.mail.smtp.limitPlaceholder")} disabled={disabled} onChange={value => changeSMTP({dailyQuota: value})} />
+                        {smtpErrors.dailyQuota && <p id="mail-smtp-daily-quota-error" className="event-manage-validation" role="alert">{smtpErrors.dailyQuota}</p>}
+                                            </div>
                 </div>
-                <div className="event-manage-field">
-                    <ManageFieldLabel htmlFor="mail-smtp-daily-quota" title={t("manage.mail.smtp.dailyQuota")} help={withLimitSource(t("manage.mail.smtp.dailyQuotaHelp"), settings.Limits.DailyQuotaSource)} />
-                    <EventNumberInput id="mail-smtp-daily-quota" aria-invalid={!!smtpErrors.dailyQuota || undefined} aria-describedby={smtpErrors.dailyQuota ? "mail-smtp-daily-quota-error" : undefined} value={form.dailyQuota} placeholder={t("manage.mail.smtp.limitPlaceholder")} disabled={disabled} onChange={value => changeSMTP({dailyQuota: value})} />
-                    {smtpErrors.dailyQuota && <p id="mail-smtp-daily-quota-error" className="event-manage-validation" role="alert">{smtpErrors.dailyQuota}</p>}
-                    {settings.Limits.DailyQuota > 0 && <small data-testid="mail-quota-used">{t("manage.mail.smtp.quotaUsed", {used: settings.Limits.Used24h, limit: settings.Limits.DailyQuota})}</small>}
-                </div>
-            </div>
+            {settings.Limits.DailyQuota > 0 && <div className="event-mail-quota"><span aria-hidden="true"><i style={{width: `${Math.min(100, settings.Limits.Used24h / settings.Limits.DailyQuota * 100)}%`}} /></span>
+                <small data-testid="mail-quota-used">{t("manage.mail.smtp.quotaUsed", {used: settings.Limits.Used24h, limit: settings.Limits.DailyQuota})}</small></div>}
+            {saveFailure.smtp && <div className="event-manage-section__actions"><p className="event-manage-validation" role="alert">{saveFailure.smtp}</p></div>}
+        </section>
+        <section className="event-mail-card" aria-labelledby="mail-test-title">
+            <header><h2 id="mail-test-title">{t("manage.mail.smtp.testTitle")}<ManageFieldHelp title={t("manage.mail.smtp.testTitle")} help={t("manage.mail.smtp.testHelp")} /></h2>
+                {canManage && <EventButton className="ib-btn" type="button" disabled={disabled || busy.test || !canTest} onClick={() => void runTest()} busy={busy.test} busyLabel={t("common.busy.checking")}>{t("manage.mail.smtp.test")}</EventButton>}
+            </header>
             {test && <div className={`event-manage-mail__result${test.Sent ? "" : " is-error"}`} role="status">
                 <strong>{t(test.Sent ? "manage.mail.smtp.testOk" : "manage.mail.smtp.testFailed")}</strong>
                 {!test.Sent && test.Error ? <MailErrorText {...classifySMTPError(test.Error)} raw={test.Error} />
                     : <span>{test.Sent ? (test.Transport ? t("manage.mail.smtp.testSentVia", {recipient: test.Recipient, transport: mailTransportLabel(test.Transport)}) : t("manage.mail.smtp.testSent", {recipient: test.Recipient})) : t("manage.mail.smtp.testRejected")}</span>}
             </div>}
-            {canManage && <div className="event-manage-section__actions event-manage-mail__actions">
-                {saveFailure.smtp && <p className="event-manage-validation" role="alert">{saveFailure.smtp}</p>}
-                {settings.SMTP && <button className="ib-btn" type="button" disabled={disabled} onClick={() => {setResetError(""); setConfirmReset(true);}}>{t("manage.mail.smtp.usePlatform")}</button>}
-                <EventButton className="ib-btn" type="button" disabled={disabled || busy.test || !canTest} onClick={() => void runTest()} busy={busy.test} busyLabel={t("common.busy.checking")}>{t("manage.mail.smtp.test")}</EventButton>
-                <EventButton saveDirty={smtpDirty} className="ib-btn ib-btn--primary" type="submit" disabled={disabled || busy.smtp || !smtpDirty || !!smtpValidation} busy={busy.smtp} busyLabel={t("common.busy.saving")}>{t("common.save")}</EventButton>
-            </div>}
+            {!test && <p className="event-manage-mail__hint">{t("manage.mail.smtp.testNone")}</p>}
+        </section>
+        </div>}
+        <div className="event-mail-column">
+        <section className="event-mail-card" aria-labelledby="mail-sender-title">
+            <h2 id="mail-sender-title">{t("manage.mail.sender.title")}</h2>
+            <div className="event-manage-fields-two">
+                <div className="event-manage-field">
+                    <ManageFieldLabel htmlFor="mail-sender-name" title={t("manage.mail.identity.name")} help={withSource(t("manage.mail.sender.nameHelp"), settings.InheritedSources.SenderName)} />
+                    <input id="mail-sender-name" className="event-manage-input" value={idForm.senderName} placeholder={inherited.Sender.Name} disabled={disabled} maxLength={maxMailNameLength} aria-invalid={!!identityErrors.senderName || undefined} aria-describedby={identityErrors.senderName ? "mail-sender-name-error" : undefined} onChange={change => setIdentityDraft({...idForm, senderName: change.target.value})} />
+                    {identityErrors.senderName && <p id="mail-sender-name-error" className="event-manage-validation" role="alert">{identityErrors.senderName}</p>}
+                </div>
+                <div className="event-manage-field">
+                    <ManageFieldLabel htmlFor="mail-sender-address" title={t("manage.mail.identity.address")} help={withSource(own ? `${t("manage.mail.sender.addressHelp")}\n${t("manage.mail.sender.addressHelpOwn")}` : t("manage.mail.sender.addressHelp"), settings.InheritedSources.SenderAddress)} />
+                    <input id="mail-sender-address" className="event-manage-input" type="email" value={idForm.senderAddress} placeholder={inherited.Sender.Address} disabled={disabled} maxLength={254} aria-invalid={!!identityErrors.senderAddress || undefined} aria-describedby={identityErrors.senderAddress ? "mail-sender-address-error" : undefined} onChange={change => setIdentityDraft({...idForm, senderAddress: change.target.value})} />
+                    {identityErrors.senderAddress && <p id="mail-sender-address-error" className="event-manage-validation" role="alert">{identityErrors.senderAddress}</p>}
+                </div>
+            </div>
+            <h3 id="mail-replyto-title">{t("manage.mail.replyTo.title")}</h3>
+            <div className="event-manage-fields-two">
+                <div className="event-manage-field">
+                    <ManageFieldLabel htmlFor="mail-replyto-name" title={t("manage.mail.identity.name")} help={withSource(t("manage.mail.replyTo.nameHelp"), settings.InheritedSources.ReplyToName)} />
+                    <input id="mail-replyto-name" className="event-manage-input" value={idForm.replyToName} placeholder={inherited.ReplyTo.Name} disabled={disabled} maxLength={maxMailNameLength} aria-invalid={!!identityErrors.replyToName || undefined} aria-describedby={identityErrors.replyToName ? "mail-replyto-name-error" : undefined} onChange={change => setIdentityDraft({...idForm, replyToName: change.target.value})} />
+                    {identityErrors.replyToName && <p id="mail-replyto-name-error" className="event-manage-validation" role="alert">{identityErrors.replyToName}</p>}
+                </div>
+                <div className="event-manage-field">
+                    <ManageFieldLabel htmlFor="mail-replyto-address" title={t("manage.mail.identity.address")} help={withSource(t("manage.mail.replyTo.addressHelp"), settings.InheritedSources.ReplyToAddress)} />
+                    <input id="mail-replyto-address" className="event-manage-input" type="email" value={idForm.replyToAddress} placeholder={inherited.ReplyTo.Address} disabled={disabled} maxLength={254} aria-invalid={!!identityErrors.replyToAddress || undefined} aria-describedby={identityErrors.replyToAddress ? "mail-replyto-address-error" : undefined} onChange={change => setIdentityDraft({...idForm, replyToAddress: change.target.value})} />
+                    {identityErrors.replyToAddress && <p id="mail-replyto-address-error" className="event-manage-validation" role="alert">{identityErrors.replyToAddress}</p>}
+                </div>
+            </div>
+            <div className="event-manage-section__actions">{saveFailure.identity && <p className="event-manage-validation" role="alert">{saveFailure.identity}</p>}</div>
+        </section>
+        {own && preview}
+        </div>
+        {!own && preview}
+        </div>
         </form>
+        {canManage && <PageAction><CancelChanges dirty={dirty || picked !== null && (picked === "own") !== !!settings.SMTP} disabled={busy.identity || busy.smtp} onCancel={() => {setIdentityDraft(null); setSMTPDraft(null); setPicked(null); setSaveFailure({identity: "", smtp: ""});}} /><EventButton saveDirty={dirty} className="ib-btn ib-btn--primary" type="submit" form="event-mail-form" disabled={blocked || busy.identity || busy.smtp} busy={busy.identity || busy.smtp} busyLabel={t("common.busy.saving")}>{t("common.save")}</EventButton></PageAction>}
 
         <ConfirmDialog open={confirmReset} onCancel={() => setConfirmReset(false)} tone="danger" busy={busy.reset} busyLabel={t("common.busy.restoring")} error={resetError}
             title={t("manage.mail.smtp.resetTitle")} description={t("manage.mail.smtp.resetDescription")}

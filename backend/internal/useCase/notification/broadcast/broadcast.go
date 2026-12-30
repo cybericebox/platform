@@ -10,15 +10,18 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/broadcastRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventJournalRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
 	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/platform/backend/internal/model"
+	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
 	jobsModel "github.com/cybericebox/platform/backend/internal/model/jobs"
 	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
 	broadcastModel "github.com/cybericebox/platform/backend/internal/model/notification/broadcast"
@@ -43,6 +46,7 @@ type (
 		broadcastRepo.Queries
 		broadcastRepo.TemplateQueries
 		eventRepo.Queries
+		eventJournalRepo.Queries
 	}
 
 	// Notifier is the dispatcher's enqueue side.
@@ -171,6 +175,12 @@ func (u *NotificationBroadcastUseCase) SendBroadcast(ctx context.Context, in Sen
 	if err := queue.EnqueueTx(txCtx, tx, jobsModel.BroadcastSendArgs{BroadcastID: b.ID}); err != nil {
 		return broadcastModel.Broadcast{}, model.ErrPlatform.WithError(err).WithMessage("Failed to queue broadcast").Err()
 	}
+	// A message of an event is an organiser's action: it goes into the event's log together with the message.
+	if b.ScopeEventID != nil {
+		if err := eventJournalRepo.New(repo).Append(txCtx, sentEntry(b, in.ActorID)); err != nil {
+			return broadcastModel.Broadcast{}, model.ErrPlatform.WithError(err).WithMessage("Failed to write the event journal").Err()
+		}
+	}
 	if err := unit.Save(); err != nil {
 		return broadcastModel.Broadcast{}, err
 	}
@@ -180,6 +190,19 @@ func (u *NotificationBroadcastUseCase) SendBroadcast(ctx context.Context, in Sen
 		log.Warn().Err(err).Str("broadcast", b.ID.String()).Msg("Failed to name the audience of a sent broadcast")
 	}
 	return b, nil
+}
+
+// sentEntry is the event journal row of a sent message: the channels and the number of people, never who they are.
+func sentEntry(b broadcastModel.Broadcast, actorID uuid.UUID) eventJournalModel.Entry {
+	channels := make([]string, 0, len(b.Content.Channels))
+	for _, channel := range b.Content.Channels {
+		channels = append(channels, string(channel))
+	}
+	return eventJournalModel.Entry{
+		ID: uuid.Must(uuid.NewV7()), EventID: *b.ScopeEventID, At: time.Now().UTC(), ActorID: actorID,
+		Action: eventJournalModel.ActionBroadcastSent, ObjectType: eventJournalModel.ObjectBroadcast, ObjectID: b.ID,
+		After: eventJournalModel.Facts{"channels": channels, "recipients": b.RecipientCount},
+	}
 }
 
 // emailImages are the uploaded files the email body of a message embeds; a message without the email channel embeds

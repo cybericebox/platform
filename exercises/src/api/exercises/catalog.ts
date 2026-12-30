@@ -61,6 +61,8 @@ export type ExerciseOwnership = {
   ResourceHeavy: boolean
   /** Absent from an older API. */
   Suitability?: Suitability
+  /** The first task of the published version checked by state, by name. */
+  StateTask?: string
   PendingProposalID: string | null
   /** null when the server sent none (older API) — callers fall back to RBAC. */
   Permissions: ExercisePermissions | null
@@ -202,6 +204,7 @@ export function normalizeOwnership(raw: RawOwnership): ExerciseOwnership {
   return {
     Scope: scope,
     ...(raw.Suitability ? { Suitability: raw.Suitability } : {}),
+    ...(raw.StateTask ? { StateTask: raw.StateTask } : {}),
     OwnerEventID: raw.OwnerEventID ?? null,
     OwnerEventName: raw.OwnerEventName || raw.OwnerEvent?.Name || "",
     OwnerEvent: raw.OwnerEvent ?? null,

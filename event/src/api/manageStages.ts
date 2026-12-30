@@ -1,5 +1,5 @@
 import {z} from "zod";
-import {manageApiError} from "@/api/manage";
+import {manageApiError, ManageLifecycleSchema} from "@/api/manage";
 import {EventExerciseAttachmentSchema} from "@/api/manageChallenges";
 import {requireApiOrigin} from "@/utils/origins";
 
@@ -16,8 +16,9 @@ export const StageSchema = z.object({
     // Start: 0 by the schedule, 1 by the button (the dates are then the plan, kept after the press).
     StartMode: z.number().int().nullish().transform(value => value ?? 0), StartedAt: z.string().nullish().transform(value => value ?? null),
     CountdownSeconds: z.number().int().nullish().transform(value => value ?? 0),
-    OpensWithEvent: z.boolean().nullish().transform(value => value ?? false), ClosesWithEvent: z.boolean().nullish().transform(value => value ?? false),
     LabRetentionMinutes: z.number().int().min(0).max(10080).nullish().transform(value => value ?? null),
+    // The tasks of a closed part stay readable (no answers, no machines).
+    KeepReadable: z.boolean().nullish().transform(value => value ?? true),
     State: z.enum(["upcoming", "open", "closed"]).catch("upcoming"),
     First: z.boolean().nullish().transform(value => value ?? false), Last: z.boolean().nullish().transform(value => value ?? false),
     // The lead the platform computes for the labs that open with this stage (0 when unknown): their deploy starts that long before OpensAt.
@@ -27,8 +28,9 @@ export const StageSchema = z.object({
 });
 export type ManageStage = z.infer<typeof StageSchema>;
 export type StageState = ManageStage["State"];
-export type StageCreateInput = {Name: string; OpensAt: string; ClosesAt: string; StartMode?: number; CountdownSeconds?: number; OpensWithEvent?: boolean; ClosesWithEvent?: boolean};
-export type StageUpdateInput = Partial<{Name: string; OpensAt: string; ClosesAt: string; StartMode: number; CountdownSeconds: number; OpensWithEvent: boolean; ClosesWithEvent: boolean; LabRetentionMinutes: number | null; CloseNow: boolean; RatingWeight: number; ConfirmRating: boolean}>;
+// ClosesAt null is a part with no end (the last one only).
+export type StageCreateInput = {Name: string; OpensAt: string; ClosesAt: string | null; StartMode?: number; CountdownSeconds?: number};
+export type StageUpdateInput = Partial<{Name: string; OpensAt: string; ClosesAt: string; NoEnd: boolean; StartMode: number; CountdownSeconds: number; LabRetentionMinutes: number | null; CloseNow: boolean; RatingWeight: number; ConfirmRating: boolean}>;
 
 async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, method = "GET", payload?: unknown): Promise<T> {
     const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/${path}`, {
@@ -46,6 +48,15 @@ export const updateManageStage = (eventID: string, stageID: string, input: Stage
 export const deleteManageStage = (eventID: string, stageID: string) => request(eventID, `stages/${encodeURIComponent(stageID)}`, z.unknown(), "DELETE").then(() => undefined);
 // The stage of an exercise set; null puts it back on the whole event. The answer is the set as the server now has it.
 export const setExerciseStage = (eventID: string, attachmentID: string, stageID: string | null) => request(eventID, `exercises/${encodeURIComponent(attachmentID)}/stage`, EventExerciseAttachmentSchema, "PUT", {StageID: stageID});
+
+// The whole time of the event in one save: a part with an ID stays as sent, one without is new, a missing one is
+// deleted. A part keeps what is left out.
+export type SchedulePartInput = {ID: string | null; Name: string; OpensAt: string; ClosesAt: string | null; StartMode: number; CountdownSeconds?: number; KeepReadable?: boolean};
+export type ScheduleInput = {Version: string; JoinPolicy: number; PublishAt: string | null; WithdrawAt: string | null; Parts: SchedulePartInput[]};
+const scheduleSchema = z.object({Version: z.string(), Lifecycle: ManageLifecycleSchema, Parts: z.array(StageSchema).nullish().transform(value => value ?? [])});
+export type ManageSchedule = z.infer<typeof scheduleSchema>;
+export const getManageSchedule = (eventID: string) => request(eventID, "schedule", scheduleSchema);
+export const putManageSchedule = (eventID: string, input: ScheduleInput) => request(eventID, "schedule", scheduleSchema, "PUT", input);
 
 // Who takes part in a part: Mode 0 everybody, 1 the chosen teams. ReasonCode: manual | took_part | all_of_part | top_of_rating.
 export const StageTeamsSchema = z.object({
@@ -70,10 +81,11 @@ export const RatingPreviewSchema = z.object({
 });
 export type RatingPreview = z.infer<typeof RatingPreviewSchema>;
 export type RatingPreviewTeam = RatingPreview["Teams"][number];
-export const previewStageTeams = (eventID: string, stageID: string, input: {from: string; top?: number; minRating?: number}) => {
+export const previewStageTeams = (eventID: string, stageID: string, input: {from: string; top?: number; minRating?: number; tookPart?: boolean}) => {
     const query = new URLSearchParams({from: input.from});
     if (input.top !== undefined) query.set("top", String(input.top));
     if (input.minRating !== undefined) query.set("min_rating", String(input.minRating));
+    if (input.tookPart) query.set("took_part", "true");
     return request(eventID, `stages/${encodeURIComponent(stageID)}/teams/preview?${query}`, RatingPreviewSchema);
 };
 export const copyStageTeams = (eventID: string, stageID: string, input: {FromPartID: string; TookPartOnly: boolean; Confirm?: boolean}) =>

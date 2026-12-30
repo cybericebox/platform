@@ -1,5 +1,6 @@
 "use client";
 
+import {EventCheckbox} from "@/components/ui/EventCheckbox";
 import { useT } from "@/i18n/useT"
 import {getLocale} from "@/utils/language";
 import {useRef, useState, type FormEvent} from "react";
@@ -25,15 +26,20 @@ const pause = (seconds: number) => new Promise<void>(resolve => setTimeout(resol
 // The wait before the one automatic retry of a preview the server refused with a 429: what Retry-After says, within reason.
 const retryDelay = (retryAfter: number | undefined) => Math.min(Math.max(retryAfter ?? 2, 1), 15);
 
-// «Виправити питання»: two steps in one window. First what to do (accept one more answer, withdraw the question, undo an
-// earlier correction); then what changes (the table of places) with the reason and the confirmation.
-export function QuestionCorrectionDialog({eventID, challengeID, challengeName, open, onClose}: {eventID: string; challengeID: string; challengeName: string; open: boolean; onClose: () => void}) {
+// A correction of a question (accept one more answer, withdraw the question, undo an earlier correction) in two steps:
+// what it takes, then what changes (the table of places) with the reason and the confirmation.
+export function QuestionCorrectionDialog({kind: asked, eventID, challengeID, challengeName, open, onClose}: {eventID: string; challengeID: string; challengeName: string; open: boolean; onClose: () => void;
+    /** The action chosen before the window opens; without it (the attempts journal) the window asks first. */
+    kind?: CorrectionKind}) {
     const t = useT()
     const queryClient = useQueryClient();
-    const [kind, setKind] = useState<CorrectionKind>("answer");
     const [answer, setAnswer] = useState("");
     const [variantIndex, setVariantIndex] = useState<number | null>(null);
     const [choice, setChoice] = useState<Choice>(noChoice);
+    const [chosenKind, setKind] = useState<CorrectionKind>("answer");
+    const kind = asked ?? chosenKind;
+    // Opened from the attempts (no action chosen beforehand): a right answer is shown nowhere there.
+    const concealed = !asked;
     const [mode, setMode] = useState<CorrectionMode>("keep");
     const [undoID, setUndoID] = useState("");
     const [reason, setReason] = useState("");
@@ -53,10 +59,11 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
     const variants = choices.data?.Variants ?? [];
     const variant = variants.find(item => item.VariantIndex === variantIndex) ?? variants[0];
     const picked = choices.data && variant ? choiceInput(choiceAnswerOf(choices.data.Type, variant), choice) as CorrectionChoice | null : null;
-    // Only a correction that still stands can be undone.
-    const earlier = (history.data ?? []).filter(item => item.Kind !== "undo" && item.Standing);
+    // Only a correction that still stands can be undone; opened from a task, the undo takes back its withdrawal.
+    const earlier = (history.data ?? []).filter(item => item.Standing && (asked === "undo" ? item.Kind === "withdraw" : item.Kind !== "undo"));
+    const undo = undoID || (asked === "undo" && earlier.length === 1 ? earlier[0].ID : "");
 
-    const request = (): CorrectionRequest => ({ChallengeID: challengeID, Kind: kind, ...(kind !== "answer" ? {} : picked && variant ? {Choice: picked, VariantIndex: variant.VariantIndex} : {Answer: answer.trim()}), ...(kind === "withdraw" ? {Mode: mode} : {}), ...(kind === "undo" ? {CorrectionID: undoID} : {})});
+    const request = (): CorrectionRequest => ({ChallengeID: challengeID, Kind: kind, ...(kind !== "answer" ? {} : picked && variant ? {Choice: picked, VariantIndex: variant.VariantIndex} : {Answer: answer.trim()}), ...(kind === "withdraw" ? {Mode: mode} : {}), ...(kind === "undo" ? {CorrectionID: undo} : {})});
 
     // The preview is the heavy read of the server: it answers 429 when another one runs or when it takes too long. Ask once more after
     // the time the server names; a second refusal goes to the caller as the error it is.
@@ -88,7 +95,7 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
             if (!choices.data || !variant) return;
             if (!picked) next.answer = t(choices.data.Type === "match" ? "challenges.answers.emptyMatch" : choices.data.Type === "many" ? "challenges.answers.emptyMany" : "challenges.answers.emptyOne");
         }
-        if (kind === "undo" && !undoID) next.answer = t("manage.corrections.pickOne");
+        if (kind === "undo" && !undo) next.answer = t("manage.corrections.pickOne");
         setErrors(next); setNotice("");
         if (Object.keys(next).length) return;
         closedRef.current = false;
@@ -138,17 +145,18 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
         : <><button type="button" className="ib-btn" disabled={!!busy} onClick={close}>{t("common.cancel")}</button>
             <EventButton type="submit" form="correction-choose" className="ib-btn ib-btn--primary" busy={busy === "preview"} busyLabel={t("manage.corrections.checking")}>{t("manage.corrections.next")}</EventButton></>;
 
-    return <DialogModal open={open} onClose={close} size="lg" title={t("manage.corrections.title")} description={challengeName} footer={footer}>
+    return <DialogModal open={open} onClose={close} size="lg" title={t(asked === "undo" ? "manage.challenges.task.unwithdraw" : asked ? `manage.corrections.kind.${asked}` : "manage.corrections.title")} description={challengeName} footer={footer}>
         {notice && <p className="ib-form__error" role="alert">{notice}</p>}
         {waiting && <p className="event-correction__nothing" role="status">{waiting}</p>}
-        {!preview ? <form id="correction-choose" className="event-correction" onSubmit={event => void toPreview(event)} noValidate>
-            <fieldset className="event-correction__kinds">
+        {!preview ? <form method="post" id="correction-choose" className="event-correction" onSubmit={event => void toPreview(event)} noValidate>
+            {asked ? <p className="event-correction__note">{t(`manage.corrections.kind.${asked}Note`)}</p> : <fieldset className="event-correction__kinds">
                 <legend className="event-manage-visually-hidden">{t("manage.corrections.title")}</legend>
                 <div className="event-manage-choice-group">{kinds.map(item => <label key={item.value}><input type="radio" name="correction-kind" checked={kind === item.value} onChange={() => {setKind(item.value); setErrors({});}} /><span><strong>{item.label}</strong><small>{item.note}</small></span></label>)}</div>
-            </fieldset>
+            </fieldset>}
             {kind === "answer" && choices.isPending && <EventLoading compact />}
             {kind === "answer" && choices.isError && !typed && <EventLoadError compact message={t("manage.corrections.choicesFailed")} error={choices.error} onRetry={() => void choices.refetch()} />}
             {kind === "answer" && choices.data && variant && <ChoiceCorrection type={choices.data.Type} variants={variants} variant={variant} value={choice} error={errors.answer}
+                concealed={concealed}
                 onVariant={index => {setVariantIndex(index); setChoice(noChoice); setErrors({});}} onChange={next => {setChoice(next); setErrors({});}} />}
             {kind === "answer" && typed && <div className={`ib-field${errors.answer ? " is-invalid" : ""}`}>
                 <label className="ib-field__label" htmlFor="correction-answer">{t("manage.corrections.answer")}</label>
@@ -165,12 +173,12 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
             </fieldset>}
             {kind === "undo" && <fieldset className={`event-correction__undo${errors.answer ? " is-invalid" : ""}`}>
                 <legend className="event-manage-visually-hidden">{t("manage.corrections.kind.undo")}</legend>
-                <div className="event-manage-choice-group">{earlier.map(item => <label key={item.ID}><input type="radio" name="correction-undo" checked={undoID === item.ID} onChange={() => {setUndoID(item.ID); setErrors({});}} /><span><strong>{correctionLine(item, variants)}</strong><small>{[new Date(item.CreatedAt).toLocaleString(getLocale(), {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}), item.Reason].filter(Boolean).join(" · ")}</small></span></label>)}</div>
+                <div className="event-manage-choice-group">{earlier.map(item => <label key={item.ID}><input type="radio" name="correction-undo" checked={undo === item.ID} onChange={() => {setUndoID(item.ID); setErrors({});}} /><span><strong>{concealed && item.Kind === "answer" ? t("manage.corrections.line.choice") : correctionLine(item, variants)}</strong><small>{[new Date(item.CreatedAt).toLocaleString(getLocale(), {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}), item.Reason].filter(Boolean).join(" · ")}</small></span></label>)}</div>
                 {errors.answer && <p className="ib-field__error" role="alert">{errors.answer}</p>}
             </fieldset>}
-        </form> : <form id="correction-confirm" className="event-correction" onSubmit={event => void confirm(event)} noValidate>
+        </form> : <form method="post" id="correction-confirm" className="event-correction" onSubmit={event => void confirm(event)} noValidate>
             <PreviewBody preview={preview} notify={notify} />
-            {preview.TeamsInformed > 0 && <label className="event-correction__notify"><input type="checkbox" checked={notify} onChange={event => setNotify(event.target.checked)} /> <span>{t("manage.corrections.notify")}</span></label>}
+            {preview.TeamsInformed > 0 && <EventCheckbox checked={notify} onCheckedChange={setNotify} label={t("manage.corrections.notify")} />}
             <div className={`ib-field${errors.reason ? " is-invalid" : ""}`}>
                 <label className="ib-field__label" htmlFor="correction-reason">{t("manage.corrections.reason")}</label>
                 <textarea id="correction-reason" className="ib-input" rows={3} maxLength={MAX_CORRECTION_REASON} value={reason} aria-invalid={!!errors.reason} aria-describedby={errors.reason ? "correction-reason-error" : undefined} onChange={event => {setReason(event.target.value); setErrors({});}} />

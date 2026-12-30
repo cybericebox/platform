@@ -62,6 +62,9 @@ export function SiteBanner({banner, onDismiss, actions}: {banner: SiteBannerData
     </div>;
 }
 
+// The stable start of the id of the results-freeze banner (backend pulse.FreezeBannerIDPrefix).
+const freezeBannerPrefix = "system-results-freeze:";
+
 export const bannerDismissKey = (banner: Pick<VisibleBanner, "ID" | "Version">) => siteBannerDismissedKey(banner.ID, banner.Version);
 
 function isDismissed(banner: VisibleBanner): boolean {
@@ -106,7 +109,8 @@ export function SiteBannerBar({eventID}: {eventID: string}) {
         });
     }, [eventID, queryClient]);
     const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
-    const banners = query.data ?? [];
+    // No strip for a results freeze: the results page says it with its own quiet line.
+    const banners = (query.data ?? []).filter(banner => !banner.ID.startsWith(freezeBannerPrefix));
     const visible = banners.filter(banner => !(banner.Dismissible && (hidden.has(bannerDismissKey(banner)) || (banner.Kind !== "personal" && isDismissed(banner)))))
         .sort((left, right) => priorities[left.Level] - priorities[right.Level]);
     if (visible.length === 0) return null;

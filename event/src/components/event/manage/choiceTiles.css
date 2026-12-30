@@ -1,0 +1,33 @@
+/* One of a few, each a tile with its picture (ChoiceTiles). The container is the page that holds them. */
+.event-tiles{display:grid;flex:1;grid-template-rows:1fr auto;gap:var(--ib-3)}
+.event-tiles--2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.event-tiles--3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.event-tile{display:grid;grid-row:span 2;grid-template-rows:subgrid;row-gap:0;min-width:0;border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-raised)}
+.event-tile:not(.is-fixed):hover{border-color:var(--ib-dim);background:var(--ib-soft)}
+.event-tile.is-on,.event-tile.is-on:not(.is-fixed):hover{border-color:transparent;outline:2px solid var(--ib-action);outline-offset:-2px;background:var(--ib-raised)}
+.event-tile:has(input:focus-visible){outline:2px solid var(--ib-action);outline-offset:2px}
+.event-tile__pick{position:relative;display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:var(--ib-3) var(--ib-4) 0;text-align:center;cursor:pointer}
+.is-fixed .event-tile__pick{cursor:default}
+/* The picture takes what the tile has over its words; at a small height it keeps a size that still reads. */
+.event-tile__art{position:relative;flex:1;width:100%;min-height:96px}
+.event-tile__art>svg{position:absolute;inset:0;max-height:220px;margin-block:auto}
+.event-tile__pick b{color:var(--ib-ink);font-size:var(--ib-fs-16);font-weight:var(--ib-w-semibold)}
+.event-tile__pick small{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+/* The one mark of a single choice, always at the same place. */
+.event-tile__dot{position:absolute;top:var(--ib-3);left:var(--ib-3);width:16px;height:16px;border:1px solid var(--ib-control);border-radius:50%;background:var(--ib-surface)}
+.is-on .event-tile__dot{border-color:var(--ib-action)}
+.is-on .event-tile__dot::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--ib-action)}
+.event-tile.is-off{background:transparent}
+.event-tile.is-off .event-tile__dot{display:none}
+.event-tile.is-off .format-pic{opacity:.35}
+.event-tile.is-off .event-tile__pick b{color:var(--ib-dim)}
+/* The place for what follows the choice is kept in every tile of the row, with air under it, so nothing changes size. */
+.event-tile__more{display:flex;flex:none;flex-direction:column;align-items:center;gap:var(--ib-1);min-height:88px;padding:var(--ib-3) var(--ib-4) var(--ib-4);text-align:center}
+.event-tiles--3 .event-tile__more{min-height:56px;padding-top:var(--ib-2)}
+/* A phone: the tiles stand one under another. */
+@container (max-width:720px){
+.event-tiles--2,.event-tiles--3{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
+.event-tile{display:flex;flex-direction:column;grid-row:auto}
+.event-tile__art{flex:none;height:104px}
+.event-tile__pick{padding-top:var(--ib-4)}
+}

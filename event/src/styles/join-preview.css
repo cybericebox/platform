@@ -11,6 +11,7 @@
 .event-join-result--pending{--join-tone:var(--ib-warn);--join-tone-bg:var(--ib-warn-bg)}
 .event-join-result--rejected{--join-tone:var(--ib-danger);--join-tone-bg:var(--ib-danger-bg)}
 
+dialog.event-dialog.ib-modal>.ib-modal__body:not(:has(~.ib-modal__foot)){padding-bottom:var(--ib-5)}
 .event-join-dialog__status{display:flex;align-items:flex-start;gap:var(--ib-3)}
 .event-join-dialog__status>svg{flex:none;color:var(--join-tone)}
 .event-join-dialog__status>p{margin:0;color:var(--ib-body);line-height:var(--ib-lh-body);white-space:pre-line;text-wrap:pretty}

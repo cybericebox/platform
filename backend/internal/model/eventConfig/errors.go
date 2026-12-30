@@ -10,7 +10,7 @@ import (
 // Error-code convention: see internal/model/exercise/errors.go. Enforced by
 // `mise run lint:errors`. Each var has exactly one non-test call site.
 //
-// EventConfigObjectCode — next free detail code: 25
+// EventConfigObjectCode — next free detail code: 30
 var (
 	ErrFooterSignatureInvalid = err.ErrInvalidData.WithObjectCode(model.EventConfigObjectCode).WithMessage("Website footer signature is invalid").WithDetailCode(23)
 	ErrParticipationLocked    = err.ErrConflict.WithObjectCode(model.EventConfigObjectCode).
@@ -40,7 +40,15 @@ var (
 	ErrParticipationRequired = err.ErrInvalidData.WithObjectCode(model.EventConfigObjectCode).
 					WithMessage("Select the participation type before scheduling publication").WithDetailCode(10)
 	ErrTeamSizeLocked = err.ErrConflict.WithObjectCode(model.EventConfigObjectCode).
-				WithMessage("Team size cannot be changed after publication").WithDetailCode(11)
+				WithMessage("Team size cannot be changed after the event starts").WithDetailCode(11)
+	// ErrTeamSizeDropsTeams: the new limits leave ready teams outside them. The change is saved only when it names the
+	// number of such teams; the public context carries Teams, Names, Over and Under for the question.
+	ErrTeamSizeDropsTeams = err.ErrConflict.WithObjectCode(model.EventConfigObjectCode).
+				WithMessage("The new team size takes access from ready teams and needs to be confirmed").WithDetailCode(30)
+	// ErrTeamMaximumTooSmall: a team of one is the individual format, so a team event's maximum is at least two. Asked
+	// of a new size or format only: an event saved earlier stays as it is.
+	ErrTeamMaximumTooSmall = err.ErrInvalidData.WithObjectCode(model.EventConfigObjectCode).
+				WithMessage("The largest team must be of two people or more").WithDetailCode(31)
 	// Detail code 12 (dynamic laboratory mode locked) is retired: the
 	// infrastructure flag is admin-owned and immutable after creation (W5).
 	// Results read denials: distinct codes let clients show why results are
@@ -72,6 +80,12 @@ var (
 				WithMessage("Participants cannot see the results: they are hidden").WithDetailCode(26)
 	ErrResultsNoticeFrozen = err.ErrConflict.WithObjectCode(model.EventConfigObjectCode).
 				WithMessage("The results are still frozen: open them first").WithDetailCode(27)
+
+	// Where the event takes place, and the sign-in by entry code that an online event does not have.
+	ErrVenueInvalid = err.ErrInvalidData.WithObjectCode(model.EventConfigObjectCode).
+			WithMessage("Venue must be online, onsite or hybrid").WithDetailCode(28)
+	ErrSignInCodeOnline = err.ErrConflict.WithObjectCode(model.EventConfigObjectCode).
+				WithMessage("An online event has no sign-in by code").WithDetailCode(29)
 
 	// ErrTaskRevealModeInvalid: the task reveal mode is neither all_ready nor as_ready.
 	ErrTaskRevealModeInvalid = err.ErrInvalidData.WithObjectCode(model.EventConfigObjectCode).

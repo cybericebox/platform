@@ -79,7 +79,8 @@ func TestSetupLinkWithoutItsRowIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo.EXPECT().GetTemporalCodeByCode(gomock.Any(), gomock.Any()).Return(postgres.TemporalCode{}, pgx.ErrNoRows)
-	// no GetUserByID: the user is never reached
+	// The account is still unfinished: the dead link is just dead, not «already registered».
+	repo.EXPECT().GetUserByID(gomock.Any(), gomock.Any()).Return(postgres.User{Status: "incomplete"}, nil)
 	if _, err = uc.GetSetupContext(context.Background(), signed); !errors.Is(err, authModel.ErrInvalidToken.Err()) {
 		t.Fatalf("want ErrInvalidToken, got %v", err)
 	}
@@ -92,6 +93,7 @@ func TestExpiredSetupLinkRowIsRefused(t *testing.T) {
 	repo.EXPECT().GetTemporalCodeByCode(gomock.Any(), gomock.Any()).Return(postgres.TemporalCode{
 		Type: temporalCodeModel.SetupLinkCodeType, ExpiresAt: time.Now().Add(-time.Minute),
 	}, nil)
+	repo.EXPECT().GetUserByID(gomock.Any(), gomock.Any()).Return(postgres.User{Status: "incomplete"}, nil)
 	if _, err := uc.GetSetupContext(context.Background(), signed); !errors.Is(err, authModel.ErrInvalidToken.Err()) {
 		t.Fatalf("want ErrInvalidToken, got %v", err)
 	}
@@ -103,6 +105,7 @@ func TestRowOfAnotherCodeTypeIsNotASetupLink(t *testing.T) {
 	repo.EXPECT().GetTemporalCodeByCode(gomock.Any(), gomock.Any()).Return(postgres.TemporalCode{
 		Type: temporalCodeModel.PasswordResettingCodeType, ExpiresAt: time.Now().Add(time.Hour),
 	}, nil)
+	repo.EXPECT().GetUserByID(gomock.Any(), gomock.Any()).Return(postgres.User{Status: "incomplete"}, nil)
 	if _, err := uc.GetSetupContext(context.Background(), signed); !errors.Is(err, authModel.ErrInvalidToken.Err()) {
 		t.Fatalf("want ErrInvalidToken, got %v", err)
 	}
@@ -163,5 +166,28 @@ func TestCompletingSetupSpendsTheLink(t *testing.T) {
 	}
 	if !spent {
 		t.Fatal("completing the setup must delete the link's row")
+	}
+}
+
+// The letter opened again after the registration: the link is spent, the person is told they are registered.
+func TestSpentSetupLinkOfARegisteredAccountSaysSo(t *testing.T) {
+	uc, repo, tk := bareUC(t)
+	signed, _, _, _ := tk.IssueSetupToken(uuid.Must(uuid.NewV7()), time.Hour)
+	repo.EXPECT().GetTemporalCodeByCode(gomock.Any(), gomock.Any()).Return(postgres.TemporalCode{}, pgx.ErrNoRows)
+	repo.EXPECT().GetUserByID(gomock.Any(), gomock.Any()).Return(postgres.User{Status: "active"}, nil)
+	if _, err := uc.GetSetupContext(context.Background(), signed); !errors.Is(err, authModel.ErrSetupAlreadyComplete.Err()) {
+		t.Fatalf("want ErrSetupAlreadyComplete, got %v", err)
+	}
+}
+
+// A new link is mailed only to the account the old one was signed for; a finished account or a foreign token gets none.
+func TestResendSetupLinkStaysQuiet(t *testing.T) {
+	uc, repo, tk := bareUC(t)
+	signed, _, _, _ := tk.IssueSetupToken(uuid.Must(uuid.NewV7()), time.Hour)
+	repo.EXPECT().GetUserByID(gomock.Any(), gomock.Any()).Return(postgres.User{Status: "active"}, nil)
+	for _, token := range []string{signed, "not-a-token"} {
+		if err := uc.ResendSetupLink(context.Background(), token, ""); err != nil {
+			t.Fatalf("ResendSetupLink: %v", err)
+		}
 	}
 }

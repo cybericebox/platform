@@ -3,9 +3,14 @@ import { renderToStaticMarkup } from "react-dom/server"
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/sign-in" }))
 
-import uk from "../../messages/uk.json"
-import en from "../../messages/en.json"
+import own_uk from "../../messages/uk.json"
+import common_uk from "../../../ui/messages/common.uk.json"
+import own_en from "../../messages/en.json"
+import common_en from "../../../ui/messages/common.en.json"
 import { ErrorPage, ErrorScreen, NotFoundScreen } from "./ErrorPage"
+
+const uk = { ...common_uk, ...own_uk }
+const en = { ...common_en, ...own_en }
 
 const noop = () => {}
 

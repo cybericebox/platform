@@ -125,7 +125,23 @@ func ToDomain(row postgres.EventExercise) eventExerciseModel.EventExercise {
 	}
 	return eventExerciseModel.EventExercise{ID: row.ID, EventID: row.EventID, ExerciseID: row.ExerciseID, ExerciseVersionID: row.ExerciseVersionID, VariantMode: eventExerciseModel.VariantMode(row.VariantMode), FixedVariantIndex: fixed, Revision: row.Revision, Status: eventExerciseModel.Status(row.Status), ReplacesID: replaces, SupersededAt: supersededAt, DetachedAt: detachedAt, CreatedAt: row.CreatedAt, CreatedBy: row.CreatedBy, StageID: stageIDFromDB(row.StageID),
 		SortOrder: row.SortOrder, OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: timeFromDB(row.OpenAt), CloseAt: timeFromDB(row.CloseAt), OpenedAt: timeFromDB(row.OpenedAt),
-		OpenAfterSeconds: secondsFromDB(row.OpenAfterSeconds), CloseAfterSeconds: secondsFromDB(row.CloseAfterSeconds)}
+		OpenAfterSeconds: secondsFromDB(row.OpenAfterSeconds), CloseAfterSeconds: secondsFromDB(row.CloseAfterSeconds),
+		ShownBeforeOpen: row.ShownBeforeOpen, KeptAfterClose: boolFromDB(row.KeptAfterClose)}
+}
+
+func boolFromDB(value pgtype.Bool) *bool {
+	if !value.Valid {
+		return nil
+	}
+	v := value.Bool
+	return &v
+}
+
+func optionalBool(value *bool) pgtype.Bool {
+	if value == nil {
+		return pgtype.Bool{}
+	}
+	return pgtype.Bool{Bool: *value, Valid: true}
 }
 
 func stageIDFromDB(value uuid.NullUUID) *uuid.UUID {
@@ -188,6 +204,7 @@ type Detail struct {
 	AccessLost     bool
 	// ExerciseTags: the exercise's categories (catalog tags).
 	ExerciseTags              []string
+	ExerciseDescription       string
 	LatestVersionID           uuid.NullUUID
 	VersionNumber             int32
 	LatestVersionNumber       int32
@@ -223,14 +240,15 @@ func (r *Repository) Details(ctx context.Context, eventID uuid.UUID) ([]Detail, 
 			FixedVariantIndex: row.FixedVariantIndex, Revision: row.Revision, Status: row.Status, ReplacesEventExerciseID: row.ReplacesEventExerciseID,
 			SupersededAt: row.SupersededAt, DetachedAt: row.DetachedAt, CreatedAt: row.CreatedAt, StageID: row.StageID,
 			SortOrder: row.SortOrder, OpenMode: row.OpenMode, OpenAt: row.OpenAt, CloseAt: row.CloseAt, OpenedAt: row.OpenedAt,
-			OpenAfterSeconds: row.OpenAfterSeconds, CloseAfterSeconds: row.CloseAfterSeconds})
+			OpenAfterSeconds: row.OpenAfterSeconds, CloseAfterSeconds: row.CloseAfterSeconds,
+			ShownBeforeOpen: row.ShownBeforeOpen, KeptAfterClose: row.KeptAfterClose})
 		link.ShownAt = knownTime(row.ShownAt)
 		out = append(out, Detail{AfterIDs: row.AfterIds, NarrativeJSON: row.Narrative, EventExercise: link, ExerciseName: row.ExerciseName, Scope: row.Scope, LatestVersionID: row.LatestVersionID,
 			VersionNumber: row.VersionNumber, LatestVersionNumber: row.LatestVersionNumber, ForkedFromExerciseID: row.ForkedFromExerciseID,
 			ForkedFromVersionID: row.ForkedFromVersionID, SourceName: row.SourceName, SourceLatestVersionID: row.SourceLatestVersionID,
 			SourceVersionNumber: row.SourceVersionNumber, SourceLatestVersionNumber: row.SourceLatestVersionNumber, Infrastructure: row.Infrastructure,
 			VariantCount: row.VariantCount, ChallengeCount: row.ChallengeCount, PublishedCount: row.PublishedCount, HasAttempts: row.HasAttempts,
-			TaskNames: row.TaskNames, ExerciseTags: row.ExerciseTags,
+			TaskNames: row.TaskNames, ExerciseTags: row.ExerciseTags, ExerciseDescription: row.ExerciseDescription,
 			AttachedBy: row.AttachedBy, AttachedByName: row.AttachedByName, AccessLost: row.AccessLost})
 		item := &out[len(out)-1]
 		if item.TaskNames == nil {
@@ -262,6 +280,7 @@ type CatalogItem struct {
 	Infrastructure     bool
 	Fit                string
 	WithoutFlag        int
+	StateTask          string
 	Attached           bool
 	// The published version's first variant: the average difficulty (nil: none), the subtask count (nil: no
 	// variant) and the subtask names in order.
@@ -308,7 +327,7 @@ func (r *Repository) Catalog(ctx context.Context, eventID uuid.UUID, filter Cata
 	}
 	out := make([]CatalogItem, 0, len(rows))
 	for _, row := range rows {
-		item := CatalogItem{Fit: row.Fit, WithoutFlag: int(row.WithoutFlag), ID: row.ID, Name: row.Name, Description: row.Description, Tags: row.Tags, Scope: row.Scope,
+		item := CatalogItem{Fit: row.Fit, WithoutFlag: int(row.WithoutFlag), StateTask: row.StateTask, ID: row.ID, Name: row.Name, Description: row.Description, Tags: row.Tags, Scope: row.Scope,
 			PublishedVersionID: row.PublishedVersionID, Infrastructure: row.Infrastructure, Attached: row.Attached, TaskNames: row.TaskNames,
 			MatchedCount: int(row.MatchedCount), AvailableCount: int(row.AvailableCount)}
 		item.ShownCount, item.ShownEventNames = int(row.ShownCount), row.ShownEventNames
@@ -381,7 +400,8 @@ func seconds(value *int32) pgtype.Int4 {
 // SetShowing gives active modules one "show" setting; returns how many changed.
 func (r *Repository) SetShowing(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, s eventExerciseModel.Showing) (int64, error) {
 	return r.q.SetEventExerciseShowing(ctx, postgres.SetEventExerciseShowingParams{EventID: eventID, Ids: ids, OpenMode: int16(s.OpenMode),
-		OpenAt: timestamptz(s.OpenAt), OpenAfterSeconds: seconds(s.OpenAfterSeconds), CloseAt: timestamptz(s.CloseAt), CloseAfterSeconds: seconds(s.CloseAfterSeconds)})
+		OpenAt: timestamptz(s.OpenAt), OpenAfterSeconds: seconds(s.OpenAfterSeconds), CloseAt: timestamptz(s.CloseAt), CloseAfterSeconds: seconds(s.CloseAfterSeconds),
+		ShownBeforeOpen: optionalBool(s.ShownBeforeOpen), SetKept: s.KeptAfterClose.Set, KeptAfterClose: optionalBool(s.KeptAfterClose.Value)})
 }
 
 func timeFromDB(value pgtype.Timestamptz) *time.Time {
@@ -402,7 +422,8 @@ func timestamptz(value *time.Time) pgtype.Timestamptz {
 // SetPlacement stores the order, the way of opening and the times of an active attachment; ErrNoRows when it is not active.
 func (r *Repository) SetPlacement(ctx context.Context, eventID, id uuid.UUID, p eventExerciseModel.Placement) (eventExerciseModel.EventExercise, error) {
 	row, err := r.q.UpdateEventExercisePlacement(ctx, postgres.UpdateEventExercisePlacementParams{ID: id, EventID: eventID, SortOrder: p.SortOrder, OpenMode: int16(p.OpenMode), OpenAt: timestamptz(p.OpenAt), CloseAt: timestamptz(p.CloseAt),
-		OpenAfterSeconds: seconds(p.OpenAfterSeconds), CloseAfterSeconds: seconds(p.CloseAfterSeconds)})
+		OpenAfterSeconds: seconds(p.OpenAfterSeconds), CloseAfterSeconds: seconds(p.CloseAfterSeconds),
+		ShownBeforeOpen: optionalBool(p.ShownBeforeOpen), SetKept: p.KeptAfterClose.Set, KeptAfterClose: optionalBool(p.KeptAfterClose.Value)})
 	if err != nil {
 		return eventExerciseModel.EventExercise{}, err
 	}

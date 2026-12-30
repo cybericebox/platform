@@ -6,7 +6,7 @@ const {resetVersions} = await import("./versioned");
 const results = await import("./manageResults");
 const {isVersionConflict} = await import("./versionConflict");
 
-const settings = {ScoreboardVisibility: 2, FreezeEnabled: false, FreezeMinutes: 60, LiveFreeze: true, ChartEnabled: true, ChartTeams: 10, RowsLimit: null, OpenedAt: null,
+const settings = {ScoreboardVisibility: 2, FreezeEnabled: false, FreezeMinutes: 60, LiveFreeze: true, FreezeStartMode: "before_finish", FreezeAt: null, ShowLastAnswer: true, ChartEnabled: true, ChartTeams: 10, RowsLimit: null, OpenedAt: null,
     Freeze: {Enabled: false, FrozenAt: null, FinishAt: null, OpenedAt: null, Active: false}};
 
 beforeEach(() => resetVersions());

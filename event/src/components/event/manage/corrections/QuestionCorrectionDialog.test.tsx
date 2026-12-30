@@ -63,6 +63,14 @@ describe("QuestionCorrectionDialog", () => {
         fireEvent.click(screen.getByRole("button", {name: "Підтвердити"}));
         await waitFor(() => expect(api.apply).toHaveBeenCalledWith("e1", expect.objectContaining({Notify: false})));
     });
+    it("opened at a chosen action, carries its name and asks no kind", async () => {
+        api.list.mockResolvedValue([]);
+        api.choices.mockRejectedValue(new ManageApiError(409, 1963));
+        render(<QueryClientProvider client={new QueryClient()}><QuestionCorrectionDialog kind="withdraw" eventID="e1" challengeID={ID(9)} challengeName="Звіт" open onClose={vi.fn()} /></QueryClientProvider>);
+        expect(await screen.findByRole("dialog", {name: "Зняти завдання"})).toBeTruthy();
+        expect(document.querySelector('input[name="correction-kind"]')).toBeNull();
+        expect(screen.getByLabelText(/Залишити зараховане/)).toBeTruthy();
+    });
     it("needs the answer before the preview, with the error beside the field", async () => {
         mount();
         await screen.findByLabelText("Відповідь");
@@ -117,11 +125,13 @@ describe("QuestionCorrectionDialog", () => {
         api.list.mockResolvedValue([{ID: ID(5), ChallengeID: ID(9), Kind: "answer", Answer: "ICE{late}", Mode: null, UndoesID: null, Reason: "Пізня відповідь", CreatedBy: ID(1), CreatedAt: "2026-10-01T10:00:00Z", Standing: true}, {ID: ID(6), ChallengeID: ID(9), Kind: "answer", Answer: "ICE{undone}", Mode: null, UndoesID: null, Reason: "Скасована", CreatedBy: ID(1), CreatedAt: "2026-10-01T09:00:00Z", Standing: false}]);
         api.preview.mockResolvedValue(preview());
         render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><QuestionCorrectionDialog eventID="e1" challengeID={ID(9)} challengeName="Звіт" open onClose={vi.fn()} /></QueryClientProvider>);
-        fireEvent.click(await screen.findByLabelText(/Скасувати попередню правку/));
+        fireEvent.click(await screen.findByLabelText(/Скасувати правку/));
         fireEvent.click(screen.getByRole("button", {name: "Далі"}));
         expect(await screen.findByText("Оберіть правку")).toBeTruthy();
         expect(screen.queryByLabelText(/ICE\{undone\}/)).toBeNull();
-        fireEvent.click(screen.getByLabelText(/Відповідь «ICE\{late\}»/));
+        // The window of the attempts names no accepted value.
+        expect(screen.queryByText(/ICE\{late\}/)).toBeNull();
+        fireEvent.click(screen.getByLabelText(/Ще одна відповідь/));
         fireEvent.click(screen.getByRole("button", {name: "Далі"}));
         await waitFor(() => expect(api.preview).toHaveBeenCalledWith("e1", {ChallengeID: ID(9), Kind: "undo", CorrectionID: ID(5)}));
     });
@@ -136,7 +146,8 @@ describe("QuestionCorrectionDialog", () => {
         api.preview.mockResolvedValue(preview());
         api.apply.mockResolvedValue({ID: ID(7), Preview: preview()});
         mount();
-        expect(await screen.findByText("Правильна відповідь: Альфа 1")).toBeTruthy();
+        await screen.findByLabelText("Бета 1");
+        expect(screen.queryByText(/Правильна відповідь/)).toBeNull();
         expect(screen.queryByLabelText("Відповідь")).toBeNull();
         fireEvent.click(screen.getByRole("button", {name: "Далі"}));
         expect(await screen.findByText("Оберіть хоча б одну відповідь")).toBeTruthy();
@@ -147,6 +158,13 @@ describe("QuestionCorrectionDialog", () => {
         fireEvent.change(await screen.findByLabelText("Причина"), {target: {value: "Помилка в ключі"}});
         fireEvent.click(screen.getByRole("button", {name: "Підтвердити"}));
         await waitFor(() => expect(api.apply).toHaveBeenCalledWith("e1", {ChallengeID: ID(9), Kind: "answer", Choice: {Options: [ID(2)]}, VariantIndex: 0, Reason: "Помилка в ключі", Fingerprint: "fp1", Notify: true}));
+    });
+
+    it("shows what is right when opened from the task, not from the attempts", async () => {
+        api.list.mockResolvedValue([]);
+        api.choices.mockResolvedValue(choices("many"));
+        render(<QueryClientProvider client={new QueryClient()}><QuestionCorrectionDialog kind="answer" eventID="e1" challengeID={ID(9)} challengeName="Звіт" open onClose={vi.fn()} /></QueryClientProvider>);
+        expect(await screen.findByText("Правильна відповідь: Альфа 1")).toBeTruthy();
     });
 
     it("says in words what an earlier correction of a choice accepted", () => {

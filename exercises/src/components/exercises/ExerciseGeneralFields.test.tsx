@@ -52,11 +52,12 @@ describe("ExerciseGeneralFields", () => {
     expect(screen.getByText("web")).toBeInTheDocument()
   })
 
-  it("shows every read field in the same outlined box as its edit field, never as loose text", () => {
+  it("shows every read value as plain text under its name, with no field frame and no «?»", () => {
     render(<Harness disabled />)
-    for (const text of ["About", "Day one", "web"]) expect(screen.getByText(text).closest("[data-read-field]")).toHaveClass("general-read-box")
+    for (const text of ["About", "Day one", "web"]) expect(screen.getByText(text).closest("[data-read-field]")).not.toBeNull()
     // Only what is filled in is there.
     expect(document.querySelectorAll("[data-read-field]")).toHaveLength(3)
+    expect(screen.queryByRole("button", { name: "ui.help" })).toBeNull()
   })
 
   it("leaves an empty field out in read mode", () => {
@@ -64,15 +65,12 @@ describe("ExerciseGeneralFields", () => {
     expect(screen.getByText("web")).toBeInTheDocument()
     expect(screen.queryByText("ed.a.general.description.label")).not.toBeInTheDocument()
     expect(screen.queryByText("ed.a.general.note.label")).not.toBeInTheDocument()
-    expect(screen.queryByText("ed.a.general.description.empty")).not.toBeInTheDocument()
   })
 
-  it("keeps one line when description, tags and notes are all empty", () => {
+  it("leaves the whole part out when nothing of it is filled in", () => {
     render(<Harness disabled filled={{}} />)
-    expect(screen.getByText("ed.a.general.description.empty")).toBeInTheDocument()
-    expect(screen.queryByText("ed.a.general.tags.label")).not.toBeInTheDocument()
-    expect(screen.queryByText("ed.a.general.note.label")).not.toBeInTheDocument()
-    expect(document.querySelectorAll("[data-read-field]")).toHaveLength(1)
+    expect(screen.queryByText("ed.a.general.section.authors")).not.toBeInTheDocument()
+    expect(document.querySelectorAll("[data-read-field]")).toHaveLength(0)
   })
 
   it.each([true, false])("exposes read sections to heading navigation (private notes=%s)", (showNotes) => {

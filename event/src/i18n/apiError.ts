@@ -1,13 +1,13 @@
 // Localize an API error by its stable detail code (objectCode*100 + detailCode,
 // see errorDetailCode), NOT by the backend's English Status.Message.
-// Resolution: uk → en → fallback. errors.uk.json may be partial: codes without
+// Resolution: uk → en → fallback. The uk set (errorTexts.ts) may be partial: codes without
 // a uk entry fall through to the English catalog until translated.
-import errorsEn from "../../messages/errors.en.json"
 import {isOverloadError, OVERLOAD_DETAIL_CODES} from "../api/retry"
 import {activeCatalog} from "./catalogs"
+import {errorsEn} from "./errorTexts"
 import {t} from "./t"
 
-const en = errorsEn as Record<string, string>
+const en = errorsEn
 
 // Codes whose message carries the wait from Retry-After (HTTP 429).
 const waitCodes = new Set([428])

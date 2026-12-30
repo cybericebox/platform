@@ -18,11 +18,7 @@ type toolsImages struct {
 	pulls []*exerciseModel.ToolsPull
 }
 
-func (f *toolsImages) ExerciseImageScope(context.Context, uuid.UUID) (imageRegistryUseCase.Scope, error) {
-	return imageRegistryUseCase.Scope{}, nil
-}
-
-func (f *toolsImages) PrepareDeployImages(_ context.Context, _ imageRegistryUseCase.Scope, topo exerciseModel.Topology) (imageRegistryUseCase.DeployImages, error) {
+func (f *toolsImages) PrepareDeployImages(_ context.Context, topo exerciseModel.Topology) (imageRegistryUseCase.DeployImages, error) {
 	return imageRegistryUseCase.DeployImages{Topology: topo}, nil
 }
 

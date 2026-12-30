@@ -2,7 +2,7 @@
   "base.css": {
     "kind": "copy",
     "source": "19fc5ee838ab8bdea403168e91e9b74cd9272fc6689ef7a209c6a8b3e3909d9c",
-    "sha": "19fc5ee838ab8bdea403168e91e9b74cd9272fc6689ef7a209c6a8b3e3909d9c"
+    "sha": "ae907f4efd6a20dc7ab35926244bb0e5f9268156225c1e568ecde595b63b8cbd"
   },
   "admin-sidebar.css": {
     "kind": "copy",
@@ -12,7 +12,7 @@
   "navbar.css": {
     "kind": "copy",
     "source": "4dc7cf2a52838f869c478eae4a0edfd8a960c624216577de3adb50113f048967",
-    "sha": "4dc7cf2a52838f869c478eae4a0edfd8a960c624216577de3adb50113f048967"
+    "sha": "744df4075d60303c353281f673421f8f71332750e98032c5464ad9884c74222e"
   },
   "modal.css": {
     "kind": "copy",
@@ -37,12 +37,12 @@
   "field.css": {
     "kind": "copy",
     "source": "8c21993df9a00ecf43308a5c505d991d385a9627790d63652332fd03b3102f84",
-    "sha": "8c21993df9a00ecf43308a5c505d991d385a9627790d63652332fd03b3102f84"
+    "sha": "913bcc607764507b7b082c6a0609b015f3e8434e66e00a03a4064ffa41cff65f"
   },
   "tabs.css": {
     "kind": "copy",
     "source": "f493e8183f6a0d963138f456bd4124f233ef67b7779ff156c0cc3663b3484c20",
-    "sha": "f493e8183f6a0d963138f456bd4124f233ef67b7779ff156c0cc3663b3484c20"
+    "sha": "23305603527079130718549e3198091f04d23192ade49102be74dd6b944f3b5e"
   },
   "segmented.css": {
     "kind": "copy",
@@ -52,7 +52,7 @@
   "link.css": {
     "kind": "copy",
     "source": "c35ba214d17b4668f7ae11aaf1bd81bd1d93cb13912bc742b823297c1fc49e5b",
-    "sha": "c35ba214d17b4668f7ae11aaf1bd81bd1d93cb13912bc742b823297c1fc49e5b"
+    "sha": "6d4853a33461ec84955f06ddc516404926e71d2754bb37435c8465408512c81c"
   },
   "checkbox.css": {
     "kind": "copy",
@@ -61,8 +61,8 @@
   },
   "selection-mark.css": {
     "kind": "copy",
-    "source": "ac078ec8b66206d7891618badf47fc51ecba25a1d94865027fd9a74ffe423e46",
-    "sha": "ac078ec8b66206d7891618badf47fc51ecba25a1d94865027fd9a74ffe423e46"
+    "source": "db71afdf63a6f4a80ffa596316acb61667ada2f16a294143840e489741ab5a3a",
+    "sha": "db71afdf63a6f4a80ffa596316acb61667ada2f16a294143840e489741ab5a3a"
   },
   "switch.css": {
     "kind": "copy",
@@ -72,12 +72,12 @@
   "banner.css": {
     "kind": "copy",
     "source": "ccd152c60095f00982342463c924069bc4d758ba4a2d7a74c4cddefc195b6ac6",
-    "sha": "ccd152c60095f00982342463c924069bc4d758ba4a2d7a74c4cddefc195b6ac6"
+    "sha": "5829c88f97be29f9bc0a2d9ccd100be080c107ccdaa57ab26ab8e1d67dc1ba44"
   },
   "icon-button.css": {
     "kind": "copy",
     "source": "e82526fbf1f96eeed87008af38c481964ed12bd7435c9e6ef604406b48e22582",
-    "sha": "e82526fbf1f96eeed87008af38c481964ed12bd7435c9e6ef604406b48e22582"
+    "sha": "00691dc3e18c247cdd4b074d6215a36ac06ebcf8292227d80f8a21bf024a88f4"
   },
   "page-header.css": {
     "kind": "copy",
@@ -87,7 +87,7 @@
   "block-facts.css": {
     "kind": "copy",
     "source": "b0ee43102d97312cdda2b877294a9825d6c404317d2c7600fdd3967db0aa8fe4",
-    "sha": "b0ee43102d97312cdda2b877294a9825d6c404317d2c7600fdd3967db0aa8fe4"
+    "sha": "86a2f122011f13ff267cd4aea4c9bcb4e4931a22fcce3190f8f36525f1d83797"
   },
   "block-faq.css": {
     "kind": "copy",
@@ -102,7 +102,7 @@
   "error-page.css": {
     "kind": "copy",
     "source": "1afdf6594613b22c79f9f54d283e4e6da79746118edb97f18d4035d64203834b",
-    "sha": "1afdf6594613b22c79f9f54d283e4e6da79746118edb97f18d4035d64203834b"
+    "sha": "a61b59c5ba864750cd153945ab2fd5a194f45f97230a5e791aded3015aa0b670"
   },
   "service-down.css": {
     "kind": "copy",
@@ -112,27 +112,22 @@
   "tokens.css": {
     "kind": "extended",
     "source": "78020bef7de916a752bd8fd85fe70d9f1e0690afae37dc9cfa6101d19fdc9a7d",
-    "sha": "2fbe28e1ee33ab5eb32ece17a64257b40c75c633c26525a8c392d2ff2415f905"
-  },
-  "button.css": {
-    "kind": "extended",
-    "source": "d21b042ec19b30730591d4d9949e836f1d02725cc2bdc74ba1be3e76d95a1c62",
-    "sha": "1a4fa91001e879b2a73ce45abb2ab1ff3d1d8a7b11d8c44cf8d4d25213d1bb34"
+    "sha": "fe34553364d9c4df9a53cf2eb28d0ee22c71fe9e7facb4709f0225ad6cb9ec64"
   },
   "challenge-board.css": {
     "kind": "extended",
     "source": "2ca078b35a68a67f9fd78329d196fb9e2cfce3552775f0dfa1119201a0b2c9cc",
-    "sha": "3b9f70aad68eab0b0323fb9cf8083b11cafafc0d5473f503a967ea2dc2e7899c"
+    "sha": "755e73c8f06540a63c95a701a6ba5972b3d26642f589db227e12b7d69d7a8729"
   },
   "challenge-modal.css": {
     "kind": "extended",
     "source": "257515f64833a7dfa020be8a2ec2c5b6b109f355440914d1205521b2f5ae1027",
-    "sha": "82ba0244364c0eb99229d6c0a0fdb4724ae48f3117d7473f96bf8dd84a0ccac8"
+    "sha": "908171f942191a41420fc40656abc83fadbec32254c39043d28d2a9e95b427f5"
   },
   "challenge-tile.css": {
     "kind": "extended",
     "source": "c72e4499773a94c23f72a327153480ec6596f3f8a58adb3364412a748715b4b8",
-    "sha": "7827d1ab7b02bf25ab6ae9e9f0e55c8cfe30f9fdfe7a31dfa6a4aee44e1c66d4"
+    "sha": "9e391418aef8b8e18e1f4dfefddd88a1761faf724efb9e7641b3141281adcc55"
   },
   "copy-field.css": {
     "kind": "extended",
@@ -152,17 +147,17 @@
   "hero.css": {
     "kind": "extended",
     "source": "d15c5f1462994d8b05511db5c6f762323e3e92d2b1a6ce03cd8325d1c5e4eaf0",
-    "sha": "9368b8f8a30083d9aa65f5ab2f7b6a1977c64ed0260168cc13ba46ff66a9c085"
+    "sha": "0c8365c6e6dc5eb8deb2c074789d56eead26051e9c576e95337c63e18988fc0a"
   },
   "input.css": {
     "kind": "extended",
     "source": "a199103a7f1c805b07e3567bf53fd335fc9777fab9b823814dc06540be2dabed",
-    "sha": "2bc983ace2caf18ecaefa99d078c4add529f9fff3aa39b7f646ea70cc1db387d"
+    "sha": "41c966734ba27908441179266b6cb8261f0ef8c15b0b912ad8f478dece322063"
   },
   "select.css": {
     "kind": "extended",
     "source": "e38322eb9db33e83f5710990a235f08485cb1e4c91a8cd4af11e46da8498a4ef",
-    "sha": "05ca8379b1d8b2a17b3e1d7ad838cece9c5b7e6221a4097ed23be95f55a94b83"
+    "sha": "99d7334e61901486b1f99db0645ef8c6bbb564ffd07acc96d6ba6b85f48e82e9"
   },
   "tag.css": {
     "kind": "extended",
@@ -187,7 +182,7 @@
   "block-cta.css": {
     "kind": "extended",
     "source": "69e76023f4fa00d420f5cab14a3bb04baaeafc2f145e1974210b52ba3b242e0a",
-    "sha": "6675ba41b8d1244e2ada665d98d82e11f59f78813aa06064b8fbe352e1e9e6f8"
+    "sha": "b8be81217f60900a26e9e60b64fb430ddb8d0260e502c385b370b82697783a2f"
   },
   "block-divider.css": {
     "kind": "extended",
@@ -202,6 +197,16 @@
   "block-timeline.css": {
     "kind": "extended",
     "source": "a23f0e4d5c1b8d711eb05dcd36ad3483a15b53cdc3b56336e57301584dedc9c8",
-    "sha": "fa7ffc9ead39a84c990aabb166a6ed77e30be10bfbe0808ad98dfd60a166600c"
+    "sha": "20743d1c3a7d145f930e36863542f6ccc6eaef36aebe7cfa666eaf5936a75a42"
+  },
+  "table.css": {
+    "kind": "copy",
+    "source": "cb7da0f72fd3f72765c652c9cba3cf2a09ebf32f9cd2d05925d89b5510755612",
+    "sha": "dd74497b22693641761ad3a9f5bbf4d6bf091b87e31b34121caa6729bb69371b"
+  },
+  "pagination.css": {
+    "kind": "copy",
+    "source": "f28bd1ae881f7458eb85b81c515a1553fcec7a356e49eb4fd9a8e90a49cd5cdf",
+    "sha": "f28bd1ae881f7458eb85b81c515a1553fcec7a356e49eb4fd9a8e90a49cd5cdf"
   }
 }

@@ -7,11 +7,15 @@ import (
 	"unicode/utf8"
 
 	"github.com/gofrs/uuid"
+
+	"github.com/cybericebox/platform/backend/pkg/err"
 )
 
-// Parts of an event (the table is still called event_stages, the participant never sees the word). A part controls the
-// availability window of the exercise sets attached to it, may start by the button, and decides who takes part;
-// everything else stays event-level. Order is time: parts never overlap, so opens_at is the order. After the press of the
+// Parts of an event (the table is still called event_stages). An event's time is its list of parts: it starts when the
+// first one opens and ends when the last one closes (Lifecycle.WithParts). Only the last part may have no end. A part
+// controls the availability window of the exercise sets attached to it, may start by the button, and decides who takes part;
+// everything else stays event-level. A set without a part belongs to the whole event: it is open from the start of the
+// event to its end, the breaks between parts included. Order is time: parts never overlap, so opens_at is the order. After the press of the
 // button opens_at / closes_at are the real window and planned_opens_at / planned_closes_at the plan.
 
 const stageNameMaxLen = 100
@@ -41,13 +45,13 @@ func (p StagePhase) Rated() bool { return p == StagePhaseOpen }
 
 // PhaseOf is the phase of a part window at a moment. A part in the button mode that was not pressed has not opened,
 // whatever its planned time says.
-func PhaseOf(opensAt, closesAt time.Time, mode StartMode, startedAt *time.Time, at time.Time) StagePhase {
+func PhaseOf(opensAt time.Time, closesAt *time.Time, mode StartMode, startedAt *time.Time, at time.Time) StagePhase {
 	switch {
 	case mode == StartByButton && startedAt == nil:
 		return StagePhaseUpcoming
 	case at.Before(opensAt):
 		return StagePhaseUpcoming
-	case at.Before(closesAt):
+	case closesAt == nil || at.Before(*closesAt):
 		return StagePhaseOpen
 	default:
 		return StagePhaseClosed
@@ -94,10 +98,11 @@ type Stage struct {
 	LabRetentionMinutes *int32
 	ID                  uuid.UUID
 	EventID             uuid.UUID
-	// Name is the organizer's text and the only name of the part anyone sees.
-	Name     string
-	OpensAt  time.Time
-	ClosesAt time.Time
+	// Name is the organizer's text and the only name of the part anyone sees; empty when the organizer gave none.
+	Name    string
+	OpensAt time.Time
+	// ClosesAt is nil for a last part with no end: it stays open until the event closes.
+	ClosesAt *time.Time
 	// Kind is the type of the part.
 	Kind StageKind
 	// StartMode / StartedAt / PlannedOpensAt / PlannedClosesAt / CountdownSeconds: the start by the button, as on the event.
@@ -118,8 +123,6 @@ type Stage struct {
 	SolvesVisibility *string
 	ShowOwnPoints    *bool
 	TeamDetail       *string
-	OpensWithEvent   bool
-	ClosesWithEvent  bool
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 }
@@ -132,19 +135,28 @@ const (
 
 // Window is the part as a start and an end for the start by the button.
 func (s Stage) Window() RunWindow {
-	end := s.ClosesAt
-	return RunWindow{StartMode: s.StartMode, StartAt: s.OpensAt, EndAt: &end, StartedAt: s.StartedAt,
+	return RunWindow{StartMode: s.StartMode, StartAt: s.OpensAt, EndAt: cloneTime(s.ClosesAt), StartedAt: s.StartedAt,
 		PlannedStartAt: s.PlannedOpensAt, PlannedEndAt: s.PlannedClosesAt, CountdownSeconds: s.CountdownSeconds}
 }
 
 // WithWindow returns the part with the window of a press, a cancel or an extension written in.
 func (s Stage) WithWindow(w RunWindow, now time.Time) Stage {
 	s.OpensAt, s.StartedAt, s.PlannedOpensAt, s.PlannedClosesAt = w.StartAt, w.StartedAt, w.PlannedStartAt, w.PlannedEndAt
-	if w.EndAt != nil {
-		s.ClosesAt = *w.EndAt
-	}
+	s.ClosesAt = cloneTime(w.EndAt)
 	s.UpdatedAt = now
 	return s
+}
+
+// Ended says the end of the part has come; a part with no end never does on its own.
+func (s Stage) Ended(now time.Time) bool { return s.ClosesAt != nil && !now.Before(*s.ClosesAt) }
+
+// ParticipantParts are the parts as participants know them. An event with one part without a name is an ordinary event:
+// nothing about parts is told at all.
+func ParticipantParts(stages []Stage) []Stage {
+	if len(stages) == 1 && stages[0].Name == "" {
+		return nil
+	}
+	return stages
 }
 
 // Pressed says the button has been pressed (T0 may still be ahead).
@@ -168,7 +180,7 @@ func (s Stage) State(now time.Time) StageState {
 		return StageUpcoming
 	case now.Before(s.OpensAt):
 		return StageUpcoming
-	case now.Before(s.ClosesAt):
+	case s.ClosesAt == nil || now.Before(*s.ClosesAt):
 		return StageOpen
 	default:
 		return StageClosed
@@ -188,8 +200,7 @@ func (s Stage) NextChangeAt(now time.Time) *time.Time {
 		at := s.OpensAt
 		return &at
 	case StageOpen:
-		at := s.ClosesAt
-		return &at
+		return cloneTime(s.ClosesAt)
 	default:
 		return nil
 	}
@@ -200,51 +211,41 @@ func micro(t time.Time) time.Time { return t.Truncate(time.Microsecond) }
 
 func sameInstant(a, b time.Time) bool { return micro(a).Equal(micro(b)) }
 
+// cleanStageName trims a name; a part may have none.
 func cleanStageName(name string) (string, error) {
 	name = strings.TrimSpace(name)
-	if name == "" || utf8.RuneCountInString(name) > stageNameMaxLen {
+	if utf8.RuneCountInString(name) > stageNameMaxLen {
 		return "", ErrEventStageInvalid.Err()
 	}
 	return name, nil
 }
 
-// StageDates selects each boundary independently. A bound boundary uses the scheduled event date.
-type StageDates struct {
-	OpensAt, ClosesAt               time.Time
-	OpensWithEvent, ClosesWithEvent bool
+// hasEnd says a window is a sane interval: it starts, and its end, when it has one, is after that.
+func hasEnd(opensAt time.Time, closesAt *time.Time) bool {
+	return !opensAt.IsZero() && (closesAt == nil || opensAt.Before(*closesAt))
 }
 
-func resolveStageDates(dates StageDates, startAt time.Time, finishAt *time.Time) (StageDates, error) {
-	if dates.OpensWithEvent {
-		dates.OpensAt = startAt
+func microPointer(t *time.Time) *time.Time {
+	if t == nil {
+		return nil
 	}
-	if dates.ClosesWithEvent {
-		if finishAt == nil {
-			return StageDates{}, ErrEventStageBoundFinishMissing.Err()
-		}
-		dates.ClosesAt = *finishAt
-	}
-	dates.OpensAt, dates.ClosesAt = micro(dates.OpensAt), micro(dates.ClosesAt)
-	return dates, nil
+	v := micro(*t)
+	return &v
 }
 
-// NewStage resolves explicitly selected sources, then builds the stage without changing its neighbors. A new part
-// starts on the schedule, with the default countdown, and its finished tasks stay readable.
-func NewStage(eventID uuid.UUID, name string, dates StageDates, startAt time.Time, finishAt *time.Time, now time.Time) (Stage, error) {
+// NewStage builds a part without changing its neighbors. A new part starts on the schedule, with the default
+// countdown, and its finished tasks stay readable.
+func NewStage(eventID uuid.UUID, name string, opensAt time.Time, closesAt *time.Time, now time.Time) (Stage, error) {
 	name, err := cleanStageName(name)
 	if err != nil {
 		return Stage{}, err
 	}
-	dates, err = resolveStageDates(dates, startAt, finishAt)
-	if err != nil {
-		return Stage{}, err
-	}
-	if dates.OpensAt.IsZero() || dates.ClosesAt.IsZero() || !dates.OpensAt.Before(dates.ClosesAt) {
+	opensAt, closesAt = micro(opensAt), microPointer(closesAt)
+	if !hasEnd(opensAt, closesAt) {
 		return Stage{}, ErrEventStageInvalid.Err()
 	}
-	return Stage{ID: uuid.Must(uuid.NewV7()), EventID: eventID, Name: name, OpensAt: dates.OpensAt, ClosesAt: dates.ClosesAt,
-		OpensWithEvent: dates.OpensWithEvent, ClosesWithEvent: dates.ClosesWithEvent, CountdownSeconds: DefaultCountdownSeconds,
-		KeepReadable: true, RatingWeight: DefaultRatingWeight, CreatedAt: now, UpdatedAt: now}, nil
+	return Stage{ID: uuid.Must(uuid.NewV7()), EventID: eventID, Name: name, OpensAt: opensAt, ClosesAt: closesAt,
+		CountdownSeconds: DefaultCountdownSeconds, KeepReadable: true, RatingWeight: DefaultRatingWeight, CreatedAt: now, UpdatedAt: now}, nil
 }
 
 // SetRun sets the type, the start mode and the countdown of a part that has not been pressed. The type Attack-Defense is
@@ -268,28 +269,86 @@ func sortedStages(stages []Stage) []Stage {
 	return out
 }
 
-// ValidateStages checks valid, distinct names and non-overlapping windows within the event's configured bounds.
-// A custom closing needs no event finish, but every window remains inside platform availability.
-func ValidateStages(stages []Stage, startAt time.Time, finishAt *time.Time, archiveAt time.Time) error {
+// atPart says which part and which of its fields an error is about, so a form can put it there.
+func atPart(failure error, part uuid.UUID, field string) error {
+	return err.AddPublicContext(err.AddPublicContext(failure, "partId", part.String()), "field", field)
+}
+
+// ValidateStages checks the parts of an event as a whole: names (distinct when given), windows that follow one
+// another without overlap, an end on every part but the last, and all of it between publication and closing and inside
+// the platform availability.
+func ValidateStages(stages []Stage, publishAt time.Time, withdrawAt *time.Time, archiveAt time.Time) error {
 	ordered := sortedStages(stages)
 	names := make(map[string]struct{}, len(ordered))
 	for i, stage := range ordered {
-		if _, err := cleanStageName(stage.Name); err != nil || stage.OpensAt.IsZero() || stage.ClosesAt.IsZero() || !stage.OpensAt.Before(stage.ClosesAt) {
-			return ErrEventStageInvalid.Err()
+		name, err := cleanStageName(stage.Name)
+		if err != nil || !hasEnd(stage.OpensAt, stage.ClosesAt) {
+			field := "ClosesAt"
+			switch {
+			case err != nil:
+				field = "Name"
+			case stage.OpensAt.IsZero():
+				field = "OpensAt"
+			}
+			return atPart(ErrEventStageInvalid.Err(), stage.ID, field)
 		}
-		key := strings.ToLower(strings.TrimSpace(stage.Name))
-		if _, duplicate := names[key]; duplicate {
-			return ErrEventStageNameExists.Err()
+		if key := strings.ToLower(name); key != "" {
+			if _, duplicate := names[key]; duplicate {
+				return atPart(ErrEventStageNameExists.Err(), stage.ID, "Name")
+			}
+			names[key] = struct{}{}
 		}
-		names[key] = struct{}{}
-		if i > 0 && stage.OpensAt.Before(ordered[i-1].ClosesAt) {
-			return ErrEventStageOverlap.Err()
+		if i > 0 {
+			if ordered[i-1].ClosesAt == nil {
+				return atPart(ErrEventStageEndRequired.Err(), ordered[i-1].ID, "ClosesAt")
+			}
+			if stage.OpensAt.Before(*ordered[i-1].ClosesAt) {
+				return atPart(ErrEventStageOverlap.Err(), stage.ID, "OpensAt")
+			}
 		}
-		if stage.OpensAt.Before(startAt) || finishAt != nil && stage.ClosesAt.After(*finishAt) || !archiveAt.IsZero() && stage.ClosesAt.After(archiveAt) {
-			return ErrEventStageOutsideEvent.Err()
+		// The latest moment the part needs: its end, or its opening while it has none.
+		last := stage.OpensAt
+		if stage.ClosesAt != nil {
+			last = *stage.ClosesAt
+		}
+		if stage.OpensAt.Before(publishAt) ||
+			withdrawAt != nil && (last.After(*withdrawAt) || !stage.OpensAt.Before(*withdrawAt)) ||
+			!archiveAt.IsZero() && (last.After(archiveAt) || !stage.OpensAt.Before(archiveAt)) {
+			field := "ClosesAt"
+			if stage.ClosesAt == nil || stage.OpensAt.Before(publishAt) {
+				field = "OpensAt"
+			}
+			return atPart(ErrEventStageOutsideEvent.Err(), stage.ID, field)
 		}
 	}
 	return nil
+}
+
+// WithParts is the lifecycle whose start and end are those of the parts: the start of the first part, the end of the
+// last one, or the closing when the last one has no end. The start by the button is the first part's. It mirrors the
+// database, which is the only writer of the stored columns. Without parts the lifecycle is returned as it is.
+func (l Lifecycle) WithParts(stages []Stage) (Lifecycle, error) {
+	if len(stages) == 0 {
+		return l, nil
+	}
+	ordered := sortedStages(stages)
+	first, last := ordered[0], ordered[len(ordered)-1]
+	next := l
+	next.StartAt = first.OpensAt
+	next.FinishAt = cloneTime(last.ClosesAt)
+	if next.FinishAt == nil {
+		next.FinishAt = cloneTime(l.WithdrawAt)
+	}
+	next.StartMode, next.CountdownSeconds = first.StartMode, first.CountdownSeconds
+	next.StartedAt, next.PlannedStartAt, next.PlannedFinishAt = cloneTime(first.StartedAt), cloneTime(first.PlannedOpensAt), nil
+	if first.StartedAt != nil {
+		if first.ID == last.ID {
+			next.PlannedFinishAt = cloneTime(first.PlannedClosesAt)
+		} else {
+			next.PlannedFinishAt = cloneTime(next.FinishAt)
+		}
+	}
+	return NewLifecycleWithRun(next)
 }
 
 // StageCreatePlan contains the new stage, retaining its requested window.
@@ -298,12 +357,12 @@ type StageCreatePlan struct {
 }
 
 // PlanCreateStage checks a new stage without changing the event or any other stage.
-func PlanCreateStage(existing []Stage, candidate Stage, startAt time.Time, finishAt *time.Time, archiveAt, now time.Time) (StageCreatePlan, error) {
-	if !candidate.OpensAt.Before(candidate.ClosesAt) || !candidate.ClosesAt.After(now) {
+func PlanCreateStage(existing []Stage, candidate Stage, publishAt time.Time, withdrawAt *time.Time, archiveAt, now time.Time) (StageCreatePlan, error) {
+	if !hasEnd(candidate.OpensAt, candidate.ClosesAt) || candidate.ClosesAt != nil && !candidate.ClosesAt.After(now) {
 		return StageCreatePlan{}, ErrEventStageInvalid.Err()
 	}
 	all := append(slices.Clone(existing), candidate)
-	if err := ValidateStages(all, startAt, finishAt, archiveAt); err != nil {
+	if err := ValidateStages(all, publishAt, withdrawAt, archiveAt); err != nil {
 		return StageCreatePlan{}, err
 	}
 	return StageCreatePlan{Created: candidate}, nil
@@ -311,17 +370,17 @@ func PlanCreateStage(existing []Stage, candidate Stage, startAt time.Time, finis
 
 // StageEdit is a partial update of a stage.
 type StageEdit struct {
-	Name             *string
-	OpensAt          *time.Time
-	ClosesAt         *time.Time
+	Name     *string
+	OpensAt  *time.Time
+	ClosesAt *time.Time
+	// NoEnd takes the end away (only the last part may be without one).
+	NoEnd            bool
 	Kind             *StageKind
 	StartMode        *StartMode
 	CountdownSeconds *int
 	KeepReadable     *bool
 	// RatingWeight may change in every state of the part.
-	RatingWeight    *int
-	OpensWithEvent  *bool
-	ClosesWithEvent *bool
+	RatingWeight *int
 	// CloseNow is "Close now" on an open stage: closes_at becomes now.
 	CloseNow bool
 }
@@ -332,99 +391,81 @@ type StageEdit struct {
 //   - closed: name and keep-readable; times, type and start mode are locked for good.
 //
 // Overlap with the neighbours is checked by ValidateStages on the whole list.
-func (s Stage) Apply(edit StageEdit, now time.Time, startAt time.Time, finishAt *time.Time) (Stage, error) {
+func (s Stage) Apply(edit StageEdit, now time.Time) (Stage, error) {
 	next := s
 	next.UpdatedAt = now
 	if edit.RatingWeight != nil {
 		if *edit.RatingWeight < 0 || *edit.RatingWeight > MaxRatingWeight {
-			return Stage{}, ErrEventStageRatingWeight.Err()
+			return Stage{}, atPart(ErrEventStageRatingWeight.Err(), s.ID, "RatingWeight")
 		}
 		next.RatingWeight = *edit.RatingWeight
 	}
 	if edit.Name != nil {
-		name, err := cleanStageName(*edit.Name)
-		if err != nil {
-			return Stage{}, err
+		name, nameErr := cleanStageName(*edit.Name)
+		if nameErr != nil {
+			return Stage{}, atPart(nameErr, s.ID, "Name")
 		}
 		next.Name = name
 	}
-	dates := StageDates{OpensAt: s.OpensAt, ClosesAt: s.ClosesAt, OpensWithEvent: s.OpensWithEvent, ClosesWithEvent: s.ClosesWithEvent}
+	opensAt, closesAt := s.OpensAt, s.ClosesAt
 	if edit.OpensAt != nil {
-		dates.OpensAt = *edit.OpensAt
+		opensAt = micro(*edit.OpensAt)
 	}
-	if edit.ClosesAt != nil {
-		dates.ClosesAt = *edit.ClosesAt
-	}
-	if edit.OpensWithEvent != nil {
-		dates.OpensWithEvent = *edit.OpensWithEvent
-	}
-	if edit.ClosesWithEvent != nil {
-		dates.ClosesWithEvent = *edit.ClosesWithEvent
+	switch {
+	case edit.NoEnd:
+		closesAt = nil
+	case edit.ClosesAt != nil:
+		closesAt = microPointer(edit.ClosesAt)
 	}
 	state := s.State(now)
-	changesOpenSource := dates.OpensWithEvent != s.OpensWithEvent
-	changesCloseSource := dates.ClosesWithEvent != s.ClosesWithEvent
-	if state == StageClosed && (changesOpenSource || changesCloseSource) {
-		return Stage{}, ErrEventStageClosedLocked.Err()
-	}
-	if state != StageUpcoming && changesOpenSource {
-		return Stage{}, ErrEventStageOpenedLocked.Err()
-	}
-	// Resolve only requested boundaries. Unrelated writes never revisit historical scheduled sources.
-	requested := dates
-	requested.OpensWithEvent = state == StageUpcoming && dates.OpensWithEvent && (edit.OpensAt != nil || edit.OpensWithEvent != nil)
-	requested.ClosesWithEvent = state != StageClosed && !edit.CloseNow && dates.ClosesWithEvent && (edit.ClosesAt != nil || edit.ClosesWithEvent != nil)
-	resolved, err := resolveStageDates(requested, startAt, finishAt)
-	if err != nil {
-		return Stage{}, err
-	}
-	dates.OpensAt, dates.ClosesAt = resolved.OpensAt, resolved.ClosesAt
-	changesOpens := !sameInstant(dates.OpensAt, s.OpensAt)
-	changesCloses := !sameInstant(dates.ClosesAt, s.ClosesAt)
+	changesOpens := !sameInstant(opensAt, s.OpensAt)
+	changesCloses := (closesAt == nil) != (s.ClosesAt == nil) || closesAt != nil && !sameInstant(*closesAt, *s.ClosesAt)
 	changesRun := (edit.Kind != nil && *edit.Kind != s.Kind) || (edit.StartMode != nil && *edit.StartMode != s.StartMode) ||
 		(edit.CountdownSeconds != nil && *edit.CountdownSeconds != s.CountdownSeconds)
 	if changesRun && state == StageClosed {
-		return Stage{}, ErrEventStageClosedLocked.Err()
+		return Stage{}, atPart(ErrEventStageClosedLocked.Err(), s.ID, "StartMode")
 	}
 	if changesRun && (state != StageUpcoming || s.StartedAt != nil) {
-		return Stage{}, ErrEventStageOpenedLocked.Err()
+		return Stage{}, atPart(ErrEventStageOpenedLocked.Err(), s.ID, "StartMode")
 	}
-	switch s.State(now) {
+	boundary := "ClosesAt"
+	if changesOpens {
+		boundary = "OpensAt"
+	}
+	switch state {
 	case StageClosed:
-		if changesOpens || changesCloses || changesOpenSource || changesCloseSource || edit.CloseNow {
-			return Stage{}, ErrEventStageClosedLocked.Err()
+		if changesOpens || changesCloses || edit.CloseNow {
+			return Stage{}, atPart(ErrEventStageClosedLocked.Err(), s.ID, boundary)
 		}
 		return next, nil
 	case StageOpen:
-		if changesOpens || changesOpenSource {
-			return Stage{}, ErrEventStageOpenedLocked.Err()
+		if changesOpens {
+			return Stage{}, atPart(ErrEventStageOpenedLocked.Err(), s.ID, "OpensAt")
 		}
 		switch {
 		case edit.CloseNow:
-			planned := s.ClosesAt
-			next.ClosesAt, next.ClosedEarlyFrom, dates.ClosesWithEvent = micro(now), &planned, false
+			at := micro(now)
+			next.ClosesAt, next.ClosedEarlyFrom = &at, cloneTime(s.ClosesAt)
 		case changesCloses:
-			if !dates.ClosesAt.After(micro(now)) {
-				return Stage{}, ErrEventStageInvalid.Err()
+			if closesAt != nil && !closesAt.After(micro(now)) {
+				return Stage{}, atPart(ErrEventStageInvalid.Err(), s.ID, boundary)
 			}
-			next.ClosesAt = dates.ClosesAt
+			next.ClosesAt = closesAt
 		}
 	default:
 		if edit.CloseNow {
 			return Stage{}, ErrEventStageNotOpen.Err()
 		}
 		if changesOpens {
-			opens := dates.OpensAt
-			if opens.Before(micro(now)) {
-				return Stage{}, ErrEventStageInvalid.Err()
+			if opensAt.Before(micro(now)) {
+				return Stage{}, atPart(ErrEventStageInvalid.Err(), s.ID, boundary)
 			}
-			next.OpensAt = opens
+			next.OpensAt = opensAt
 		}
 		if changesCloses {
-			next.ClosesAt = dates.ClosesAt
+			next.ClosesAt = closesAt
 		}
 	}
-	next.OpensWithEvent, next.ClosesWithEvent = dates.OpensWithEvent, dates.ClosesWithEvent
 	if changesRun {
 		kind, mode, countdown := s.Kind, s.StartMode, s.CountdownSeconds
 		if edit.Kind != nil {
@@ -436,53 +477,35 @@ func (s Stage) Apply(edit StageEdit, now time.Time, startAt time.Time, finishAt 
 		if edit.CountdownSeconds != nil {
 			countdown = *edit.CountdownSeconds
 		}
-		if err = next.SetRun(kind, mode, countdown); err != nil {
+		if err := next.SetRun(kind, mode, countdown); err != nil {
 			return Stage{}, err
 		}
 	}
 	if edit.KeepReadable != nil {
 		next.KeepReadable = *edit.KeepReadable
 	}
-	if !next.OpensAt.Before(next.ClosesAt) {
-		return Stage{}, ErrEventStageInvalid.Err()
+	if !hasEnd(next.OpensAt, next.ClosesAt) {
+		return Stage{}, atPart(ErrEventStageInvalid.Err(), s.ID, boundary)
 	}
 	return next, nil
 }
 
-// PlanStageLifecycle follows selected scheduled sources prospectively. Actual boundaries that have
-// already occurred remain immutable; custom dates and sources never depend on position or equality.
-func PlanStageLifecycle(stages []Stage, startAt time.Time, finishAt *time.Time, archiveAt, now time.Time) ([]Stage, error) {
-	next := slices.Clone(stages)
-	changed := []Stage{}
-	yes := true
-	for i, stage := range stages {
-		edit := StageEdit{}
-		if stage.OpensWithEvent && now.Before(stage.OpensAt) && !sameInstant(stage.OpensAt, startAt) {
-			edit.OpensWithEvent = &yes
-		}
-		if stage.ClosesWithEvent && now.Before(stage.ClosesAt) && (finishAt == nil || !sameInstant(stage.ClosesAt, *finishAt)) {
-			edit.ClosesWithEvent = &yes
-		}
-		if edit.OpensWithEvent == nil && edit.ClosesWithEvent == nil {
-			continue
-		}
-		updated, err := stage.Apply(edit, now, startAt, finishAt)
-		if err != nil {
-			return nil, err
-		}
-		next[i] = updated
-		changed = append(changed, updated)
+// CheckStageDelete: a part that has opened is history, one that still holds sets cannot go, and an event always has
+// a part. A part for chosen teams cannot become the only one: an event with one part is open to everybody, and nothing
+// opens to everybody without the organizer saying so.
+func CheckStageDelete(stage Stage, stages []Stage, sets int, now time.Time) error {
+	if len(stages) <= 1 {
+		return ErrEventStageLast.Err()
 	}
-	if err := ValidateStages(next, startAt, finishAt, archiveAt); err != nil {
-		return nil, err
-	}
-	return changed, nil
-}
-
-// CheckStageDelete: a stage that has opened is history, and one that still holds sets cannot go.
-func CheckStageDelete(stage Stage, sets int, now time.Time) error {
 	if stage.Opened(now) || sets > 0 {
 		return ErrEventStageNotDeletable.Err()
+	}
+	if len(stages) == 2 {
+		for _, other := range stages {
+			if other.ID != stage.ID && other.ParticipantsMode == ParticipantsChosen {
+				return ErrEventStageChosenTeamsSingle.Err()
+			}
+		}
 	}
 	return nil
 }

@@ -24,7 +24,7 @@ describe("event site status", () => {
     it("never answers 404 on the management pages or to a signed-in browser: the staff grant comes only after the first load", async () => {
         read.mockResolvedValue({status: 404, body: null});
         const h = host();
-        for (const path of ["/manage", "/manage/exercises"]) expect((await proxy(request(h, path))).status).toBe(200);
+        for (const path of ["/manage", "/manage/modules"]) expect((await proxy(request(h, path))).status).toBe(200);
         const signedIn = new NextRequest(`https://${h}/`, {headers: {host: h, cookie: "cib_signed_in=1"}});
         expect((await proxy(signedIn)).status).toBe(200);
         expect((await proxy(request(h, "/managers"))).status).toBe(404);
@@ -79,7 +79,7 @@ describe("event site status", () => {
     // "Origin: null" and the lab proxy refuses every grant. Only the screen-link page (/live) sends no referrer.
     it("sets no Referrer-Policy on the pages that open a lab, only on /live", async () => {
         read.mockResolvedValue({status: 200, body: {}});
-        for (const path of ["/", "/challenges", "/manage/labs", "/scoreboard"]) expect((await proxy(request(host(), path))).headers.get("Referrer-Policy")).toBeNull();
+        for (const path of ["/", "/challenges", "/manage/stands", "/scoreboard"]) expect((await proxy(request(host(), path))).headers.get("Referrer-Policy")).toBeNull();
         expect((await proxy(request(host(), "/live"))).headers.get("Referrer-Policy")).toBe("no-referrer");
     });
     it("lets forms post to the lab hosts of the configured domains, so the grant form is not blocked", async () => {

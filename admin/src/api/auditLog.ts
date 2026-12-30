@@ -36,16 +36,17 @@ export type AuditFilters = Partial<Record<"actorID" | "permission" | "route" | "
 /** What the filters are chosen from. */
 export type AuditFacets = { Permissions: string[]; Routes: { Method: string; Route: string }[]; TargetKinds: string[] }
 
-export function auditQuery(filters: AuditFilters, cursor = ""): string {
+export function auditQuery(filters: AuditFilters, cursor = "", limit?: number): string {
   const params = new URLSearchParams()
   for (const [name, values] of Object.entries(filters)) for (const value of values ?? []) if (value) params.append(name, value)
   if (cursor) params.set("cursor", cursor)
+  if (limit) params.set("limit", String(limit))
   const query = params.toString()
   return `/api/admin/audit-log${query ? `?${query}` : ""}`
 }
 
-export function listAuditLog(filters: AuditFilters, cursor = ""): Promise<AuditPage> {
-  return apiGet<AuditPage>(auditQuery(filters, cursor)).then((page) => ({ Items: page?.Items ?? [], NextCursor: page?.NextCursor ?? "", Total: page?.Total ?? null }))
+export function listAuditLog(filters: AuditFilters, cursor = "", limit = AUDIT_PAGE_SIZE): Promise<AuditPage> {
+  return apiGet<AuditPage>(auditQuery(filters, cursor, limit === AUDIT_PAGE_SIZE ? undefined : limit)).then((page) => ({ Items: page?.Items ?? [], NextCursor: page?.NextCursor ?? "", Total: page?.Total ?? null }))
 }
 
 export const getAuditFacets = () => apiGet<Partial<AuditFacets> | null>("/api/admin/audit-log/facets")

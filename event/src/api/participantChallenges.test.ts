@@ -296,7 +296,7 @@ describe("idempotent retry of answers and Lab commands", () => {
     it("never repeats the other participant actions", async () => {
         const {unlockChallengeHint} = await import("./participantChallenges");
         fetchMock.mockResolvedValue(overloaded());
-        await expect(unlockChallengeHint("e1", "c1", "h1")).rejects.toMatchObject({status: 503, retryAfter: 1});
+        await expect(unlockChallengeHint("e1", "c1", "h1", 5)).rejects.toMatchObject({status: 503, retryAfter: 1});
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 });

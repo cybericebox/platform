@@ -12,9 +12,9 @@ DELETE /api/auth/sessions | A.3 #39: own other sessions (self)
 DELETE /api/auth/sessions/:id | A.3 #41: own session (self)
 DELETE /api/auth/totp | A.3 #N27: own TOTP factor (self)
 PATCH /api/users/:userID/role | A.3 #690: a role change revokes and grants, all-of access.grants.create and access.grants.delete
-DELETE /api/events/:id/manage/analytics/integrity/dismissals/:dismissalID | A.3 #129: undoes a dismissal (a review decision), event.stats.sensitive.update
-DELETE /api/events/:id/manage/analytics/integrity/solves/:teamChallengeID/review | A.3 #132: undoes a solve review, event.stats.sensitive.update
 DELETE /api/events/:id/manage/content/landing/draft | A.3 #184: discards the landing draft (undo), event.pages.update
+DELETE /api/events/:id/manage/content/landing/publish | takes the main page off the site, the document stays as the draft, event.pages.update
+DELETE /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID/wrong-mark | takes the wrong-task mark off (undo, the row stays as history), event.tasks.update
 DELETE /api/events/:id/manage/logo | A.3 #265: clears the logo, a setting (event.settings.update)
 DELETE /api/events/:id/manage/mail/smtp | A.3 #270: a reset to the platform mail, so update (§4)
 DELETE /api/events/:id/manage/notification-subscriptions/:signalType/:channel | A.3 #277: a reset to the default, so update (§4)
@@ -46,3 +46,5 @@ DELETE /api/access/groups/:id/members/:userID | A.3.14 #N14: removes a member (a
 DELETE /api/events/:id/manage/forms/:formID/assignments/:assignmentID | requirements step 5: a delivery rule is part of the settings of the form (event.forms.update); the catalogue has no forms delete key and the spec row comes with the next edit
 DELETE /api/access/roles/:key | roles and grants (2026-12-23): deletes a role nobody holds (roles.manage); there is no role delete key
 DELETE /api/exercises/:id/grants/:grantID | roles and grants (2026-12-23): takes a role on a module back (module.access.grant)
+DELETE /api/brain/inference | a reset of the source of the models to the default, so update (§4)
+DELETE /api/events/:id/manage/forms/:formID | owner 2026-12-28: a form nobody has answered is deleted with the key that edits forms, event.forms.update

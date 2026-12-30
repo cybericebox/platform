@@ -1,7 +1,55 @@
 /* Event analytics: the shared frame, counters, chart and feed blocks. */
 .event-analytics{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ib-5);align-content:start}
 .event-analytics>*{min-width:0}
-.event-analytics>.event-manage-heading{margin-bottom:0}
+.event-analytics--table{gap:0}
+.event-analytics__views{flex:none}
+.event-analytics__tools{display:flex;justify-content:flex-end;padding:var(--ib-2) var(--ib-6)}
+.event-analytics__filter-popover{display:grid;gap:var(--ib-3);width:min(320px,calc(100vw - 32px));background:var(--ib-surface);border-color:var(--ib-line)}
+.event-analytics__filter-popover .event-analytics-filters{display:grid;gap:var(--ib-3)}
+.event-analytics__filter-popover .event-analytics-filters>*{width:100%;max-width:none}
+/* A line of numbers, as on «Now». */
+.event-analytics__empty{display:grid;place-items:center;min-height:50vh}
+/* The matrix takes the whole width of the page, in the frame of every table; its names stay while the tasks scroll. */
+.event-analytics-wide{min-width:0}
+.event-analytics-wide>h2{display:flex;align-items:center;gap:var(--ib-2);margin:0;padding:0 0 var(--ib-2);font-size:var(--ib-fs-16)}
+.event-analytics-wide .ib-table-frame{flex:0 1 auto}
+/* The table sits inside a scrolling page, so it takes its rows' height and the page scrolls. */
+.event-analytics-wide .ib-table-wrap{flex-basis:auto;container-type:inline-size!important}
+/* A long task name is cut once, at its end: the sort button shrinks with its column. */
+.event-analytics-matrix th>span{display:flex;min-width:0}
+.event-analytics-matrix th .ib-table__sort{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.event-analytics-matrix th .ib-table__sort svg{display:inline-block;margin-left:var(--ib-1);vertical-align:middle}
+/* On a phone the team and its points are narrow, so two tasks are in view beside them. */
+@container ib-admin-shell (max-width:767px){
+.event-analytics-matrix .ib-table{width:100%!important;min-width:0!important}
+.event-analytics-matrix col{width:104px!important}
+.event-analytics-matrix col:first-child{width:112px!important}
+.event-analytics-matrix col:nth-child(2){width:64px!important}
+.event-analytics-matrix .ib-table :is(th,td){padding-inline:var(--ib-2)}
+.event-analytics-matrix .ib-table :is(th,td):first-child{padding-left:var(--ib-4)}
+}
+.event-analytics-nums{display:flex;flex-wrap:wrap;gap:var(--ib-4) var(--ib-8);padding-bottom:var(--ib-5);border-bottom:1px solid var(--ib-line)}
+.event-analytics-nums>div{display:grid;gap:var(--ib-1);align-content:start}
+.event-analytics-nums b{color:var(--ib-ink);font-size:var(--ib-fs-24);font-weight:var(--ib-w-medium);font-variant-numeric:tabular-nums;white-space:nowrap}
+.event-analytics-nums b a{color:inherit;text-decoration:none}
+.event-analytics-nums span,.event-analytics-nums small{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+/* Blocks without a frame: the space parts them. */
+.event-analytics-run .event-analytics__block,.event-analytics--plain .event-analytics__block{min-height:0;border:0;border-radius:0;background:none}
+.event-analytics-run .event-analytics__block-head,.event-analytics--plain .event-analytics__block-head{padding:0}
+.event-analytics-run .event-analytics-feed__item{padding-inline:0}
+.event-analytics--plain .event-analytics-stat{padding:0;border:0;border-radius:0;background:none}
+.event-analytics-run .event-manage-table{border:0;border-radius:0}
+.event-analytics-summary{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ib-4)}
+.event-analytics-summary h2{margin:0 0 var(--ib-2);font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
+.event-analytics-summary__row{display:grid;grid-template-columns:minmax(0,1fr) auto 80px;align-items:center;gap:var(--ib-3);min-height:48px;border-top:1px solid var(--ib-line)}
+.event-analytics-summary__row>.ib-btn{justify-self:end}
+.event-analytics-summary__files .event-report__actions{display:grid;gap:0}
+.event-analytics-summary__file{display:flex;align-items:center;justify-content:space-between;gap:var(--ib-3);min-height:48px;border-top:1px solid var(--ib-line)}
+/* «Run»: the score, the matrix and the idle on the left, what just happened beside them, down to the foot of the page. */
+.event-analytics-run{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,360px);gap:var(--ib-5);align-items:stretch}
+.event-analytics-run__main{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ib-5);align-content:start;min-width:0}
+.event-analytics-run .event-analytics-feed{flex:1 1 0;height:auto;min-height:340px}
+@container ib-admin-shell (max-width:1100px){.event-analytics-run{grid-template-columns:minmax(0,1fr)}}
 .event-analytics__filter{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--ib-3)}
 .event-analytics-period{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--ib-3)}
 .event-analytics-period .event-manage-field{min-width:210px}
@@ -47,16 +95,10 @@
 .event-analytics-stat__value a{color:inherit;text-decoration:none}
 .event-analytics-stat__value a::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .event-analytics-stat__label .event-brand-help{position:relative;z-index:1}
-.event-analytics-status{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:var(--ib-2) var(--ib-6);min-height:88px;padding:var(--ib-4) var(--ib-5)}
-.event-analytics-status__title{font-size:var(--ib-fs-16)}
-.event-analytics-status__facts{display:flex;flex-wrap:wrap;gap:var(--ib-2) var(--ib-6);margin:0}
-.event-analytics-status__facts div{display:grid;gap:var(--ib-1)}
-.event-analytics-status__facts dt{color:var(--ib-dim);font-size:var(--ib-fs-12)}
-.event-analytics-status__facts dd{margin:0;font-size:var(--ib-fs-16);font-weight:var(--ib-w-semibold);font-variant-numeric:tabular-nums}
 .event-analytics-progress{flex-basis:100%;height:6px;border-radius:999px;background:var(--ib-line);overflow:hidden}
 .event-analytics-progress>span{display:block;height:100%;border-radius:inherit;background:var(--ib-brand)}
 
-.event-analytics__block--page{min-height:640px}
+.event-analytics__block.event-analytics__block--page{min-height:640px;justify-content:center}
 .event-analytics-charts{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ib-5)}
 @media(min-width:1200px){.event-analytics-charts{grid-template-columns:repeat(2,minmax(0,1fr))}.event-analytics-charts--single{grid-template-columns:minmax(0,1fr)}}
 .event-analytics-funnel__stages{display:grid;grid-template-columns:1fr 1fr;gap:var(--ib-3);margin:0}
@@ -68,3 +110,8 @@
 .event-analytics-filters .event-select{width:auto;min-width:180px}
 .event-analytics-filters .event-date-picker__trigger{width:220px}
 @media(max-width:640px){.event-analytics-filters>*{flex:1 1 100%}.event-analytics-filters .event-select,.event-analytics-filters .event-date-picker__trigger{width:100%}}
+/* A folded table keeps its hint; its name is on the line that folds it. */
+.event-analytics-fold .event-analytics-wide>h2{font-size:0}
+.event-analytics-fold .event-fold__body{display:block}
+/* A chart left alone in its row takes all of it. */
+.event-analytics__columns:has(>:only-child){grid-template-columns:minmax(0,1fr)}

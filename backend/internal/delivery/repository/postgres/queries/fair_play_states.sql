@@ -75,8 +75,45 @@ WHERE r.event_id = sqlc.arg(event_id)
   AND (sqlc.arg(team_id)::uuid = '00000000-0000-0000-0000-000000000000'::uuid OR r.team_id = sqlc.arg(team_id)::uuid)
   -- What a juror who is no organiser may read: an appeal, or a report that a case is tied to. A problem is the organisers'.
   AND (NOT sqlc.arg(tied_only)::boolean OR r.kind = 'appeal' OR r.case_id IS NOT NULL OR r.opened_case_id IS NOT NULL)
+  -- The reports a case was opened from.
+  AND (sqlc.arg(opened_case_id)::uuid = '00000000-0000-0000-0000-000000000000'::uuid OR r.opened_case_id = sqlc.arg(opened_case_id)::uuid)
 ORDER BY (r.status = 'open') DESC, r.created_at DESC, r.id
 LIMIT sqlc.arg(row_limit);
+
+-- name: ListFairPlayReportsPage :many
+-- One page of the organiser's table. sort_key '' is the list's own order: the waiting and the newest first.
+SELECT r.id, r.team_id, event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS team_name, r.kind, r.challenge_id,
+       r.case_id, r.body, r.context, r.status, r.answer, r.answered_by, r.answered_at, r.opened_case_id, r.created_at
+FROM fair_play_reports r
+         JOIN event_teams t ON t.id = r.team_id
+WHERE r.event_id = sqlc.arg(event_id)
+  AND (COALESCE(cardinality(sqlc.arg(kinds)::text[]), 0) = 0 OR r.kind = ANY (sqlc.arg(kinds)::text[]))
+  AND (COALESCE(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR r.status = ANY (sqlc.arg(statuses)::text[]))
+  AND (sqlc.arg(team_id)::uuid = '00000000-0000-0000-0000-000000000000'::uuid OR r.team_id = sqlc.arg(team_id)::uuid)
+  AND (NOT sqlc.arg(tied_only)::boolean OR r.kind = 'appeal' OR r.case_id IS NOT NULL OR r.opened_case_id IS NOT NULL)
+  AND (sqlc.arg(search)::text = ''
+    OR event_team_public_name(t.individual, t.event_id, t.captain_id, t.name) ILIKE '%' || sqlc.arg(search)::text || '%'
+    OR r.body ILIKE '%' || sqlc.arg(search)::text || '%')
+ORDER BY
+    CASE WHEN sqlc.arg(sort_key)::text = 'team' AND NOT sqlc.arg(sort_desc)::boolean THEN lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)) END,
+    CASE WHEN sqlc.arg(sort_key)::text = 'team' AND sqlc.arg(sort_desc)::boolean THEN lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)) END DESC,
+    CASE WHEN sqlc.arg(sort_key)::text = 'created' AND NOT sqlc.arg(sort_desc)::boolean THEN r.created_at END,
+    CASE WHEN sqlc.arg(sort_key)::text = '' THEN r.status = 'open' END DESC,
+    r.created_at DESC, r.id
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: CountFairPlayReportsPage :one
+SELECT count(*)::bigint
+FROM fair_play_reports r
+         JOIN event_teams t ON t.id = r.team_id
+WHERE r.event_id = sqlc.arg(event_id)
+  AND (COALESCE(cardinality(sqlc.arg(kinds)::text[]), 0) = 0 OR r.kind = ANY (sqlc.arg(kinds)::text[]))
+  AND (COALESCE(cardinality(sqlc.arg(statuses)::text[]), 0) = 0 OR r.status = ANY (sqlc.arg(statuses)::text[]))
+  AND (sqlc.arg(team_id)::uuid = '00000000-0000-0000-0000-000000000000'::uuid OR r.team_id = sqlc.arg(team_id)::uuid)
+  AND (NOT sqlc.arg(tied_only)::boolean OR r.kind = 'appeal' OR r.case_id IS NOT NULL OR r.opened_case_id IS NOT NULL)
+  AND (sqlc.arg(search)::text = ''
+    OR event_team_public_name(t.individual, t.event_id, t.captain_id, t.name) ILIKE '%' || sqlc.arg(search)::text || '%'
+    OR r.body ILIKE '%' || sqlc.arg(search)::text || '%');
 
 -- name: GetFairPlayReport :one
 SELECT r.id, r.team_id, event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS team_name, r.kind, r.challenge_id,

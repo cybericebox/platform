@@ -32,6 +32,8 @@ func TestRunEventMailNotices_PublishesOnceAndRecordsState(t *testing.T) {
 	q.EXPECT().ClaimNearRequirementReminders(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ClaimOverdueRequirementReminders(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListEventsNearStart(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	q.EXPECT().ListOpenModuleNoticeRefs(gomock.Any()).Return(nil, nil).AnyTimes()
+	q.EXPECT().ListPublicationGateCandidates(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListEventsDueStartReminder(gomock.Any(), gomock.Any()).Return([]postgres.ListEventsDueStartReminderRow{
 		{ID: reminderEvent, Tag: "olymp", Name: "Olympiad", StartAt: startAt, DaysBeforeStart: 7},
 	}, nil)
@@ -82,6 +84,8 @@ func TestRunEventMailNotices_SkipsInvitationClaimedByAnotherPass(t *testing.T) {
 	q.EXPECT().ClaimNearRequirementReminders(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ClaimOverdueRequirementReminders(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListEventsNearStart(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	q.EXPECT().ListOpenModuleNoticeRefs(gomock.Any()).Return(nil, nil).AnyTimes()
+	q.EXPECT().ListPublicationGateCandidates(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListEventsDueStartReminder(gomock.Any(), gomock.Any()).Return(nil, nil)
 	q.EXPECT().ListEventsDueFinishedNotice(gomock.Any(), gomock.Any()).Return(nil, nil)
 	q.EXPECT().ListInvitationExpiryCandidates(gomock.Any(), gomock.Any()).Return([]postgres.ListInvitationExpiryCandidatesRow{

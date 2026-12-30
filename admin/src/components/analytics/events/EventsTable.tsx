@@ -12,10 +12,10 @@ export function eventHref(id: string): string {
   return `/events/detail?id=${encodeURIComponent(id)}`
 }
 
-/** The event's own analytics: the /manage/analytics page of its site. */
+/** The event's own analytics: the /manage/results/analytics page of its site. */
 export function EventAnalyticsLink({ tag }: { tag: string }) {
   const t = useT()
-  return <EventSiteLink tag={tag} path="/manage/analytics" tooltip={t("admin.platformAnalytics.events.openAnalytics")} />
+  return <EventSiteLink tag={tag} path="/manage/results/analytics/tasks" tooltip={t("admin.platformAnalytics.events.openAnalytics")} />
 }
 
 const STATUSES = ["not_published", "published", "started", "finished", "withdrawn"]

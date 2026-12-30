@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react"
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 
 import { Field } from "./form-field"
-import { SelectMenu } from "./select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 
 describe("Field", () => {
   it("binds the label, marks required and links only the ids that exist", () => {

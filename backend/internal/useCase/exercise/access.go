@@ -3,6 +3,7 @@ package exercise
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/gofrs/uuid"
 
@@ -67,6 +68,9 @@ func (a Action) right() rights.Right {
 type Access struct {
 	Full  bool
 	Flags bool
+	// Stand: the caller may change the module, so sees in its pages and files what its devices are told to run (see
+	// WithoutStand). Who was given the right to export or copy gets the whole module with that, as the right says.
+	Stand bool
 }
 
 // checker is the checker of the request; a job has none and asks the one of the use case.
@@ -161,14 +165,18 @@ func (u *ExerciseUseCase) AuthorizeExercise(ctx context.Context, actor Actor, id
 	if err != nil {
 		return Access{}, err
 	}
+	stand, err := u.can(ctx, actor, rights.ModuleEdit, on)
+	if err != nil {
+		return Access{}, err
+	}
 	if action != ActionReadPublished {
 		if err = u.allow(ctx, actor, action.right(), on); err != nil {
 			return Access{}, err
 		}
-		return Access{Full: true, Flags: flags}, nil
+		return Access{Full: true, Flags: flags, Stand: stand}, nil
 	}
 	if full {
-		return Access{Full: true, Flags: flags}, nil
+		return Access{Full: true, Flags: flags, Stand: stand}, nil
 	}
 	opens, err := u.can(ctx, actor, rights.ModuleOpenParticipant, on)
 	if err != nil {
@@ -247,7 +255,9 @@ type AccessSummary struct {
 	HasModuleGrants bool
 }
 
-func (u *ExerciseUseCase) GetAccessSummary(ctx context.Context, actor Actor) (AccessSummary, error) {
+// asked names an event the caller came from: it is listed when they may create modules there, also when they hold no
+// role in it (a platform administrator), so a module made from that event can belong to it.
+func (u *ExerciseUseCase) GetAccessSummary(ctx context.Context, actor Actor, asked ...uuid.UUID) (AccessSummary, error) {
 	out := AccessSummary{Events: []AccessEvent{}}
 	for _, item := range []struct {
 		right rights.Right
@@ -281,7 +291,20 @@ func (u *ExerciseUseCase) GetAccessSummary(ctx context.Context, actor Actor) (Ac
 		return AccessSummary{}, err
 	}
 	out.CanExport = out.CanExport || len(exported.Modules) > 0
-	events, err := u.exercises.EventsByIDs(ctx, listed.Events)
+	ids := listed.Events
+	for _, id := range asked {
+		if slices.Contains(ids, id) {
+			continue
+		}
+		may, err := u.can(ctx, actor, rights.ModuleCreate, rights.Event(id))
+		if err != nil {
+			return AccessSummary{}, err
+		}
+		if may {
+			ids = append(slices.Clone(ids), id)
+		}
+	}
+	events, err := u.exercises.EventsByIDs(ctx, ids)
 	if err != nil {
 		return AccessSummary{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get events").Err()
 	}
@@ -464,7 +487,7 @@ func (u *ExerciseUseCase) allowEach(ctx context.Context, actor Actor, right righ
 }
 
 // AuthorizeFileDownload: the uploader, and readers of an exercise whose
-// versions reference the file. The media table is shared by every kind of file
+// versions reference the file (a reader of the published version only: that version). The media table is shared by every kind of file
 // (answer files, avatars, event images), so no right is a licence for any media
 // id: a file no exercise version references is not an exercise file, whoever asks.
 func (u *ExerciseUseCase) AuthorizeFileDownload(ctx context.Context, actor Actor, file mediaModel.File) error {
@@ -476,7 +499,28 @@ func (u *ExerciseUseCase) AuthorizeFileDownload(ctx context.Context, actor Actor
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get file references").Err()
 	}
 	for _, id := range ids {
-		if _, authErr := u.AuthorizeExercise(ctx, actor, id, ActionReadPublished); authErr == nil {
+		access, authErr := u.AuthorizeExercise(ctx, actor, id, ActionReadPublished)
+		if authErr != nil {
+			continue
+		}
+		if !access.Stand {
+			hidden, standErr := u.isStandFile(ctx, id, file.ID)
+			if standErr != nil {
+				return standErr
+			}
+			if hidden {
+				continue
+			}
+		}
+		if access.Full {
+			return nil
+		}
+		// Who sees the published version only downloads what it names; a file of a draft or an older copy is as absent.
+		published, err := u.exercises.FileInPublished(ctx, id, file.ID, mediaModel.RefTypeExerciseVersion)
+		if err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to get file references").Err()
+		}
+		if published {
 			return nil
 		}
 	}

@@ -29,3 +29,8 @@ function subscribe(listener: () => void) {
 export function useAddressSearch(): string {
     return useSyncExternalStore(subscribe, () => window.location.search, () => "");
 }
+
+// The path and the query, for a page that keeps its place in both.
+export function useAddress(): string {
+    return useSyncExternalStore(subscribe, () => window.location.pathname + window.location.search, () => "");
+}

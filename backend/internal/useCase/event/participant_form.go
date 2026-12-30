@@ -147,6 +147,9 @@ func (u *EventUseCase) SubmitParticipantForm(ctx context.Context, eventID, userI
 	if err = form.Form.ValidateAnswersAllowingGaps(bound.values, erased[userID]); err != nil {
 		return ParticipantFormAnswerView{}, participantAnswersError(err)
 	}
+	if err = form.Form.CheckAnswers(bound.values, stored[userID]); err != nil {
+		return ParticipantFormAnswerView{}, participantAnswersError(err)
+	}
 	answer, err := u.forms.SaveAnswer(ctx, eventFormRepo.Answer{EventID: eventID, UserID: userID, FormVersionID: form.ID, Values: bound.values, SubmittedAt: time.Now().UTC()})
 	if err != nil {
 		return ParticipantFormAnswerView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to save participant form answer").Err()
@@ -190,7 +193,11 @@ func toParticipantFormView(value eventFormRepo.Version) ParticipantFormView {
 func participantAnswersError(err error) error {
 	var required *eventFormModel.RequiredFieldError
 	if errors.As(err, &required) {
-		return participantModel.ErrParticipantFieldRequired.WithDetail(participantModel.DetailField, required.Key).Err()
+		return participantModel.ErrParticipantFieldRequired.WithDetail(participantModel.DetailField, required.Key).WithPublicContext(participantModel.DetailField, required.Key).Err()
+	}
+	var failed *eventFormModel.CheckFailedError
+	if errors.As(err, &failed) {
+		return participantModel.ErrParticipantAnswerCheck.WithDetail(participantModel.DetailField, failed.Key).WithPublicContext(participantModel.DetailField, failed.Key).Err()
 	}
 	return participantModel.ErrParticipantAnswersInvalid.WithMessage(err.Error()).Err()
 }

@@ -1,7 +1,8 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import { useEffect, useState } from "react"
+import { ModuleReadsContext } from "../../../ModuleReadsContext"
+import { useEffect, useState, useContext } from "react"
 import { Controller, useFormContext, useWatch } from "react-hook-form"
 import { Lock } from "lucide-react"
 import { Input } from "@/components/ui/input"
@@ -68,6 +69,7 @@ export function ServiceSection({ variantIndex, deviceIndex, disabled, onOpenVari
   const { control, setValue } = useFormContext<DraftFormValues>()
   const dp = devicePath(variantIndex, deviceIndex)
   const base = `Variants.${variantIndex}.Topology.Devices.${deviceIndex}` as const
+  const { standContent } = useContext(ModuleReadsContext)
   const command = useWatch({ control, name: `${base}.Command` }) ?? []
   const image = useWatch({ control, name: `${base}.Image` }) ?? ""
   const persistence = useWatch({ control, name: `${base}.Persistence.Enabled` }) ?? false
@@ -96,7 +98,7 @@ export function ServiceSection({ variantIndex, deviceIndex, disabled, onOpenVari
   }
 
   return <div className="space-y-5">
-    <Block title={t("ed.c.service.commandBlock")} description={t("ed.c.desc.command")}>
+    {standContent && <Block title={t("ed.c.service.commandBlock")} description={t("ed.c.desc.command")}>
       {!ownOn && <p data-detected-command className="flex min-h-8 items-center gap-1.5 overflow-hidden rounded-md border border-dashed border-border px-2.5 font-mono text-[13px] text-muted-foreground">
         <Lock aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
         <span className="truncate">{detected ? `${t("ed.c.service.fromImage")} ${detected}`
@@ -113,7 +115,7 @@ export function ServiceSection({ variantIndex, deviceIndex, disabled, onOpenVari
           </div>
         </SwitchBlock>
       </SwitchList>
-    </Block>
+    </Block>}
     <EnvBlock variantIndex={variantIndex} deviceIndex={deviceIndex} disabled={disabled} onOpenVariables={onOpenVariables} requestVariable={requestVariable} />
     <div className="border-t border-border pt-5"><Block title={t("ed.c.service.behavior")} description={t("ed.c.h.behaviour")}>
       <SwitchList>

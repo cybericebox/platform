@@ -33,7 +33,9 @@ const (
 	// factor: a factor was added, a factor was removed, the operator reset every factor (break-glass).
 	NotificationTypeSecondFactorAdded   NotificationType = "second_factor_added"
 	NotificationTypeSecondFactorRemoved NotificationType = "second_factor_removed"
-	NotificationTypeSecondFactorReset   NotificationType = "second_factor_reset"
+	// NotificationTypeSignInMethodAdded tells the owner that a new way to sign in was added to the account.
+	NotificationTypeSignInMethodAdded NotificationType = "sign_in_method_added"
+	NotificationTypeSecondFactorReset NotificationType = "second_factor_reset"
 	// NotificationTypeAccountInactivityWarning warns an inactive account's
 	// owner before the retention job deletes the account.
 	NotificationTypeAccountInactivityWarning NotificationType = "account_inactivity_warning"

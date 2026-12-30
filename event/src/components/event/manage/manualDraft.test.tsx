@@ -2,7 +2,8 @@
 import {useState} from "react";
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {ManualDraftProvider, useDraftDirty, useSessionDraftState, clearManualDrafts} from "./manualDraft";
+import {ManualDraftProvider, useDraftDirty, useSessionDraftState, useUnsavedGuard, clearManualDrafts} from "./manualDraft";
+import {AttemptLimitField} from "./AttemptLimitField";
 /* eslint-disable @next/next/no-html-link-for-pages -- Tests native anchor interception. */
 import {t} from "@/i18n/t";
 
@@ -197,4 +198,84 @@ describe("manual session drafts", () => {
         fireEvent.change(screen.getByLabelText("editor"), {target: {value: "server next"}}); expect(Object.keys(sessionStorage)).toHaveLength(1);
     });
 
+});
+
+// What made the browser ask «leave the page?» with nothing changed.
+describe("the guard is on only for unsaved changes", () => {
+    const warns = () => {const exit = new Event("beforeunload", {cancelable: true}); window.dispatchEvent(exit); return exit.defaultPrevented;};
+    const provider = (children: React.ReactNode) => <ManualDraftProvider userID="user-a" eventID="event-a">{children}</ManualDraftProvider>;
+
+    function Untouched() {
+        useSessionDraftState<string | null>("footer", null);
+        useDraftDirty("footer", true);
+        return null;
+    }
+    it("stays off for a field nobody edited, however the page compares it", () => {
+        render(provider(<Untouched />));
+        expect(warns()).toBe(false);
+    });
+
+    function Field({open}: {open: boolean}) {
+        const [text, setText] = useSessionDraftState("dialog-name", "", {open});
+        return <input aria-label="name" value={text} onChange={event => setText(event.target.value)} />;
+    }
+    it("goes off with a closed dialog that stays mounted, and the draft waits for the next opening", () => {
+        const screenOf = render(provider(<Field open />));
+        fireEvent.change(screen.getByLabelText("name"), {target: {value: "typed"}});
+        expect(warns()).toBe(true);
+        screenOf.rerender(provider(<Field open={false} />));
+        expect(warns()).toBe(false);
+        screenOf.rerender(provider(<Field open />));
+        expect(screen.getByLabelText("name")).toHaveProperty("value", "typed");
+        expect(warns()).toBe(true);
+    });
+    it("goes off with a closed dialog that left the page, after a reload too", () => {
+        const first = render(provider(<Field open />));
+        fireEvent.change(screen.getByLabelText("name"), {target: {value: "typed"}});
+        first.rerender(provider(null));
+        expect(warns()).toBe(false);
+        first.unmount();
+        render(provider(null));
+        expect(warns()).toBe(false);
+        cleanup();
+        render(provider(<Field open />));
+        expect(screen.getByLabelText("name")).toHaveProperty("value", "typed");
+    });
+});
+
+// Text that only a component holds: a number field saved on leaving it, an editor with its own state.
+describe("unsaved text outside the stored drafts", () => {
+    const warns = () => {const exit = new Event("beforeunload", {cancelable: true}); window.dispatchEvent(exit); return exit.defaultPrevented;};
+    const provider = (children: React.ReactNode) => <ManualDraftProvider userID="user-a" eventID="event-a">{children}</ManualDraftProvider>;
+
+    it("warns over a number typed and not left, and not after it is saved or put back", () => {
+        const commit = vi.fn();
+        render(provider(<AttemptLimitField id="attempts" title="Attempts" help="" value={3} placeholder="" disabled={false} onCommit={commit} />));
+        const field = screen.getByRole("spinbutton");
+        expect(warns()).toBe(false);
+        fireEvent.change(field, {target: {value: "4"}});
+        expect(warns()).toBe(true);
+        fireEvent.change(field, {target: {value: "3"}});
+        expect(warns()).toBe(false);
+        fireEvent.change(field, {target: {value: "5"}});
+        fireEvent.blur(field);
+        expect(commit).toHaveBeenCalledWith(5);
+        expect(warns()).toBe(false);
+    });
+
+    function Editor({dirty}: {dirty: boolean}) {
+        const settle = useUnsavedGuard("editor", dirty);
+        return <><a href="/manage/schedule">schedule</a><button onClick={settle}>settle</button></>;
+    }
+    it("asks with our dialog before leaving the page, until the page says it is done", () => {
+        const screenOf = render(provider(<Editor dirty />));
+        expect(warns()).toBe(true);
+        fireEvent.click(screen.getByText("schedule"));
+        expect(screen.getByText(t("manage.unsaved.title"))).toBeTruthy();
+        fireEvent.click(screen.getByText(t("common.cancel")));
+        fireEvent.click(screen.getByText("settle"));
+        expect(warns()).toBe(false);
+        screenOf.rerender(provider(null));
+        expect(warns()).toBe(false);
+    });
 });

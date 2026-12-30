@@ -34,7 +34,7 @@ describe("TaskStatsSummary", () => {
         expect(within(grid).getByText(t("manage.exercises.stats.maxPointsNote", {points: 100}))).toBeTruthy();
         expect(within(grid).queryByText(t("manage.exercises.stats.infrastructure"))).toBeNull();
         const difficulty = screen.getByRole("group", {name: t("manage.exercises.stats.byDifficulty")});
-        expect(within(difficulty).getByText(t("manage.exercises.stats.chip", {name: t("manage.exercises.difficulty.easy"), count: 1}))).toBeTruthy();
+        expect(within(difficulty).getByText(t("manage.exercises.stats.chip", {name: t("ui.difficulty.task.easy"), count: 1}))).toBeTruthy();
         expect(within(difficulty).getByText(t("manage.exercises.stats.chip", {name: t("manage.exercises.stats.difficultyNone"), count: 1}))).toBeTruthy();
         const categories = screen.getByRole("group", {name: t("manage.exercises.stats.byCategory")});
         expect(within(categories).getByText(t("manage.exercises.stats.chip", {name: "web", count: 2}))).toBeTruthy();

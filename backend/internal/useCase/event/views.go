@@ -7,6 +7,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	challengeAttemptModel "github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
+	coverModel "github.com/cybericebox/platform/backend/internal/model/cover"
 	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
 	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
@@ -79,6 +80,9 @@ type EventLifecycleView struct {
 	// ManualFinishAt: finished by hand at this moment (the scheduled FinishAt stays); nil: not.
 	ManualFinishAt *time.Time
 	Status         eventModel.LifecycleStatus
+	// PublishHeld: the publication waits for what PublishMissing names (the codes of publication_gate.go).
+	PublishHeld    bool
+	PublishMissing []string
 	UpdatedAt      time.Time
 	Infrastructure EventInfrastructurePlan
 	// The start by the button: StartAt is the real start once StartedAt is set (the plan is kept in the Planned fields).
@@ -87,7 +91,11 @@ type EventLifecycleView struct {
 	PlannedStartAt   *time.Time
 	PlannedFinishAt  *time.Time
 	CountdownSeconds int
-	ReadyBy          *time.Time
+	// AccessFrom and AccessUntil are the window the platform gave the event: its staff reach the site inside it. Read
+	// only here, the platform administrator sets them; AccessUntil is nil when the window has no planned end.
+	AccessFrom  time.Time
+	AccessUntil *time.Time
+	ReadyBy     *time.Time
 	// ReservationShortenedTo is set when saving the schedule ended the event's reservation earlier (the withdrawal is
 	// before the old end): the new end, when the labs are stopped and deleted. RunningLabs is how many labs ran then.
 	ReservationShortenedTo *time.Time
@@ -114,11 +122,22 @@ func toEventLifecycleView(e eventModel.Event, now time.Time, infrastructure Even
 		ManualFinishAt: lifecycle.ManualFinishAt,
 		WithdrawAt:     lifecycle.WithdrawAt,
 		Status:         lifecycle.Status(now),
+		PublishHeld:    lifecycle.PublishHeld,
+		PublishMissing: []string{},
 		UpdatedAt:      e.UpdatedAt,
 		Infrastructure: infrastructure,
 		StartMode:      lifecycle.StartMode, StartedAt: lifecycle.StartedAt, PlannedStartAt: lifecycle.PlannedStartAt, PlannedFinishAt: lifecycle.PlannedFinishAt,
 		CountdownSeconds: lifecycle.CountdownSeconds, ReadyBy: lifecycle.ReadyBy,
+		AccessFrom: e.AvailableFrom, AccessUntil: accessUntil(e),
 	}
+}
+
+// accessUntil is the planned end of the platform's window, nil without one.
+func accessUntil(e eventModel.Event) *time.Time {
+	if e.ArchiveAt.IsZero() {
+		return nil
+	}
+	return &e.ArchiveAt
 }
 
 // EventTenantView is the read model ResolveEventByTag hands to its caller —
@@ -127,21 +146,14 @@ func toEventLifecycleView(e eventModel.Event, now time.Time, infrastructure Even
 // this package never imports a delivery package; the middleware package
 // adapts it (see middleware.NewEventTenantResolver).
 type EventTenantView struct {
-	EventID       uuid.UUID
-	Tag           string
-	Public        bool
+	EventID uuid.UUID
+	Tag     string
+	// Public: a visitor is let in. The participants' access has started and not ended, and the event is not a closed one.
+	Public bool
+	// Open: the participants' access has started and not ended, whatever the type of the event.
+	Open          bool
 	AvailableFrom time.Time
 	ArchiveAt     time.Time
-}
-
-func toEventTenantView(e eventModel.Event, now time.Time) EventTenantView {
-	return EventTenantView{
-		EventID:       e.ID,
-		Tag:           e.Tag,
-		Public:        e.Lifecycle.Configured && !now.Before(e.Lifecycle.PublishAt) && (e.Lifecycle.WithdrawAt == nil || now.Before(*e.Lifecycle.WithdrawAt)),
-		AvailableFrom: e.AvailableFrom,
-		ArchiveAt:     e.ArchiveAt,
-	}
 }
 
 func toEventView(e eventModel.Event, now time.Time) EventView {
@@ -182,8 +194,10 @@ type EventConfigView struct {
 	MaxTeams               *int32
 	AllowPseudonyms        bool
 	ShowDifficulty         bool
+	ShowTags               bool
 	// BoardView is how the participant board is drawn: list or tiles.
 	BoardView       eventConfigModel.BoardView
+	Venue           eventConfigModel.Venue
 	HintChargeMode  eventConfigModel.HintChargeMode
 	MaxFlagAttempts *int32
 	Countdown       eventConfigModel.CountdownSettings
@@ -199,6 +213,15 @@ type EventConfigView struct {
 // ParticipantEventInfoView contains only capabilities available after the
 // caller's event participation has been approved.
 type ParticipantEventInfoView struct {
+	// Staff: see JoinInfoView.
+	Staff bool
+	// ResultsFrozen: the results the caller may see are frozen now (the menu marks «Results»).
+	ResultsFrozen bool
+	// Blocking are the pages and forms that close the tasks for the caller; empty when the tasks are open. While it is
+	// not empty every route with task data refuses.
+	Blocking []BlockingItem
+	// AgreedPages are the pages that ask for agreement and have the caller's, at their current version.
+	AgreedPages         []eventContentModel.AgreedPage
 	EventID             uuid.UUID
 	UseVPN              bool
 	CanViewResults      bool
@@ -268,6 +291,8 @@ type EventFormView struct {
 	Version              int32
 	Document             eventContentModel.Document
 	CreatedAt, UpdatedAt time.Time
+	// HasAnswers: somebody has answered; such a form is switched off, not deleted.
+	HasAnswers bool
 	// SensitiveRetentionDays is how long after the event the answers to its sensitive questions are kept; 0 when it asks none.
 	SensitiveRetentionDays int
 	// SensitiveAfterAcceptance: the event is permanent, so the days run from the acceptance (or from a later answer), not
@@ -384,11 +409,13 @@ func toEventConfigView(c eventConfigModel.EventConfig) EventConfigView {
 		MaxTeams:                c.MaxTeams,
 		AllowPseudonyms:         c.AllowPseudonyms,
 		ShowDifficulty:          c.ShowDifficulty,
+		ShowTags:                c.ShowTags,
 		BoardView:               c.BoardView,
 		HintChargeMode:          c.HintChargeMode,
 		MaxFlagAttempts:         c.MaxFlagAttempts,
 		Countdown:               c.Countdown,
 		ShowPartNamesBeforeOpen: c.ShowPartNamesBeforeOpen,
+		Venue:                   c.Venue.OrDefault(),
 		TaskRevealMode:          c.TaskRevealMode,
 		LabPolicy:               c.EffectiveLabPolicy(),
 		Theme:                   c.Theme,
@@ -411,6 +438,10 @@ type EventInfoView struct {
 	Participation        *eventConfigModel.Participation
 	Registration         eventConfigModel.Registration
 	ScoreboardVisibility eventConfigModel.Visibility
+	// RegistrationOpen says one may register right now: the registration is not closed and the join policy lets in.
+	RegistrationOpen bool
+	// PublishTime is when the event appeared: the wait before the start is counted from it.
+	PublishTime time.Time
 	// ResultsAvailability is the guest view (no manager or participant
 	// rights); approved participants read theirs from ParticipantEventInfoView.
 	ResultsAvailability ResultsAvailability
@@ -440,6 +471,8 @@ func toEventInfoView(e eventModel.Event, now time.Time, c eventConfigModel.Event
 		Participation:          c.Participation,
 		Registration:           c.Registration,
 		ScoreboardVisibility:   c.ScoreboardVisibility,
+		PublishTime:            e.Lifecycle.PublishAt,
+		RegistrationOpen:       c.Registration != eventConfigModel.RegistrationClose && e.Lifecycle.RegistrationOpen(now),
 		ResultsAvailability:    decideResultsAvailability(c.ScoreboardVisibility, e.Lifecycle.HasStarted(now), false, false),
 		ParticipantsVisibility: c.ParticipantsVisibility,
 		PreviewDescription:     c.PreviewDescription,
@@ -467,13 +500,19 @@ type JoinInfoView struct {
 	// not published yet and the join period will be open at publication; it
 	// cannot be accepted before then. InvitationExpired is false.
 	InvitationAwaitingPublication bool
+	// CanWithdraw: an organizer added the caller and they have not answered yet, so they may give the place up.
+	CanWithdraw bool
 	// TeamID is the caller's current team (internal: not part of join info DTO).
 	TeamID *uuid.UUID
 	// Participation is the computed «what can this viewer do now» block the
 	// event site renders instead of re-deriving the rules from dates.
 	// Set by GetJoinInfo only.
 	Participation *ParticipationState
+	// Staff: the caller is an organiser who is here as a member of the hidden team of the organisers.
+	Staff bool
 
+	// unconfirmed: approved and never confirmed (see markConfirmed).
+	unconfirmed bool
 	teamCaptain bool
 	teamFormed  bool
 	teamMembers int32
@@ -605,6 +644,8 @@ type EventExerciseView struct {
 	// as it counts now (nil: not known).
 	OpenAfterSeconds  *int32
 	CloseAfterSeconds *int32
+	ShownBeforeOpen   bool
+	KeptAfterClose    *bool
 	ShownAt           *time.Time
 	// OpenedAt is when the button was pressed (a big task that opens by the button); nil until then.
 	OpenedAt *time.Time
@@ -614,6 +655,8 @@ type EventExerciseView struct {
 
 	// W4: catalog versions and ownership (manage list).
 	Scope string // catalog | event
+	// Cover is the generated cover of the module, the one a participant gets; nil outside the manage list.
+	Cover *coverModel.Cover
 	// Tags: the exercise's categories (catalog tags); empty outside the manage list.
 	Tags                []string
 	VersionNumber       int32 // ordinal of the pinned version among published ones
@@ -682,6 +725,7 @@ type EventCatalogItem struct {
 	Infrastructure     bool
 	Fit                string
 	WithoutFlag        int
+	StateTask          string
 	UsesConsole        bool
 	Attached           bool
 	// Resources is the total of the published version (min and max over its variants); ResourceHeavy: an
@@ -709,7 +753,7 @@ type EventCatalogFilter struct {
 	Search string
 	// Infrastructure: yes or no (with or without a lab topology).
 	Infrastructure string
-	// Fit: competition, mixed or not_for_events.
+	// Fit: competition, not_for_events or "".
 	Fit string
 	// Tags: any of them.
 	Tags []string
@@ -800,6 +844,8 @@ type SubmitChallengeResult struct {
 	Lab        *ParticipantLabView
 	Correct    bool
 	FirstSolve bool
+	// taskHidden: the refusal was of a task not shown to the team, told as a missing one.
+	taskHidden bool
 }
 
 type OwnChallengeView struct {
@@ -872,7 +918,7 @@ type BoardStageView struct {
 	ID       uuid.UUID
 	Name     string
 	OpensAt  time.Time
-	ClosesAt time.Time
+	ClosesAt *time.Time
 	State    eventModel.StageState
 }
 
@@ -897,10 +943,12 @@ type OwnBoardView struct {
 	CurrentStage *CurrentStageView
 	// NextOpensAt is the start of the next stage, only during a break.
 	NextOpensAt *time.Time
+	// NextPartPending: a break with another part still to come, also one started by the button, which has no promised start.
+	NextPartPending bool
 	// NextChangeAt is the nearest stage boundary after ServerNow.
 	NextChangeAt *time.Time
-	// Blocking lists the pages and forms the person has to confirm before something opens (the tasks, answers or
-	// machines); empty when nothing is left. While one of them blocks the tasks, Challenges is empty.
+	// Blocking lists the pages and forms the person has to confirm before something opens (the tasks or the
+	// team); empty when nothing is left. While one of them blocks the tasks, Challenges is empty.
 	Blocking []BlockingItem
 	// BigTasks are the big tasks in the order of the screen, each with the state and the reason the one rule of task
 	// access gives it; a closed one lists no question and gives nothing of its text away.
@@ -935,6 +983,8 @@ type ChallengeSolveView struct {
 	NameHidden bool
 	SolvedAt   time.Time
 	Own        bool
+	// Hidden: the row is the hidden team of the organisers, shown to its members only.
+	Hidden bool
 	// FirstBlood marks the earliest solve among the visible teams.
 	FirstBlood bool
 }
@@ -951,6 +1001,8 @@ type ChallengeSolvesPage struct {
 	Frozen bool
 	// Visibility is what this caller may learn about solves: names, count (Items stay empty) or hidden (Items empty, Total 0).
 	Visibility eventConfigModel.SolvesVisibility
+	// HiddenFromParticipants: an organiser reads names participants are not shown.
+	HiddenFromParticipants bool
 }
 
 // LastAnswerView is the own team's newest answer to a task.
@@ -1041,10 +1093,12 @@ type ResultsFactsView struct {
 }
 
 type ResultsSnapshotView struct {
-	Revision    int64
-	GeneratedAt time.Time
-	Scoreboard  []ScoreboardEntryView
-	Timeline    []EventScoreTimelineEntryView
+	// HiddenFromParticipants: an organiser reads a table participants are not shown.
+	HiddenFromParticipants bool
+	Revision               int64
+	GeneratedAt            time.Time
+	Scoreboard             []ScoreboardEntryView
+	Timeline               []EventScoreTimelineEntryView
 	// TotalTeams counts the ranked teams before the page row limit.
 	TotalTeams int
 	// Tasks counts the published tasks, for the live screen facts only
@@ -1080,15 +1134,9 @@ type ResultsFreezeView struct {
 	BannerLevel siteBannerModel.Level
 }
 
-// ResultsDisplayView is the public page presentation (chart and rows).
+// ResultsDisplayView is what this viewer is shown (see participantVisibility): clients hide what they get no data for.
 type ResultsDisplayView struct {
-	ChartEnabled bool
-	ChartTeams   int32
-	RowsLimit    *int32
-	// What this viewer is shown (see participantVisibility): clients hide the columns and the chart they get no data for.
 	SolvesVisibility eventConfigModel.SolvesVisibility
-	ResultsDetail    eventConfigModel.ResultsDetail
-	OwnPointsHidden  bool
 }
 
 // ResultsSettingsView is the moderator "results settings" read model.
@@ -1097,14 +1145,13 @@ type ResultsSettingsView struct {
 	UpdatedAt            time.Time
 	ScoreboardVisibility eventConfigModel.Visibility
 	FreezeEnabled        bool
+	FreezeStartMode      eventConfigModel.FreezeStartMode
 	FreezeMinutes        int32
+	FreezeAt             *time.Time
 	FreezeEndMode        eventConfigModel.FreezeEndMode
 	FreezeBannerText     string
 	FreezeBannerLevel    siteBannerModel.Level
 	LiveFreeze           bool
-	ChartEnabled         bool
-	ChartTeams           int32
-	RowsLimit            *int32
 	OpenedAt             *time.Time
 	Freeze               ResultsFreezeView
 	// NoticeSentAt: when the organizers sent the notice "the results are published"; nil: not sent. NoticeRecipients is
@@ -1113,9 +1160,7 @@ type ResultsSettingsView struct {
 	NoticeRecipients int
 	// The participant visibility settings (applied to participants at once; staff and the live screen see everything).
 	SolvesVisibility eventConfigModel.SolvesVisibility
-	ShowOwnPoints    bool
-	ResultsDetail    eventConfigModel.ResultsDetail
-	TeamDetail       eventConfigModel.TeamDetail
+	ShowLastAnswer   bool
 }
 
 // ManageResultsView is the moderators' own live results: every team except
@@ -1182,36 +1227,29 @@ type OwnResultsView struct {
 	Timeline []OwnScoreTimelineEntryView
 }
 
-type TeamResultAttemptView struct {
-	ID, EventTeamID, UserID, TeamChallengeID, EventChallengeID uuid.UUID
-	ParticipantName, Answer                                    string
-	AutomaticCorrect, Correct                                  bool
-	Decision                                                   challengeAttemptModel.Decision
-	ReceivedAt                                                 time.Time
-}
-
 type OwnTeamResultsView struct {
 	Entry    ScoreboardEntryView
 	Timeline []OwnScoreTimelineEntryView
-	Attempts []TeamResultAttemptView
 }
 
 // ParticipantView is the moderation-facing read model for a single
 // participation row.
 type ParticipantView struct {
-	UserID            uuid.UUID
-	Name              string
-	Email             string
-	Pseudonym         *string
-	DisplayName       string
-	TeamID            *uuid.UUID
-	TeamName          string
-	Hidden            bool
-	Invited           bool
-	InvitedToTeam     bool
-	InvitedTeamID     *uuid.UUID
-	InvitedTeamName   string
-	InvitationSentAt  *time.Time
+	UserID           uuid.UUID
+	Name             string
+	Email            string
+	Pseudonym        *string
+	DisplayName      string
+	TeamID           *uuid.UUID
+	TeamName         string
+	Hidden           bool
+	Invited          bool
+	InvitedToTeam    bool
+	InvitedTeamID    *uuid.UUID
+	InvitedTeamName  string
+	InvitationSentAt *time.Time
+	// ConfirmedAt: when the person agreed with the rules (or first came in); nil for an added person not answered yet.
+	ConfirmedAt       *time.Time
 	InvitationExpired bool
 	// InvitationAwaitingPublication: see JoinInfoView.
 	InvitationAwaitingPublication bool
@@ -1227,6 +1265,8 @@ type ParticipantView struct {
 	// ("" for a row that is not a pending invitation). "accepted" means our mail server took it, not that it was read or
 	// reached the mailbox: no delivery or bounce notice is read.
 	InvitationMail string
+	// Captain: a member who is the captain of the team.
+	Captain bool
 	// LastSeenAt is the last request on the event, LastLabAt the last
 	// laboratory access over the VPN or the proxy; nil when never.
 	LastSeenAt *time.Time
@@ -1251,7 +1291,7 @@ type ParticipantsListResult struct {
 
 type SolutionAttemptView struct {
 	ID, EventTeamID, TeamChallengeID, EventChallengeID, EventExerciseID, UserID uuid.UUID
-	TeamName, ChallengeName, ParticipantName, Answer, ExpectedFlag              string
+	TeamName, ChallengeName, ParticipantName, Answer                            string
 	AutomaticCorrect                                                            bool
 	Decision                                                                    challengeAttemptModel.Decision
 	DecisionReason                                                              *string
@@ -1300,5 +1340,6 @@ func toParticipantView(p participantModel.Participant) ParticipantView {
 		CreatedAt:        p.CreatedAt,
 		DecidedAt:        p.DecidedAt,
 		InvitationSentAt: p.InvitationSentAt,
+		ConfirmedAt:      p.ConfirmedAt,
 	}
 }

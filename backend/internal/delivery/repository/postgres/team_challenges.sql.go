@@ -360,6 +360,8 @@ SELECT tc.id,
                WHERE withdrawal.event_challenge_id = tc.event_challenge_id AND withdrawal.kind = 2)::boolean AS withdrawn,
        ee.id AS event_exercise_id,
        ee.open_mode,
+       ee.shown_before_open,
+       COALESCE(ee.kept_after_close, stage.keep_readable, true)::boolean AS kept_after_close,
        COALESCE(event_exercise_opens_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds), 'epoch')::timestamptz AS open_at,
        COALESCE(event_exercise_closes_at(ee.close_at, ee.close_after_seconds,
            event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at)), 'epoch')::timestamptz AS close_at,
@@ -401,6 +403,8 @@ type GetTeamTaskAccessFactsRow struct {
 	Withdrawn           bool               `json:"withdrawn"`
 	EventExerciseID     uuid.UUID          `json:"event_exercise_id"`
 	OpenMode            int16              `json:"open_mode"`
+	ShownBeforeOpen     bool               `json:"shown_before_open"`
+	KeptAfterClose      bool               `json:"kept_after_close"`
 	OpenAt              time.Time          `json:"open_at"`
 	CloseAt             time.Time          `json:"close_at"`
 	OpenedAt            pgtype.Timestamptz `json:"opened_at"`
@@ -425,6 +429,8 @@ func (q *Queries) GetTeamTaskAccessFacts(ctx context.Context, arg GetTeamTaskAcc
 		&i.Withdrawn,
 		&i.EventExerciseID,
 		&i.OpenMode,
+		&i.ShownBeforeOpen,
+		&i.KeptAfterClose,
 		&i.OpenAt,
 		&i.CloseAt,
 		&i.OpenedAt,
@@ -643,6 +649,139 @@ func (q *Queries) ListEventHintUnlocks(ctx context.Context, eventID uuid.UUID) (
 	return items, nil
 }
 
+const listEventHintUnlocksPage = `-- name: ListEventHintUnlocksPage :many
+SELECT page.team_challenge_id, page.event_team_id, page.event_challenge_id, page.hint_id, page.unlocked_at, page.cost, page.unlocked_by, page.team_name, page.challenge_name, page.unlocked_by_name, page.hint_index, page.sort_key, page.total
+FROM (
+    SELECT unlock.team_challenge_id, unlock.event_team_id, unlock.event_challenge_id, unlock.hint_id, unlock.unlocked_at,
+           unlock.cost, unlock.unlocked_by, named.team_name, named.challenge_name, named.unlocked_by_name, named.hint_index,
+           (CASE $1::text
+                WHEN 'time' THEN to_char(unlock.unlocked_at AT TIME ZONE 'UTC', 'YYYYMMDDHH24MISSUS')
+                WHEN 'team' THEN lower(named.team_name)
+                WHEN 'task' THEN lower(named.challenge_name)
+                WHEN 'hint' THEN lpad((named.hint_index + 1)::text, 12, '0')
+                WHEN 'openedBy' THEN lower(named.unlocked_by_name)
+                WHEN 'cost' THEN lpad(unlock.cost::text, 12, '0')
+                ELSE '' END)::text AS sort_key,
+           count(*) OVER () AS total
+    FROM team_challenge_hint_unlocks unlock
+    JOIN event_teams team ON team.id = unlock.event_team_id
+    JOIN event_challenges ec ON ec.id = unlock.event_challenge_id
+    LEFT JOIN users person ON person.id = unlock.unlocked_by
+    CROSS JOIN LATERAL (
+        SELECT event_team_public_name(team.individual, team.event_id, team.captain_id, team.name)::text AS team_name,
+               COALESCE(ec.snapshot->>'name', '')::text AS challenge_name,
+               COALESCE(NULLIF(btrim(concat_ws(' ', person.first_name, person.last_name)), ''), person.email, '')::text AS unlocked_by_name,
+               COALESCE((SELECT h.n - 1 FROM jsonb_array_elements(ec.hints) WITH ORDINALITY h(v, n)
+                         WHERE h.v ->> 'id' = unlock.hint_id::text LIMIT 1), -1)::integer AS hint_index
+    ) named
+    WHERE unlock.event_id = $2::uuid
+      AND ($3::uuid IS NULL OR unlock.event_team_id = $3::uuid)
+      AND ($4::uuid IS NULL OR unlock.unlocked_by = $4::uuid)
+      AND ($5::uuid IS NULL OR unlock.event_challenge_id = $5::uuid)
+      AND ($6::timestamptz IS NULL OR unlock.unlocked_at >= $6::timestamptz)
+      AND ($7::timestamptz IS NULL OR unlock.unlocked_at < $7::timestamptz)
+      AND ($8::text = ''
+           OR strpos(lower(concat_ws(' ', named.team_name, named.challenge_name, named.unlocked_by_name)), lower($8::text)) > 0)
+) page
+WHERE $9::bool
+   OR ($10::bool AND (page.sort_key, page.hint_id, page.team_challenge_id)
+        < ($11::text, $12::uuid, $13::uuid))
+   OR (NOT $10::bool AND (page.sort_key, page.hint_id, page.team_challenge_id)
+        > ($11::text, $12::uuid, $13::uuid))
+ORDER BY CASE WHEN $10::bool THEN page.sort_key END DESC,
+         CASE WHEN NOT $10::bool THEN page.sort_key END ASC,
+         CASE WHEN $10::bool THEN page.hint_id END DESC,
+         CASE WHEN NOT $10::bool THEN page.hint_id END ASC,
+         CASE WHEN $10::bool THEN page.team_challenge_id END DESC,
+         CASE WHEN NOT $10::bool THEN page.team_challenge_id END ASC
+LIMIT $14
+`
+
+type ListEventHintUnlocksPageParams struct {
+	SortBy             string             `json:"sort_by"`
+	EventID            uuid.UUID          `json:"event_id"`
+	TeamID             uuid.NullUUID      `json:"team_id"`
+	ParticipantID      uuid.NullUUID      `json:"participant_id"`
+	ChallengeID        uuid.NullUUID      `json:"challenge_id"`
+	FromAt             pgtype.Timestamptz `json:"from_at"`
+	ToAt               pgtype.Timestamptz `json:"to_at"`
+	Search             string             `json:"search"`
+	FirstPage          bool               `json:"first_page"`
+	Descending         bool               `json:"descending"`
+	AfterKey           string             `json:"after_key"`
+	AfterHint          uuid.UUID          `json:"after_hint"`
+	AfterTeamChallenge uuid.UUID          `json:"after_team_challenge"`
+	LimitVal           int32              `json:"limit_val"`
+}
+
+type ListEventHintUnlocksPageRow struct {
+	TeamChallengeID  uuid.UUID     `json:"team_challenge_id"`
+	EventTeamID      uuid.UUID     `json:"event_team_id"`
+	EventChallengeID uuid.UUID     `json:"event_challenge_id"`
+	HintID           uuid.UUID     `json:"hint_id"`
+	UnlockedAt       time.Time     `json:"unlocked_at"`
+	Cost             int32         `json:"cost"`
+	UnlockedBy       uuid.NullUUID `json:"unlocked_by"`
+	TeamName         string        `json:"team_name"`
+	ChallengeName    string        `json:"challenge_name"`
+	UnlockedByName   string        `json:"unlocked_by_name"`
+	HintIndex        int32         `json:"hint_index"`
+	SortKey          string        `json:"sort_key"`
+	Total            int64         `json:"total"`
+}
+
+// One page of the hint unlocks: filtered, sorted by a chosen column and continued after the (key, hint, team task) of
+// the last row. The key is text for every column (a time and a number are padded so that text order is their order).
+// total is how many unlocks the filters match, whatever the page.
+func (q *Queries) ListEventHintUnlocksPage(ctx context.Context, arg ListEventHintUnlocksPageParams) ([]ListEventHintUnlocksPageRow, error) {
+	rows, err := q.db.Query(ctx, listEventHintUnlocksPage,
+		arg.SortBy,
+		arg.EventID,
+		arg.TeamID,
+		arg.ParticipantID,
+		arg.ChallengeID,
+		arg.FromAt,
+		arg.ToAt,
+		arg.Search,
+		arg.FirstPage,
+		arg.Descending,
+		arg.AfterKey,
+		arg.AfterHint,
+		arg.AfterTeamChallenge,
+		arg.LimitVal,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEventHintUnlocksPageRow{}
+	for rows.Next() {
+		var i ListEventHintUnlocksPageRow
+		if err := rows.Scan(
+			&i.TeamChallengeID,
+			&i.EventTeamID,
+			&i.EventChallengeID,
+			&i.HintID,
+			&i.UnlockedAt,
+			&i.Cost,
+			&i.UnlockedBy,
+			&i.TeamName,
+			&i.ChallengeName,
+			&i.UnlockedByName,
+			&i.HintIndex,
+			&i.SortKey,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFileSizes = `-- name: ListFileSizes :many
 SELECT id, size_bytes
 FROM files
@@ -729,6 +868,8 @@ const listTeamBigTasks = `-- name: ListTeamBigTasks :many
 SELECT ee.id,
        ee.sort_order,
        ee.open_mode,
+       ee.shown_before_open,
+       COALESCE(ee.kept_after_close, stage.keep_readable, true)::boolean AS kept_after_close,
        COALESCE(event_exercise_opens_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds), 'epoch')::timestamptz AS open_at,
        COALESCE(event_exercise_closes_at(ee.close_at, ee.close_after_seconds,
            event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at)), 'epoch')::timestamptz AS close_at,
@@ -774,21 +915,23 @@ type ListTeamBigTasksParams struct {
 }
 
 type ListTeamBigTasksRow struct {
-	ID          uuid.UUID          `json:"id"`
-	SortOrder   int32              `json:"sort_order"`
-	OpenMode    int16              `json:"open_mode"`
-	OpenAt      time.Time          `json:"open_at"`
-	CloseAt     time.Time          `json:"close_at"`
-	OpenedAt    pgtype.Timestamptz `json:"opened_at"`
-	Name        string             `json:"name"`
-	Narrative   []byte             `json:"narrative"`
-	Description string             `json:"description"`
-	Tags        []string           `json:"tags"`
-	ModuleID    uuid.UUID          `json:"module_id"`
-	StagePhase  int16              `json:"stage_phase"`
-	AfterDone   bool               `json:"after_done"`
-	Total       int32              `json:"total"`
-	Solved      int32              `json:"solved"`
+	ID              uuid.UUID          `json:"id"`
+	SortOrder       int32              `json:"sort_order"`
+	OpenMode        int16              `json:"open_mode"`
+	ShownBeforeOpen bool               `json:"shown_before_open"`
+	KeptAfterClose  bool               `json:"kept_after_close"`
+	OpenAt          time.Time          `json:"open_at"`
+	CloseAt         time.Time          `json:"close_at"`
+	OpenedAt        pgtype.Timestamptz `json:"opened_at"`
+	Name            string             `json:"name"`
+	Narrative       []byte             `json:"narrative"`
+	Description     string             `json:"description"`
+	Tags            []string           `json:"tags"`
+	ModuleID        uuid.UUID          `json:"module_id"`
+	StagePhase      int16              `json:"stage_phase"`
+	AfterDone       bool               `json:"after_done"`
+	Total           int32              `json:"total"`
+	Solved          int32              `json:"solved"`
 }
 
 // The big tasks the team has on its board (at least one published question prepared for it), with their place, the
@@ -807,6 +950,8 @@ func (q *Queries) ListTeamBigTasks(ctx context.Context, arg ListTeamBigTasksPara
 			&i.ID,
 			&i.SortOrder,
 			&i.OpenMode,
+			&i.ShownBeforeOpen,
+			&i.KeptAfterClose,
 			&i.OpenAt,
 			&i.CloseAt,
 			&i.OpenedAt,

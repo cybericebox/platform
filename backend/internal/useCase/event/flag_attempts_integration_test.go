@@ -109,6 +109,28 @@ func TestFlagAttempts_UnlimitedByDefault(t *testing.T) {
 	}
 }
 
+// The right answer of an attempt is the flag of the team that sent it, and only of an attempt of this event.
+func TestFlagAttempts_RightAnswerIsTheTeamsFlag(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	f.wrong(t, 1)
+	var flag string
+	if err := f.db.Pool.QueryRow(ctx, `SELECT expected_flag FROM team_challenges WHERE event_team_id = $1 AND event_challenge_id = $2`, f.blueID, f.staticChallenge).Scan(&flag); err != nil {
+		t.Fatal(err)
+	}
+	listed, err := f.uc.ListSolutionAttempts(ctx, event.ListSolutionAttemptsFilter{EventID: f.eventID})
+	if err != nil || len(listed.Items) != 1 {
+		t.Fatalf("attempts = %+v, %v", listed, err)
+	}
+	right, err := f.uc.SolutionAttemptRightAnswers(ctx, f.eventID, listed.Items[0].ID)
+	if err != nil || flag == "" || len(right) != 1 || right[0] != flag {
+		t.Fatalf("right answers = %q, %v", right, err)
+	}
+	if _, err = f.uc.SolutionAttemptRightAnswers(ctx, uuid.Must(uuid.NewV7()), listed.Items[0].ID); !errors.Is(err, challengeAttempt.ErrAttemptNotFound.Err()) {
+		t.Fatalf("another event = %v", err)
+	}
+}
+
 func TestFlagAttempts_EventLimitRefusesBeforeTheFlagCheck(t *testing.T) {
 	f := newFlagAttemptFixture(t)
 	f.limits(t, limit(3), nil)

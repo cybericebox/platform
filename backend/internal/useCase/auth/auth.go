@@ -59,6 +59,7 @@ type IRepository interface {
 	LockFullAccess(context.Context) error
 	PermanentFullAccessExists(context.Context) (bool, error)
 	RemoveAccountAccess(context.Context, postgres.RemoveAccountAccessParams) error
+	DeleteFileReferences(context.Context, postgres.DeleteFileReferencesParams) (int64, error)
 }
 
 // ITokenClient is the crypto port (satisfied by *token.Client).
@@ -418,7 +419,9 @@ func setAccountRole(ctx context.Context, users *userRepo.Repository, userID uuid
 func (u *AuthUseCase) deleteUserCascade(ctx context.Context, userID uuid.UUID, authorize func(*userModel.User) error) error {
 	u.superAdminMu.Lock()
 	defer u.superAdminMu.Unlock()
-	// The roles and group memberships of the account go in the same transaction.
+	// Everything the database holds of the account goes in one transaction: a failure leaves the account as it was,
+	// and the deletion can simply be asked again.
+	var revoked []sessionRepo.Revoked
 	if err := u.keepingFullAccess(ctx, func(ctx context.Context, users *userRepo.Repository, repo IRepository) error {
 		if _, err := mutateUserIn(ctx, users, userID, userModel.ErrUserNotFound.Err(), func(user *userModel.User) error {
 			if authorize != nil {
@@ -430,27 +433,62 @@ func (u *AuthUseCase) deleteUserCascade(ctx context.Context, userID uuid.UUID, a
 				return err
 			}
 			return user.SoftDelete(time.Now())
-		}); err != nil || repo == nil {
+		}); err != nil {
 			return err
 		}
-		actor := userID
-		if claims, ok := rbac.CurrentUserSessionFromContext(ctx); ok && claims.UserID != uuid.Nil {
-			actor = claims.UserID
+		bound := u.cleanupOn(repo, &revoked)
+		if repo != nil {
+			actor := userID
+			if claims, ok := rbac.CurrentUserSessionFromContext(ctx); ok && claims.UserID != uuid.Nil {
+				actor = claims.UserID
+			}
+			if err := repo.RemoveAccountAccess(ctx, postgres.RemoveAccountAccessParams{ActorID: actor, UserID: userID}); err != nil {
+				return model.ErrPlatform.WithError(err).WithMessage("Failed to remove the access of the account").Err()
+			}
+			if _, err := repo.DeleteFileReferences(ctx, postgres.DeleteFileReferencesParams{RefType: mediaModel.RefTypeUserAvatar, RefID: userID}); err != nil {
+				return model.ErrPlatform.WithError(err).WithMessage("Failed to remove the avatar of the account").Err()
+			}
 		}
-		if err := repo.RemoveAccountAccess(ctx, postgres.RemoveAccountAccessParams{ActorID: actor, UserID: userID}); err != nil {
-			return model.ErrPlatform.WithError(err).WithMessage("Failed to remove the access of the account").Err()
-		}
-		return nil
+		return bound.eraseAccountData(ctx, userID)
 	}); err != nil {
 		return err
 	}
+	// Only now, with the deletion saved: the sessions stop answering and what is kept outside the database goes.
+	if _, err := u.noted(revoked, nil); err != nil {
+		return err
+	}
+	u.removeAvatars(ctx, userID)
+	if u.inboxRequests != nil {
+		// Best-effort: the account is already removed.
+		if err := u.inboxRequests.UserDeleted(ctx, userID); err != nil {
+			log.Error().Err(err).Str("user_id", userID.String()).Msg("Failed to withdraw deleted user's applications")
+		}
+	}
+	return nil
+}
+
+// cleanupOn is the use case over the transaction of a deletion; without one, over its own repositories. The sessions it
+// revokes are collected, to be announced after the transaction is saved.
+func (u *AuthUseCase) cleanupOn(repo IRepository, revoked *[]sessionRepo.Revoked) *AuthUseCase {
+	bound := &AuthUseCase{cfg: u.cfg, users: u.users, sessions: u.sessions, codes: u.codes, tablePrefs: u.tablePrefs,
+		draftKeys: u.draftKeys, passkeys: u.passkeys, factors: u.factors, pendingRevocations: revoked}
+	if repo != nil {
+		bound.users, bound.sessions, bound.codes = userRepo.New(repo), sessionRepo.New(repo), temporalCodeRepo.New(repo)
+		bound.tablePrefs, bound.draftKeys = tablePrefsRepo.New(repo), draftKeyRepo.New(repo)
+		bound.passkeys, bound.factors = passkeyRepo.New(repo), secondFactorRepo.New(repo)
+	}
+	return bound
+}
+
+// eraseAccountData removes what signs the person in or belongs to them alone. Nothing issued to the old account may
+// survive it: reset links, email-change and setup links.
+func (u *AuthUseCase) eraseAccountData(ctx context.Context, userID uuid.UUID) error {
 	if _, err := u.revokeAll(ctx, userID); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to delete user sessions").Err()
 	}
 	if _, err := u.users.DeleteProviders(ctx, userID); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to delete user providers").Err()
 	}
-	// Nothing issued to the old account may survive it: reset links, email-change and setup links.
 	if err := u.revokeCodes(ctx, userID,
 		temporalCodeModel.PasswordResettingCodeType, temporalCodeModel.EmailChangeCodeType, temporalCodeModel.SetupLinkCodeType); err != nil {
 		return err
@@ -466,13 +504,6 @@ func (u *AuthUseCase) deleteUserCascade(ctx context.Context, userID uuid.UUID, a
 	}
 	if err := u.factors.DeleteAll(ctx, userID); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to delete user second factor").Err()
-	}
-	u.removeAvatars(ctx, userID)
-	if u.inboxRequests != nil {
-		// Best-effort: the account is already removed.
-		if err := u.inboxRequests.UserDeleted(ctx, userID); err != nil {
-			log.Error().Err(err).Str("user_id", userID.String()).Msg("Failed to withdraw deleted user's applications")
-		}
 	}
 	return nil
 }

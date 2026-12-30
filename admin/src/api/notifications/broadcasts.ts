@@ -6,7 +6,7 @@
  *   GET  /api/notifications/broadcasts?limit&cursor
  *   GET  /api/notifications/broadcasts/:id[/deliveries?limit&offset]
  */
-import type { EmailBodyBlock } from '@/components/notifications/editor/emailBlocks'
+import type { EmailBodyBlock } from '@ui/templates/editor/emailBlocks'
 import type { CursorPage } from '@/api/pagination'
 import { apiGet, apiPost } from '@/api/client'
 

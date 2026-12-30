@@ -1,0 +1,75 @@
+/* Two halves under the page line, edge to edge and to the bottom of the window. */
+.event-manage-shell .ib-admin-shell__scroll:has(.event-split){padding:0}
+.event-manage-shell .ib-admin-shell__scroll:has(.event-split)>*{max-width:none;margin:0}
+/* No padding to stick out into: the page line stays at the very top. */
+.event-manage-shell .ib-admin-shell__scroll:has(.event-split)>.event-page-line{top:0}
+/* The halves take what the head leaves, however tall it is: a short page does not scroll. */
+.event-manage-shell .ib-admin-shell__scroll:has(.event-split),.event-manage-shell .ib-admin-shell__scroll :has(.event-split):not([hidden]){display:flex;flex-direction:column;flex:1 0 auto}
+.event-split{display:grid;flex:1 0 auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+/* A page with nothing to show beside its choices is one column. */
+.event-split:not(:has(>.event-split__preview)){grid-template-columns:minmax(0,1fr)}
+.event-split__fields{background:var(--ib-surface);display:grid;align-content:start;gap:var(--ib-8);min-width:0;padding:var(--ib-6)}
+.event-split__fields>*{max-width:480px}
+.event-split__preview{display:flex;flex-direction:column;gap:var(--ib-4);min-width:0;padding:var(--ib-6);border-left:1px solid var(--ib-line);background:var(--ib-paper)}
+.event-split__label{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-split__stage{display:flex;flex-direction:column;align-items:center;gap:var(--ib-4);margin-top:var(--ib-2);min-width:0}
+.event-split__card{display:grid;gap:var(--ib-3);width:min(100%,480px);padding:var(--ib-6);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface)}
+.event-split__card h2{color:var(--ib-ink);font-size:var(--ib-fs-16);font-weight:var(--ib-w-semibold);overflow-wrap:anywhere}
+.event-split__card>button{justify-self:start}
+.event-split__stage>.event-fold{align-self:stretch}
+.event-split__muted{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+/* The participant's fields in a preview have the quiet frame of the panel. */
+.event-manage-shell .event-split__card :is(input.ib-input, select.ib-input, button.ib-input, .ib-select-trigger){border-color:var(--ib-line)}
+
+.event-choices{display:grid;gap:var(--ib-2);margin:0;padding:0;border:0;min-width:0}
+.event-choices legend{display:flex;align-items:center;gap:var(--ib-1);margin-bottom:var(--ib-1);padding:0;color:var(--ib-ink);font-size:var(--ib-fs-14);font-weight:var(--ib-w-medium)}
+.event-choices__item label{display:flex;align-items:flex-start;gap:var(--ib-2);min-height:var(--ib-control-h);padding-block:6px;cursor:pointer}
+.event-choices__item label:has(input:disabled){cursor:default;opacity:.6}
+.event-choices input[type="radio"]{width:16px;height:16px;margin:2px 0 0;flex:none;accent-color:var(--ib-action)}
+.event-choices__item label>span{display:grid;gap:2px}
+.event-choices b{color:var(--ib-ink);font-size:var(--ib-fs-14);font-weight:var(--ib-w-regular)}
+.event-choices small{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-choices__row{display:flex;align-items:flex-start;gap:var(--ib-2)}
+.event-choices__row>:not(label){margin-top:9px}
+.event-choices__item>:not(.event-choices__row){margin:0 0 var(--ib-2) calc(16px + var(--ib-2))}
+
+@container ib-admin-shell (max-width:900px){
+  .event-split{grid-template-columns:minmax(0,1fr);min-height:0}
+  .event-split__fields,.event-split__preview{padding:var(--ib-4)}
+  .event-split__preview{border-left:0;border-top:1px solid var(--ib-line)}
+}
+.event-manage-switches{display:grid;gap:var(--ib-2)}
+.event-manage-switches__row{display:flex;align-items:center;gap:var(--ib-2);min-height:var(--ib-control-h)}
+/* The wrappers of a page with tabs add no room around the halves. */
+.event-manage-shell .ib-admin-shell__scroll :has(>.event-split),.event-manage-shell .ib-admin-shell__scroll :has(.event-split).ib-tabpanel{gap:0;margin:0;padding:0}
+.event-manage-shell .event-manage-registration:has(.event-split){gap:0}
+
+/* The link to the event as a messenger shows it. */
+.event-link-card{width:min(100%,560px);overflow:hidden;border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface)}
+.event-link-card>img,.event-link-card__empty{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:2/1;object-fit:cover;background:var(--ib-soft);color:var(--ib-faint)}
+.event-link-card>div{display:grid;gap:2px;padding:var(--ib-4)}
+.event-link-card small{color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-link-card b{color:var(--ib-ink);overflow-wrap:anywhere}
+.event-link-card p{color:var(--ib-dim);font-size:var(--ib-fs-13);overflow-wrap:anywhere}
+
+/* Compact image zones: the picture of the link keeps its 2:1, logo and icon are two squares. */
+.event-split .event-brand-drop--hint{aspect-ratio:2/1;height:auto}
+.event-split .event-brand-drop--icon{width:120px;height:120px;min-height:0;padding:0}
+.event-split .event-brand-pair{display:flex;align-items:flex-start;gap:var(--ib-4);flex-wrap:wrap}
+.event-split .event-brand-pair .event-brand-field{width:120px}
+.event-split .event-brand-pair .event-brand-current{flex-direction:column;justify-content:center;width:120px;min-height:120px}
+.event-split .event-brand-pair .event-brand-current>img{width:auto;height:64px;max-width:120px}
+/* One control: the swatch stands inside the colour field. */
+.event-split .event-manage-color{position:relative;display:flex}
+.event-split .event-manage-color .event-color-picker{position:absolute;z-index:1;left:4px;top:50%;width:24px;height:24px;transform:translateY(-50%)}
+.event-split .event-manage-color .event-color-swatch{width:20px;height:20px;border-radius:var(--ib-r-sm)}
+.event-split .event-manage-color .event-manage-input{padding-left:36px}
+.event-rich-text-field--minimal .event-lexical .event-lexical__body{min-height:96px}
+.event-rich-text-field--minimal .event-lexical .event-lexical__editor{min-height:72px}
+.event-split__card[data-theme="dark"]{background:var(--ib-surface);color:var(--ib-body)}
+.event-choices__note{display:flex;align-items:center;gap:var(--ib-2);margin:var(--ib-2) 0 0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-choices__note svg{flex:none}
+/* Two short numbers side by side, on a phone too. */
+/* Forms of plain fields keep the field gap; the groups of choices keep theirs. */
+.event-split--fields .event-split__fields{gap:var(--ib-4)}
+/* «Формат участі»: two cards beside each other. */

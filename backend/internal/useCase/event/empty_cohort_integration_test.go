@@ -30,7 +30,7 @@ func TestEmptyCohortDefersNormalModeratorsPreparationUntilFirstFormedTeam(t *tes
 	var frozen int
 	require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT count(*) FROM event_lab_reveal_barriers WHERE event_exercise_id=$1`, set.exerciseID).Scan(&frozen))
 	require.Zero(t, frozen, "moderators-only preparation must not freeze an irreversible empty regular cohort")
-	require.NoError(t, f.uc.FormManagedTeam(ctx, f.eventID, f.blueID, f.ownerID))
+	require.NoError(t, formByOrganizer(ctx, f.uc, f.eventID, f.blueID, f.ownerID))
 	now := time.Now().UTC()
 	r, err := calModel.NewEventReservation(calModel.EventInput{EventID: f.eventID, Window: calModel.Window{Start: now.Add(-time.Hour), End: now.Add(6 * time.Hour)}, Teams: 20, PerTeam: calModel.Amount{CPUMillicores: 10000, MemoryBytes: 10 << 30}}, f.ownerID, now)
 	require.NoError(t, err)

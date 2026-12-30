@@ -27,7 +27,7 @@ function answer(rows: object[], next = "") {
 
 /** "+ Add filter" → the field → its value (a choice) in the editor that opens. */
 async function addChoice(field: string, option: string) {
-  fireEvent.click(screen.getByRole("button", { name: /admin.table.addFilter/ }))
+  fireEvent.click(screen.getByRole("button", { name: /ui.table.addFilter/ }))
   fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: new RegExp(field) }))
   fireEvent.click(await screen.findByRole("checkbox", { name: option }))
 }
@@ -53,7 +53,7 @@ describe("admin audit log page", () => {
     cleanup()
     render(<Page />)
     await waitFor(() => expect(mocks.get).toHaveBeenLastCalledWith("/api/admin/audit-log?status=5xx"))
-    expect(screen.getByRole("button", { name: /admin.table.filterEdit/ })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /ui.table.filterEdit/ })).toBeInTheDocument()
   })
 
   it("shows nothing without platform.audit.read", () => {
@@ -97,21 +97,24 @@ describe("admin audit log page", () => {
     expect(screen.getByRole("button", { name: "admin.audit.preset.errors" })).toHaveAttribute("aria-pressed", "true")
     fireEvent.click(screen.getByRole("button", { name: "admin.audit.preset.today" }))
     await waitFor(() => expect(mocks.get.mock.calls.some(([path]) => String(path).includes("status=5xx") && String(path).includes("from="))).toBe(true))
-    fireEvent.click(screen.getByRole("button", { name: "admin.table.resetFilters" }))
+    fireEvent.click(screen.getByRole("button", { name: "ui.table.resetFilters" }))
     await waitFor(() => expect(mocks.get).toHaveBeenLastCalledWith("/api/admin/audit-log"))
   })
 
-  it("appends the next page with «show more» and keeps the earlier rows", async () => {
+  it("goes on and back by cursors, one page at a time, and keeps the place in the address", async () => {
     mocks.get.mockImplementation((path: string) => {
       if (path.startsWith("/api/users")) return Promise.resolve({ ID: ACTOR, FirstName: "О", LastName: "К", Email: "o@example.test" })
       return Promise.resolve(path.includes("cursor=c1") ? pageOf([row({ ID: "r2", Permission: "users.write" })]) : pageOf([row()], "c1"))
     })
     render(<Page />)
     await screen.findByText("Spring Cup")
-    fireEvent.click(screen.getByRole("button", { name: "admin.table.showMore" }))
-    await waitFor(() => expect(screen.getAllByRole("link", { name: "Spring Cup" })).toHaveLength(2))
-    expect(mocks.get).toHaveBeenCalledWith("/api/admin/audit-log?cursor=c1")
-    expect(screen.getByRole("button", { name: "admin.table.allShown" })).toBeDisabled()
+    fireEvent.click(screen.getByRole("button", { name: "ui.table.next" }))
+    await waitFor(() => expect(mocks.get).toHaveBeenCalledWith("/api/admin/audit-log?cursor=c1"))
+    await waitFor(() => expect(screen.getByRole("button", { name: "ui.table.next" })).toBeDisabled())
+    expect(screen.getAllByRole("link", { name: "Spring Cup" })).toHaveLength(1)
+    expect(window.location.search).toBe("?page=2&at=c1")
+    fireEvent.click(screen.getByRole("button", { name: "ui.table.previous" }))
+    await waitFor(() => expect(window.location.search).toBe(""))
   })
 
   it("keeps the rows while a changed filter loads and ignores the stale answer", async () => {
@@ -158,7 +161,7 @@ describe("admin audit log page", () => {
     render(<Page />)
     fireEvent.click(await screen.findByRole("button", { name: "admin.audit.detailsOf" }))
     expect(screen.getByText("Role")).toBeInTheDocument()
-    expect(screen.getByText("admin.table.shownOf")).toBeInTheDocument()
+    expect(screen.getByText("ui.table.totalCount")).toBeInTheDocument()
     expect(screen.getByText("user")).toBeInTheDocument()
     expect(screen.getByText("admin")).toBeInTheDocument()
     expect(screen.getByText("Password")).toBeInTheDocument()

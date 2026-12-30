@@ -1,6 +1,8 @@
 package event
 
 import (
+	"time"
+
 	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
 	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
 )
@@ -34,8 +36,10 @@ func configFacts(before, after eventConfigModel.EventConfig) (b, a eventJournalM
 	put("max_team_size", int(before.MaxTeamSize), int(after.MaxTeamSize))
 	put("min_team_size", limit(before.MinTeamSize), limit(after.MinTeamSize))
 	put("max_teams", limit(before.MaxTeams), limit(after.MaxTeams))
+	put("venue", string(before.Venue.OrDefault()), string(after.Venue.OrDefault()))
 	put("allow_pseudonyms", before.AllowPseudonyms, after.AllowPseudonyms)
 	put("show_difficulty", before.ShowDifficulty, after.ShowDifficulty)
+	put("show_tags", before.ShowTags, after.ShowTags)
 	put("board_view", before.BoardView.String(), after.BoardView.String())
 	put("part_names_before_open", before.ShowPartNamesBeforeOpen, after.ShowPartNamesBeforeOpen)
 	put("hint_charge_mode", int(before.HintChargeMode), int(after.HintChargeMode))
@@ -47,12 +51,12 @@ func configFacts(before, after eventConfigModel.EventConfig) (b, a eventJournalM
 	put("countdown_finish_minutes", int(before.Countdown.FinishMinutes), int(after.Countdown.FinishMinutes))
 	put("countdown_finish_mode", string(before.Countdown.FinishMode), string(after.Countdown.FinishMode))
 	put("results_freeze_enabled", before.Results.FreezeEnabled, after.Results.FreezeEnabled)
+	put("results_freeze_start_mode", string(before.Results.FreezeStartMode.OrDefault()), string(after.Results.FreezeStartMode.OrDefault()))
 	put("results_freeze_minutes", int(before.Results.FreezeMinutes), int(after.Results.FreezeMinutes))
+	put("results_freeze_at", instant(before.Results.FreezeAt), instant(after.Results.FreezeAt))
 	put("results_freeze_end_mode", string(before.Results.FreezeEndMode), string(after.Results.FreezeEndMode))
 	put("results_live_freeze", before.Results.LiveFreeze, after.Results.LiveFreeze)
-	put("results_chart_enabled", before.Results.ChartEnabled, after.Results.ChartEnabled)
-	put("results_chart_teams", int(before.Results.ChartTeams), int(after.Results.ChartTeams))
-	put("results_rows_limit", limit(before.Results.RowsLimit), limit(after.Results.RowsLimit))
+	put("results_last_answer_shown", before.Results.TeamDetail.ShowsLastAnswer(), after.Results.TeamDetail.ShowsLastAnswer())
 	put("results_opened", before.Results.OpenedAt != nil, after.Results.OpenedAt != nil)
 	changed := func(name string, differs bool) {
 		if differs {
@@ -68,4 +72,12 @@ func configFacts(before, after eventConfigModel.EventConfig) (b, a eventJournalM
 		before.LabPolicy.RetentionMinutes != after.LabPolicy.RetentionMinutes ||
 		limit(before.LabPolicy.MaxActiveLabsPerTeam) != limit(after.LabPolicy.MaxActiveLabsPerTeam))
 	return b, a
+}
+
+// instant is a moment of the settings as the journal writes it; nil when unset.
+func instant(at *time.Time) any {
+	if at == nil {
+		return nil
+	}
+	return at.UTC().Format(time.RFC3339)
 }

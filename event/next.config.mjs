@@ -56,7 +56,8 @@ const nextConfig = () => {
         output: 'standalone',
         // images.unoptimized is set, so the image optimizer never loads sharp: keep its native libvips
         // (~45 MB, an optional dependency of next) out of the standalone trace.
-        outputFileTracingExcludes: {'*': ['node_modules/sharp/**', 'node_modules/@img/**']},
+        // the dependencies are installed at the platform root (npm workspaces)
+        outputFileTracingExcludes: {'*': ['node_modules/sharp/**', 'node_modules/@img/**', '../node_modules/sharp/**', '../node_modules/@img/**']},
         allowedDevOrigins: [...new Set(devOrigins)],
     };
 };

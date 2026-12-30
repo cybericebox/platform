@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"unsafe"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/platform/backend/internal/authz"
 	"github.com/cybericebox/platform/backend/internal/config"
@@ -53,6 +55,12 @@ func (probeProtector) Authenticate(*gin.Context, string) {}
 
 func (probeProtector) AuthenticateEventSession(*gin.Context, string) {}
 func (probeProtector) DeAuthenticate(*gin.Context)                   {}
+func (probeProtector) Allows(context.Context, uuid.UUID, string, authz.Decl, func(string) string) (bool, error) {
+	return false, nil
+}
+func (probeProtector) StreamSession(*gin.Context) func(context.Context) bool {
+	return func(context.Context) bool { return true }
+}
 func (probeProtector) RequireCaptcha(action string) gin.HandlerFunc {
 	return func(c *gin.Context) { c.Set(probeRecaptchaKey, action) }
 }
@@ -292,6 +300,8 @@ var publicRoutes = map[string]string{
 	"POST /api/auth/passkeys/sign-in/finish":           "passkey sign-in: the signed assertion over the one-time challenge is the credential",
 	"GET /api/auth/setup":                              "setup-token flow: the token is the credential",
 	"POST /api/auth/setup":                             "setup-token flow: the token is the credential",
+	"POST /api/auth/setup/google":                      "setup-token flow: starts Google for the token's account; the email must match it",
+	"POST /api/auth/setup/resend":                      "a signed setup token, also a spent one: mails a new link to its own account only; neutral answer, per-recipient mail quota",
 	"POST /api/auth/password/reset-request":            "recaptcha; neutral answer; per-recipient mail quota",
 	"POST /api/auth/password/reset":                    "single-use emailed code is the credential",
 	"GET /api/auth/password/policy":                    "static complexity policy (config, no user data)",
@@ -299,7 +309,6 @@ var publicRoutes = map[string]string{
 	"GET /api/auth/avatar/:id":                         "public avatar proxy; the bucket stays private",
 	"GET /api/auth/google":                             "OAuth sign-in redirect",
 	"GET /api/auth/google/register":                    "OAuth registration redirect",
-	"GET /api/auth/google/setup":                       "OAuth setup-link redirect; the email must match the account",
 	"GET /api/auth/google/callback":                    "OAuth callback; state cookie double-submit",
 	"GET /api/auth/google/pending":                     "pending Google link: the ticket cookie (set at the OAuth callback, single-use, 10 minutes) is the credential",
 	"POST /api/auth/google/pending/code":               "pending Google link: ticket cookie; per-recipient mail quota (60 s, 5 per hour)",
@@ -326,7 +335,6 @@ var selfWithoutLayerPrefixes = map[string]string{
 	"/api/events/:id/pages":                 "participant routes: a confirmation is always the caller's own, keyed (event, caller) in the event use case",
 	"/api/events/:id/results/team":          "participant routes: every query is keyed (event, caller) in the event use case",
 	"/api/events/:id/results/participation": "participant routes: every query is keyed (event, caller) in the event use case",
-	"/api/events/:id/run/live":              "participant route: WatchRun checks the caller against the event before it joins the stream",
 }
 
 // notAuthzLayers are middlewares that are in front of a handler but decide

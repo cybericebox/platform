@@ -1,3 +1,4 @@
+import {readOnce} from "@/utils/readOnce";
 import {z} from "zod";
 import {ApiErrorCode, readApiErrorCode, readRetryAfter} from "@/api/apiErrors";
 import {fetchIdempotentWithRetry} from "@/api/idempotentRetry";
@@ -89,6 +90,8 @@ export const challengeSchema = z.object({
     PreviewExpiresAt: z.string().nullish(),
     PreviewAttempts: z.number().int().optional(),
     PreviewCorrectAttempts: z.number().int().optional(),
+    // The demonstration's solve would be the first of the task among the teams of the results.
+    PreviewFirstBlood: z.boolean().optional(),
     ID: id,
     EventChallengeID: id,
     // Every new question has its pinned attachment identity, including static ones.
@@ -114,6 +117,8 @@ export const challengeSchema = z.object({
     Locked: z.boolean().nullish().transform(value => value ?? false),
     // Client-only, set by the test-mode board: why a locked card waits, and whether a launch is under way.
     LockedNote: z.string().optional(),
+    // Set by the page when no task of the board gives points: no points are named anywhere then.
+    NoPoints: z.boolean().optional(),
     LockedBusy: z.boolean().optional(),
     Prerequisites: z.array(prerequisiteSchema).nullish().transform(value => value ?? []),
     Files: z.array(fileSchema).nullish().transform(value => value ?? null),
@@ -152,6 +157,8 @@ export const bigTaskSchema = z.object({
     // The drawn cover the backend chose; absent while the task is closed.
     Cover: z.object({Objects: z.array(z.string()).nullish(), Seed: z.string().nullish()}).nullish(),
     Order: z.number().int().nullish().transform(value => value ?? 0),
+    // The tags of the module, only when the organizer shows them; none while it is closed.
+    Tags: z.array(z.string()).nullish().transform(value => value ?? []),
     State: z.enum(BIG_TASK_STATES).catch("open"),
     Reason: z.enum(BIG_TASK_REASONS).catch(""),
     OpensAt: z.string().nullish().transform(value => value ?? null),
@@ -164,16 +171,15 @@ export const bigTaskSchema = z.object({
 });
 export type BigTaskInfo = z.infer<typeof bigTaskSchema>;
 // A page or a form the organizer marked «blocks until done», and what it blocks, as capabilities: challenge.view (the
-// tasks), challenge.submit (answers and hints), lab.access (machines and VPN).
+// tasks with everything in them: answers, hints and stands).
 export const BLOCKS_VIEW = "challenge.view";
-export const BLOCKS_SUBMIT = "challenge.submit";
-export const BLOCKS_LAB = "lab.access";
 export const blockingSchema = z.object({
-    Kind: z.enum(["page", "form"]).catch("page"), ID: z.string().nullish().transform(value => value ?? ""), Slug: z.string().nullish().transform(value => value ?? ""), Title: z.string().nullish().transform(value => value ?? ""),
+    Kind: z.enum(["page", "form", "fields"]).catch("page"), ID: z.string().nullish().transform(value => value ?? ""), Slug: z.string().nullish().transform(value => value ?? ""), Title: z.string().nullish().transform(value => value ?? ""),
     Blocks: z.array(z.string()).nullish().transform(value => value ?? []),
 });
 export type BoardBlocking = z.infer<typeof blockingSchema>;
-export const blockingHref = (blocking: BoardBlocking) => blocking.Kind === "form" ? `/forms${blocking.ID ? `?form=${encodeURIComponent(blocking.ID)}` : ""}` : `/${blocking.Slug}`;
+// New obligatory fields are filled where the person's or the team's own answers are.
+export const blockingHref = (blocking: BoardBlocking) => blocking.Kind === "fields" ? (blocking.Slug === "team" ? "/team" : "/profile") : blocking.Kind === "form" ? `/forms${blocking.ID ? `?form=${encodeURIComponent(blocking.ID)}` : ""}` : `/${blocking.Slug}`;
 // The items that hold one capability back.
 export const blockingOf = (list: BoardBlocking[] | null | undefined, capability: string) => (list ?? []).filter(item => item.Blocks.includes(capability));
 // Only opened stages are sent; an upcoming one never is.
@@ -201,6 +207,8 @@ export const ownBoardSchema = z.object({
     Waiting: z.boolean().nullish().transform(value => value ?? false),
     // The start of the next stage, only during a break.
     NextOpensAt: optionalTime,
+    // A break with another part still to come; its start is unknown when the organizer presses it by hand.
+    NextPartPending: z.boolean().optional(),
     NextChangeAt: optionalTime,
 });
 export const submissionSchema = z.object({
@@ -208,13 +216,15 @@ export const submissionSchema = z.object({
     LastAnswer: lastAnswerSchema.nullish().transform(value => value ?? null),
     Lab: LabLifecycleSchema.nullish().transform(value => value ?? null),
 });
-const solveSchema = z.object({TeamName: z.string(), NameHidden: z.boolean().optional(), SolvedAt: z.string(), Own: z.boolean(), FirstBlood: z.boolean().nullish().transform(value => value ?? false)})
+const solveSchema = z.object({TeamName: z.string(), NameHidden: z.boolean().optional(), SolvedAt: z.string(), Own: z.boolean(), FirstBlood: z.boolean().nullish().transform(value => value ?? false), Hidden: z.boolean().optional()})
     .transform(row => row.NameHidden ? {...row, TeamName: t("scoreboard.nameHidden")} : row);
 export const solvesPageSchema = z.object({
     Total: z.number().int().nullish().transform(value => value ?? 0),
     Frozen: z.boolean().nullish().transform(value => value ?? false),
     Items: z.array(solveSchema).nullish().transform(value => value ?? []),
     NextCursor: id.nullish().transform(value => value ?? null),
+    // An organiser reads names the participants are not shown.
+    HiddenFromParticipants: z.boolean().optional(),
 });
 export const SOLVES_PAGE_SIZE = 30;
 export type OwnChallenge = z.infer<typeof challengeSchema>;
@@ -252,10 +262,14 @@ async function failure(response: Response): Promise<ParticipantChallengeError> {
     return new ParticipantChallengeError(response.status, await readApiErrorCode(response), readRetryAfter(response));
 }
 
-export async function getOwnBoard(eventID: string): Promise<OwnBoard> {
-    const response = await fetch(`${baseUrl(eventID)}/mine`, {credentials: "include", cache: "no-store", headers: {Accept: "application/json"}});
+const readOwnBoard = readOnce(async url => {
+    const response = await fetch(url, {credentials: "include", cache: "no-store", headers: {Accept: "application/json"}});
     if (!response.ok) throw await failure(response);
     return z.object({Data: ownBoardSchema}).parse(await response.json()).Data;
+});
+
+export async function getOwnBoard(eventID: string): Promise<OwnBoard> {
+    return readOwnBoard(`${baseUrl(eventID)}/mine`);
 }
 
 // Who solved a challenge, oldest first (first blood on top), one cursor page at a
@@ -319,9 +333,12 @@ export async function openLabLink(eventID: string, challengeID: string, device: 
 }
 
 // Idempotent per team: a repeat returns the first unlock. Cost is 0 once solved or finished.
-export async function unlockChallengeHint(eventID: string, challengeID: string, hintID: string): Promise<ChallengeHint> {
+// seenCost is the price on the screen: when the hint costs something else now, nothing is taken and the
+// answer is the hint still shut (Unlocked false) with its price.
+export async function unlockChallengeHint(eventID: string, challengeID: string, hintID: string, seenCost: number): Promise<ChallengeHint> {
     const response = await fetch(`${baseUrl(eventID)}/${encodeURIComponent(challengeID)}/hints/${encodeURIComponent(hintID)}/unlock`, {
-        method: "POST", credentials: "include", cache: "no-store", headers: {Accept: "application/json"},
+        method: "POST", credentials: "include", cache: "no-store", headers: {Accept: "application/json", "Content-Type": "application/json"},
+        body: JSON.stringify({ExpectedCost: seenCost}),
     });
     if (!response.ok) throw await failure(response);
     return z.object({Data: hintSchema}).parse(await response.json()).Data;

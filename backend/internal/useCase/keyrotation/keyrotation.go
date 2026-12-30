@@ -27,16 +27,15 @@ var ErrFamilyKeyMissing = errors.New("the key family has no key configured")
 // Contexts are the real context builders of every sealed value, the ones the code seals with.
 func Contexts() keyRotationRepo.Contexts {
 	return keyRotationRepo.Contexts{
-		SMTP:          secretctx.SMTPPassword,
-		AgentKey:      func(id uuid.UUID) []byte { return secretctx.AgentSecret(id, "key") },
-		AgentAccess:   func(id uuid.UUID) []byte { return secretctx.AgentSecret(id, "access") },
-		RegistryPush:  []byte(secretctx.RegistryPush),
-		RegistryPull:  []byte(secretctx.RegistryPull),
-		EventRegistry: secretctx.EventRegistry,
-		VPN:           secretctx.VPNConfig,
-		ExerciseEnv:   secretctx.ExerciseEnv,
-		FileKey:       secretctx.FileKey,
-		UploadKey:     secretctx.UploadKey,
+		SMTP:         secretctx.SMTPPassword,
+		AgentKey:     func(id uuid.UUID) []byte { return secretctx.AgentSecret(id, "key") },
+		AgentAccess:  func(id uuid.UUID) []byte { return secretctx.AgentSecret(id, "access") },
+		RegistryPush: []byte(secretctx.RegistryPush),
+		RegistryPull: []byte(secretctx.RegistryPull),
+		VPN:          secretctx.VPNConfig,
+		ExerciseEnv:  secretctx.ExerciseEnv,
+		FileKey:      secretctx.FileKey,
+		UploadKey:    secretctx.UploadKey,
 	}
 }
 

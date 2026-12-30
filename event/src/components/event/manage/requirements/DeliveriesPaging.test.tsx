@@ -15,7 +15,7 @@ vi.mock("@/api/manageRequirements", async importOriginal => ({
     remindAssignment: (...args: unknown[]) => api.remindNow(...args), setAssignmentRemind: (...args: unknown[]) => api.remindSwitch(...args), deleteAssignment: (...args: unknown[]) => api.del(...args),
     returnDelivery: (...args: unknown[]) => api.ret(...args), waiveDelivery: (...args: unknown[]) => api.waive(...args),
 }));
-vi.mock("@/api/managePeople", () => ({loadPeople: (...args: unknown[]) => api.people(...args)}));
+vi.mock("@/api/managePeople", () => ({PEOPLE_LIMIT: 4000, loadPeople: (...args: unknown[]) => api.people(...args)}));
 vi.mock("@/api/manageParticipantForm", async importOriginal => ({...await importOriginal<typeof import("@/api/manageParticipantForm")>(), getManageParticipantForm: async () => ({Version: 1, Enabled: true, Required: false, Document: {blocks: [
     {id: "a", type: "field", key: "age", input: "text", label: "Вік"}, {id: "b", type: "field", key: "doc", input: "text", label: "Документ", sensitive: true}]}})}));
 
@@ -51,6 +51,14 @@ function nextPage(): {release: () => void; promise: Promise<unknown>} {
 }
 
 describe("the deliveries come in pages", () => {
+    it("says plainly when not every name could be read", async () => {
+        api.rules.mockResolvedValue([]);
+        api.rows.mockResolvedValue({rows: [delivery(11, "submitted")], next: null});
+        api.people.mockResolvedValueOnce({participants: [], teams: [], truncated: true});
+        renderPanel();
+        expect(await screen.findByText(/перші 4000/)).toBeTruthy();
+    });
+
     it("asks for the next page with the cursor of the page before, until there is none", async () => {
         api.rules.mockResolvedValue([]);
         api.rows.mockResolvedValueOnce({rows: [delivery(11, "submitted")], next: "c1"}).mockResolvedValueOnce({rows: [delivery(12, "pending")], next: "c2"}).mockResolvedValueOnce({rows: [delivery(13, "accepted")], next: null});
@@ -95,7 +103,7 @@ describe("the deliveries come in pages", () => {
         const second = nextPage();
         api.rows.mockResolvedValueOnce({rows: [delivery(11, "accepted")], next: "c1"}).mockReturnValueOnce(second.promise);
         renderPanel(undefined, "rules");
-        fireEvent.pointerDown(await screen.findByRole("button", {name: /Дії з правилом/}), {button: 0, ctrlKey: false});
+        fireEvent.pointerDown(await screen.findByRole("button", {name: /Дії з умовою/}), {button: 0, ctrlKey: false});
         expect(await screen.findByRole("menuitem", {name: "Нагадати"})).toBeTruthy();
         fireEvent.keyDown(document.activeElement ?? document.body, {key: "Escape"});
         second.release();

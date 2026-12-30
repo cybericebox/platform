@@ -3,11 +3,12 @@
 import { test, expect } from "vitest"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import * as inbox from "./inboxModel"
-import type { InboxMessage as Message } from "./inboxModel"
+import * as inbox from "@ui/user-menus/inboxModel"
+import type { InboxMessage as Message } from "@ui/user-menus/inboxModel"
 
 const ROOT = join(import.meta.dirname, "..", "..", "..")
-const messages = (lang: string) => JSON.parse(readFileSync(join(ROOT, "messages", `${lang}.json`), "utf8")) as Record<string, string>
+const read = (...path: string[]) => JSON.parse(readFileSync(join(ROOT, ...path), "utf8")) as Record<string, string>
+const messages = (lang: string) => ({ ...read("..", "ui", "messages", `common.${lang}.json`), ...read("messages", `${lang}.json`) })
 
 function item(id: string, fields: Partial<Message> = {}): Message {
   return { ID: id, Title: id, Body: "", Link: "", ReadAt: null, CreatedAt: "2026-09-29T09:00:00Z", ...fields }

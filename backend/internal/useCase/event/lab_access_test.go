@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+	"github.com/jackc/pgx/v5"
 	"go.uber.org/mock/gomock"
 
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
@@ -71,6 +72,9 @@ func TestReconcilePendingLabAccess_UsesOnlyAvailableLabs(t *testing.T) {
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, Infra: infra})
 	eventID, teamID, firstUser, secondUser := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	now := time.Now()
+	q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Nobody of these clients takes part with something to confirm.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return([]postgres.ListDirtyEventLabAccessSyncsRow{{EventTeamID: teamID, EventID: eventID, DesiredRevision: 2, AppliedRevision: 1, UpdatedAt: now, RuntimeOpen: true, VpnEnabled: true}}, nil)
 	q.EXPECT().ListEventLabAccessClients(gomock.Any(), teamID).Return([]uuid.UUID{firstUser, secondUser}, nil)
 	q.EXPECT().ListEventLabAccessLabs(gomock.Any(), teamID).Return([]postgres.ListEventLabAccessLabsRow{{LabGroupName: testLabGroup(eventID, teamID), LabName: "c-ready", Available: true}}, nil)
@@ -98,6 +102,9 @@ func TestReconcilePendingLabAccessRevokesUnavailableLabs(t *testing.T) {
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, Infra: infra})
 	eventID, teamID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	now := time.Now()
+	q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Nobody of these clients takes part with something to confirm.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return([]postgres.ListDirtyEventLabAccessSyncsRow{{EventTeamID: teamID, EventID: eventID, DesiredRevision: 2, AppliedRevision: 1, UpdatedAt: now, RuntimeOpen: false, VpnEnabled: true}}, nil)
 	q.EXPECT().ListEventLabAccessClients(gomock.Any(), teamID).Return([]uuid.UUID{userID}, nil)
 	q.EXPECT().ListEventLabAccessLabs(gomock.Any(), teamID).Return([]postgres.ListEventLabAccessLabsRow{{LabGroupName: testLabGroup(eventID, teamID), LabName: "c-preparing", Available: false}}, nil)
@@ -119,6 +126,9 @@ func TestReconcilePendingLabAccessKeepsTestTunnelBeforeAnyLab(t *testing.T) {
 	infra := &recordingLabAccessInfra{}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, Infra: infra})
 	eventID, teamID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Nobody of these clients takes part with something to confirm.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return([]postgres.ListDirtyEventLabAccessSyncsRow{{EventTeamID: teamID, EventID: eventID, DesiredRevision: 1, VpnEnabled: true}}, nil)
 	q.EXPECT().ListEventLabAccessClients(gomock.Any(), teamID).Return([]uuid.UUID{userID}, nil)
 	q.EXPECT().ListEventLabAccessLabs(gomock.Any(), teamID).Return(nil, nil)
@@ -139,6 +149,9 @@ func TestReconcilePendingLabAccessDisablesExistingTunnel(t *testing.T) {
 	infra := &recordingLabAccessInfra{}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, Infra: infra})
 	eventID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Nobody of these clients takes part with something to confirm.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return([]postgres.ListDirtyEventLabAccessSyncsRow{{EventTeamID: teamID, EventID: eventID, DesiredRevision: 2, VpnEnabled: false}}, nil)
 	q.EXPECT().ListEventLabAccessClients(gomock.Any(), teamID).Return(nil, nil)
 	q.EXPECT().ListEventLabAccessLabs(gomock.Any(), teamID).Return(nil, nil)
@@ -156,6 +169,9 @@ func TestReconcilePendingLabAccessVPNOffStopsGroupServices(t *testing.T) {
 	infra := &recordingLabAccessInfra{}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, Infra: infra})
 	eventID, teamID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Nobody of these clients takes part with something to confirm.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return([]postgres.ListDirtyEventLabAccessSyncsRow{{EventTeamID: teamID, EventID: eventID, DesiredRevision: 2, RuntimeOpen: true, VpnEnabled: false}}, nil)
 	q.EXPECT().ListEventLabAccessClients(gomock.Any(), teamID).Return([]uuid.UUID{userID}, nil)
 	q.EXPECT().ListEventLabAccessLabs(gomock.Any(), teamID).Return([]postgres.ListEventLabAccessLabsRow{{LabGroupName: testLabGroup(eventID, teamID), LabName: "internet-only", Available: true}}, nil)
@@ -180,6 +196,9 @@ func TestReconcilePendingLabAccessVPNOffToleratesServerInUse(t *testing.T) {
 	infra := &recordingLabAccessInfra{suspendErr: fmt.Errorf("set lab group VPN disabled: %w", infraModel.ErrGroupServerInUse)}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, Infra: infra})
 	eventID, teamID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Nobody of these clients takes part with something to confirm.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return([]postgres.ListDirtyEventLabAccessSyncsRow{{EventTeamID: teamID, EventID: eventID, DesiredRevision: 2, RuntimeOpen: false, VpnEnabled: false}}, nil)
 	q.EXPECT().ListEventLabAccessClients(gomock.Any(), teamID).Return([]uuid.UUID{userID}, nil)
 	q.EXPECT().ListEventLabAccessLabs(gomock.Any(), teamID).Return([]postgres.ListEventLabAccessLabsRow{{LabGroupName: testLabGroup(eventID, teamID), LabName: "vpn-lab", Available: false}}, nil)
@@ -198,6 +217,9 @@ func TestReconcilePendingLabAccessVPNOffOtherErrorsStillFail(t *testing.T) {
 	infra := &recordingLabAccessInfra{suspendErr: fmt.Errorf("group: %w", infraModel.ErrGroupVPNOff)}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, Infra: infra})
 	eventID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Nobody of these clients takes part with something to confirm.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return([]postgres.ListDirtyEventLabAccessSyncsRow{{EventTeamID: teamID, EventID: eventID, DesiredRevision: 2, RuntimeOpen: false, VpnEnabled: false}}, nil)
 	q.EXPECT().ListEventLabAccessClients(gomock.Any(), teamID).Return(nil, nil)
 	q.EXPECT().ListEventLabAccessLabs(gomock.Any(), teamID).Return(nil, nil)
@@ -213,6 +235,9 @@ func TestReconcilePendingLabAccess_AgentErrorLeavesRevisionDirty(t *testing.T) {
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, Infra: infra})
 	eventID, teamID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	now := time.Now()
+	q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Nobody of these clients takes part with something to confirm.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return([]postgres.ListDirtyEventLabAccessSyncsRow{{EventTeamID: teamID, EventID: eventID, DesiredRevision: 2, AppliedRevision: 1, UpdatedAt: now, RuntimeOpen: true, VpnEnabled: true}}, nil)
 	q.EXPECT().ListEventLabAccessClients(gomock.Any(), teamID).Return([]uuid.UUID{userID}, nil)
 	q.EXPECT().ListEventLabAccessLabs(gomock.Any(), teamID).Return([]postgres.ListEventLabAccessLabsRow{{LabGroupName: testLabGroup(eventID, teamID), LabName: "c-ready", Available: true}}, nil)
@@ -229,6 +254,9 @@ func TestReconcilePendingLabAccess_SuspendErrorLeavesRevisionDirty(t *testing.T)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, Infra: infra})
 	eventID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	now := time.Now()
+	q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Nobody of these clients takes part with something to confirm.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return([]postgres.ListDirtyEventLabAccessSyncsRow{{EventTeamID: teamID, EventID: eventID, DesiredRevision: 2, AppliedRevision: 1, UpdatedAt: now, RuntimeOpen: false}}, nil)
 	q.EXPECT().ListEventLabAccessClients(gomock.Any(), teamID).Return(nil, nil)
 	q.EXPECT().ListEventLabAccessLabs(gomock.Any(), teamID).Return([]postgres.ListEventLabAccessLabsRow{{LabGroupName: testLabGroup(eventID, teamID), LabName: "c-preparing", Available: false}}, nil)
@@ -267,6 +295,9 @@ func TestReconcilePendingLabAccessListsMembersWithVPNOff(t *testing.T) {
 	infra := &recordingLabAccessInfra{}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, Infra: infra})
 	eventID, teamID, firstUser, secondUser := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Nobody of these clients takes part with something to confirm.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return([]postgres.ListDirtyEventLabAccessSyncsRow{{EventTeamID: teamID, EventID: eventID, DesiredRevision: 2, AppliedRevision: 1, RuntimeOpen: true, VpnEnabled: false}}, nil)
 	q.EXPECT().ListEventLabAccessClients(gomock.Any(), teamID).Return([]uuid.UUID{firstUser, secondUser}, nil)
 	q.EXPECT().ListEventLabAccessLabs(gomock.Any(), teamID).Return([]postgres.ListEventLabAccessLabsRow{{LabGroupName: testLabGroup(eventID, teamID), LabName: "web-task", Available: true}}, nil)
@@ -315,6 +346,9 @@ func TestReconcilePendingLabAccessCreatesMemberClientsEagerly(t *testing.T) {
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, Infra: infra, VPN: store})
 	eventID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	now := time.Now()
+	q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Nobody of these clients takes part with something to confirm.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return([]postgres.ListDirtyEventLabAccessSyncsRow{{EventTeamID: teamID, EventID: eventID, DesiredRevision: 1, UpdatedAt: now, RuntimeOpen: false, VpnEnabled: true}}, nil)
 	q.EXPECT().ListEventLabAccessClients(gomock.Any(), teamID).Return([]uuid.UUID{newMember, oldMember}, nil)
 	q.EXPECT().ListEventLabAccessLabs(gomock.Any(), teamID).Return(nil, nil)
@@ -354,6 +388,9 @@ func TestReconcilePendingLabAccessSwitchesTheVPNOnBeforeMakingClients(t *testing
 			store := &mapVPNStore{configs: map[uuid.UUID]string{}}
 			uc := event.NewEventUseCase(event.Dependencies{Repo: q, Infra: infra, VPN: store})
 			eventID, teamID, member := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+			q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+			// Nobody of these clients takes part with something to confirm.
+			q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 			q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return([]postgres.ListDirtyEventLabAccessSyncsRow{{EventTeamID: teamID, EventID: eventID, DesiredRevision: 1, UpdatedAt: time.Now(), RuntimeOpen: true, VpnEnabled: tc.vpn}}, nil)
 			q.EXPECT().ListEventLabAccessClients(gomock.Any(), teamID).Return([]uuid.UUID{member}, nil)
 			q.EXPECT().ListEventLabAccessLabs(gomock.Any(), teamID).Return([]postgres.ListEventLabAccessLabsRow{{LabGroupName: testLabGroup(eventID, teamID), LabName: "c", Available: true}}, nil)
@@ -389,6 +426,9 @@ func TestReconcilePendingLabAccessKeepsRevisionDirtyWhileGroupTerminating(t *tes
 	infra := &recordingLabAccessInfra{err: &infraModel.TerminatingError{Message: "LabGroup is still being deleted", RetryAfter: time.Second}}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, Infra: infra})
 	eventID, teamID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Nobody of these clients takes part with something to confirm.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return([]postgres.ListDirtyEventLabAccessSyncsRow{{EventTeamID: teamID, EventID: eventID, DesiredRevision: 2, AppliedRevision: 1, UpdatedAt: time.Now(), RuntimeOpen: true, VpnEnabled: true}}, nil)
 	q.EXPECT().ListEventLabAccessClients(gomock.Any(), teamID).Return([]uuid.UUID{userID}, nil)
 	q.EXPECT().ListEventLabAccessLabs(gomock.Any(), teamID).Return([]postgres.ListEventLabAccessLabsRow{{LabGroupName: testLabGroup(eventID, teamID), LabName: "c-ready", Available: true}}, nil)
@@ -412,6 +452,9 @@ func TestReconcilePendingLabAccess_FailingTeamBacksOffAndDoesNotBlockOthers(t *t
 		{EventTeamID: teamID, EventID: eventID, DesiredRevision: 2, UpdatedAt: now, RuntimeOpen: true, VpnEnabled: true},
 		{EventTeamID: otherTeam, EventID: eventID, DesiredRevision: 2, UpdatedAt: now, RuntimeOpen: true, VpnEnabled: false},
 	}
+	q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Nobody of these clients takes part with something to confirm.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return(rows, nil).Times(2)
 	// first pass: the failing team is tried once, the next team still runs
 	q.EXPECT().ListEventLabAccessClients(gomock.Any(), teamID).Return(nil, nil).Times(1)
@@ -439,6 +482,9 @@ func TestReconcilePendingLabAccess_RevocationWaitsForGroupAndNeverGrantsRevoked(
 	dirty := []postgres.ListDirtyEventLabAccessSyncsRow{{EventTeamID: teamID, EventID: eventID, DesiredRevision: 3, AppliedRevision: 2, UpdatedAt: now, RuntimeOpen: true, VpnEnabled: true}}
 	labs := []postgres.ListEventLabAccessLabsRow{{LabGroupName: testLabGroup(eventID, teamID), LabName: "c-ready", Available: true}}
 	// The member was removed before either pass: both read the current roster.
+	q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Nobody of these clients takes part with something to confirm.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return(dirty, nil).Times(2)
 	q.EXPECT().ListEventLabAccessClients(gomock.Any(), teamID).Return([]uuid.UUID{kept}, nil).Times(2)
 	q.EXPECT().ListEventLabAccessLabs(gomock.Any(), teamID).Return(labs, nil).Times(2)
@@ -478,6 +524,9 @@ func TestReconcilePendingLabAccess_AwaitingReservationStillRevokesOnExistingGrou
 		uc.ForceReservationWait(true)
 		eventID, teamID, kept := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 		now := time.Now()
+		q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+		// Nobody of these clients takes part with something to confirm.
+		q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 		q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return([]postgres.ListDirtyEventLabAccessSyncsRow{{EventTeamID: teamID, EventID: eventID, DesiredRevision: 3, AppliedRevision: 2, UpdatedAt: now, RuntimeOpen: true, VpnEnabled: true}}, nil)
 		if exists {
 			q.EXPECT().ListEventLabAccessClients(gomock.Any(), teamID).Return([]uuid.UUID{kept}, nil)
@@ -517,6 +566,9 @@ func TestTeamGroupWaitsOnClusterReservation(t *testing.T) {
 	infra := &reservationWaitInfra{recordingLabAccessInfra: recordingLabAccessInfra{err: fmt.Errorf("deploy: %w", infraModel.ErrNoClusterReservation)}}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, Infra: infra})
 	eventID, teamID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Nobody of these clients takes part with something to confirm.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return([]postgres.ListDirtyEventLabAccessSyncsRow{{EventTeamID: teamID, EventID: eventID, DesiredRevision: 2, AppliedRevision: 1, UpdatedAt: time.Now(), RuntimeOpen: true, VpnEnabled: true}}, nil)
 	q.EXPECT().ListEventLabAccessClients(gomock.Any(), teamID).Return([]uuid.UUID{userID}, nil)
 	q.EXPECT().ListEventLabAccessLabs(gomock.Any(), teamID).Return(nil, nil)
@@ -536,6 +588,9 @@ func TestTeamGroupWaitsOnEndedReservation(t *testing.T) {
 	infra := &reservationWaitInfra{recordingLabAccessInfra: recordingLabAccessInfra{err: fmt.Errorf("deploy: %w", infraModel.ErrReservationEnded)}}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, Infra: infra})
 	eventID, teamID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Nobody of these clients takes part with something to confirm.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return([]postgres.ListDirtyEventLabAccessSyncsRow{{EventTeamID: teamID, EventID: eventID, DesiredRevision: 2, AppliedRevision: 1, UpdatedAt: time.Now(), RuntimeOpen: true, VpnEnabled: true}}, nil)
 	q.EXPECT().ListEventLabAccessClients(gomock.Any(), teamID).Return([]uuid.UUID{userID}, nil)
 	q.EXPECT().ListEventLabAccessLabs(gomock.Any(), teamID).Return(nil, nil)

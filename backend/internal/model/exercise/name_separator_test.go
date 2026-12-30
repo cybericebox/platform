@@ -51,8 +51,8 @@ func TestValidateDeviceNames_AllowsNamesWithoutTheSeparatorAndDisplayNamesOfSwit
 // The error has a code and a text in both languages of the catalog.
 func TestNameHasSeparatorIsInTheCatalogInBothLanguages(t *testing.T) {
 	code := exerciseModel.ErrNameHasSeparator.Err().StatusCode().FullCode()
-	for _, file := range []string{"errors.en.json", "errors.uk.json"} {
-		raw, err := os.ReadFile("../../../error-catalog/" + file)
+	for _, file := range []string{"en.json", "uk.json"} {
+		raw, err := os.ReadFile("../../../../ui/errors/" + file)
 		require.NoError(t, err)
 		var catalog map[string]string
 		require.NoError(t, json.Unmarshal(raw, &catalog))

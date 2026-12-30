@@ -1,3 +1,4 @@
+import {envelopeData} from "@/api/envelopeData";
 import {z} from "zod";
 import {readRetryAfter} from "./apiErrors";
 import {ManageApiError, manageApiError} from "./manage";
@@ -102,7 +103,7 @@ async function liveRequest<T>(eventID: string, path: string, schema: z.ZodType<T
     }
     if (!response.ok) throw new ManageApiError(response.status, undefined, readRetryAfter(response));
     if (response.status === 204) return schema.parse(undefined);
-    return z.object({Data: schema}).parse(await response.json()).Data;
+    return envelopeData(schema, await response.json());
 }
 
 export const getManageLive = (eventID: string) => liveRequest(eventID, "", editorSchema);
@@ -112,8 +113,13 @@ export const publishManageLive = (eventID: string) => liveRequest(eventID, "/pub
 // Live screens (up to 10): each has a name, its own layout with its draft,
 // and its own link. The routes without a screen act on the first one.
 const screenLinkInfoSchema = z.object({ID: z.string(), CreatedAt: z.string(), ExpiresAt: z.string().nullable()});
+// The kind of board a screen is; the palette offers the blocks of its kind. Only ratings are made for now.
+export const liveScreenFormats = ["rating", "ad", "koth"] as const;
+export type LiveScreenFormat = typeof liveScreenFormats[number];
 const screenSummarySchema = z.object({
-    ID: z.string(), Name: z.string(), Position: z.number().int(), Version: z.number().int(), HasDraft: z.boolean(), UpdatedAt: z.string(),
+    ID: z.string(), Name: z.string(),
+    // Standard is the built-in «results page» screen (never deleted); ShownToParticipants marks the one participants see.
+    Format: z.enum(liveScreenFormats), Standard: z.boolean(), Published: z.boolean(), ShownToParticipants: z.boolean(), Position: z.number().int(), Version: z.number().int(), HasDraft: z.boolean(), UpdatedAt: z.string(),
     Link: screenLinkInfoSchema.nullable().optional(),
 });
 export type LiveScreenSummary = z.infer<typeof screenSummarySchema>;
@@ -124,6 +130,7 @@ export type LiveScreenEditor = z.infer<typeof screenEditorSchema>;
 const screenPath = (screenID: string, path = "") => `/screens/${encodeURIComponent(screenID)}${path}`;
 
 export const getLiveScreens = (eventID: string) => liveRequest(eventID, "/screens", screensSchema);
+export const setLiveParticipantScreen = (eventID: string, screenID: string) => liveRequest(eventID, screenPath(screenID, "/participants"), screensSchema, "PUT");
 export const getLiveScreenEditor = (eventID: string, screenID: string) => liveRequest(eventID, screenPath(screenID), screenEditorSchema);
 export const createLiveScreen = (eventID: string, input: {Name?: string; CopyFrom?: string} = {}) => liveRequest(eventID, "/screens", screenSummarySchema, "POST", input);
 export const renameLiveScreen = (eventID: string, screenID: string, name: string) => liveRequest(eventID, screenPath(screenID), screenSummarySchema, "PATCH", {Name: name});
@@ -177,11 +184,6 @@ export function liveScreenURL(origin: string, token: string): string {
     return `${origin}/live?token=${encodeURIComponent(token)}`;
 }
 
-// Links sent before were /live#screen=…: the screen moves the token into the query once.
-export function liveScreenTokenFromHash(hash: string): string | null {
-    return new URLSearchParams(hash.replace(/^#/, "")).get("screen") || null;
-}
-
 // The header that carries the token to the daemon, so it is in no URL.
 export const liveScreenTokenHeader = "X-Live-Screen-Token";
 
@@ -205,8 +207,9 @@ async function screenRequest<T>(path: string, token: string, schema: z.ZodType<T
 
 // Stages in the event order: the screen timer counts by them.
 // A part that has not opened may come without its name: it is called by its number until the name is due.
-const liveStageSchema = z.object({Number: z.number().int().optional(), Name: z.string(), OpensAt: z.string(), ClosesAt: z.string()})
-    .transform(stage => stage.Name ? stage : {...stage, Name: t("live.stage.numbered", {number: stage.Number ?? 1})});
+const liveStageSchema = z.object({Number: z.number().int().optional(), Name: z.string(), OpensAt: z.string(), ClosesAt: z.string().nullish()})
+    // Number 0: a part without a name, told by its times. A number with no name: the name is not due yet.
+    .transform(stage => stage.Name || stage.Number === 0 ? stage : {...stage, Name: t("live.stage.numbered", {number: stage.Number ?? 1})});
 export const liveScreenByLinkSchema = z.object({
     Event: PublicEventInfoSchema, Layout: liveLayoutSchema, Screen: z.object({ID: z.string(), Name: z.string()}).optional(),
     Stages: list(liveStageSchema),

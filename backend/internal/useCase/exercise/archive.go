@@ -219,11 +219,7 @@ func (u *ExerciseUseCase) ImportExerciseArchive(ctx context.Context, in ImportEx
 		return ExerciseView{}, err
 	}
 	// Registry references are fixed by digest before any attachment is uploaded: an unresolvable image creates nothing.
-	scope, err := u.importImageScope(ctx, in.OwnerEventID, ImportTarget{Mode: "new"})
-	if err != nil {
-		return ExerciseView{}, err
-	}
-	if err = u.pinImportImages(ctx, time.Now().Add(importPinBudget), scope, parsed.Versions); err != nil {
+	if err = u.pinImportImages(ctx, time.Now().Add(importPinBudget), parsed.Versions); err != nil {
 		return ExerciseView{}, err
 	}
 	return u.storeImport(ctx, &parsed, in.CreatedBy, in.OwnerEventID)
@@ -445,12 +441,12 @@ func (u *ExerciseUseCase) copyImportedAttachments(ctx context.Context, parsed *P
 	return nil
 }
 
-func importedName(base string, attempt int) string {
+func importedName(language, base string, attempt int) string {
 	if attempt == 0 {
 		return base
 	}
 	// Counted in characters, like the name limit: cutting bytes split a Cyrillic letter and Postgres refused the name.
-	suffix := usertext.ImportedNameSuffix(attempt)
+	suffix := usertext.ImportedNameSuffix(language, attempt)
 	base = strings.TrimSpace(truncateRunes(base, 50-utf8.RuneCountInString(suffix)))
 	return base + suffix
 }

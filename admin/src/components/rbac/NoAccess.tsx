@@ -1,7 +1,7 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import { NoAccessPicture } from "@/components/state-pictures/StatePicture"
+import { NoAccessPicture } from "@ui/state-pictures/StatePicture"
 import { cn } from "@/utils/cn"
 
 // The one "no rights" block for a page or a section: the locked picture, title, one line, in the exact centre of its block.

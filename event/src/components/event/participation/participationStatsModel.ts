@@ -65,11 +65,6 @@ export function relativeTime(iso: string, now: number): string {
 
 export type StatsView = "loading" | "error" | "ready";
 
-// The place line: “3rd place” or a dash when the results are not shown.
-export function placeText(rank: number): string {
-    return rank > 0 ? t("participation.stats.place", {rank}) : "—";
-}
-
 export function isEmptyStats(stats: ParticipationStats): boolean {
     return stats.Team.Solves.length === 0 && stats.Timeline.length === 0;
 }

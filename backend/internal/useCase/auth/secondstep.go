@@ -219,6 +219,8 @@ func (u *AuthUseCase) finishSecondStep(
 		logged = attemptMethodRecoveryCode
 	case mark.FirstStep == firstStepPassword:
 		logged = attemptMethodPassword
+	case mark.FirstStep == firstStepGoogle:
+		logged = attemptMethodGoogle
 	}
 	if logged != "" {
 		setAttemptUser, attemptDone := u.trackSignIn(logged, meta)
@@ -227,9 +229,16 @@ func (u *AuthUseCase) finishSecondStep(
 	}
 
 	account := normalizeEmail(user.Email)
-	if wait := u.limits.signInAccount.Locked(account); wait > 0 {
+	wait, refund := u.limits.signInAccount.Take(account)
+	if wait > 0 {
 		return "", "", tooManyRequests(wait)
 	}
+	guessed := false // a wrong answer stays counted, anything else is given back
+	defer func() {
+		if err != nil && !guessed {
+			refund()
+		}
+	}()
 	taken, err := u.codes.CountAttempt(ctx, markID, temporalCodeModel.SignInSecondStepCodeType, secondStepAttempts)
 	if err != nil {
 		return "", "", model.ErrPlatform.WithError(err).WithMessage("Failed to count the answer").Err()
@@ -239,7 +248,7 @@ func (u *AuthUseCase) finishSecondStep(
 	}
 	if err = verify(markID, user); err != nil {
 		if errors.Is(err, secondFactorModel.ErrStepUpFailed.Err()) || errors.Is(err, secondFactorModel.ErrRecoverySignInFailed.Err()) {
-			u.limits.signInAccount.Fail(account)
+			guessed = true
 		}
 		return "", "", err
 	}

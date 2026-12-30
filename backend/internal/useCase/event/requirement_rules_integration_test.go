@@ -80,7 +80,7 @@ func (f *flagAttemptFixture) ruleAfter(t *testing.T, trigger eventFormModel.Trig
 	form, err := f.uc.CreateEventForm(ctx, f.eventID, proofForm())
 	require.NoError(t, err)
 	rule := eventFormModel.Assignment{Trigger: trigger, Audience: eventFormModel.Audience{Kind: eventFormModel.AudienceSignalSubject},
-		Presentation: eventFormModel.PresentationTask, Gates: []eventFormModel.Capability{eventFormModel.CapabilityChallengeSubmit}}
+		Presentation: eventFormModel.PresentationTask, Gates: []eventFormModel.Capability{eventFormModel.CapabilityChallengeView}}
 	require.NoError(t, f.uc.AssignEventForm(ctx, f.eventID, form.ID, event.CreateEventFormAssignmentInput{Enabled: true, BlocksEnabled: yes(), Rule: rule, ForExisting: forExisting}))
 	return form.ID, f.assignmentOf(t, form.ID)
 }

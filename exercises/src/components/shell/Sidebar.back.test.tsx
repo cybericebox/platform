@@ -9,7 +9,7 @@ vi.mock("@/lib/consent", async importOriginal => ({...await importOriginal<typeo
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useSelectedLayoutSegment: () => null }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ me: { FirstName: "Ada", LastName: "L", Email: "a@example.org" } }) }))
 vi.mock("./AccessContext", () => ({ useExerciseAccess: () => ({ access: { IsAdmin: true } }) }))
-vi.mock("@/components/user-menus/InboxButton", () => ({ InboxButton: () => null }))
+vi.mock("@ui/user-menus/InboxButton", () => ({ InboxButton: () => null }))
 vi.mock("./RunningTestsMenu", () => ({ RunningTestsMenu: () => null }))
 vi.mock("@/lib/origins", () => ({
   mainHost: "cybericebox.local",
@@ -32,7 +32,7 @@ describe("Sidebar return link", () => {
 
   it("leads back to admin with its tooltip", async () => {
     open("?return_to=https%3A%2F%2Fadmin.cybericebox.local%2Fevents")
-    const arrow = await screen.findByRole("link", { name: "back.toAdmin" })
+    const arrow = await screen.findByRole("link", { name: "ui.sideMenu.back.admin" })
     expect(arrow).toHaveAttribute("href", "https://admin.cybericebox.local/events")
     expect(arrow).not.toHaveAttribute("title")
     expect(arrow.closest(".ib-admin-side__foot")).not.toBeNull()
@@ -40,10 +40,10 @@ describe("Sidebar return link", () => {
 
   it("leads back to the event from the older ?return= and keeps it after navigation", async () => {
     const { unmount } = open("?return=https%3A%2F%2Fctf.cybericebox.local%2Fmanage%2Fexercises&event=ev-1")
-    expect(await screen.findByRole("link", { name: "back.toEvent" })).toHaveAttribute("href", "https://ctf.cybericebox.local/manage/exercises")
+    expect(await screen.findByRole("link", { name: "ui.sideMenu.back.event" })).toHaveAttribute("href", "https://ctf.cybericebox.local/manage/exercises")
     unmount()
     open("detail?id=x")
-    expect(await screen.findByRole("link", { name: "back.toEvent" })).toHaveAttribute("href", "https://ctf.cybericebox.local/manage/exercises")
+    expect(await screen.findByRole("link", { name: "ui.sideMenu.back.event" })).toHaveAttribute("href", "https://ctf.cybericebox.local/manage/exercises")
   })
 
   it("is hidden for the landing, id and foreign sources", async () => {

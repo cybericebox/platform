@@ -103,6 +103,7 @@ LIMIT 1;
 SELECT ee.id, ee.event_id, ee.exercise_id, ee.exercise_version_id, ee.variant_mode, ee.fixed_variant_index,
        ee.revision, ee.status, ee.replaces_event_exercise_id, ee.superseded_at, ee.detached_at, ee.created_at, ee.stage_id,
        ee.sort_order, ee.open_mode, ee.open_at, ee.close_at, ee.opened_at, ee.open_after_seconds, ee.close_after_seconds,
+       ee.shown_before_open, ee.kept_after_close,
        COALESCE(event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at), 'epoch')::timestamptz AS shown_at,
        -- A link to a big task that left the event is dead: it is not read (and blocks nothing).
        COALESCE(ARRAY(SELECT a.after_id FROM event_exercise_after a
@@ -113,6 +114,8 @@ SELECT ee.id, ee.event_id, ee.exercise_id, ee.exercise_version_id, ee.variant_mo
        ex.scope,
        -- The pinned version's categories (catalog tags), for the event's task statistics.
        COALESCE(pinned.tags, '{}')::text[] AS exercise_tags,
+       -- With the name and the tags, what the generated cover of the module is chosen from.
+       COALESCE(pinned.description, '')::text AS exercise_description,
        ex.published_version_id AS latest_version_id,
        -- Who connected the module, and whether they have lost the use of it: the attachment keeps working, but it can
        -- no longer be updated or copied by them.
@@ -178,8 +181,10 @@ WHERE ee.event_id = sqlc.arg(event_id)
 -- available to it. attached: the event already uses it or its fork family.
 SELECT ex.id, published.name, published.description, published.tags, ex.scope, ex.published_version_id::uuid AS published_version_id,
        exercise_has_infrastructure(ex.id)::boolean AS infrastructure,
-       exercise_version_fit(ex.published_version_id)::text AS fit,
+       COALESCE(NULLIF(exercise_version_fit(ex.published_version_id), 'mixed'), '')::text AS fit,
        exercise_version_without_flag(ex.published_version_id)::integer AS without_flag,
+       COALESCE((SELECT jsonb_path_query_first(v.variants, '$[0].tasks[*] ? (exists(@.check.state ? (@.type() == "object"))).name') #>> '{}'
+                 FROM exercise_versions v WHERE v.id = ex.published_version_id), '')::text AS state_task,
        -- The published version's first variant, as the catalog table shows it: the average difficulty (NULL scans
        -- badly, hence the flag), the subtask count (NULL without a variant) and the subtask names in order.
        (published.avg_difficulty IS NOT NULL)::boolean AS has_avg_difficulty,
@@ -287,6 +292,9 @@ SET sort_order = sqlc.arg(sort_order),
     close_at   = sqlc.narg(close_at),
     open_after_seconds  = sqlc.narg(open_after_seconds),
     close_after_seconds = sqlc.narg(close_after_seconds),
+    -- A setting left out of the call stays.
+    shown_before_open = COALESCE(sqlc.narg(shown_before_open), shown_before_open),
+    kept_after_close  = CASE WHEN sqlc.arg(set_kept)::boolean THEN sqlc.narg(kept_after_close) ELSE kept_after_close END,
     -- A press of the button stays while the mode stays "by the button"; any other mode has none.
     opened_at  = CASE WHEN sqlc.arg(open_mode)::smallint = 2 THEN opened_at END
 WHERE id = sqlc.arg(id)

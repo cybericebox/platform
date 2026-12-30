@@ -1,0 +1,7 @@
+/* A phone: the messages stand at the foot, so they never cover the title of a page or of a dialog. They keep clear of
+   the page's action bar, and higher of the buttons of an open dialog. */
+:root { --ib-toast-bottom: 4.5rem; }
+:root:has([role="dialog"], [role="alertdialog"], dialog[open]) { --ib-toast-bottom: 9rem; }
+@media (max-width: 767px) {
+  .ib-toasts { top: auto; bottom: calc(var(--ib-toast-bottom) + env(safe-area-inset-bottom)); }
+}

@@ -46,17 +46,17 @@ describe("hint unlock API", () => {
         }}), {status: 200}));
         vi.stubGlobal("fetch", fetchStub);
         const api = await import("@/api/participantChallenges");
-        const unlocked = await api.unlockChallengeHint("01900000-0000-7000-8000-000000000001", "c1", "h1");
+        const unlocked = await api.unlockChallengeHint("01900000-0000-7000-8000-000000000001", "c1", "h1", 50);
         const [url, init] = fetchStub.mock.calls[0];
         expect(url).toBe("https://api.example.org/api/events/01900000-0000-7000-8000-000000000001/teams/challenges/c1/hints/h1/unlock");
-        expect(init).toMatchObject({method: "POST", credentials: "include"});
+        expect(init).toMatchObject({method: "POST", credentials: "include", body: JSON.stringify({ExpectedCost: 50})});
         expect(unlocked).toEqual({ID: "h1", Level: "direction", Cost: 50, Unlocked: true, Content: "Подивіться на robots.txt.", UnlockedAt: "2026-09-29T10:00:00Z", UnlockedByName: "Олена Коваль"});
     });
 
     it("maps a refused unlock to a participant error", async () => {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({Status: {Code: ApiErrorCode.HintsDisabled}}), {status: 409})));
         const api = await import("@/api/participantChallenges");
-        await expect(api.unlockChallengeHint("01900000-0000-7000-8000-000000000001", "c1", "h1")).rejects.toMatchObject({status: 409});
+        await expect(api.unlockChallengeHint("01900000-0000-7000-8000-000000000001", "c1", "h1", 50)).rejects.toMatchObject({status: 409});
     });
 
     it("parses a board hint with nulls from the API", () => {

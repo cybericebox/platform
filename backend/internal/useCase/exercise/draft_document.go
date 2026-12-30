@@ -25,13 +25,17 @@ const MaxDraftDocumentBytes = 8 << 20
 //   - a reader who may not see flags gets the document without answer values and conditions, like GetWorkingCopy;
 //   - a file of the exercise is written as the same archive path the export gives it (files/...), by its content hash; the
 //     bytes are not part of it, and no image file is (a platform image is written by its reference).
-func (u *ExerciseUseCase) DraftDocument(ctx context.Context, exerciseID uuid.UUID, withFlags bool) ([]byte, error) {
+//   - a reader who may not change the module gets it without what the devices of the stand run.
+func (u *ExerciseUseCase) DraftDocument(ctx context.Context, exerciseID uuid.UUID, withFlags, withStand bool) ([]byte, error) {
 	view, err := u.GetWorkingCopy(ctx, exerciseID)
 	if err != nil {
 		return nil, err
 	}
 	if !withFlags {
 		view = WithoutNotes(WithoutFlags(view))
+	}
+	if !withStand {
+		view = WithoutStand(view)
 	}
 	e, err := u.exercises.GetByID(ctx, exerciseID)
 	if err != nil {

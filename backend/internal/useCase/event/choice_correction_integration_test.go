@@ -98,6 +98,16 @@ func TestCorrectionAcceptsAnotherSetOfOptions(t *testing.T) {
 	require.Len(t, choices.Variants[0].Key.Options, 2)
 	require.Len(t, choices.Variants[0].Accepted, 1)
 
+	// The right answer of an attempt carries the accepted set of the team's variant beside the key.
+	listed, err := uc.ListSolutionAttempts(ctx, event.ListSolutionAttemptsFilter{EventID: f.eventID})
+	require.NoError(t, err)
+	attemptID := listed.Items[0].ID
+	rightAnswers, err := uc.SolutionAttemptRightAnswers(ctx, f.eventID, attemptID)
+	require.NoError(t, err)
+	require.Len(t, rightAnswers, 2)
+	require.Equal(t, "ARP; DNS", rightAnswers[0])
+	require.Contains(t, rightAnswers[1], "FTP")
+
 	undo := event.QuestionCorrectionInput{EventID: f.eventID, Reason: "no", By: captain}
 	undoPreview, err := uc.PreviewUndoCorrection(ctx, undo, done.ID)
 	require.NoError(t, err)

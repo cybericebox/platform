@@ -5,8 +5,8 @@
 import { describe, it, expect } from "vitest"
 import en from "../../messages/en.json"
 import uk from "../../messages/uk.json"
-import errorsEn from "../../messages/errors.en.json"
-import errorsUk from "../../messages/errors.uk.json"
+import errorsEn from "../../../ui/errors/en.json"
+import errorsUk from "../../../ui/errors/uk.json"
 import { t } from "./t"
 
 const EN = en as Record<string, string>
@@ -30,7 +30,7 @@ describe("messages uk/en parity", () => {
     }
   })
 
-  // errors.uk.json is intentionally partial (see apiError.ts), but every code it
+  // ui/errors/uk.json may be partial (see apiError.ts), but every code it
   // translates must also have an English message.
   it("has an English message for every translated error code", () => {
     expect(Object.keys(errorsUk).filter((k) => !(k in errorsEn))).toEqual([])

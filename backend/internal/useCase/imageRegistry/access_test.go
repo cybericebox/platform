@@ -30,6 +30,13 @@ import (
 	"github.com/cybericebox/platform/backend/pkg/ociregistry/provider"
 )
 
+const secretToken = "registry-token-fixed"
+
+var (
+	eventA = uuid.Must(uuid.FromString("0199a000-0000-7000-8000-00000000000a"))
+	eventB = uuid.Must(uuid.FromString("0199a000-0000-7000-8000-00000000000b"))
+)
+
 const missingDigest = "sha256:0000000000000000000000000000000000000000000000000000000000000001"
 
 // testRegistry is an in-process registry. With a user set it wants basic auth
@@ -218,8 +225,6 @@ func topo(images ...string) exerciseModel.Topology {
 	return t
 }
 
-func eventScope(id uuid.UUID) Scope { return Scope{EventID: &id} }
-
 func reasons(av []imageRegistryModel.Availability) map[string]imageRegistryModel.Reason {
 	out := map[string]imageRegistryModel.Reason{}
 	for _, a := range av {
@@ -233,7 +238,7 @@ func TestPrepareDeployRewritesPlatformImagesAndHandsThePullCredential(t *testing
 	ref, digest := f.platformImage(t)
 	in := topo(ref)
 
-	got, err := f.uc.PrepareDeployImages(context.Background(), Scope{}, in)
+	got, err := f.uc.PrepareDeployImages(context.Background(), in)
 	if err != nil {
 		t.Fatalf("prepare: %v", err)
 	}
@@ -262,7 +267,7 @@ func TestPrepareDeployRefusesAMissingPlatformImage(t *testing.T) {
 	f := newAccessFixture(t, true)
 	ref := "platform:web@" + missingDigest
 
-	got, err := f.uc.PrepareDeployImages(context.Background(), Scope{}, topo(ref))
+	got, err := f.uc.PrepareDeployImages(context.Background(), topo(ref))
 	if !errors.Is(err, imageRegistryModel.ErrImagesUnavailable.Err()) {
 		t.Fatalf("want ErrImagesUnavailable, got %v", err)
 	}
@@ -289,7 +294,7 @@ func TestPrepareDeployRefusesAMissingPlatformImage(t *testing.T) {
 func TestPlatformImageWithoutSettingsIsNotConfigured(t *testing.T) {
 	f := newAccessFixture(t, false)
 	ref := "platform:web@" + missingDigest
-	av, err := f.uc.CheckImageAvailability(context.Background(), Scope{}, []string{ref})
+	av, err := f.uc.CheckImageAvailability(context.Background(), []string{ref})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +310,7 @@ func TestPublicImages(t *testing.T) {
 		pub := newTestRegistry(t, "", "")
 		d := pushImage(t, pub.host(), "library/nginx", "", "", "1.27")
 		img := pub.host() + "/library/nginx:1.27"
-		got, err := f.uc.PrepareDeployImages(ctx, Scope{}, topo(img, pub.host()+"/library/nginx@"+d))
+		got, err := f.uc.PrepareDeployImages(ctx, topo(img, pub.host()+"/library/nginx@"+d))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -318,46 +323,36 @@ func TestPublicImages(t *testing.T) {
 			}
 		}
 	})
-	t.Run("unauthorized without an event: needs an event secret", func(t *testing.T) {
+	t.Run("a private image needs a key, and none is sent", func(t *testing.T) {
 		f := newAccessFixture(t, true)
 		priv := newTestRegistry(t, "bob", secretToken)
 		img := priv.host() + "/acme/app:1"
-		av, err := f.uc.CheckImageAvailability(ctx, Scope{}, []string{img})
+		av, err := f.uc.CheckImageAvailability(ctx, []string{img})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if reasons(av)[img] != imageRegistryModel.ReasonNeedsEventSecret {
+		if reasons(av)[img] != imageRegistryModel.ReasonNeedsKey {
 			t.Fatalf("got %v", av)
-		}
-	})
-	t.Run("unauthorized inside an event without a matching secret", func(t *testing.T) {
-		f := newAccessFixture(t, true)
-		priv := newTestRegistry(t, "bob", secretToken)
-		f.q.EXPECT().ListEventRegistrySecrets(gomock.Any(), eventB).Return(nil, nil)
-		img := priv.host() + "/acme/app:1"
-		got, err := f.uc.PrepareDeployImages(ctx, eventScope(eventB), topo(img))
-		if !errors.Is(err, imageRegistryModel.ErrImagesUnavailable.Err()) || reasons(got.Unavailable)[img] != imageRegistryModel.ReasonUnauthorized {
-			t.Fatalf("got %+v %v", got, err)
 		}
 	})
 	t.Run("missing and throttled", func(t *testing.T) {
 		f := newAccessFixture(t, true)
 		pub := newTestRegistry(t, "", "")
 		missing := pub.host() + "/library/nginx:404"
-		av, err := f.uc.CheckImageAvailability(ctx, Scope{}, []string{missing})
+		av, err := f.uc.CheckImageAvailability(ctx, []string{missing})
 		if err != nil || reasons(av)[missing] != imageRegistryModel.ReasonNotFound {
 			t.Fatalf("missing: %v %v", av, err)
 		}
 		pub.setStatus(http.StatusTooManyRequests)
 		throttled := pub.host() + "/library/nginx:1"
-		av, err = f.uc.CheckImageAvailability(ctx, Scope{}, []string{throttled})
+		av, err = f.uc.CheckImageAvailability(ctx, []string{throttled})
 		if err != nil || reasons(av)[throttled] != imageRegistryModel.ReasonUnreachable {
 			t.Fatalf("429: %v %v", av, err)
 		}
 	})
 	t.Run("invalid references", func(t *testing.T) {
 		f := newAccessFixture(t, true)
-		av, err := f.uc.CheckImageAvailability(ctx, Scope{}, []string{"platform:Bad@sha256:x", "http://x/y", "a b"})
+		av, err := f.uc.CheckImageAvailability(ctx, []string{"platform:Bad@sha256:x", "http://x/y", "a b"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -376,54 +371,9 @@ func TestPublicImages(t *testing.T) {
 	t.Run("a reference only the registry client refuses is invalid, not unreachable", func(t *testing.T) {
 		f := newAccessFixture(t, true)
 		// parsed as docker.io library/x:y tag z; go-containerregistry refuses the repository
-		av, err := f.uc.CheckImageAvailability(ctx, Scope{}, []string{"x:y:z"})
+		av, err := f.uc.CheckImageAvailability(ctx, []string{"x:y:z"})
 		if err != nil || len(av) != 1 || av[0].Reason != imageRegistryModel.ReasonInvalidReference {
 			t.Fatalf("got %v %v", av, err)
-		}
-	})
-}
-
-func TestEventSecretOnlyInsideItsEvent(t *testing.T) {
-	ctx := context.Background()
-	priv := newTestRegistry(t, "bob", secretToken)
-	img := priv.host() + "/acme/app:1"
-	other := uuid.Must(uuid.FromString("0199a000-0000-7000-8000-0000000000e2"))
-
-	t.Run("matching event: checked and handed with the secret", func(t *testing.T) {
-		f := newAccessFixture(t, true)
-		pushImage(t, priv.host(), "acme/app", "bob", secretToken, "1")
-		f.q.EXPECT().ListEventRegistrySecrets(gomock.Any(), eventA).Return([]postgres.EventRegistrySecret{
-			f.row(t, secID, priv.host(), "acme", secretToken),
-			f.row(t, other, "quay.io", "", "unrelated-token"),
-		}, nil)
-		got, err := f.uc.PrepareDeployImages(ctx, eventScope(eventA), topo(img))
-		if err != nil {
-			t.Fatalf("prepare: %v", err)
-		}
-		want := infraModel.RegistryCredential{Registry: priv.host(), Username: "bob", Password: secretToken}
-		if len(got.Credentials) != 1 || got.Credentials[0] != want {
-			t.Fatalf("credentials %v", got.Credentials)
-		}
-		if got.Topology.Devices[0].Image != img {
-			t.Fatalf("organizer images are not rewritten: %q", got.Topology.Devices[0].Image)
-		}
-		for _, c := range f.externalCalls() {
-			if c.password == "unrelated-token" {
-				t.Fatal("an unrelated secret was used")
-			}
-		}
-	})
-	t.Run("another event never gets it", func(t *testing.T) {
-		f := newAccessFixture(t, true)
-		f.q.EXPECT().ListEventRegistrySecrets(gomock.Any(), eventB).Return(nil, nil)
-		got, err := f.uc.PrepareDeployImages(ctx, eventScope(eventB), topo(img))
-		if !errors.Is(err, imageRegistryModel.ErrImagesUnavailable.Err()) || len(got.Credentials) != 0 {
-			t.Fatalf("got %+v %v", got, err)
-		}
-		for _, c := range f.externalCalls() {
-			if c.password != "" {
-				t.Fatalf("a credential was used outside its event: %+v", c)
-			}
 		}
 	})
 }
@@ -433,11 +383,8 @@ func TestCredentialsListOnlyWhatTheImagesNeed(t *testing.T) {
 	ctx := context.Background()
 	pub := newTestRegistry(t, "", "")
 	pushImage(t, pub.host(), "library/nginx", "", "", "1.27")
-	f.q.EXPECT().ListEventRegistrySecrets(gomock.Any(), eventA).Return([]postgres.EventRegistrySecret{
-		f.row(t, secID, "ghcr.io", "acme", secretToken),
-	}, nil)
-	// a public image only: neither the platform credential nor the event secret
-	got, err := f.uc.PrepareDeployImages(ctx, eventScope(eventA), topo(pub.host()+"/library/nginx:1.27"))
+	// a public image only: no platform credential
+	got, err := f.uc.PrepareDeployImages(ctx, topo(pub.host()+"/library/nginx:1.27"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -446,9 +393,27 @@ func TestCredentialsListOnlyWhatTheImagesNeed(t *testing.T) {
 	}
 	// the same platform image twice: one credential
 	ref, _ := f.platformImage(t)
-	got, err = f.uc.PrepareDeployImages(ctx, Scope{}, topo(ref, ref))
+	got, err = f.uc.PrepareDeployImages(ctx, topo(ref, ref))
 	if err != nil || len(got.Credentials) != 1 || got.Credentials[0].Password != pullToken {
 		t.Fatalf("got %+v %v", got.Credentials, err)
+	}
+}
+
+// Docker Hub spellings collapse to index.docker.io, the host the agent takes the credential for; a public image
+// beside the platform image stays anonymous.
+func TestDockerHubPlatformCredentialAndPublicImage(t *testing.T) {
+	f := newAccessFixtureOn(t, true, "dockerhub")
+	hub := newTestRegistry(t, "", "")
+	f.hosts["docker.io"] = hub.host()
+	pushImage(t, hub.host(), "library/nginx", "", "", "1.27")
+	ref, _ := f.platformImage(t)
+	got, err := f.uc.PrepareDeployImages(context.Background(), topo(ref, "docker.io/library/nginx:1.27"))
+	if err != nil {
+		t.Fatalf("prepare: %v %+v", err, got.Unavailable)
+	}
+	want := infraModel.RegistryCredential{Registry: "index.docker.io", Username: "acme", Password: pullToken}
+	if len(got.Credentials) != 1 || got.Credentials[0] != want {
+		t.Fatalf("only the platform credential: %v", got.Credentials)
 	}
 }
 
@@ -461,7 +426,7 @@ func TestPositiveResultsAreCachedForAMinute(t *testing.T) {
 	missing := pub.host() + "/library/nginx:404"
 
 	for range 2 {
-		if av, err := f.uc.CheckImageAvailability(ctx, Scope{}, []string{img, missing}); err != nil || av[0].Status != imageRegistryModel.StatusAvailable {
+		if av, err := f.uc.CheckImageAvailability(ctx, []string{img, missing}); err != nil || av[0].Status != imageRegistryModel.StatusAvailable {
 			t.Fatalf("%v %v", av, err)
 		}
 	}
@@ -469,32 +434,14 @@ func TestPositiveResultsAreCachedForAMinute(t *testing.T) {
 		t.Fatalf("HEADs %d: one for the cached image, two for the missing one (never cached)", n)
 	}
 	f.advance(59 * time.Second)
-	_, _ = f.uc.CheckImageAvailability(ctx, Scope{}, []string{img})
+	_, _ = f.uc.CheckImageAvailability(ctx, []string{img})
 	if n := pub.headCount(); n != 3 {
 		t.Fatalf("still cached at 59 s: %d", n)
 	}
 	f.advance(2 * time.Second)
-	_, _ = f.uc.CheckImageAvailability(ctx, Scope{}, []string{img})
+	_, _ = f.uc.CheckImageAvailability(ctx, []string{img})
 	if n := pub.headCount(); n != 4 {
 		t.Fatalf("expired after 60 s: %d", n)
-	}
-}
-
-func TestCacheIsPerCredential(t *testing.T) {
-	ctx := context.Background()
-	f := newAccessFixture(t, true)
-	priv := newTestRegistry(t, "bob", secretToken)
-	pushImage(t, priv.host(), "acme/app", "bob", secretToken, "1")
-	img := priv.host() + "/acme/app:1"
-	f.q.EXPECT().ListEventRegistrySecrets(gomock.Any(), eventA).Return([]postgres.EventRegistrySecret{
-		f.row(t, secID, priv.host(), "", secretToken),
-	}, nil)
-	if av, err := f.uc.CheckImageAvailability(ctx, eventScope(eventA), []string{img}); err != nil || av[0].Status != imageRegistryModel.StatusAvailable {
-		t.Fatalf("event A: %v %v", av, err)
-	}
-	// a positive result under event A's secret is no answer for an anonymous check
-	if av, err := f.uc.CheckImageAvailability(ctx, Scope{}, []string{img}); err != nil || av[0].Reason != imageRegistryModel.ReasonNeedsEventSecret {
-		t.Fatalf("anonymous: %v %v", av, err)
 	}
 }
 
@@ -512,7 +459,6 @@ func TestEventImagesAvailability(t *testing.T) {
 		{EventExerciseID: attA, ExerciseID: exA, ExerciseName: "Web", Images: []string{ok, ref}},
 		{EventExerciseID: attB, ExerciseID: exB, ExerciseName: "Pwn", Images: []string{missing, "platform:gone@" + missingDigest}},
 	}, nil)
-	f.q.EXPECT().ListEventRegistrySecrets(gomock.Any(), eventA).Return(nil, nil)
 
 	got, err := f.uc.EventImagesAvailability(ctx, eventA)
 	if err != nil {
@@ -535,7 +481,7 @@ func TestDefaultExternalClientRefusesInternalAddresses(t *testing.T) {
 	uc := New(Dependencies{Repo: q, Cipher: testCipher(t), Now: func() time.Time { return t0 }})
 	pub := newTestRegistry(t, "", "")
 	img := pub.host() + "/library/nginx:1"
-	av, err := uc.CheckImageAvailability(context.Background(), Scope{}, []string{img})
+	av, err := uc.CheckImageAvailability(context.Background(), []string{img})
 	if err != nil || len(av) != 1 || av[0].Reason != imageRegistryModel.ReasonInvalidReference {
 		t.Fatalf("got %v %v", av, err)
 	}

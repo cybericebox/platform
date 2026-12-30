@@ -1,28 +1,19 @@
 "use client";
 
 import { useT } from "@/i18n/useT"
-import {Network} from "lucide-react";
+import {Server} from "lucide-react";
 import type {ManageScoring} from "@/api/manage";
-import type {EventBoardChallenge, TaskResources} from "@/api/manageChallenges";
+import type {EventBoardChallenge} from "@/api/manageChallenges";
+import {EventTooltip} from "@/components/ui/EventTooltip";
 import {t} from "@/i18n/t";
 import {InfoPopover} from "./CatalogStats";
-import {hasResources, resourceRanges} from "./resourceModel";
 import type {StandReadiness} from "./taskRowModel";
 
-// The infrastructure mark of a set card: the catalog's three-node icon; a click or tap opens the lab's resources
-// (CPU, memory, devices over the variants) and the stand state.
-export function InfrastructurePopover({resources, stand}: {resources: TaskResources | null; stand: StandReadiness | null}) {
+// The stand of a module in the table: the stand sign, with what it is in our tooltip.
+export function StandSign({ready}: {ready: StandReadiness | null}) {
     const t = useT()
-    const ranges = hasResources(resources) ? resourceRanges(resources) : null;
-    return <InfoPopover label={t("manage.exercises.infra.open")} title={t("manage.exercises.infra.title")} triggerClassName={`event-exercise-infra-trigger${stand === "notReady" ? " is-warn" : ""}`}
-        trigger={<Network size={16} aria-hidden="true" />}>
-        {ranges ? <dl className="event-set-popover__facts">
-            <div><dt>{t("manage.exercises.infra.cpu")}</dt><dd>{ranges.cpu}</dd></div>
-            <div><dt>{t("manage.exercises.infra.memory")}</dt><dd>{ranges.memory}</dd></div>
-            <div><dt>{t("manage.exercises.infra.devices")}</dt><dd>{ranges.devices}</dd></div>
-        </dl> : <p className="event-subtask-count__empty">{t("manage.exercises.infra.unknown")}</p>}
-        {stand && <p className={`event-set-popover__stand${stand === "notReady" ? " is-warn" : ""}`}>{t(stand === "ready" ? "manage.challenges.task.standReady" : "manage.challenges.task.standNotReady")}</p>}
-    </InfoPopover>;
+    const text = t(ready === "ready" ? "manage.challenges.task.standReady" : ready === "notReady" ? "manage.challenges.task.standNotReady" : "manage.exercises.col.hasStand");
+    return <EventTooltip content={text}>{id => <span className={`event-stand-sign${ready === "notReady" ? " is-warn" : ""}`} role="img" tabIndex={0} aria-label={text} aria-describedby={id}><Server size={16} aria-hidden="true" /></span>}</EventTooltip>;
 }
 
 type Profile = {Mode: number; MinPercent: number};

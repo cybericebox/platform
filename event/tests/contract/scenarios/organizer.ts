@@ -29,7 +29,7 @@ export function organizer() {
 
         it("answers a report, opens a case from the other one and decides it", async () => {
             as("org");
-            const reports = await fair.getReports(E);
+            const reports = (await fair.getReportsPage(E, {page: 1, pageSize: 100})).Items;
             const open = reports.filter(report => report.Status === "open");
             expect(open.length).toBeGreaterThanOrEqual(2);
             // The report of a team without machines says so in words.
@@ -38,8 +38,8 @@ export function organizer() {
             const made = await fair.openCaseFromReport(E, open[1].ID);
             expect((await fair.getCase(E, made.ID)).ID).toBe(made.ID);
             await fair.decideCase(E, made.ID, {Outcome: 1, Reason: "Checked, nothing wrong"} as never);
-            expect((await fair.getCases(E, {status: "decided"})).map(item => item.ID)).toContain(made.ID);
-            expect((await fair.getReports(E, {status: "answered"})).length).toBeGreaterThanOrEqual(1);
+            expect((await fair.getCasesPage(E, {page: 1, pageSize: 100, status: ["decided"]})).Items.map(item => item.ID)).toContain(made.ID);
+            expect((await fair.getReportsPage(E, {page: 1, pageSize: 100, status: ["answered"]})).Total).toBeGreaterThanOrEqual(1);
         });
 
         it("the results carry the rating of the parts that have begun", async () => {

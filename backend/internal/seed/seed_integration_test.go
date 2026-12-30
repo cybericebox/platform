@@ -64,7 +64,7 @@ func TestSeedIsIdempotentAndCleanupRemovesOnlyTheSeeded(t *testing.T) {
 	if err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	if first.Users != 2+9 || first.UsersCreated != 11 || first.Exercises != 10 || first.Teams != 3 || first.TeamsCreated != 3 || !first.EventCreated {
+	if first.Users != 2+9+1 || first.UsersCreated != 12 || first.Exercises != 10 || first.Teams != 3 || first.TeamsCreated != 3 || !first.EventCreated {
 		t.Fatalf("first report = %+v", first)
 	}
 	if n := count(t, db, `SELECT count(*) FROM event_teams WHERE event_id = $1`, first.EventID); n != 3 {
@@ -76,7 +76,7 @@ func TestSeedIsIdempotentAndCleanupRemovesOnlyTheSeeded(t *testing.T) {
 	if n := count(t, db, `SELECT count(*) FROM event_exercises WHERE event_id = $1`, first.EventID); n != 10 {
 		t.Fatalf("attached exercises = %d", n)
 	}
-	if n := count(t, db, `SELECT count(*) FROM event_challenges ec JOIN event_exercises ee ON ee.id = ec.event_exercise_id WHERE ee.event_id = $1 AND ec.published`, first.EventID); n != 22 {
+	if n := count(t, db, `SELECT count(*) FROM event_challenges ec JOIN event_exercises ee ON ee.id = ec.event_exercise_id WHERE ee.event_id = $1 AND ec.published`, first.EventID); n != 25 {
 		t.Fatalf("published challenges = %d", n)
 	}
 	if n := count(t, db, `SELECT count(*) FROM event_challenge_prerequisites`); n != 4 {
@@ -132,7 +132,7 @@ func TestSeedIsIdempotentAndCleanupRemovesOnlyTheSeeded(t *testing.T) {
 	dry := opts
 	dry.DryRun = true
 	preview, err := seeder.Cleanup(ctx, dry)
-	if err != nil || len(preview.Events) != 1 || len(preview.Exercises) != 10 || len(preview.Users) != 11 {
+	if err != nil || len(preview.Events) != 1 || len(preview.Exercises) != 10 || len(preview.Users) != 12 {
 		t.Fatalf("dry run = %+v, %v", preview, err)
 	}
 	if n := count(t, db, `SELECT count(*) FROM events`); n != 1 {
@@ -143,7 +143,7 @@ func TestSeedIsIdempotentAndCleanupRemovesOnlyTheSeeded(t *testing.T) {
 	if err != nil {
 		t.Fatalf("cleanup: %v", err)
 	}
-	if len(removed.Events) != 1 || len(removed.Exercises) != 10 || len(removed.Users) != 11 || len(removed.Kept) != 0 {
+	if len(removed.Events) != 1 || len(removed.Exercises) != 10 || len(removed.Users) != 12 || len(removed.Kept) != 0 {
 		t.Fatalf("cleanup report = %+v", removed)
 	}
 	if n := count(t, db, `SELECT count(*) FROM events`); n != 0 {
@@ -165,6 +165,45 @@ func TestSeedIsIdempotentAndCleanupRemovesOnlyTheSeeded(t *testing.T) {
 	// And it can be seeded again from scratch.
 	if _, err = seeder.Seed(ctx, opts); err != nil {
 		t.Fatalf("seed after cleanup: %v", err)
+	}
+}
+
+// TestStandEventTakesItsThreeModules: the stand event has a lab of one machine, a lab with a network and a module
+// without machines, for three teams.
+func TestStandEventTakesItsThreeModules(t *testing.T) {
+	seeder, db := newSeeder(t)
+	var out bytes.Buffer
+	opts := options(t, &out)
+	opts.EventTag, opts.EventName, opts.Exercises = seed.StandEventTag, seed.StandEventName, seed.StandExercises()
+
+	report, err := seeder.Seed(context.Background(), opts)
+	if err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if report.Exercises != 3 || report.Teams != 3 {
+		t.Fatalf("report = %+v", report)
+	}
+	if n := count(t, db, `SELECT count(*) FROM event_exercises WHERE event_id = $1`, report.EventID); n != 3 {
+		t.Fatalf("attached exercises = %d", n)
+	}
+
+	// A later run that keeps the passwords has no credentials file to take them from: the stored ones stay.
+	hashes := func() (all string) {
+		if err := db.Pool.QueryRow(context.Background(), `SELECT string_agg(hashed_password, ',' ORDER BY email) FROM users`).Scan(&all); err != nil {
+			t.Fatal(err)
+		}
+		return all
+	}
+	before := hashes()
+	opts.KeepPasswords, opts.CredentialsPath = true, filepath.Join(t.TempDir(), "creds")
+	if _, err = seeder.Seed(context.Background(), opts); err != nil {
+		t.Fatalf("seed keeping passwords: %v", err)
+	}
+	if hashes() != before {
+		t.Fatal("a password changed")
+	}
+	if _, err = os.Stat(opts.CredentialsPath); !os.IsNotExist(err) {
+		t.Fatal("a credentials file was written")
 	}
 }
 

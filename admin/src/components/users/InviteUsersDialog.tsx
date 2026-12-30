@@ -2,6 +2,7 @@
 
 import { useT } from "@/i18n/useT"
 import { useId, useMemo, useRef, useState } from "react"
+import { isValidEmail } from "@/lib/emailParse"
 import { apiPost } from "@/api/client"
 import { errorOr } from "@/i18n/apiError"
 import {
@@ -12,7 +13,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { FilePicker } from "@/components/ui/file-picker"
 import { toast } from "@/components/ui/toast"
 import EmailTagInput, { addChips, type EmailChip } from "./EmailTagInput"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 import { csvTemplate, knownRoles, parseUserInviteCsv, userInviteColumns, type CsvIssue } from "@/lib/inviteCsv"
 import { useAccess, useAssignableRoles } from "@/lib/access"
 import { roleName } from "@/lib/accessModel"
@@ -58,6 +59,7 @@ export default function InviteUsersDialog({ open, onOpenChange, onClosed }: Invi
   const roles = useAssignableRoles()
   const known = useMemo<readonly string[]>(() => access.status === "ready" ? ["user", ...access.roles.map((r) => r.Key)] : knownRoles, [access])
   const [chips, setChips] = useState<EmailChip[]>([])
+  const [typed, setTyped] = useState("")
   const [role, setRole] = useState("")
   const [busy, setBusy] = useState(false)
   const [submitted, setSubmitted] = useState(false)
@@ -69,8 +71,10 @@ export default function InviteUsersDialog({ open, onOpenChange, onClosed }: Invi
   // default to the last (lowest-privilege) assignable role once roles load.
   const effectiveRole = role !== "" ? role : (roles.length > 0 ? roles[roles.length - 1] : "")
 
-  const invalidCount = chips.filter((c) => c.status === "invalid").length
-  const sendable = chips.filter((c) => c.status === "pending" || c.status === "failed")
+  // A complete address typed and not yet made a chip counts as well.
+  const listed = isValidEmail(typed) ? addChips(chips, [{ email: typed }]) : chips
+  const invalidCount = listed.filter((c) => c.status === "invalid").length
+  const sendable = listed.filter((c) => c.status === "pending" || c.status === "failed")
   const hasFailed = chips.some((c) => c.status === "failed")
   const canSubmit = sendable.length > 0 && sendable.length <= INVITE_LIMIT && invalidCount === 0 && effectiveRole !== "" && !busy
 
@@ -115,6 +119,7 @@ export default function InviteUsersDialog({ open, onOpenChange, onClosed }: Invi
   }
 
   function onSubmit() {
+    if (!canSubmit) return
     // Reset prior failures to pending before re-sending so the mapping is clean.
     setChips((prev) => prev.map((c) => (c.status === "failed" ? { ...c, status: "pending", error: undefined } : c)))
     void send(sendable.map((c) => ({ ...c, status: "pending" as const })))
@@ -138,7 +143,7 @@ export default function InviteUsersDialog({ open, onOpenChange, onClosed }: Invi
     onOpenChange(next)
     if (!next) {
       if (dropTimerRef.current) { clearTimeout(dropTimerRef.current); dropTimerRef.current = null }
-      setChips([]); setRole(""); setBusy(false); setSubmitted(false); setFileName(null); setCsvIssues([])
+      setChips([]); setTyped(""); setRole(""); setBusy(false); setSubmitted(false); setFileName(null); setCsvIssues([])
       onClosed?.()
     }
   }
@@ -158,7 +163,7 @@ export default function InviteUsersDialog({ open, onOpenChange, onClosed }: Invi
             <label htmlFor={`${id}-emails`} className="text-sm font-medium">
               {t("admin.users.invite.emailsLabel")} <span className="text-destructive" aria-hidden="true">*</span>
             </label>
-            <EmailTagInput id={`${id}-emails`} chips={chips} onChange={setChips} disabled={busy} describedBy={`${id}-hint`} />
+            <EmailTagInput id={`${id}-emails`} chips={chips} onChange={setChips} onTyped={setTyped} disabled={busy} describedBy={`${id}-hint`} />
             <p id={`${id}-hint`} className={invalidCount > 0 || sendable.length > INVITE_LIMIT ? "text-xs text-destructive" : "text-xs text-muted-foreground"} role={invalidCount > 0 ? "alert" : undefined}>
               {invalidCount > 0
                 ? t("admin.users.invite.invalidCount", { count: invalidCount })
@@ -200,7 +205,7 @@ export default function InviteUsersDialog({ open, onOpenChange, onClosed }: Invi
           <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={busy}>
             {submitted ? t("admin.users.invite.close") : t("admin.users.invite.cancel")}
           </Button>
-          <Button onClick={onSubmit} disabled={!canSubmit} busy={busy} busyLabel={t("busy.inviting")}>
+          <Button onClick={onSubmit} disabled={!canSubmit && !(typed && !busy)} busy={busy} busyLabel={t("busy.inviting")}>
             {hasFailed ? t("admin.users.invite.retry") : t("admin.users.invite.submit")}
           </Button>
         </DialogFooter>

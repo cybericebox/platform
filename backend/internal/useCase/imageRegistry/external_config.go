@@ -19,7 +19,7 @@ const (
 	ServiceNotRead = "not_read"
 	// ServiceUnreachable: the registry did not answer, or answered with an error or a limit.
 	ServiceUnreachable = "unreachable"
-	// ServiceUnauthorized: a private image with no credential the platform holds for it (an event registry secret).
+	// ServiceUnauthorized: a private image: the platform holds no credential for it.
 	ServiceUnauthorized = "unauthorized"
 	// ServiceNotFound: the registry has no such repository or tag.
 	ServiceNotFound = "not_found"
@@ -37,15 +37,6 @@ func externalKey(ref imageRegistryModel.ImageRef) string {
 		return ref.Host + "/" + ref.Repository + "@" + ref.Digest
 	}
 	return ref.Host + "/" + ref.Repository + ":" + ref.Tag
-}
-
-// scopeKeys are the credential scopes a configuration may have been read in that this scope may use: the public one, and
-// the event's own.
-func scopeKeys(scope Scope) []string {
-	if scope.EventID == nil {
-		return []string{""}
-	}
-	return []string{"", scope.EventID.String()}
 }
 
 // sameServiceUser compares the users two platforms of one image declare, "" and "root" and "0" being the same account.
@@ -102,43 +93,13 @@ func reasonOfRegistryError(err error) string {
 	return ServiceUnreachable
 }
 
-// readExternal runs one read of an external image's registry: anonymously first, and when that fails and the scope is an
-// event with a registry secret matching the image, with that secret. Each request is bounded by the head timeout. It returns
-// what the read gave and the credential scope it was read in ("" public, else the event); a failed secret read leaves the
-// anonymous error.
-func readExternal[T any](u *ImageRegistryUseCase, ctx context.Context, scope Scope, image string, ref imageRegistryModel.ImageRef, read func(context.Context, *ociregistry.Client) (T, error)) (T, string, error) {
-	call := func(client *ociregistry.Client) (T, error) {
-		hctx, stop := context.WithTimeout(ctx, u.headTimeout)
-		defer stop()
-		return read(hctx, client)
-	}
-	out, err := call(u.external(ref.Host, ref.Repository, "", ""))
-	if err == nil || scope.EventID == nil {
-		return out, "", err
-	}
-	secrets, tokens, secretsErr := u.EventRegistrySecretsForDeploy(ctx, *scope.EventID)
-	if secretsErr != nil {
-		return out, "", err
-	}
-	kind, secret := imageRegistryModel.Classify(image, secrets)
-	if kind != imageRegistryModel.KindOrganizer || secret == nil || agentRefuses(secret.Username, tokens[secret.ID]) {
-		return out, "", err
-	}
-	if withSecret, secretErr := call(u.external(ref.Host, ref.Repository, secret.Username, tokens[secret.ID])); secretErr == nil {
-		return withSecret, scope.EventID.String(), nil
-	}
-	return out, "", err
-}
-
-// readExternalService reads the start configuration of an external image from its registry: anonymously first (Docker Hub,
-// GHCR, Quay: the token challenge is followed without a credential), and when that is refused and the scope is an event with
-// a registry secret matching the image, with that secret, the way the availability check does. Nothing is stored here. It
-// returns the configuration, the digest the reference had, the credential scope it was read in ("" public, else the event),
-// or the reason it is not known.
-func (u *ImageRegistryUseCase) readExternalService(ctx context.Context, scope Scope, image string) (exerciseModel.ImageService, string, string, string) {
+// readExternalService reads the start configuration of an external image from its registry, anonymously (Docker Hub,
+// GHCR, Quay: the token challenge is followed without a credential). Nothing is stored here. It returns the
+// configuration and the digest the reference had, or the reason it is not known.
+func (u *ImageRegistryUseCase) readExternalService(ctx context.Context, image string) (exerciseModel.ImageService, string, string) {
 	ref, err := imageRegistryModel.ParseImageRef(image)
 	if err != nil {
-		return exerciseModel.ImageService{}, "", "", ServiceUnsupported
+		return exerciseModel.ImageService{}, "", ServiceUnsupported
 	}
 	reference := ref.Digest
 	if reference == "" {
@@ -146,21 +107,21 @@ func (u *ImageRegistryUseCase) readExternalService(ctx context.Context, scope Sc
 	}
 	ctx, cancel := context.WithTimeout(ctx, u.callTimeout)
 	defer cancel()
-	configs, scopeUsed, err := readExternal(u, ctx, scope, image, ref, func(hctx context.Context, client *ociregistry.Client) (ociregistry.ImageConfigs, error) {
-		return client.ImageConfigs(hctx, reference)
-	})
+	hctx, stop := context.WithTimeout(ctx, u.headTimeout)
+	defer stop()
+	configs, err := u.external(ref.Host, ref.Repository, "", "").ImageConfigs(hctx, reference)
 	if err != nil {
-		return exerciseModel.ImageService{}, "", "", reasonOfRegistryError(err)
+		return exerciseModel.ImageService{}, "", reasonOfRegistryError(err)
 	}
 	service, reason := serviceOfConfigs(configs)
 	if reason != "" {
-		return exerciseModel.ImageService{}, "", "", reason
+		return exerciseModel.ImageService{}, "", reason
 	}
-	return service, configs.Digest, scopeUsed, ""
+	return service, configs.Digest, ""
 }
 
-// storedExternalServices gives the stored configurations of the external references among the images, for the scopes.
-func (u *ImageRegistryUseCase) storedExternalServices(ctx context.Context, scope Scope, images []string) map[string]exerciseModel.ImageService {
+// storedExternalServices gives the stored configurations of the external references among the images.
+func (u *ImageRegistryUseCase) storedExternalServices(ctx context.Context, images []string) map[string]exerciseModel.ImageService {
 	out := map[string]exerciseModel.ImageService{}
 	if u.extConfigs == nil {
 		return out
@@ -182,7 +143,7 @@ func (u *ImageRegistryUseCase) storedExternalServices(ctx context.Context, scope
 	if len(references) == 0 {
 		return out
 	}
-	stored, err := u.extConfigs.Get(ctx, references, scopeKeys(scope))
+	stored, err := u.extConfigs.Get(ctx, references)
 	if err != nil {
 		log.Warn().Err(err).Msg("image config: the stored start configurations of the external images cannot be read")
 		return out
@@ -196,12 +157,12 @@ func (u *ImageRegistryUseCase) storedExternalServices(ctx context.Context, scope
 }
 
 // ResolveImageServices is ImageServices for a publish: the stored configurations (platform images, and external images
-// already read in this scope), and for every other image that is by reference to an external registry, a read of its
-// manifest and config blob (no layer) that is then stored by reference and scope, so a deploy never asks the registry. An
+// already read), and for every other image that is by reference to an external registry, a read of its
+// manifest and config blob (no layer) that is then stored by reference, so a deploy never asks the registry. An
 // image that cannot be read stays unknown with the reason (ImageServiceInfo.Reason). Platform images are never read here.
-func (u *ImageRegistryUseCase) ResolveImageServices(ctx context.Context, scope Scope, images []string) []ImageServiceInfo {
+func (u *ImageRegistryUseCase) ResolveImageServices(ctx context.Context, images []string) []ImageServiceInfo {
 	out := u.ImageServices(ctx, images)
-	stored := u.storedExternalServices(ctx, scope, images)
+	stored := u.storedExternalServices(ctx, images)
 	for i := range out {
 		info := &out[i]
 		if info.Known {
@@ -215,18 +176,18 @@ func (u *ImageRegistryUseCase) ResolveImageServices(ctx context.Context, scope S
 			info.Known, info.Service = true, service
 			continue
 		}
-		info.Reason = u.resolveAndStore(ctx, scope, info)
+		info.Reason = u.resolveAndStore(ctx, info)
 	}
 	return out
 }
 
 // resolveAndStore reads an external image and stores what it said; it returns "" when the configuration is known now, else
 // the reason it is not.
-func (u *ImageRegistryUseCase) resolveAndStore(ctx context.Context, scope Scope, info *ImageServiceInfo) string {
+func (u *ImageRegistryUseCase) resolveAndStore(ctx context.Context, info *ImageServiceInfo) string {
 	if u.extConfigs == nil {
 		return ServiceNotRead
 	}
-	service, digest, scopeUsed, reason := u.readExternalService(ctx, scope, info.Image)
+	service, digest, reason := u.readExternalService(ctx, info.Image)
 	if reason != "" {
 		return reason
 	}
@@ -234,7 +195,7 @@ func (u *ImageRegistryUseCase) resolveAndStore(ctx context.Context, scope Scope,
 	if err != nil {
 		return ServiceUnsupported
 	}
-	if err = u.extConfigs.Save(ctx, externalKey(ref), scopeUsed, digest, service, u.now()); err != nil {
+	if err = u.extConfigs.Save(ctx, externalKey(ref), digest, service, u.now()); err != nil {
 		// A configuration that was not kept cannot serve a deploy: not known, whatever the registry said.
 		log.Warn().Err(err).Msg("image config: the start configuration of an external image was not stored")
 		return ServiceNotRead

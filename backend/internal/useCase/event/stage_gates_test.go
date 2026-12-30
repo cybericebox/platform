@@ -41,7 +41,7 @@ func newSubmitFixture(t *testing.T, phase int16) *submitFixture {
 		if !p.At.Equal(f.now) {
 			t.Errorf("the stage gate must use ReceivedAt, got %v want %v", p.At, f.now)
 		}
-		return postgres.GetTeamTaskAccessFactsRow{ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: phase, PrerequisitesSolved: true, AfterDone: true}, nil
+		return postgres.GetTeamTaskAccessFactsRow{ShownBeforeOpen: true, KeptAfterClose: true, ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: phase, PrerequisitesSolved: true, AfterDone: true}, nil
 	})
 	return f
 }
@@ -64,32 +64,6 @@ func TestSubmitChallenge_ClosedStageIsRefused(t *testing.T) {
 	}
 }
 
-// The moderators team tests tasks before they are shown, so it bypasses the stage gate (no access read at all).
-func TestSubmitModeratorsChallenge_BypassesTheStageGate(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	q := newFormGateMock(ctrl)
-	unit := &testUoW{}
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})
-	eventID, userID, teamID, challengeID, teamChallengeID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	now := time.Now()
-	q.EXPECT().ReserveRequestIdempotency(gomock.Any(), gomock.Any()).Return([]postgres.RequestIdempotency{{}}, nil)
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(startedEvent(eventID, now), nil).AnyTimes()
-	q.EXPECT().GetModeratorsTeam(gomock.Any(), eventID).Return(postgres.EventTeam{ID: teamID, EventID: eventID, Moderators: true}, nil).AnyTimes()
-	q.EXPECT().GetTeamChallenge(gomock.Any(), postgres.GetTeamChallengeParams{EventTeamID: teamID, EventChallengeID: challengeID}).Return(postgres.GetTeamChallengeRow{ID: teamChallengeID, EventID: eventID, EventTeamID: teamID, EventChallengeID: challengeID, ExpectedFlag: "ICE{ok}", Readiness: 1, CreatedAt: now}, nil)
-	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).Times(0)
-	q.EXPECT().LockEventTeamChallenge(gomock.Any(), gomock.Any()).Return(teamChallengeID, nil)
-	q.EXPECT().GetTeamChallengeAttemptWindow(gomock.Any(), gomock.Any()).Return(postgres.GetTeamChallengeAttemptWindowRow{}, nil)
-	q.EXPECT().GetTeamAttemptWindow(gomock.Any(), gomock.Any()).Return(postgres.GetTeamAttemptWindowRow{}, nil)
-	q.EXPECT().CreateChallengeAttempt(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.CreateChallengeAttemptParams) (postgres.ChallengeAttempt, error) {
-		return postgres.ChallengeAttempt{ID: p.ID}, nil
-	})
-	q.EXPECT().CompleteRequestIdempotency(gomock.Any(), gomock.Any()).Return(int64(1), nil)
-	r, err := uc.SubmitModeratorsChallenge(context.Background(), eventID, userID, challengeID, event.SubmitChallengeInput{Answer: "wrong", IdempotencyKey: uuid.Must(uuid.NewV7()), ReceivedAt: now})
-	if err != nil || r.Correct || !unit.saved {
-		t.Fatalf("submit=%+v err=%v saved=%v", r, err, unit.saved)
-	}
-}
-
 func hintStageFixture(t *testing.T, phase int16) (*event.EventUseCase, *postgresMocks.MockQuerier, *testUoW, hintFixture) {
 	t.Helper()
 	ctrl := gomock.NewController(t)
@@ -102,7 +76,7 @@ func hintStageFixture(t *testing.T, phase int16) (*event.EventUseCase, *postgres
 	q.EXPECT().GetEventByID(gomock.Any(), f.eventID).Return(startedEvent(f.eventID, f.now), nil)
 	q.EXPECT().GetEventConfig(gomock.Any(), f.eventID).Return(postgres.EventConfig{EventID: f.eventID, HintChargeMode: 1}, nil).AnyTimes()
 	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).
-		Return(postgres.GetTeamTaskAccessFactsRow{ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: phase, PrerequisitesSolved: true, AfterDone: true}, nil)
+		Return(postgres.GetTeamTaskAccessFactsRow{ShownBeforeOpen: true, KeptAfterClose: true, ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: phase, PrerequisitesSolved: true, AfterDone: true}, nil)
 	q.EXPECT().GetTeamChallengeHints(gomock.Any(), gomock.Any()).
 		Return(postgres.GetTeamChallengeHintsRow{ID: f.teamChallengeID, EventID: f.eventID, EventTeamID: f.teamID, EventChallengeID: f.challengeID, Readiness: 2, StagePhase: phase,
 			TeamHints: []byte(`[{"id":"` + f.hintID.String() + `","text":"Variant text"}]`), BoardHints: []byte(`[{"id":"` + f.hintID.String() + `","cost":20,"text":"Canonical"}]`),
@@ -112,11 +86,11 @@ func hintStageFixture(t *testing.T, phase int16) (*event.EventUseCase, *postgres
 
 func TestUnlockHint_UpcomingStageIsHiddenAndClosedIsRefused(t *testing.T) {
 	uc, _, unit, f := hintStageFixture(t, 0)
-	if _, err := uc.UnlockHint(context.Background(), f.eventID, f.userID, f.challengeID, f.hintID); !errors.Is(err, eventChallengeModel.ErrEventChallengeNotFound.Err()) || unit.saved {
+	if _, err := uc.UnlockHint(context.Background(), f.eventID, f.userID, f.challengeID, f.hintID, nil); !errors.Is(err, eventChallengeModel.ErrEventChallengeNotFound.Err()) || unit.saved {
 		t.Fatalf("upcoming: err=%v saved=%v", err, unit.saved)
 	}
 	uc, _, unit, f = hintStageFixture(t, 3)
-	if _, err := uc.UnlockHint(context.Background(), f.eventID, f.userID, f.challengeID, f.hintID); !errors.Is(err, eventChallengeModel.ErrEventChallengeStageClosed.Err()) || unit.saved {
+	if _, err := uc.UnlockHint(context.Background(), f.eventID, f.userID, f.challengeID, f.hintID, nil); !errors.Is(err, eventChallengeModel.ErrEventChallengeStageClosed.Err()) || unit.saved {
 		t.Fatalf("closed: err=%v saved=%v", err, unit.saved)
 	}
 }

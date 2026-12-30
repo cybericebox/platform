@@ -18,6 +18,14 @@
 .event-analytics-values li{display:flex;justify-content:space-between;gap:var(--ib-3);padding:var(--ib-2) 0;border-top:1px solid var(--ib-line);overflow-wrap:anywhere}
 .event-analytics-values li:first-child{border-top:0}
 .event-analytics-values strong{font-variant-numeric:tabular-nums}
-.event-analytics-fill{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:var(--ib-4);padding:var(--ib-3)}
+/* The chart, when there is something to draw, and the table under it, both across the block. */
+.event-analytics-fill{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ib-4)}
 .event-analytics-fill>*{min-width:0}
-@media(max-width:960px){.event-analytics-fill{grid-template-columns:minmax(0,1fr)}}
+/* The table stands on the edges of the block's title: no inner padding at its sides, its own height. */
+.event-analytics-fill__teams.ib-index{height:auto;min-height:0}
+.event-analytics-fill__teams .ib-table :is(th,td):first-child{padding-left:0}
+.event-analytics-fill__teams .ib-table :is(th,td):last-child{padding-right:0}
+@container (max-width:767px){
+  .event-analytics-fill__teams .ib-table--rows>tbody:not(.ib-table__state)>tr{padding-inline:0}
+}
+.event-analytics-fill>*{min-width:0}

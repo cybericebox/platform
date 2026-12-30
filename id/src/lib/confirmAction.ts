@@ -32,6 +32,7 @@ export const CONFIRM_ACTIONS = [
   "agent.keys",
   "brain.connect",
   "brain.disconnect",
+  "brain.inference",
   "device.rescue",
   "device.reset",
   "account.export",

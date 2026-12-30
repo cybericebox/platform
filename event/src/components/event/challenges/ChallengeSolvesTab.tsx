@@ -3,6 +3,7 @@
 import { useLang, useT } from "@/i18n/useT"
 import {useEffect, useRef, useState} from "react";
 import {useInfiniteQuery} from "@tanstack/react-query";
+import Link from "next/link";
 import {ApiErrorCode} from "@/api/apiErrors";
 import {getChallengeSolves, ParticipantChallengeError, type ChallengeSolve} from "@/api/participantChallenges";
 import {EventLoadError} from "@/components/event/EventLoadError";
@@ -12,6 +13,9 @@ import {EmptyState} from "@/components/ui/EmptyState";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 import {exactTime, relativeTime} from "@/components/event/participation/participationStatsModel";
 import {FirstSolveBadge} from "./FirstSolveBadge";
+import {HiddenMark} from "../manage/HiddenMark";
+import "../manage/manageTable.css";
+import {StateScene} from "./StateScene";
 import {getPreviewSolves} from "@/api/participantPreview";
 import type {OwnChallenge} from "@/api/participantChallenges";
 import {useParticipantPreview} from "../ParticipantPreview";
@@ -47,6 +51,7 @@ function SolveRow({row, index, now}: {row: ChallengeSolve; index: number; now: n
         <span className="ib-solvers__name">
             <EventTooltip content={row.TeamName} truncated className="ib-solvers__tip">{() => <span>{row.TeamName}</span>}</EventTooltip>
             {row.FirstBlood && <FirstSolveBadge />}
+            {row.Hidden && <HiddenMark />}
             {row.Own && <span className="ib-tag ib-tag--sm">{t("challenges.solves.own")}</span>}
         </span>
         <SolveTime iso={row.SolvedAt} now={now} />
@@ -59,7 +64,7 @@ export function ChallengeSolvesTab({eventID, challengeID, moderators, enabled, p
     const t = useT()
     const preview = useParticipantPreview(eventID);
     const query = useInfiniteQuery({
-        queryKey: ["event-challenge-solves", previewTask ? "preview" : moderators ? "moderators" : "participant", eventID, challengeID, previewTask?.PreviewSelectionID],
+        queryKey: ["event-challenge-solves", previewTask ? "preview" : moderators ? "moderators" : "participant", eventID, challengeID, previewTask?.PreviewSelectionID, challengeID, previewTask?.SolveCount],
         queryFn: ({pageParam}) => previewTask ? getPreviewSolves(eventID, previewTask) : getChallengeSolves(eventID, challengeID, pageParam, moderators),
         initialPageParam: null as string | null,
         getNextPageParam: page => page.NextCursor,
@@ -69,7 +74,7 @@ export function ChallengeSolvesTab({eventID, challengeID, moderators, enabled, p
     const sentinel = useRef<HTMLDivElement>(null);
     const [scrollTop, setScrollTop] = useState(0);
     const [now] = useState(() => Date.now());
-    const rows = query.data?.pages.flatMap(page => page.Items).map(row => previewTask ? {...row, TeamName: preview.state?.team?.Name || t("participantPreview.you")} : row) ?? [];
+    const rows = query.data?.pages.flatMap(page => page.Items).map(row => previewTask ? {...row, TeamName: preview.state?.team?.Name || row.TeamName || t("participantPreview.you")} : row) ?? [];
     const {hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage} = query;
     const loadMore = hasNextPage && !isFetchingNextPage && !isFetchNextPageError;
 
@@ -92,8 +97,11 @@ export function ChallengeSolvesTab({eventID, challengeID, moderators, enabled, p
         body = denied
             ? <EmptyState compact message={t(denied)} />
             : <EventLoadError compact message={t("challenges.solves.unavailableTitle")} error={query.error} onRetry={() => void query.refetch()} />;
+    } else if (!rows.length && query.data.pages[0]?.Total) {
+        // The event tells how many solved the task, not who.
+        body = <p className="ib-solvers__count">{t("challenges.task.solved", {count: query.data.pages[0].Total})}</p>;
     } else if (!rows.length) {
-        body = <EmptyState picture="list" message={t("challenges.solves.emptyMessage")} />;
+        body = <StateScene kind="unsolved" title={t("challenges.solves.emptyMessage")} />;
     } else {
         const {start, end} = solvesWindow(rows.length, scrollTop);
         body = <div ref={scroller} className="ib-solvers__scroll" onScroll={event => setScrollTop(event.currentTarget.scrollTop)}>
@@ -109,6 +117,7 @@ export function ChallengeSolvesTab({eventID, challengeID, moderators, enabled, p
     }
     return <div className="ib-solvers">
         {query.data?.pages[0]?.Frozen && <EventBanner tone="warning" title={t("challenges.solves.frozenTitle")} message={t("challenges.solves.frozenMessage")} />}
+        {query.data?.pages[0]?.HiddenFromParticipants && !preview.active && <p className="event-mark">{t("results.page.hidden")} <Link href="/manage/results/visibility">{t("results.page.visibility")}</Link></p>}
         {body}
     </div>;
 }

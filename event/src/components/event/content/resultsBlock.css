@@ -5,4 +5,12 @@
 .ib-block-results__screen.is-stacked>.live-canvas{position:static;height:auto}
 /* The built-in page has no title block, so no brand strip under its first row. */
 .ib-block-results__screen.is-builtin>.live-canvas::before{display:none}
+/* It takes what is left of the window, with air inside; a phone stacks it and keeps its own height. */
+.ib-block-results__screen.is-builtin{height:max(480px,calc(100dvh - 96px))}
+.ib-block-results__screen.is-builtin>.live-canvas{box-sizing:border-box;padding:var(--ib-4)}
+.ib-block-results__screen.is-builtin.is-stacked{height:auto}
+.ib-block-results__screen.is-builtin.is-stacked>.live-canvas{padding:var(--ib-2)}
 .ib-block-results--loading{display:grid;place-items:center;min-height:240px}
+/* The results page with nobody on the table: the empty section stands in the middle of what is left of the page. */
+.ib-block-results.is-page{display:flex;flex-direction:column}
+.ib-block-results__empty{display:flex;flex:1 0 auto;flex-direction:column;align-items:center;justify-content:center;min-height:240px}

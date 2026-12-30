@@ -13,8 +13,6 @@
 .event-field-required{color:var(--ib-danger);font-weight:var(--ib-w-semibold)}
 .event-brand-help{display:inline-grid;place-items:center;width:20px;height:20px;margin-block:-4px;padding:0;border:0;background:none;color:var(--ib-dim);cursor:help}
 .event-brand-help:hover{color:var(--ib-ink)}
-.ib-tip__bubble:has(.event-brand-tooltip-copy){max-width:300px;padding:10px 12px}
-.event-brand-tooltip-copy{white-space:pre-line;line-height:1.5}
 .event-manage-validation.event-manage-validation--warning{color:var(--ib-warn)}
 .event-brand-drop{display:flex;align-items:center;justify-content:center;gap:var(--ib-3);width:100%;min-width:0;min-height:82px;padding:var(--ib-3);border:1px dashed var(--ib-line);border-radius:var(--ib-r);background:var(--ib-soft);color:var(--ib-ink);font:inherit;cursor:pointer}
 .event-brand-drop:hover,.event-brand-drop:focus-within{border-color:var(--ib-action);color:var(--ib-ink)}

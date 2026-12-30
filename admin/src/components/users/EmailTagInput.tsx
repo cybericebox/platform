@@ -1,7 +1,7 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { X } from "lucide-react"
 import { cn } from "@/utils/cn"
 import { t } from "@/i18n/t"
@@ -18,6 +18,8 @@ interface EmailTagInputProps {
   disabled?: boolean
   id?: string
   describedBy?: string
+  /** What stands in the field and is not a chip yet: a complete address there already counts for the form. */
+  onTyped?: (text: string) => void
 }
 
 const STATUS_CLASS: Record<EmailChipStatus, string> = {
@@ -80,11 +82,12 @@ function ChipLabel({ chip }: { chip: EmailChip }) {
 
 // Gmail-style address input: separators and paste turn text into chips,
 // Backspace in the empty input removes the last chip.
-export default function EmailTagInput({ chips, onChange, disabled, id, describedBy }: EmailTagInputProps) {
+export default function EmailTagInput({ chips, onChange, disabled, id, describedBy, onTyped }: EmailTagInputProps) {
   const t = useT()
   const [buffer, setBuffer] = useState("")
   const inputRef = useRef<HTMLInputElement | null>(null)
   const invalid = chips.some((chip) => chip.status === "invalid")
+  useEffect(() => { onTyped?.(buffer.trim()) }, [buffer]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function commit(text: string) {
     const emails = text.split(SEPARATOR).filter(Boolean)

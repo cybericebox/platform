@@ -3,7 +3,7 @@
  * site's /manage/analytics shows. Platform admins are allowed on them: `admin` sees the
  * sections and the sensitive integrity evidence, `admin_viewer` the sections only (403 on
  * integrity). JSON PascalCase; envelope {Status,Data} unwrapped by client.ts.
- * Nothing here changes data: no review, no dismissal, no thresholds.
+ * Nothing here changes data. Two reasons make a signal: another team's flag, and a task solved without working on it.
  */
 import { apiGet, ApiError } from "@/api/client"
 
@@ -22,23 +22,17 @@ export type EventAnalyticsOverview = {
   Stands: { Creating: number; Ready: number; Failed: number }
 }
 
-export const integrityKinds = ["cross_flag", "no_access", "no_lab", "too_fast", "first_try_hard", "shared_wrong", "burst", "brute_force", "follows_solve"] as const
+export const integrityKinds = ["cross_flag", "no_work"] as const
 export type IntegrityKind = (typeof integrityKinds)[number]
 export const integrityLevels = ["elementary", "easy", "medium", "hard", "expert"] as const
 export type IntegrityLevel = (typeof integrityLevels)[number]
 
-export type IntegrityTeamRef = { ID: string; Name: string }
-export type IntegrityAnswer = { Value: string; Order: { TeamID: string; TeamName: string; At: string }[] }
 export type IntegritySignal = {
   Kind: IntegrityKind
   Count: number
-  Extra: number
-  Seconds: number
-  Baseline: number
-  Teams: IntegrityTeamRef[]
-  /** Low weight: shared_wrong on a task with a static flag. */
-  Info: boolean
-  Answers: IntegrityAnswer[]
+  /** no_work: the task was never opened (no file, no hint); the stand task had no contact with the stand. */
+  NoAccess: boolean
+  NoLab: boolean
   Owner: { TeamID: string; TeamName: string; ChallengeID: string; ChallengeName: string; SameTask: boolean } | null
   At: string | null
 }
@@ -53,13 +47,11 @@ export type IntegrityItem = {
   Solved: boolean
   At: string
   Signals: IntegritySignal[]
-  Review: { Note: string; ReviewedBy: string; ReviewedAt: string } | null
 }
 export type IntegrityCounts = Record<IntegrityKind, number>
 export type EventIntegrity = { Items: IntegrityItem[]; Total: number; Counts: IntegrityCounts }
-export type IntegrityReviewedFilter = "no" | "yes" | "all"
-export type IntegrityFilters = { signals: IntegrityKind[]; reviewed: IntegrityReviewedFilter }
-export const defaultIntegrityFilters: IntegrityFilters = { signals: [], reviewed: "no" }
+export type IntegrityFilters = { signals: IntegrityKind[] }
+export const defaultIntegrityFilters: IntegrityFilters = { signals: [] }
 
 export const getEventAnalyticsAccess = (eventID: string) => apiGet<EventAnalyticsAccess>(`${base(eventID)}/access`)
 export const getEventAnalyticsOverview = (eventID: string) => apiGet<EventAnalyticsOverview>(`${base(eventID)}/overview`)
@@ -67,16 +59,13 @@ export const getEventAnalyticsOverview = (eventID: string) => apiGet<EventAnalyt
 function normalizeSignal(signal: IntegritySignal): IntegritySignal {
   return {
     ...signal,
-    Count: signal.Count ?? 0, Extra: signal.Extra ?? 0, Seconds: signal.Seconds ?? 0, Baseline: signal.Baseline ?? 0,
-    Teams: signal.Teams ?? [], Info: signal.Info ?? false, Owner: signal.Owner ?? null, At: signal.At ?? null,
-    Answers: (signal.Answers ?? []).map((answer) => ({ ...answer, Order: answer.Order ?? [] })),
+    Count: signal.Count ?? 0, NoAccess: signal.NoAccess ?? false, NoLab: signal.NoLab ?? false, Owner: signal.Owner ?? null, At: signal.At ?? null,
   }
 }
 
 export async function getEventIntegrity(eventID: string, filters: IntegrityFilters = defaultIntegrityFilters): Promise<EventIntegrity> {
   const params = new URLSearchParams()
   for (const signal of filters.signals) params.append("signal", signal)
-  if (filters.reviewed !== "all") params.set("reviewed", filters.reviewed)
   const query = params.toString()
   const data = await apiGet<EventIntegrity>(`${base(eventID)}/integrity${query ? `?${query}` : ""}`)
   const counts = Object.fromEntries(integrityKinds.map((kind) => [kind, data.Counts?.[kind] ?? 0])) as IntegrityCounts
@@ -88,14 +77,13 @@ export async function getEventIntegrity(eventID: string, filters: IntegrityFilte
       Level: integrityLevels.includes(item.Level) ? item.Level : "medium",
       Solved: item.Solved ?? true,
       Signals: (item.Signals ?? []).map(normalizeSignal),
-      Review: item.Review ?? null,
     })),
   }
 }
 
 /** The attempts journal on the event site, narrowed to the solve's team and task. */
 export function integrityJournalPath(solve: { TeamID: string; ChallengeID: string }): string {
-  return `/manage/submissions?${new URLSearchParams({ tab: "attempts", challengeId: solve.ChallengeID, teamId: solve.TeamID }).toString()}`
+  return `/manage/attempts?${new URLSearchParams({ tab: "attempts", challengeId: solve.ChallengeID, teamId: solve.TeamID }).toString()}`
 }
 
 export type UsageSession = { StartedAt: string; EndedAt: string; Seconds: number; RxBytes: number; TxBytes: number }

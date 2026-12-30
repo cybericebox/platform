@@ -14,16 +14,19 @@ import (
 	fairPlayCaseModel "github.com/cybericebox/platform/backend/internal/model/fairPlayCase"
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
+	"github.com/cybericebox/platform/backend/pkg/pagination"
 )
 
 // fairPlayUseCase is the cases of fair play: read by organisers with the sensitive analytics, decided by the jury.
 type fairPlayUseCase interface {
 	ListFairPlayCases(ctx context.Context, eventID uuid.UUID, f eventUseCase.FairPlayCaseFilter, limit int) ([]eventUseCase.FairPlayCaseView, error)
+	ListFairPlayCasesPage(ctx context.Context, eventID uuid.UUID, q eventUseCase.FairPlayTableQuery) ([]eventUseCase.FairPlayCaseView, int64, error)
 	GetFairPlayCase(ctx context.Context, eventID, caseID uuid.UUID) (eventUseCase.FairPlayCaseDetailView, error)
 	DecideFairPlayCase(ctx context.Context, eventID, caseID uuid.UUID, in eventUseCase.DecideFairPlayCaseInput, by uuid.UUID) (eventUseCase.FairPlayCaseDetailView, error)
 	ReviseFairPlayCase(ctx context.Context, eventID, caseID uuid.UUID, in eventUseCase.DecideFairPlayCaseInput, by uuid.UUID) (eventUseCase.FairPlayCaseDetailView, error)
-	FairPlayTimeline(ctx context.Context, eventID, teamA, teamB uuid.UUID, juryView bool) ([]eventUseCase.FairPlayTimelineRow, error)
-	FairPlayTasks(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.FairPlayTaskView, error)
+	OpenFairPlayCase(ctx context.Context, eventID uuid.UUID, in eventUseCase.OpenFairPlayCaseInput, by uuid.UUID) (eventUseCase.FairPlayCaseDetailView, error)
+	FairPlayTasks(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.FairPlayCaseTaskView, error)
+	FairPlayTeams(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.FairPlayTaskView, error)
 }
 
 type (
@@ -47,6 +50,14 @@ type (
 		DecidedAt  *time.Time             `json:"DecidedAt"`
 		Teams      []fairPlayTeamResponse `json:"Teams"`
 		FactCount  int                    `json:"FactCount"`
+		// What a row of the table says, from the first fact of the case (filled by the offset page only).
+		ChallengeID   *uuid.UUID `json:"ChallengeID"`
+		ChallengeName string     `json:"ChallengeName"`
+		HappenedAt    time.Time  `json:"HappenedAt"`
+		NoAccess      bool       `json:"NoAccess"`
+		NoLab         bool       `json:"NoLab"`
+		ReportKind    string     `json:"ReportKind"`
+		AuthorName    string     `json:"AuthorName"`
 	}
 
 	fairPlayFactResponse struct {
@@ -55,6 +66,25 @@ type (
 		At          time.Time  `json:"At"`
 		// Payload is a derived statement of fixed shape per kind; never an address.
 		Payload map[string]any `json:"Payload"`
+		// Person is who sent the flag (only for readers of the attempts) or who opened the case by hand.
+		Person string `json:"Person"`
+	}
+
+	// fairPlayEventResponse is a moment around the facts: "solved" (a team of the case solved a task they name) or
+	// "first_open" (the subject first opened it).
+	fairPlayEventResponse struct {
+		Kind        string    `json:"Kind"`
+		TeamID      uuid.UUID `json:"TeamID"`
+		ChallengeID uuid.UUID `json:"ChallengeID"`
+		At          time.Time `json:"At"`
+	}
+
+	fairPlayOpenCaseRequest struct {
+		TeamID uuid.UUID `json:"TeamID"`
+		// ChallengeID is the task the case is about; optional.
+		ChallengeID uuid.UUID `json:"ChallengeID"`
+		// Note says what happened; 1-1000 characters.
+		Note string `json:"Note" binding:"max=2000"`
 	}
 
 	fairPlayCaseDetailResponse struct {
@@ -65,8 +95,9 @@ type (
 		TeamNotifiedAt *time.Time `json:"TeamNotifiedAt"`
 		// TextsErased: the retention period is over; Reason, TeamMessage, the Reason of every decision and the Payload of
 		// every fact are empty.
-		TextsErased bool                   `json:"TextsErased"`
-		Facts       []fairPlayFactResponse `json:"Facts"`
+		TextsErased bool                    `json:"TextsErased"`
+		Facts       []fairPlayFactResponse  `json:"Facts"`
+		Events      []fairPlayEventResponse `json:"Events"`
 		// Decisions is the history: the first decision and every revision, oldest first.
 		Decisions []fairPlayDecisionResponse `json:"Decisions"`
 	}
@@ -90,10 +121,6 @@ type (
 		// UserID is the person an exclusion (outcome 5) concerns; TeamID is their team. For outcomes 3 and 4 TeamID is the team.
 		UserID uuid.UUID `json:"UserID"`
 	}
-
-	fairPlayTimelineResponse struct {
-		Rows []eventUseCase.FairPlayTimelineRow `json:"Rows"`
-	}
 )
 
 func toFairPlayCaseResponse(v eventUseCase.FairPlayCaseView) fairPlayCaseResponse {
@@ -102,10 +129,12 @@ func toFairPlayCaseResponse(v eventUseCase.FairPlayCaseView) fairPlayCaseRespons
 		teams = append(teams, fairPlayTeamResponse{ID: t.ID, Role: t.Role, Name: t.Name})
 	}
 	return fairPlayCaseResponse{ID: v.ID, Rule: v.Rule, Level: v.Level, Status: v.Status, Sequence: v.Sequence, PreviousID: v.PreviousID, OpenedAt: v.OpenedAt, UpdatedAt: v.UpdatedAt,
-		Outcome: v.Outcome, DecidedAt: v.DecidedAt, Teams: teams, FactCount: v.FactCount}
+		Outcome: v.Outcome, DecidedAt: v.DecidedAt, Teams: teams, FactCount: v.FactCount,
+		ChallengeID: v.ChallengeID, ChallengeName: v.ChallengeName, HappenedAt: v.HappenedAt, NoAccess: v.NoAccess, NoLab: v.NoLab, ReportKind: v.ReportKind, AuthorName: v.AuthorName}
 }
 
-// toFairPlayDetailResponse is the page of a case. The text of a wrong answer a team sent (payload.value) is shown only to who may read
+// toFairPlayDetailResponse is the page of a case. The text a team sent (payload.value) is never on it; the name of the
+// person who sent a flag is shown only to who may read
 // answers (answers false: the key is the data key of the route, as for the pulse).
 func toFairPlayDetailResponse(v eventUseCase.FairPlayCaseDetailView, answers bool) (fairPlayCaseDetailResponse, error) {
 	out := fairPlayCaseDetailResponse{fairPlayCaseResponse: toFairPlayCaseResponse(v.FairPlayCaseView), Reason: v.Reason, DecidedBy: v.DecidedBy,
@@ -121,10 +150,17 @@ func toFairPlayDetailResponse(v eventUseCase.FairPlayCaseDetailView, answers boo
 				return out, err
 			}
 		}
-		if !answers {
-			delete(payload, "value")
+		// The text a team sent is read in the attempts, one at a time.
+		delete(payload, "value")
+		person := f.Person
+		if !answers && f.Kind == fairPlayCaseModel.FactForeignFlagSent {
+			person = ""
 		}
-		out.Facts = append(out.Facts, fairPlayFactResponse{Kind: f.Kind, ChallengeID: f.ChallengeID, At: f.At, Payload: payload})
+		out.Facts = append(out.Facts, fairPlayFactResponse{Kind: f.Kind, ChallengeID: f.ChallengeID, At: f.At, Payload: payload, Person: person})
+	}
+	out.Events = make([]fairPlayEventResponse, 0, len(v.Events))
+	for _, e := range v.Events {
+		out.Events = append(out.Events, fairPlayEventResponse{Kind: e.Kind, TeamID: e.TeamID, ChallengeID: e.ChallengeID, At: e.At})
 	}
 	return out, nil
 }
@@ -138,13 +174,21 @@ func toFairPlayDetailResponse(v eventUseCase.FairPlayCaseDetailView, answers boo
 // @Param status query string false "open, decided or withdrawn; without it the withdrawn ones are left out"
 // @Param rule query string false "foreign_flag, rare_wrong, report or manual"
 // @Param teamId query string false "cases that concern this team"
-// @Param pageSize query int false "1-200, default 200"
+// @Param pageSize query int false "1-200, default 200; in the offset mode the size of a page"
+// @Param page query int false "offset mode: page number; the answer is then an offset page {Items, Total, Page, PageSize}, status and rule may repeat"
+// @Param search query string false "offset mode: team or task name"
+// @Param sortBy query string false "offset mode: teams | facts | opened; without it the open and the stronger first"
+// @Param sortDir query string false "offset mode: asc | desc"
 // @Success 200 {object} response.Response{data=[]fairPlayCaseResponse}
 // @Failure 400 {object} response.Response
 // @Router /events/{id}/manage/fairplay/cases [get]
 func (h *Handler) listFairPlayCases(ctx *gin.Context) {
 	eventID, ok := parseEventID(ctx)
 	if !ok {
+		return
+	}
+	if ctx.Query("page") != "" {
+		h.listFairPlayCasesPage(ctx, eventID)
 		return
 	}
 	f := eventUseCase.FairPlayCaseFilter{Status: ctx.Query("status"), Rule: ctx.Query("rule")}
@@ -182,6 +226,26 @@ func (h *Handler) listFairPlayCases(ctx *gin.Context) {
 		out = append(out, toFairPlayCaseResponse(v))
 	}
 	response.AbortWithData(ctx, out)
+}
+
+func (h *Handler) listFairPlayCasesPage(ctx *gin.Context, eventID uuid.UUID) {
+	q, ok := fairPlayTableQuery(ctx, map[string][]string{
+		"status": {string(fairPlayCaseModel.StatusOpen), string(fairPlayCaseModel.StatusDecided), string(fairPlayCaseModel.StatusWithdrawn)},
+		"rule":   {string(fairPlayCaseModel.RuleForeignFlag), string(fairPlayCaseModel.RuleRareWrong), string(fairPlayCaseModel.RuleReport), string(fairPlayCaseModel.RuleManual)},
+	})
+	if !ok {
+		return
+	}
+	items, total, err := h.useCase.ListFairPlayCasesPage(ctx, eventID, q)
+	if err != nil {
+		tableQueryError(ctx, err)
+		return
+	}
+	out := make([]fairPlayCaseResponse, 0, len(items))
+	for _, v := range items {
+		out = append(out, toFairPlayCaseResponse(v))
+	}
+	response.AbortWithData(ctx, pagination.NewOffsetPage(out, total, q.Page, q.PageSize))
 }
 
 // getFairPlayCase godoc
@@ -292,34 +356,48 @@ func (h *Handler) verdictFairPlayCase(ctx *gin.Context, revise bool) {
 	response.AbortWithData(ctx, out)
 }
 
-// fairPlayTimeline godoc
-// @Summary Two teams side by side, task by task
-// @Description For the page of a case and for any two teams of the event a person chose: the time each solved a task, the wrong answers sent and the difference. Computed when asked; nothing is kept.
+// openFairPlayCase godoc
+// @Summary Write down a case of fair play by hand
+// @Description The jury adds a case about a team of the event, and optionally one of its tasks, with a note of what happened. It is journalled; nobody is told. A team or a task of another event is refused.
 // @Tags events
+// @Accept json
 // @Produce json
 // @Param id path string true "event ID"
-// @Param teamA query string true "team ID"
-// @Param teamB query string true "team ID"
-// @Success 200 {object} response.Response{data=fairPlayTimelineResponse}
+// @Param body body fairPlayOpenCaseRequest true "the case"
+// @Success 200 {object} response.Response{data=fairPlayCaseDetailResponse}
 // @Failure 400 {object} response.Response
-// @Router /events/{id}/manage/fairplay/timeline [get]
-func (h *Handler) fairPlayTimeline(ctx *gin.Context) {
+// @Router /events/{id}/manage/fairplay/cases [post]
+func (h *Handler) openFairPlayCase(ctx *gin.Context) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
 	eventID, ok := parseEventID(ctx)
 	if !ok {
 		return
 	}
-	a, errA := uuid.FromString(ctx.Query("teamA"))
-	b, errB := uuid.FromString(ctx.Query("teamB"))
-	if errA != nil || errB != nil || a == b {
-		response.AbortWithBadRequest(ctx)
+	var req fairPlayOpenCaseRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	rows, err := h.useCase.FairPlayTimeline(ctx, eventID, a, b, h.juryView(ctx, eventID))
+	v, err := h.useCase.OpenFairPlayCase(ctx, eventID, eventUseCase.OpenFairPlayCaseInput{TeamID: req.TeamID, ChallengeID: req.ChallengeID, Note: req.Note}, claims.UserID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, fairPlayTimelineResponse{Rows: rows})
+	answers, keyErr := h.readsCaseAnswers(ctx, eventID)
+	if keyErr != nil {
+		response.AbortWithError(ctx, keyErr)
+		return
+	}
+	out, err := toFairPlayDetailResponse(v, answers)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, out)
 }
 
 // readsCaseAnswers says whether the card of a case shows the texts of the wrong answers.
@@ -343,13 +421,21 @@ type fairPlayTaskResponse struct {
 	Name string    `json:"Name"`
 }
 
+// fairPlayCaseTaskResponse is a task with the module it stands in.
+type fairPlayCaseTaskResponse struct {
+	ID         uuid.UUID `json:"ID"`
+	Name       string    `json:"Name"`
+	ModuleID   uuid.UUID `json:"ModuleID"`
+	ModuleName string    `json:"ModuleName"`
+}
+
 // listFairPlayTasks godoc
 // @Summary The names of the tasks of the event, for the page of fair play
 // @Description A case names a task by its id; the page of the jury shows the name and needs no other part of the panel for it.
 // @Tags events
 // @Produce json
 // @Param id path string true "event ID"
-// @Success 200 {object} response.Response{data=[]fairPlayTaskResponse}
+// @Success 200 {object} response.Response{data=[]fairPlayCaseTaskResponse}
 // @Failure 403 {object} response.Response
 // @Router /events/{id}/manage/fairplay/tasks [get]
 func (h *Handler) listFairPlayTasks(ctx *gin.Context) {
@@ -358,6 +444,32 @@ func (h *Handler) listFairPlayTasks(ctx *gin.Context) {
 		return
 	}
 	rows, err := h.useCase.FairPlayTasks(ctx.Request.Context(), eventID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	out := make([]fairPlayCaseTaskResponse, len(rows))
+	for i, r := range rows {
+		out[i] = fairPlayCaseTaskResponse{ID: r.ID, Name: r.Name, ModuleID: r.ModuleID, ModuleName: r.ModuleName}
+	}
+	response.AbortWithData(ctx, out)
+}
+
+// listFairPlayTeams godoc
+// @Summary The teams a case can be written about
+// @Description For the jury's form of a case by hand: id and name of every team of the event.
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Success 200 {object} response.Response{data=[]fairPlayTaskResponse}
+// @Failure 403 {object} response.Response
+// @Router /events/{id}/manage/fairplay/teams [get]
+func (h *Handler) listFairPlayTeams(ctx *gin.Context) {
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	rows, err := h.useCase.FairPlayTeams(ctx.Request.Context(), eventID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

@@ -73,7 +73,7 @@ export function StateCheck({ deployId, task, view }: { deployId: string; task: N
       : <Badge tone="muted">{t("ed.d.state.unknown")}</Badge>
   const disabledTip = cooling && !solved ? t("ed.d.state.tooOften") : undefined
   const button = <Button type="button" variant="outline" busy={busy} busyLabel={t("ed.d.state.asking")} disabled={cooling && !solved} onClick={() => void ask()}>
-    <RefreshCw aria-hidden="true" size={16} className="mr-1.5" />{t("ed.d.state.now")}
+    <RefreshCw aria-hidden="true" size={16} />{t("ed.d.state.now")}
   </Button>
   return <section className="rounded-lg border border-border p-4" aria-label={t("ed.d.state.title")}>
     <FieldLabel as="span" text={t("ed.d.state.title")} help={{

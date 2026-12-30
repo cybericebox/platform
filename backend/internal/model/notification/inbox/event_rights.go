@@ -13,9 +13,7 @@ var eventStaffRights = map[string]rights.Right{
 
 	"event.modules.unscheduled":  rights.EventTasksShow,
 	"event.modules.none_visible": rights.EventTasksShow,
-
-	TypeRegistrySecretBroken:   rights.EventRegistryEdit,
-	TypeRegistrySecretRestored: rights.EventRegistryEdit,
+	"event.publication.held":     rights.EventSettingsEdit,
 
 	// The organisers get their own copy of these announcements to the participants.
 	"participant.event.start_reminder": rights.EventRun,
@@ -41,6 +39,7 @@ var eventPersonalNotices = map[string]bool{
 	"participant.invitation.revoked":              true,
 	"participant.invitation.expired":              true,
 	"participant.fair_play.decision":              true,
+	"participant.team.size_changed":               true,
 	"participant.fair_play.answer":                true,
 	"participant.requirement.reminder":            true,
 	"participant.requirement.deadline_near":       true,

@@ -45,11 +45,14 @@ func TestOnlyReadingPostsAreLeftOutOfTheJournal(t *testing.T) {
 
 var readingPosts = []string{
 	"/api/brain/connection/check",
+	"/api/brain/inference/check",
 	"/api/events/:id/manage/broadcasts/audience-count",
 	"/api/events/:id/manage/exercises/:exerciseID/update/preview",
 	"/api/events/:id/manage/notification-templates/email/preview",
+	"/api/events/:id/manage/participants/invitations/check",
 	"/api/events/:id/manage/question-corrections/preview",
-	"/api/events/:id/manage/registry-secrets/:secretId/check",
+	"/api/events/:id/manage/teams/:teamID/invitations/check",
+	"/api/events/:id/manage/teams/batch/check",
 	"/api/events/:id/teams/challenges/:challengeID/run-checks",
 	"/api/exercises/:id/files/lookup",
 	"/api/exercises/:id/images/blobs/missing",

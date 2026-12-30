@@ -95,7 +95,7 @@ export function VpnDialog({ open, ready, config, connected, probeUrl, onClose }:
       </div>
       <footer className="vpn-dialog__foot">
         {ready
-          ? <Button type="button" onClick={() => void download()} busy={issuing} busyLabel={t("ed.d.busy.preparing")}><Download aria-hidden="true" size={16} className="mr-1.5" />{t("ed.d.vpn.modal.download")}</Button>
+          ? <Button type="button" onClick={() => void download()} busy={issuing} busyLabel={t("ed.d.busy.preparing")}><Download aria-hidden="true" size={16} />{t("ed.d.vpn.modal.download")}</Button>
           : <Button type="button" onClick={onClose}>{t("ed.d.vpn.modal.acknowledge")}</Button>}
       </footer>
     </DialogContent>

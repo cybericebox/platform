@@ -85,7 +85,8 @@ var categoryRules = map[string]map[RecipientRole]Category{
 	TypeApplicationSubmitted:                      {"": CategoryRequests},
 	"event.lab.failed":                            {"": CategoryRequests},
 	"event.modules.unscheduled":                   {"": CategoryActivity},
-	"event.modules.none_visible":                  {"": CategoryActivity},
+	"event.modules.none_visible":                  {"": CategoryRequests},
+	"event.publication.held":                      {"": CategoryActivity},
 	TypeProposalSubmitted:                         {RoleAdmin: CategoryRequests, "": CategoryPersonal},
 	TypeProposalApproved:                          {"": CategoryPersonal},
 	TypeProposalRejected:                          {"": CategoryPersonal},
@@ -95,6 +96,7 @@ var categoryRules = map[string]map[RecipientRole]Category{
 	"participant.event.start_reminder":            {"": CategoryActivity},
 	"participant.event.finished":                  {"": CategoryActivity},
 	"participant.fair_play.decision":              {"": CategoryPersonal},
+	"participant.team.size_changed":               {"": CategoryPersonal},
 	"participant.fair_play.answer":                {"": CategoryPersonal},
 	"participant.requirement.reminder":            {"": CategoryPersonal},
 	"participant.requirement.deadline_near":       {"": CategoryPersonal},
@@ -140,6 +142,26 @@ func ApplicationRef(eventID, userID uuid.UUID) string {
 
 func StandRef(eventID, teamID uuid.UUID) string {
 	return "stand:" + eventID.String() + ":" + teamID.String()
+}
+
+// ModulesRef ties the notices about one part with no task to see (uuid.Nil: an event without parts).
+func ModulesRef(eventID, partID uuid.UUID) string {
+	return "modules:" + eventID.String() + ":" + partID.String()
+}
+
+// ModulesRefParts reads the event and the part back from a ModulesRef; false for any other reference.
+func ModulesRefParts(ref string) (eventID, partID uuid.UUID, ok bool) {
+	rest, found := strings.CutPrefix(ref, "modules:")
+	if !found {
+		return uuid.Nil, uuid.Nil, false
+	}
+	event, part, _ := strings.Cut(rest, ":")
+	eventID, eventErr := uuid.FromString(event)
+	partID, partErr := uuid.FromString(part)
+	if eventErr != nil || partErr != nil {
+		return uuid.Nil, uuid.Nil, false
+	}
+	return eventID, partID, true
 }
 
 func ElevationRef(elevationID uuid.UUID) string {

@@ -1,7 +1,8 @@
+import {moderatorsFlag, organisersNamed} from "@/utils/teamName";
 import {z} from "zod";
 import {ManageApiError, manageApiError} from "@/api/manage";
 import {csvFileName, downloadManageCSV} from "@/api/csvDownload";
-import {apiOrigin, requireApiOrigin} from "@/utils/origins";
+import {requireApiOrigin} from "@/utils/origins";
 import {localToISO} from "@/components/ui/dateTimePicker";
 import {list} from "@/api/wire";
 import {addSortParams} from "@/components/event/manage/journalSort";
@@ -9,10 +10,10 @@ import type {TableSort} from "@/components/event/manage/tableFilterModel";
 
 const id = z.string().uuid();
 const attemptSchema = z.object({
-    ID: id, EventTeamID: id, TeamName: z.string(), TeamChallengeID: id, EventChallengeID: id, ChallengeName: z.string(),
+    Moderators: moderatorsFlag, ID: id, EventTeamID: id, TeamName: z.string(), TeamChallengeID: id, EventChallengeID: id, ChallengeName: z.string(),
     EventExerciseID: id, UserID: id, ParticipantName: z.string(),
-    // null for event viewers: only managers see answers and expected flags.
-    Answer: z.string().nullable(), ExpectedFlag: z.string().nullable(), AutomaticCorrect: z.boolean(), Decision: z.enum(["automatic", "accepted", "rejected"]).catch("automatic"),
+    // The sent answer is not in the list: whether the caller may ask for it (getAttemptAnswer).
+    AnswerAvailable: z.boolean().nullish().transform(value => value ?? false), AutomaticCorrect: z.boolean(), Decision: z.enum(["automatic", "accepted", "rejected"]).catch("automatic"),
     DecisionReason: z.string().nullable(), DecidedBy: id.nullable(), DecidedAt: z.string().nullable(),
     Correct: z.boolean(), ReceivedAt: z.string(),
     // Points the attempt brought: only the attempt that solved the task has them.
@@ -23,7 +24,7 @@ const attemptSchema = z.object({
     // The latest verdict (null while there is none): sent back as SeenDecisionID when deciding.
     DecisionID: id.nullish().transform(value => value ?? null),
     DecidedByName: z.string().optional(),
-});
+}).transform(organisersNamed("TeamName"));
 const pageSchema = z.object({Items: list(attemptSchema), Total: z.number().int(), NextCursor: z.string().optional()});
 const decisionSchema = z.object({AttemptID: id, DecisionID: id.optional(), Decision: z.enum(["automatic", "accepted", "rejected"]).catch("automatic"), Reason: z.string(), DecidedBy: id, DecidedAt: z.string(), Correct: z.boolean()});
 
@@ -33,7 +34,7 @@ export type AttemptDecision = ManageAttempt["Decision"];
 
 // Filters of the “Attempts” page. Period bounds are the date-time picker's
 // wall-clock values in the viewer's time zone, sent as UTC ISO; "" = no bound.
-export type AttemptFilters = {teamID: string | null; participantID: string | null; challengeID: string | null; correct: boolean | null; from: string; to: string};
+export type AttemptFilters = {teamID: string | null; participantID: string | null; challengeID: string | null; correct: boolean | null; from: string; to: string; search?: string};
 export const emptyAttemptFilters: AttemptFilters = {teamID: null, participantID: null, challengeID: null, correct: null, from: "", to: ""};
 
 export const attemptPageSizes = [25, 50, 100];
@@ -45,6 +46,7 @@ export function attemptQueryParams(filters: AttemptFilters, cursor: string | nul
     if (filters.participantID) params.set("participantId", filters.participantID);
     if (filters.challengeID) params.set("challengeId", filters.challengeID);
     if (filters.correct !== null) params.set("correct", String(filters.correct));
+    if (filters.search?.trim()) params.set("search", filters.search.trim());
     const from = localToISO(filters.from), to = localToISO(filters.to);
     if (from) params.set("from", from);
     if (to) params.set("to", to);
@@ -80,6 +82,14 @@ export function getManageAttempts(eventID: string, filters: AttemptFilters, curs
     return request(eventID, `solution-attempts?${params}`, pageSchema);
 }
 
+/** What one attempt sent, asked only when the person opens it. */
+export const getAttemptAnswer = (eventID: string, attemptID: string) =>
+    request(eventID, `solution-attempts/${encodeURIComponent(attemptID)}/answer`, z.object({Answer: z.string()}));
+
+/** What was right for the team of one attempt, asked only when the person opens it. */
+export const getAttemptRightAnswer = (eventID: string, attemptID: string) =>
+    request(eventID, `solution-attempts/${encodeURIComponent(attemptID)}/right-answer`, z.object({Answers: z.array(z.string())}));
+
 // “Annul solve”: rejects every accepted attempt of the team+challenge
 // pair at once. 409 NothingToAnnul when the pair has no accepted attempt.
 export function annulManageSolve(eventID: string, teamID: string, challengeID: string, reason: string) {
@@ -89,11 +99,6 @@ export function annulManageSolve(eventID: string, teamID: string, challengeID: s
 export function downloadAttemptsCSV(eventID: string, filters: AttemptFilters) {
     const query = attemptQueryParams(filters, null, null).toString();
     return downloadManageCSV(eventID, `solution-attempts/export.csv${query ? `?${query}` : ""}`, csvFileName("attempts"));
-}
-
-// SSE: «attempts-changed» whenever attempts or decisions of the event change.
-export function attemptsLiveURL(eventID: string): string | null {
-    return apiOrigin ? `${apiOrigin}/api/events/${encodeURIComponent(eventID)}/manage/solution-attempts/live` : null;
 }
 
 // seenDecisionID: the DecisionID of the answer as the person saw it; another verdict meanwhile is a 409 whose context

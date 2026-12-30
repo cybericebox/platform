@@ -1,10 +1,20 @@
 /* “Attempts log”: view switch above the table, period pickers and actions in
    the ManageTable toolbar. */
-.event-journal__views{margin-bottom:var(--ib-4)}
-.event-journal__period{display:flex;align-items:center;gap:var(--ib-2);color:var(--ib-dim);font-size:var(--ib-fs-13);white-space:nowrap}
-.event-journal__period .event-date-picker__trigger{width:230px;min-height:36px}
-.event-journal__actions{display:flex;align-items:center;gap:var(--ib-3);margin-left:auto;font-size:var(--ib-fs-13)}
+.event-journal__open{display:flex;flex-direction:column;align-items:flex-start;max-width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.event-journal__open small{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+/* A long name is cut with «…»; the whole of it is in the tip. */
+.event-journal__open{min-width:0}
+.event-journal__open strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* One line, cut with «…», inside its column; the whole answer is in the tooltip and in the attempt's panel. */
+.event-journal table .event-journal__answer{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+.event-journal table .event-manage-table__answer-tip{display:block;min-width:0;max-width:100%}
 .event-journal__answer{display:block;font:var(--ib-fs-12)/var(--ib-lh-ui) var(--ib-mono)}
+/* A sent or a right answer behind its eye: the eye, then dots or the text, wrapping inside its place. */
+:is(.event-journal,.event-attempt__right,.journal-list) .ib-answer{display:flex;align-items:center;gap:var(--ib-2);min-width:0;max-width:100%}
+/* In the table the text stands beside its eye, so opening does not push a line under it. */
+.journal-list .ib-answer{flex-wrap:nowrap}
+.event-journal .ib-answer code,.event-attempt__right code{min-width:0;font:var(--ib-fs-12)/var(--ib-lh-ui) var(--ib-mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.event-attempt__right .ib-answer{display:flex;align-items:center;gap:var(--ib-2)}
 .event-journal__result{display:inline-flex;align-items:center;gap:var(--ib-2)}
 .event-journal__flag{display:inline-flex;color:var(--ib-warn,var(--ib-dim))}
 .event-journal__flag:hover{color:var(--ib-ink)}
@@ -18,17 +28,29 @@
 .event-journal__reason{margin:var(--ib-1) 0 0;color:var(--ib-dim);font-size:var(--ib-fs-13);overflow-wrap:anywhere}
 .event-journal__changes+.event-journal__reason{margin-top:var(--ib-2)}
 .event-journal__more{display:flex;justify-content:center;padding:var(--ib-3) 0}
-
-.event-journal__filters{display:flex;gap:var(--ib-3);align-items:center;flex-wrap:wrap;flex:1 1 auto;min-width:0}
-.event-journal__filters .event-select{flex:0 0 auto;width:auto}
-.event-journal__custom{display:flex;gap:var(--ib-3);align-items:center;flex-wrap:wrap}
+/* The event journal: a row can be several lines tall, so every cell starts at its top and wraps. */
+.event-journal:not(.event-attempts) .ib-table tbody:not(.ib-table__state) td{white-space:normal;vertical-align:top;padding-block:var(--ib-3)}
+.event-journal__what{display:grid;min-width:0;overflow-wrap:anywhere}
+.event-journal__what small{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-journal__pinned{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2);margin:0;padding:var(--ib-2) var(--ib-6);border-bottom:1px solid var(--ib-line);color:var(--ib-dim);font-size:var(--ib-fs-13)}
 .event-select__prefix{color:var(--ib-dim)}
-@container event-manage-table (max-width:560px){
-  .event-manage-table .event-manage-table__scroll>table:not(.is-state)>tbody>tr>td.event-journal__changecell{grid-template-columns:minmax(0,1fr)}
-  .event-manage-table .event-manage-table__scroll>table:not(.is-state)>tbody>tr>td.event-journal__changecell::before{display:none}
-}
-/* A phone: the filters wrap and take the width, none is cut at the edge of the card. */
-@media(max-width:640px){
-  .event-journal__filters{flex-basis:100%}
-  .event-journal__filters .event-select{flex:1 1 180px}
-}
+/* The table of «Спроби» and «Відкриті підказки»: the chosen attempt beside it. */
+.event-journal .journal-list{display:flex;flex:1;flex-direction:column;min-width:0;min-height:0;padding:var(--ib-6)}
+@media(max-width:767px){.event-journal .journal-list{padding:var(--ib-4)}}
+/* «Спроби» and «Відкриті підказки»: the table starts where every other one does. */
+.event-journal.event-attempts .journal-list{padding-top:0}
+.event-attempt__wrong{display:flex;gap:var(--ib-2);margin:0 0 var(--ib-3);color:var(--ib-warn);font-size:var(--ib-fs-13);overflow-wrap:anywhere}
+.event-attempt__wrong svg{flex:none}
+.event-attempt__facts{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:var(--ib-2) var(--ib-3);margin:0 0 var(--ib-3);font-size:var(--ib-fs-13)}
+.event-attempt__facts>div{display:contents}
+.event-attempt__facts dt{color:var(--ib-dim)}
+.event-attempt__facts dd{margin:0}
+.event-attempt__form{display:grid;gap:var(--ib-3);min-width:0}
+.event-attempt__check{align-items:flex-start;font-size:var(--ib-fs-13)}
+.event-attempt__check span:not(.ib-check__box){display:grid;gap:2px}
+.event-attempt__form .event-correction__table :is(th,td){padding:var(--ib-1) 6px;font-size:var(--ib-fs-12);white-space:normal}
+/* The panel is narrower than the dialog the table was made for: it gives up its least width, the numbers stay whole. */
+.event-attempt__form .event-correction__table :is(table,th,td){min-width:0}
+.event-attempt__form .event-correction__table td.ib-num{white-space:nowrap}
+.event-attempt__check small{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-attempt__previous{margin:0;font-size:var(--ib-fs-13);overflow-wrap:anywhere}

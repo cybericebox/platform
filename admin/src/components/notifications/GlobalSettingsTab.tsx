@@ -4,11 +4,11 @@ import { useMemo, useState } from "react"
 import { apiGet, apiPut } from "@/api/client"
 import { Switch } from "@/components/ui/switch"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { IndexTable } from "@/components/table/IndexTable"
-import type { FilterDef } from "@/components/table/filters"
-import { localFacets, localPage, matchChoice, type LocalSpec } from "@/components/table/localList"
-import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
-import { useRowSaves } from "@/components/table/useRowSaves"
+import { IndexTable } from "@ui/table/IndexTable"
+import type { FilterDef } from "@ui/table/filters"
+import { localFacets, localPage, matchChoice, type LocalSpec } from "@ui/table/localList"
+import { useIndexList, type ColumnDef } from "@ui/table/useIndexList"
+import { useRowSaves } from "@ui/table/useRowSaves"
 import { useRole } from "@/lib/useRole"
 import { notifChannelLabel, notifTypeLabel } from "@/utils/notifType"
 
@@ -68,7 +68,7 @@ export function GlobalSettingsTab() {
   return <>
     <IndexTable<Setting> bare list={list} columns={columns} identity="type" title={t("admin.notif.settings.tabPlatform")} rowId={rowKey} rowLabel={label} defs={defs}
       facets={async (def, others) => localFacets(await read(), def, others, SPEC)}
-      searchLabel={t("admin.notif.settings.search")} emptyLabel={t("admin.table.nothingFound")} emptyInitialLabel={t("admin.notif.settings.empty")} errorLabel={t("admin.notif.loadError")} actionsLabel={t("admin.notif.logs.actions")} />
+      searchLabel={t("admin.notif.settings.search")} emptyLabel={t("ui.table.nothingFound")} emptyInitialLabel={t("admin.notif.settings.empty")} errorLabel={t("admin.notif.loadError")} actionsLabel={t("admin.notif.logs.actions")} />
     <ConfirmDialog open={confirmOff !== null} onCancel={() => setConfirmOff(null)} tone="danger"
       title={t("admin.notif.settings.critical.title", { type: confirmOff ? label(confirmOff) : "", channel: confirmOff ? notifChannelLabel(confirmOff.Channel) : "" })}
       description={t("admin.notif.settings.critical.body")} confirmLabel={t("admin.notif.settings.critical.confirm")}

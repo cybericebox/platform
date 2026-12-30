@@ -173,7 +173,7 @@ func (u *EventAnalyticsUseCase) GetEventAnalyticsTaskDetail(ctx context.Context,
 			FailedTeams: make([]FailedTeamView, 0, len(failed)),
 		}
 		for _, f := range failed {
-			view.FailedTeams = append(view.FailedTeams, FailedTeamView{TeamID: f.TeamID, TeamName: f.TeamName, Attempts: f.Attempts, LastAttemptAt: f.LastAttemptAt, HintsOpened: f.HintsOpened})
+			view.FailedTeams = append(view.FailedTeams, FailedTeamView{TeamID: f.TeamID, TeamName: f.TeamName, Attempts: f.Attempts, LastAttemptAt: f.LastAttemptAt, HintsOpened: f.HintsOpened, Hidden: f.Hidden})
 		}
 		return view, nil
 	})

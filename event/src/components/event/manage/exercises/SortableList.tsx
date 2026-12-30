@@ -11,13 +11,15 @@ type RenderedItem = {content: ReactNode; actions?: ReactNode; selected?: boolean
 
 // A vertical list reordered by its grips (pointer or keyboard) and by up/down
 // buttons. Each list is its own sortable, so items never move between lists.
-export function SortableList<T>({items, itemID, itemName, disabled = false, onReorder, renderItem, className = "", ariaLabel}: {
+export function SortableList<T>({items, itemID, itemName, disabled = false, onReorder, renderItem, numbered = false, className = "", ariaLabel}: {
     items: T[];
     itemID: (item: T) => string;
     itemName: (item: T) => string;
     disabled?: boolean;
     onReorder: (ids: string[]) => void;
     renderItem: (item: T, index: number) => RenderedItem;
+    /** The place stands where the grip is; the grip takes it on hover, focus and touch. */
+    numbered?: boolean;
     className?: string;
     ariaLabel: string;
 }) {
@@ -30,18 +32,18 @@ export function SortableList<T>({items, itemID, itemName, disabled = false, onRe
 
     return <Sortable ids={ids} itemName={id => itemName(items[ids.indexOf(id)])} onMove={move}>
         <ol className={`event-sortable ${className}`.trim()} aria-label={ariaLabel}>
-            {items.map((item, index) => <SortableRow key={ids[index]} id={ids[index]} index={index} count={items.length} name={itemName(item)} disabled={disabled} move={move} {...renderItem(item, index)} />)}
+            {items.map((item, index) => <SortableRow key={ids[index]} id={ids[index]} index={index} count={items.length} name={itemName(item)} disabled={disabled} move={move} numbered={numbered} {...renderItem(item, index)} />)}
         </ol>
     </Sortable>;
 }
 
-function SortableRow({id, index, count, name, disabled, move, content, actions, selected, onSelect}: RenderedItem & {
-    id: string; index: number; count: number; name: string; disabled: boolean; move: (from: number, to: number) => void;
+function SortableRow({id, index, count, name, disabled, move, numbered, content, actions, selected, onSelect}: RenderedItem & {
+    id: string; index: number; count: number; name: string; disabled: boolean; move: (from: number, to: number) => void; numbered: boolean;
 }) {
     const t = useT()
     const sortable = useSortableItem(id, disabled);
     return <li {...sortable.itemProps} className={`event-sortable__row${selected ? " is-selected" : ""}`}>
-        <EventTooltip content={t("manage.challenges.order.drag")} silent>{() => <button type="button" className="event-sortable__grip" {...sortable.handleProps} aria-label={t("manage.challenges.order.dragNamed", {name})} disabled={disabled}><GripVertical size={16} aria-hidden="true" /></button>}</EventTooltip>
+        <EventTooltip content={t("manage.challenges.order.drag")} silent>{() => <button type="button" className="event-sortable__grip" {...sortable.handleProps} aria-label={t("manage.challenges.order.dragNamed", {name})} disabled={disabled}>{numbered && <span className="event-sortable__place">{index + 1}</span>}<GripVertical size={16} aria-hidden="true" /></button>}</EventTooltip>
         {onSelect
             ? <button type="button" className="event-sortable__main" aria-pressed={!!selected} onClick={onSelect}>{content}</button>
             : <div className="event-sortable__main">{content}</div>}

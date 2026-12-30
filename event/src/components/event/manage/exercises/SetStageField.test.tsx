@@ -19,7 +19,7 @@ afterEach(() => {cleanup(); api.set.mockReset(); api.fetchAll.mockReset(); api.t
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const stage = (n: number, extra: Partial<ManageStage> = {}): ManageStage => ({
-    ID: id(n), Name: `Частина ${n}`, RatingWeight: 1, StartMode: 0, StartedAt: null, CountdownSeconds: 10, OpensAt: "2026-10-01T10:00:00Z", ClosesAt: "2026-10-01T12:00:00Z", LabRetentionMinutes: null, OpensWithEvent: false, ClosesWithEvent: false, State: "upcoming", First: false, Last: false, DeployLeadMinutes: 0, ...extra,
+    ID: id(n), Name: `Частина ${n}`, RatingWeight: 1, StartMode: 0, KeepReadable: true, StartedAt: null, CountdownSeconds: 10, OpensAt: "2026-10-01T10:00:00Z", ClosesAt: "2026-10-01T12:00:00Z", LabRetentionMinutes: null, State: "upcoming", First: false, Last: false, DeployLeadMinutes: 0, ...extra,
 });
 const attachment = (extra: Partial<EventExerciseAttachment> = {}) => ({ID: id(100), ExerciseName: "Веб", StageID: null, ...extra}) as EventExerciseAttachment;
 
@@ -42,7 +42,7 @@ describe("a task that waits for another one", () => {
         const alert = await screen.findByRole("alert");
         expect(alert.textContent).toContain("Модуль може чекати");
         expect(trigger().getAttribute("aria-invalid")).toBe("true");
-        expect(trigger().getAttribute("aria-describedby")).toBe(alert.id);
+        expect(trigger().getAttribute("aria-describedby")?.split(" ")).toContain(alert.id);
         expect(api.toastError).not.toHaveBeenCalled();
         // the choice went back to what the server has
         expect(trigger().textContent).toContain("Весь захід");
@@ -77,7 +77,7 @@ describe("the stage of a set", () => {
         expect((trigger() as HTMLButtonElement).disabled).toBe(true);
         expect(screen.getByText("Модуль у частині, що вже почалася: прибрати його звідти не можна.")).toBeTruthy();
         // the open stage's note: the labs deploy now
-        expect(screen.getByText("Лаби розгорнуться зараз; модуль зʼявиться за правилом показу заходу.")).toBeTruthy();
+        expect(screen.getByText("Стенди розгорнуться зараз; модуль зʼявиться за правилом показу заходу.")).toBeTruthy();
     });
 
     it("keeps a set of an upcoming stage free to move", () => {

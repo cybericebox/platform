@@ -6,29 +6,21 @@ import { describe, expect, it } from "vitest"
 // (EmptyState compact or tray) is only for dropdowns, popovers, menus and narrow side blocks: a file gets
 // into this list only when its block is one of those.
 const SMALL_PLACES: string[] = [
-  "app/manage/results/page.tsx",
-  "app/manage/surveys/page.tsx",
   "components/event/challenges/ChallengeModal.tsx",
   "components/event/challenges/ChallengeSolvesTab.tsx",
-  "components/event/live/LiveBlocks.tsx",
+  "components/event/challenges/TaskPage.tsx",  "components/event/live/LiveBlocks.tsx",
   "components/event/live/LiveCanvas.tsx",
   "components/event/live/LiveParts.tsx",
-  "components/event/live/editor/LiveEditor.tsx",
   "components/event/live/editor/LiveLogosEditor.tsx",
-  "components/event/manage/ExtraFieldsEditor.tsx",
+  "components/event/manage/BlockPicker.tsx",
   "components/event/manage/FieldColumns.tsx",
-  "components/event/manage/StageTeams.tsx",
+  "components/event/manage/ResultsTeamDetails.tsx",
+  "components/event/manage/StageTeamsDialog.tsx",
   "components/event/manage/StandDetailDialog.tsx",
-  "components/event/manage/TableFilters.tsx",
   "components/event/manage/broadcasts/AudiencePicker.tsx",
   "components/event/manage/broadcasts/BroadcastMessageFields.tsx",
   "components/event/manage/exercises/ExerciseAttachments.tsx",
-  "components/event/manage/exercises/PreviewTaskPicker.tsx",
   "components/event/manage/fairplay/CaseDialog.tsx",
-  "components/event/manage/notifications/TemplateVersions.tsx",
-  "components/event/manage/notifications/editor/VariablePickerMenu.tsx",
-  "components/event/manage/resources/ResourceObservationFacts.tsx",
-  "components/user-menus/site.tsx",
 ]
 
 const root = join(process.cwd(), "src")

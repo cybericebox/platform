@@ -60,7 +60,7 @@ func (f *flagAttemptFixture) deliverTo(t *testing.T, uc *event.EventUseCase, in 
 	yes := true
 	require.NoError(t, uc.AssignEventForm(context.Background(), f.eventID, form.ID, event.CreateEventFormAssignmentInput{Enabled: true, BlocksEnabled: &yes, Rule: eventFormModel.Assignment{
 		Trigger: eventFormModel.TriggerManual, Audience: eventFormModel.Audience{Kind: eventFormModel.AudienceSelectedUsers, UserIDs: []uuid.UUID{f.captainID}},
-		Presentation: eventFormModel.PresentationTask, Gates: []eventFormModel.Capability{eventFormModel.CapabilityChallengeSubmit}, Review: eventFormModel.ReviewOrganiser}}))
+		Presentation: eventFormModel.PresentationTask, Gates: []eventFormModel.Capability{eventFormModel.CapabilityChallengeView}, Review: eventFormModel.ReviewOrganiser}}))
 	return form.ID, form.CurrentVersionID
 }
 

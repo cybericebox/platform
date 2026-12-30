@@ -29,6 +29,7 @@ import {SignInRedirect} from "@/components/event/SignInRedirect";
 import {NoAccessScreen} from "@/components/event/NoAccessScreen";
 import {PlatformFrame} from "@/components/event/PlatformFrame";
 import {liveSampleResults} from "./liveSample";
+import {namedParts} from "@/utils/partLabel";
 
 // A full-screen state of the live screen (loading, error, closed link): the
 // event colour behind it, as on the screen itself, and large enough to read
@@ -189,7 +190,7 @@ export function LiveScreen({event, token, link, serverNow}: {event: PublicEventI
         enabled: staff, retry: false, refetchOnWindowFocus: false, refetchInterval: 30000,
     });
     const base = staff ? layoutQuery.data : link?.Layout;
-    const stages: LiveStage[] = (staff ? stagesQuery.data : link?.Stages) ?? [];
+    const stages: LiveStage[] = namedParts<LiveStage>((staff ? stagesQuery.data : link?.Stages) ?? []);
     const refreshSeconds = base?.refreshSeconds ?? 10;
     const {results, stream} = useLiveResults(eventID, !!base && !preview, {token, refreshSeconds});
     const shownResults = preview ? sampleResults : results.data;

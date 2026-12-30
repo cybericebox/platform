@@ -112,7 +112,7 @@ export function ExportDialog({ exerciseIds, hasSources = false, onClose, onExpor
   </div>
   return <Dialog open onOpenChange={(open) => { if (!open && canLeave) leave() }}>
     <DialogContent>
-      <form noValidate onSubmit={(event) => void submit(event)} className="space-y-4">
+      <form method="post" noValidate onSubmit={(event) => void submit(event)} className="space-y-4">
         <DialogHeader>
           <DialogTitle>{t("ed.a.export.title")}</DialogTitle>
           <DialogDescription>{t("ed.a.export.description")}</DialogDescription>
@@ -145,8 +145,8 @@ export function ExportDialog({ exerciseIds, hasSources = false, onClose, onExpor
         <DialogFooter>
           <Button type="button" variant="outline" disabled={!canLeave} onClick={leave}>{t("admin.exPage.dialog.cancel")}</Button>
           {/* The busy button names the operation, with the percent while the archive comes down (as the import does). */}
-          <Button type="submit" className="min-w-48" busy={busy} disabled={busy}>
-            {!busy ? t("admin.exExport.submit") : progress !== null ? t("admin.exExport.progress", { percent: progress }) : t("admin.exExport.exporting")}
+          <Button type="submit" className="min-w-48" busy={busy} busyLabel={progress !== null ? t("admin.exExport.progress", { percent: progress }) : t("admin.exExport.exporting")} disabled={busy}>
+            {t("admin.exExport.submit")}
           </Button>
         </DialogFooter>
       </form>

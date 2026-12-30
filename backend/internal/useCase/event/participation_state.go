@@ -54,6 +54,8 @@ const (
 	// ReasonBelowMinimum: the team is smaller than the event minimum.
 	ReasonTeamNotFormed ParticipationReason = "team_not_formed"
 	ReasonBelowMinimum  ParticipationReason = "below_minimum"
+	// ReasonAboveMaximum: the team is larger than the event maximum.
+	ReasonAboveMaximum ParticipationReason = "above_maximum"
 	// ReasonNotStarted: the competition has not started, so tasks and answers are closed.
 	ReasonNotStarted ParticipationReason = "not_started"
 )
@@ -96,6 +98,8 @@ type ParticipationInput struct {
 	Participation *eventConfigModel.Participation
 	// MinTeamSize is the event's minimum team size (at least 1).
 	MinTeamSize int32
+	// MaxTeamSize is the event's maximum team size (0 means unbounded).
+	MaxTeamSize int32
 	Actor       ParticipationActor
 	Now         time.Time
 }
@@ -109,6 +113,8 @@ type ParticipationState struct {
 	// roster (nil: never closes on its own).
 	RegistrationClosesAt *time.Time
 	Staff                bool
+	// Manager: the viewer holds a management right of the event, whether or not they also play as the organisers.
+	Manager bool
 
 	Register   Capability
 	CreateTeam Capability
@@ -289,6 +295,8 @@ func ComputeParticipation(in ParticipationInput) ParticipationState {
 			state.FormTeam = deny(ReasonFormsAtStart)
 		case a.TeamMembers < max(in.MinTeamSize, 1):
 			state.FormTeam = deny(ReasonBelowMinimum)
+		case in.MaxTeamSize > 0 && a.TeamMembers > in.MaxTeamSize:
+			state.FormTeam = deny(ReasonAboveMaximum)
 		}
 	}
 

@@ -33,7 +33,7 @@ const (
 // exampleEntries unpacks the example archive.
 func exampleEntries(t *testing.T) map[string][]byte {
 	t.Helper()
-	archive, err := exercise.ExampleArchive()
+	archive, err := exercise.ExampleArchive("uk")
 	require.NoError(t, err)
 	reader, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
 	require.NoError(t, err)
@@ -198,7 +198,7 @@ func TestExampleArchive_StartsWithSchema(t *testing.T) {
 }
 
 func TestExampleArchive_ImportsCleanly(t *testing.T) {
-	archive, err := exercise.ExampleArchive()
+	archive, err := exercise.ExampleArchive("uk")
 	require.NoError(t, err)
 	imports, err := exercise.ExpandExerciseArchiveBundle(archive, "", exercise.DefaultLimits())
 	require.NoError(t, err)
@@ -414,8 +414,8 @@ var requiredKeyErrors = map[string]string{
 	"versions[1].variants[1].opponents[1].band":                         "opponent of the variant is invalid",
 	"versions[1].variants[1].opponents[1].goal":                         "opponent of the variant is invalid",
 	"schema":                                "schema",
-	"exercise":                              "module name",
-	"exercise.name":                         "module name",
+	"exercise":                              "exercise name",
+	"exercise.name":                         "exercise name",
 	"versions":                              "nothing links to",
 	"versions[1].variants":                  "nothing links to",
 	"versions[1].variants[1].tasks[1].name": "task name must be 3-50 characters",
@@ -799,7 +799,7 @@ func TestExampleArchive_JSONFormImportsToo(t *testing.T) {
 // content with the key order of the YAML and without comments, and an archive built from it imports to the same task.
 func TestExampleDocuments_BothFormsAgree(t *testing.T) {
 	files := exampleEntries(t)
-	yamlText, jsonText, err := exercise.ExampleDocuments()
+	yamlText, jsonText, err := exercise.ExampleDocuments("uk")
 	require.NoError(t, err)
 	require.Equal(t, string(files["exercise.yaml"]), yamlText)
 	require.True(t, json.Valid([]byte(jsonText)))

@@ -136,7 +136,8 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, 10)`, redBoard, uuid.Must(uuid.NewV7()), f.e
 	}
 
 	cells, err := repo.Matrix(ctx, f.event, period)
-	if err != nil || len(cells) != 2 {
+	// The hidden team of the organisers has its cells here: the table lists it, marked.
+	if err != nil || len(cells) != 3 {
 		t.Fatalf("matrix = %+v err=%v", cells, err)
 	}
 	for _, c := range cells {
@@ -149,6 +150,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, 10)`, redBoard, uuid.Must(uuid.NewV7()), f.e
 			if c.Attempts != 2 || c.SolvedAt != nil {
 				t.Fatalf("red cell: %+v", c)
 			}
+		case f.moderators:
 		default:
 			t.Fatalf("unexpected team %s", c.TeamID)
 		}

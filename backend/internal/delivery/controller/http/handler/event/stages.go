@@ -32,7 +32,8 @@ type eventStageResponse struct {
 	ID                  uuid.UUID `json:"ID"`
 	Name                string    `json:"Name"`
 	OpensAt             time.Time `json:"OpensAt"`
-	ClosesAt            time.Time `json:"ClosesAt"`
+	// ClosesAt is null for a last part with no end: it stays open until the event closes.
+	ClosesAt *time.Time `json:"ClosesAt" extensions:"x-nullable"`
 	// Kind: 0 tasks, 1 attack-defense (not playable yet). StartMode: 0 by the schedule, 1 by the button.
 	Kind             int16      `json:"Kind"`
 	StartMode        int16      `json:"StartMode"`
@@ -42,9 +43,7 @@ type eventStageResponse struct {
 	CountdownSeconds int        `json:"CountdownSeconds"`
 	KeepReadable     bool       `json:"KeepReadable"`
 	// RatingWeight is the weight of the part in the overall rating of the event (0..100, 0 keeps the part out).
-	RatingWeight    int  `json:"RatingWeight"`
-	OpensWithEvent  bool `json:"OpensWithEvent"`
-	ClosesWithEvent bool `json:"ClosesWithEvent"`
+	RatingWeight int `json:"RatingWeight"`
 	// State is computed from time: upcoming | open | closed.
 	State string `json:"State"`
 	// First and Last mark the stage’s place in time order. All stages have independent dates.
@@ -56,18 +55,16 @@ type eventStageResponse struct {
 }
 
 type createEventStageRequest struct {
-	LabRetentionMinutes *int32    `json:"LabRetentionMinutes"`
-	Name                string    `json:"Name"`
-	OpensAt             time.Time `json:"OpensAt"`
-	ClosesAt            time.Time `json:"ClosesAt"`
+	LabRetentionMinutes *int32     `json:"LabRetentionMinutes"`
+	Name                string     `json:"Name"`
+	OpensAt             time.Time  `json:"OpensAt"`
+	ClosesAt            *time.Time `json:"ClosesAt" extensions:"x-nullable"`
 	// Kind, StartMode, CountdownSeconds and KeepReadable are optional (see the stage response).
 	Kind             int16 `json:"Kind"`
 	StartMode        int16 `json:"StartMode"`
 	CountdownSeconds *int  `json:"CountdownSeconds"`
 	KeepReadable     *bool `json:"KeepReadable"`
 	RatingWeight     *int  `json:"RatingWeight"`
-	OpensWithEvent   bool  `json:"OpensWithEvent"`
-	ClosesWithEvent  bool  `json:"ClosesWithEvent"`
 }
 
 type updateEventStageRequest struct {
@@ -80,10 +77,10 @@ type updateEventStageRequest struct {
 	CountdownSeconds    *int                       `json:"CountdownSeconds"`
 	KeepReadable        *bool                      `json:"KeepReadable"`
 	// RatingWeight may change at any time; in a part that has begun it needs ConfirmRating (409 71195 without it).
-	RatingWeight    *int  `json:"RatingWeight"`
-	ConfirmRating   bool  `json:"ConfirmRating"`
-	OpensWithEvent  *bool `json:"OpensWithEvent"`
-	ClosesWithEvent *bool `json:"ClosesWithEvent"`
+	RatingWeight  *int `json:"RatingWeight"`
+	ConfirmRating bool `json:"ConfirmRating"`
+	// NoEnd takes the end of the part away; only the last part may be without one.
+	NoEnd bool `json:"NoEnd"`
 	// CloseNow ends an open stage now (Close now).
 	CloseNow bool `json:"CloseNow"`
 }
@@ -94,7 +91,7 @@ type setEventExerciseStageRequest struct {
 }
 
 func toEventStageResponse(v eventUseCase.EventStageView) eventStageResponse {
-	return eventStageResponse{LabRetentionMinutes: v.LabRetentionMinutes, ID: v.ID, Name: v.Name, OpensAt: v.OpensAt, ClosesAt: v.ClosesAt, Kind: int16(v.Kind), StartMode: int16(v.StartMode), StartedAt: v.StartedAt, PlannedOpensAt: v.PlannedOpensAt, PlannedClosesAt: v.PlannedClosesAt, CountdownSeconds: v.CountdownSeconds, KeepReadable: v.KeepReadable, RatingWeight: v.RatingWeight, OpensWithEvent: v.OpensWithEvent, ClosesWithEvent: v.ClosesWithEvent, State: string(v.State), First: v.First, Last: v.Last, DeployLeadMinutes: v.DeployLeadMinutes}
+	return eventStageResponse{LabRetentionMinutes: v.LabRetentionMinutes, ID: v.ID, Name: v.Name, OpensAt: v.OpensAt, ClosesAt: v.ClosesAt, Kind: int16(v.Kind), StartMode: int16(v.StartMode), StartedAt: v.StartedAt, PlannedOpensAt: v.PlannedOpensAt, PlannedClosesAt: v.PlannedClosesAt, CountdownSeconds: v.CountdownSeconds, KeepReadable: v.KeepReadable, RatingWeight: v.RatingWeight, State: string(v.State), First: v.First, Last: v.Last, DeployLeadMinutes: v.DeployLeadMinutes}
 }
 
 // listEventStages godoc
@@ -123,7 +120,7 @@ func (h *Handler) listEventStages(ctx *gin.Context) {
 
 // createEventStage godoc
 // @Summary Add a stage to an event
-// @Description Each boundary is custom or explicitly bound to the scheduled event StartAt/FinishAt through OpensWithEvent/ClosesWithEvent. Boundaries follow future schedule edits until they occur. Windows cannot overlap or exceed the event schedule and platform availability window; other stages keep their dates. A finish binding requires a scheduled event finish.
+// @Description The event starts when its first part opens and ends when its last one closes. Parts follow one another without overlap, between publication and closing; only the last one may have no end. Other parts keep their dates.
 // @Tags events
 // @Accept json
 // @Produce json
@@ -141,7 +138,7 @@ func (h *Handler) createEventStage(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	view, err := h.useCase.CreateEventStage(ctx, eventID, eventUseCase.CreateStageInput{LabRetentionMinutes: req.LabRetentionMinutes, Name: req.Name, OpensAt: req.OpensAt, ClosesAt: req.ClosesAt, Kind: eventModel.StageKind(req.Kind), StartMode: eventModel.StartMode(req.StartMode), CountdownSeconds: req.CountdownSeconds, KeepReadable: req.KeepReadable, RatingWeight: req.RatingWeight, OpensWithEvent: req.OpensWithEvent, ClosesWithEvent: req.ClosesWithEvent})
+	view, err := h.useCase.CreateEventStage(ctx, eventID, eventUseCase.CreateStageInput{LabRetentionMinutes: req.LabRetentionMinutes, Name: req.Name, OpensAt: req.OpensAt, ClosesAt: req.ClosesAt, Kind: eventModel.StageKind(req.Kind), StartMode: eventModel.StartMode(req.StartMode), CountdownSeconds: req.CountdownSeconds, KeepReadable: req.KeepReadable, RatingWeight: req.RatingWeight})
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -164,7 +161,7 @@ func parseStageParams(ctx *gin.Context) (eventID, stageID uuid.UUID, ok bool) {
 
 // updateEventStage godoc
 // @Summary Update a stage by what its state allows
-// @Description Upcoming: everything. Open: name, KeepReadable and ClosesAt (in the future), or CloseNow. Closed: only the name. Errors: stage_closed_locked, stage_opened_locked.
+// @Description Upcoming: everything. Open: name, KeepReadable and ClosesAt (in the future), or CloseNow. Closed: only the name. NoEnd takes the end away (last part only). Errors: stage_closed_locked, stage_opened_locked.
 // @Tags events
 // @Accept json
 // @Produce json
@@ -184,7 +181,7 @@ func (h *Handler) updateEventStage(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	view, err := h.useCase.UpdateEventStage(ctx, eventID, stageID, eventUseCase.UpdateStageInput{LabRetentionMinutes: req.LabRetentionMinutes, Name: req.Name, OpensAt: req.OpensAt, ClosesAt: req.ClosesAt, Kind: stageKindPtr(req.Kind), StartMode: startModePtr(req.StartMode), CountdownSeconds: req.CountdownSeconds, KeepReadable: req.KeepReadable, RatingWeight: req.RatingWeight, ConfirmRating: req.ConfirmRating, OpensWithEvent: req.OpensWithEvent, ClosesWithEvent: req.ClosesWithEvent, CloseNow: req.CloseNow})
+	view, err := h.useCase.UpdateEventStage(ctx, eventID, stageID, eventUseCase.UpdateStageInput{LabRetentionMinutes: req.LabRetentionMinutes, Name: req.Name, OpensAt: req.OpensAt, ClosesAt: req.ClosesAt, Kind: stageKindPtr(req.Kind), StartMode: startModePtr(req.StartMode), CountdownSeconds: req.CountdownSeconds, KeepReadable: req.KeepReadable, RatingWeight: req.RatingWeight, ConfirmRating: req.ConfirmRating, CloseNow: req.CloseNow, NoEnd: req.NoEnd})
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -193,7 +190,7 @@ func (h *Handler) updateEventStage(ctx *gin.Context) {
 }
 
 // deleteEventStage godoc
-// @Summary Delete an upcoming stage that holds no sets
+// @Summary Delete an upcoming stage that holds no sets; the only part of an event stays
 // @Tags events
 // @Produce json
 // @Param id path string true "event ID"

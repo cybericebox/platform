@@ -16,11 +16,13 @@ import {ParticipationStatusEnum} from "@/types/event";
 import {useGuestEvent} from "@/components/event/GuestShell";
 import {useParticipantContext} from "@/components/event/ParticipantShell";
 import {EventLoading} from "@/components/event/EventLoading";
+import {eventStarted} from "@/components/event/useLiveSchedule";
 import {SignInRedirect} from "@/components/event/SignInRedirect";
 import {EventButton} from "@/components/ui/EventButton";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {JoinDialog} from "@/components/event/join/JoinDialog";
 import {focusFirstInvalid} from "@/components/event/FormQuestion";
+import {serverFieldErrors} from "@/components/event/answerErrors";
 import {useParticipantPreview} from "@/components/event/ParticipantPreview";
 import {JoinPreview} from "@/components/event/join/JoinPreview";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
@@ -59,6 +61,7 @@ export default function InvitePage() {
             queryClient.invalidateQueries({queryKey: ["event-invitation-status", event.EventID]}),
             queryClient.invalidateQueries({queryKey: ["event-participant-info", event.EventID]}),
             queryClient.invalidateQueries({queryKey: ["event-own-team", event.EventID]}),
+            queryClient.invalidateQueries({queryKey: ["event-participation", event.EventID]}),
         ]);
     }
 
@@ -66,7 +69,7 @@ export default function InvitePage() {
         if (!event || working || !actionable || form.isPending || form.isError) return;
         setError("");
         setFieldErrors({});
-        const collected = collectFormAnswers(form.data, answers);
+        const collected = collectFormAnswers(form.data, answers, stored);
         if (collected.error) {
             if (collected.errorKey) {
                 setFieldErrors(collected.errors ?? {[collected.errorKey]: collected.error});
@@ -84,7 +87,11 @@ export default function InvitePage() {
         } catch (failure) {
             const code = failure instanceof ParticipantJoinError ? failure.code : undefined;
             if (code === ApiErrorCode.InvitationExpired) setExpired(true);
-            setError(apiErrorMessage(code, t("invite.acceptFailed")));
+            const refused = serverFieldErrors(form.data?.Document.blocks, answers, failure);
+            if (refused) {setFieldErrors(refused); requestAnimationFrame(() => focusFirstInvalid(formRef.current));}
+            else setError(apiErrorMessage(code, t("invite.acceptFailed")));
+            // Withdrawn, the team gone, registration closed while the page was open: the screen says so instead.
+            void info.refetch();
         } finally {setWorking(false);}
     }
 
@@ -108,14 +115,14 @@ export default function InvitePage() {
     const checking=!event || identity.isPending || (identity.data && (info.isPending || (actionable && form.isPending)));
     const failed=identity.isError || info.isError || (actionable && form.isError);
     const approved=accepted || !checking && !failed && invitation?.Status===ParticipationStatusEnum.ApprovedParticipationStatus;
-    return <JoinDialog title={actionable ? title : t("invite.title")} outcome={approved ? "approved" : undefined} resultTitle={accepted ? t("invite.acceptedTitle") : t("invite.alreadyTitle")} resultText={invitation?.InvitedTeamName ? t("invite.acceptedTeam",{team:invitation.InvitedTeamName}) : undefined} teamMode={event?.Participation===1} onClose={()=>router.push("/")}>
+    return <JoinDialog title={actionable ? title : t("invite.title")} outcome={approved ? "approved" : undefined} resultTitle={accepted ? t("invite.acceptedTitle") : t("invite.alreadyTitle")} resultText={invitation?.InvitedTeamName ? t("invite.acceptedTeam",{team:invitation.InvitedTeamName}) : undefined} started={!!event && eventStarted(event)} teamMode={event?.Participation===1} onClose={()=>router.push("/")}>
         {checking ? <><EventLoading event={event} label={t("invite.loading")} /></>
             : failed ? <><EventLoadError message={t("invite.loadFailed")} error={identity.error ?? info.error ?? form.error} onRetry={() => void (identity.isError ? identity.refetch() : info.isError ? info.refetch() : form.refetch())} /></>
             : !identity.data ? <SignInRedirect event={event} />
             : !invitation?.Invited || invitation.Status !== ParticipationStatusEnum.PendingParticipationStatus ? <><EmptyState picture="list" message={t("invite.notFound")} action={home} /></>
             : invitation.InvitationExpired || expired ? <><EmptyState picture="list" message={t("shell.invite.expired")} action={home} /></>
             : invitation.TeamUnavailable ? <><EmptyState picture="list" message={t("invite.teamUnavailable")} action={home} /></>
-            : <form ref={formRef} className="ib-form" noValidate onSubmit={event => {event.preventDefault(); void accept();}}>
+            : <form method="post" ref={formRef} className="ib-form" noValidate onSubmit={event => {event.preventDefault(); void accept();}}>
                 <p>{invitation.InvitedTeamName ? t("invite.acceptHintTeam") : t("invite.acceptHint")}</p>
                 {form.data?.Enabled && <ParticipantFormFields form={form.data} answers={answers} onChange={setAnswers} idPrefix="invite" locked={locked} errors={fieldErrors} />}
                 {error && <p className="ib-form__error" role="alert">{error}</p>}

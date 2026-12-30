@@ -63,10 +63,19 @@ func TestEventPartPhaseSQLMatchesGo(t *testing.T) {
 				if err := db.Pool.QueryRow(ctx, `SELECT event_part_phase($1, $2, $3::smallint, $4, $5)`, opens, closes, int16(mode), arg, at).Scan(&phase); err != nil {
 					t.Fatal(err)
 				}
-				if want := eventModel.PhaseOf(opens, closes, mode, started, at); phase != int16(want) {
+				if want := eventModel.PhaseOf(opens, &closes, mode, started, at); phase != int16(want) {
 					t.Errorf("mode=%d pressed=%v at=%v: sql=%d go=%d", mode, started != nil, at, phase, want)
 				}
 			}
+		}
+	}
+	for _, at := range []time.Time{opens.Add(-time.Microsecond), opens, stH(400)} {
+		var phase int16
+		if err := db.Pool.QueryRow(ctx, `SELECT event_part_phase($1, NULL, 0::smallint, NULL, $2)`, opens, at).Scan(&phase); err != nil {
+			t.Fatal(err)
+		}
+		if want := eventModel.PhaseOf(opens, nil, eventModel.StartBySchedule, nil, at); phase != int16(want) {
+			t.Errorf("a part with no end at=%v: sql=%d go=%d", at, phase, want)
 		}
 	}
 	var phase int16
@@ -271,6 +280,9 @@ VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $7)`, uuid.Must(uuid.NewV7()), f.event, f
 		return labs[0].Available
 	}
 	now := time.Now()
+	// a published event that closes well after every window below
+	rtExec(t, db, `UPDATE events SET lifecycle_configured = true, publish_at = $2, start_at = $3, finish_at = $4, withdraw_at = $5 WHERE id = $1`,
+		f.event, now.Add(-48*time.Hour), now.Add(-24*time.Hour), now.Add(48*time.Hour), now.Add(72*time.Hour))
 	// the policy uses now(): put the stage windows around the real now
 	window := func(open, close time.Duration) {
 		rtExec(t, db, `UPDATE event_exercises SET stage_id = NULL WHERE id = $1`, set)
@@ -284,8 +296,8 @@ VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $7)`, uuid.Must(uuid.NewV7()), f.event, f
 	if available(f.team) {
 		t.Fatal("an upcoming stage's lab must be closed")
 	}
-	if !available(f.moderators) {
-		t.Fatal("the moderators team is never gated by a stage")
+	if available(f.moderators) {
+		t.Fatal("the hidden team of the organisers is gated by a stage like every team")
 	}
 	window(-time.Hour, time.Hour)
 	if !available(f.team) {
@@ -376,6 +388,9 @@ func TestScoringContextUsesTheStageWindow(t *testing.T) {
 	if !row.StartAt.Equal(stT0) {
 		t.Fatalf("the event window start = %v", row.StartAt)
 	}
+	// the event spans its parts, from the first to the last
+	stMustStage(t, db, f.event, "Early", 0, 0.5)
+	stMustStage(t, db, f.event, "Late", 3, 4)
 	stage := stMustStage(t, db, f.event, "Window", 1, 2)
 	rtExec(t, db, `UPDATE event_exercises SET stage_id = $2 WHERE id = $1`, set, stage)
 	row, err = db.Queries.GetTeamChallengeScoringContext(ctx, f.teamChallenge)
@@ -447,55 +462,62 @@ VALUES ($1, $2, $3, $4, $5, $6, 0, $7)`, uuid.Must(uuid.NewV7()), f.event, f.tea
 	}
 }
 
-func TestStageDateSourceMigrationPreservesKnownLegacyBindingsAndActualTimes(t *testing.T) {
+// An event's schedule becomes its first part; an archived event takes the dates the archive kept; down and up again
+// lose nothing.
+func TestEventTimeAsPartsMigration(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
 	ctx := context.Background()
-	f := anSeed(t, db, "stagesourcemigration")
-	first := stMustStage(t, db, f.event, "First", 0, 1)
-	middle := stMustStage(t, db, f.event, "Middle", 1, 2)
-	last := stMustStage(t, db, f.event, "Last", 2, 4)
-	get := func(id uuid.UUID) postgres.EventStage {
-		row, err := db.Queries.GetEventStage(ctx, postgres.GetEventStageParams{ID: id, EventID: f.event})
+	f := anSeed(t, db, "partsmigration")
+	run := func(name string) {
+		t.Helper()
+		sql, err := os.ReadFile(filepath.Join("migrations", name))
 		if err != nil {
 			t.Fatal(err)
 		}
-		return row
+		if _, err = db.Pool.Exec(ctx, string(sql)); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
 	}
-	if row := get(first); row.OpensWithEvent || row.ClosesWithEvent {
-		t.Fatal("new default sources must stay custom even at event boundaries")
+	window := func() (start time.Time, finish *time.Time) {
+		t.Helper()
+		if err := db.Pool.QueryRow(ctx, `SELECT start_at, finish_at FROM events WHERE id = $1`, f.event).Scan(&start, &finish); err != nil {
+			t.Fatal(err)
+		}
+		return start, finish
 	}
-	down, err := os.ReadFile("migrations/0169_explicit_stage_date_sources.down.sql")
-	if err != nil {
+	start, finish := window()
+	run("0329_event_parts_time.down.sql")
+	run("0329_event_parts_time.up.sql")
+	var name string
+	var opens time.Time
+	var closes *time.Time
+	if err := db.Pool.QueryRow(ctx, `SELECT name, opens_at, closes_at FROM event_stages WHERE event_id = $1`, f.event).Scan(&name, &opens, &closes); err != nil {
 		t.Fatal(err)
 	}
-	up, err := os.ReadFile("migrations/0169_explicit_stage_date_sources.up.sql")
-	if err != nil {
+	if name != "" || !opens.Equal(start) || finish == nil || closes == nil || !closes.Equal(*finish) {
+		t.Fatalf("first part = %q %v..%v, event %v..%v", name, opens, closes, start, finish)
+	}
+	if n := rtCount(t, db, `SELECT count(*) FROM event_exercises WHERE event_id = $1 AND stage_id IS NOT NULL`, f.event); n != 0 {
+		t.Fatal("sets of tasks stay without a part")
+	}
+	run("0329_event_parts_time.down.sql")
+	if n := rtCount(t, db, `SELECT count(*) FROM event_stages WHERE event_id = $1`, f.event); n != 0 {
+		t.Fatal("the down migration removes the part it stood for")
+	}
+
+	// archived before the migration: the event's dates are collapsed, the snapshot holds the schedule
+	rtExec(t, db, `INSERT INTO event_archive_snapshots (event_id, archived_at, archive_at, lifecycle_configured, join_policy, publish_at, start_at, finish_at)
+SELECT id, now(), NULL, true, join_policy, publish_at, start_at, finish_at FROM events WHERE id = $1`, f.event)
+	rtExec(t, db, `UPDATE events SET archive_at = now(), finish_at = now(), withdraw_at = now() + interval '1 microsecond' WHERE id = $1`, f.event)
+	run("0329_event_parts_time.up.sql")
+	if err := db.Pool.QueryRow(ctx, `SELECT opens_at, closes_at FROM event_stages WHERE event_id = $1`, f.event).Scan(&opens, &closes); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = db.Pool.Exec(ctx, string(down)); err != nil {
-		t.Fatal(err)
+	if !opens.Equal(start) || closes == nil || !closes.Equal(*finish) {
+		t.Fatalf("an archived event keeps its schedule in the part: %v..%v", opens, closes)
 	}
-	if _, err = db.Pool.Exec(ctx, string(up)); err != nil {
-		t.Fatal(err)
-	}
-	a, b, c := get(first), get(middle), get(last)
-	if !a.OpensWithEvent || a.ClosesWithEvent || b.OpensWithEvent || b.ClosesWithEvent || c.OpensWithEvent || !c.ClosesWithEvent {
-		t.Fatalf("legacy source backfill: first=%+v middle=%+v last=%+v", a, b, c)
-	}
-	if !a.OpensAt.Equal(stH(0)) || !a.ClosesAt.Equal(stH(1)) || !c.OpensAt.Equal(stH(2)) || !c.ClosesAt.Equal(stH(4)) {
-		t.Fatal("source migration must never change actual timestamps")
-	}
-	if _, err = db.Pool.Exec(ctx, string(down)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = db.Pool.Exec(ctx, `UPDATE event_stages SET closes_at=$2 WHERE id=$1`, last, stH(3)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = db.Pool.Exec(ctx, string(up)); err != nil {
-		t.Fatal(err)
-	}
-	if row := get(last); row.ClosesWithEvent || !row.ClosesAt.Equal(stH(3)) {
-		t.Fatalf("early-closed legacy last stage must stay custom: %+v", row)
+	if _, archivedFinish := window(); archivedFinish == nil || archivedFinish.Equal(*finish) {
+		t.Fatalf("the archived event stays cut at the archive: %v", archivedFinish)
 	}
 }
 
@@ -517,6 +539,7 @@ func TestEventPartsMigrationDownThenUp(t *testing.T) {
 		return rtCount(t, db, `SELECT count(*) FROM information_schema.columns WHERE table_name = $1 AND column_name = $2`, table, name)
 	}
 	// Later migrations that rebuild the view of the answers go first, and come back at the end.
+	run("0329_event_parts_time.down.sql")
 	run("0298_drop_reviewed_answers.down.sql")
 	run("0286_judged_wrong_answers.down.sql")
 	run("0273_event_parts.down.sql")
@@ -535,6 +558,7 @@ func TestEventPartsMigrationDownThenUp(t *testing.T) {
 	}
 	run("0286_judged_wrong_answers.up.sql")
 	run("0298_drop_reviewed_answers.up.sql")
+	run("0329_event_parts_time.up.sql")
 }
 
 // Between parts and after the end the VPN stays connected: a boundary of a part only changes the reach (the stage epoch of
@@ -584,6 +608,7 @@ func TestVPNStaysConnectedAcrossPartBoundariesAndTheEnd(t *testing.T) {
 	// part one opens (a boundary), then closes (a boundary) and a break follows: every boundary wakes the sync, none
 	// disconnects the VPN or asks for a new revision
 	stage := stMustStageAt(t, db, f.event, "One", now.Add(-time.Hour), now.Add(time.Hour))
+	later := stMustStageAt(t, db, f.event, "Two", now.Add(2*time.Hour), now.Add(3*time.Hour))
 	for _, step := range []string{"part open", "part closed, break"} {
 		rows := dirty()
 		if len(rows) != 1 || !rows[0].VpnEnabled || rows[0].DesiredRevision != rows[0].AppliedRevision {
@@ -595,7 +620,7 @@ func TestVPNStaysConnectedAcrossPartBoundariesAndTheEnd(t *testing.T) {
 		}
 	}
 	// the event ends: the runtime closes, the VPN is still connected (teardown is the only thing that ends it)
-	rtExec(t, db, `UPDATE events SET finish_at = $2 WHERE id = $1`, f.event, now.Add(-30*time.Second))
+	rtExec(t, db, `UPDATE event_stages SET opens_at = $2, closes_at = $3 WHERE id = $1`, later, now.Add(-50*time.Second), now.Add(-30*time.Second))
 	var applied bool
 	_ = db.Pool.QueryRow(ctx, `SELECT runtime_open FROM event_lab_access_syncs WHERE event_team_id = $1`, f.team).Scan(&applied)
 	rows := dirty()

@@ -26,6 +26,13 @@ export const formFieldSchema = z.object({
     staffOnly: z.boolean().optional(),
     // A sensitive question: staff see the answer only with the personal-data key; it is deleted some days after the event.
     sensitive: z.boolean().optional(),
+    // «Перевірка відповіді»: one rule on the answer beyond its type, with the organiser's own error text.
+    check: z.object({type: z.enum(["text", "number", "length", "pattern", "count"]), op: z.string(), value: z.string().optional(), min: z.number().optional(), max: z.number().optional(), integer: z.boolean().optional(), message: z.string().optional()}).optional(),
+    // Another look of the same answer: a one-of-options question as buttons, a number as a scale 1..scaleMax.
+    look: z.enum(["radio", "scale"]).optional(),
+    scaleMax: z.number().int().optional(),
+    lowLabel: z.string().optional(),
+    highLabel: z.string().optional(),
     condition: z.object({fieldKey: z.string(), operator: z.enum(["equals", "not_equals", "before", "after"]), value: z.union([z.string(), z.number(), z.boolean()])}).optional(),
 });
 export const formBlockSchema = z.union([formFieldSchema, ContentBlockSchema]);
@@ -53,7 +60,8 @@ export async function getManageParticipantForm(eventID: string): Promise<Partici
     }));
     if (response.status === 404) return null;
     if (!response.ok) throw await manageApiError(response);
-    return z.object({Data: participantFormSchema}).parse(await response.json()).Data;
+    // No form yet: an empty answer, or «not found» from an older server.
+    return z.object({Data: participantFormSchema.nullish()}).parse(await response.json()).Data ?? null;
 }
 
 export async function putManageParticipantForm(eventID: string, input: ParticipantFormInput): Promise<ParticipantForm> {

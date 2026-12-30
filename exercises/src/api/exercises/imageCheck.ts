@@ -3,15 +3,15 @@
  *
  *   POST /api/exercises/:id/images/check  {Images}  → [{Image, Status: "available"|"unavailable", Reason?}]
  *
- * The images are checked together, with the credentials of the exercise's owner event (none for a catalog
- * exercise), the way a test lab of the exercise would pull them. A deploy refused for its images answers 409
+ * The images are checked together, the way a test lab of the exercise would pull them: public registries
+ * anonymously, the platform registry with the platform token. A deploy refused for its images answers 409
  * 72803 with the same results in Status.Context.images.
  */
 import { ApiError, apiPost } from "@/api/client"
 
 /** Why an image cannot be pulled (see the daemon's imageRegistry reasons). */
 export type ImageUnavailableReason =
-  | "needs_event_secret" | "credential_conflict" | "not_configured" | "unreachable" | "unauthorized" | "not_found" | "invalid_reference"
+  | "needs_key" | "not_configured" | "unreachable" | "unauthorized" | "not_found" | "invalid_reference"
 
 export type ImageAvailability = { Image: string; Status: "available" | "unavailable"; Reason?: ImageUnavailableReason | string }
 

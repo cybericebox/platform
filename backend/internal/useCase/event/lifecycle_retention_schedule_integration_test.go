@@ -47,10 +47,9 @@ func TestScheduleExtendedFinishKeepsSolvedWholeEventGenerationUntilNewDeadline(t
 	finish := oldDeadline.UTC().Add(2 * time.Hour)
 	withdraw := finish.Add(time.Hour)
 	f.uc.SetLifecycleControls(true)
-	_, err = f.uc.UpdateEventLifecycle(ctx, f.eventID, event.UpdateLifecycleInput{
-		JoinPolicy: e.Lifecycle.JoinPolicy, PublishAt: e.Lifecycle.PublishAt,
-		StartAt: e.Lifecycle.StartAt, FinishAt: &finish, WithdrawAt: &withdraw,
-	}, f.ownerID)
+	was, err := f.uc.GetEventLifecycle(ctx, f.eventID)
+	require.NoError(t, err)
+	_, err = f.setSchedule(ctx, was, e.Lifecycle.StartAt, &finish, &withdraw)
 	require.NoError(t, err)
 	for i, challenge := range set.challenges {
 		submitStoredFlag(t, f, user, challenge, at.Add(time.Duration(i)*time.Millisecond))
@@ -108,7 +107,11 @@ func extendRetentionSchedule(t *testing.T, f *standFixture, finish time.Time) er
 		return err
 	}
 	withdraw := finish.Add(time.Hour)
-	_, err = f.uc.UpdateEventLifecycle(context.Background(), f.eventID, event.UpdateLifecycleInput{JoinPolicy: e.Lifecycle.JoinPolicy, PublishAt: e.Lifecycle.PublishAt, StartAt: e.Lifecycle.StartAt, FinishAt: &finish, WithdrawAt: &withdraw}, f.ownerID)
+	was, err := f.uc.GetEventLifecycle(context.Background(), f.eventID)
+	if err != nil {
+		return err
+	}
+	_, err = f.setSchedule(context.Background(), was, e.Lifecycle.StartAt, &finish, &withdraw)
 	return err
 }
 
@@ -145,11 +148,13 @@ func TestScheduleRetentionPinsAndDeadlineRollbackAtomically(t *testing.T) {
 	require.NoError(t, err)
 	l, err := eventLabRepo.New(f.db.Queries).GetForChallenge(ctx, f.blueID, set.challenges[0])
 	require.NoError(t, err)
-	first, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Origin", OpensAt: old.Lifecycle.StartAt, ClosesAt: old.Lifecycle.StartAt.Add(time.Hour)})
+	first, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Origin", OpensAt: old.Lifecycle.StartAt, ClosesAt: partEnd(old.Lifecycle.StartAt.Add(time.Hour))})
 	require.NoError(t, err)
-	future, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Future", OpensAt: old.Lifecycle.StartAt.Add(time.Hour), ClosesAt: *old.Lifecycle.FinishAt})
+	future, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Future", OpensAt: old.Lifecycle.StartAt.Add(time.Hour), ClosesAt: old.Lifecycle.FinishAt})
 	require.NoError(t, err)
 	_ = first
+	old, err = eventRepo.New(f.db.Queries).GetByID(ctx, f.eventID)
+	require.NoError(t, err)
 	require.NoError(t, f.uc.SelectRetainedLabsForStage(ctx, f.eventID, future.ID, []uuid.UUID{l.ID}))
 	var pinBefore time.Time
 	require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT needed_until FROM event_lab_retention_pins WHERE lab_id=$1 AND stage_id=$2`, l.ID, future.ID).Scan(&pinBefore))
@@ -170,26 +175,27 @@ func TestScheduleRetentionPinsAndDeadlineRollbackAtomically(t *testing.T) {
 	require.True(t, pinBefore.Equal(pinAfter))
 	stages, err := f.uc.ListEventStages(ctx, f.eventID)
 	require.NoError(t, err)
-	require.True(t, future.ClosesAt.Equal(stages[len(stages)-1].ClosesAt))
+	require.True(t, future.ClosesAt.Equal(*stages[len(stages)-1].ClosesAt))
 }
-func TestScheduleRetentionKeepsStagePinsWhenOnlyEventFinishMoves(t *testing.T) {
+func TestScheduleRetentionStagePinsFollowTheLastPart(t *testing.T) {
 	f, set := retentionScheduleFixture(t)
 	ctx := context.Background()
 	e, err := eventRepo.New(f.db.Queries).GetByID(ctx, f.eventID)
 	require.NoError(t, err)
 	l, err := eventLabRepo.New(f.db.Queries).GetForChallenge(ctx, f.blueID, set.challenges[0])
 	require.NoError(t, err)
-	_, err = f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Origin", OpensAt: e.Lifecycle.StartAt, ClosesAt: e.Lifecycle.StartAt.Add(time.Hour)})
+	_, err = f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Origin", OpensAt: e.Lifecycle.StartAt, ClosesAt: partEnd(e.Lifecycle.StartAt.Add(time.Hour))})
 	require.NoError(t, err)
 	ttl := int32(15)
-	future, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Future", OpensAt: e.Lifecycle.StartAt.Add(time.Hour), ClosesAt: *e.Lifecycle.FinishAt, LabRetentionMinutes: &ttl})
+	future, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Future", OpensAt: e.Lifecycle.StartAt.Add(time.Hour), ClosesAt: e.Lifecycle.FinishAt, LabRetentionMinutes: &ttl})
 	require.NoError(t, err)
 	require.NoError(t, f.uc.SelectRetainedLabsForStage(ctx, f.eventID, future.ID, []uuid.UUID{l.ID}))
 	finish := e.Lifecycle.FinishAt.UTC().Add(2 * time.Hour)
 	require.NoError(t, extendRetentionSchedule(t, f, finish))
 	var until time.Time
 	require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT needed_until FROM event_lab_retention_pins WHERE lab_id=$1 AND stage_id=$2`, l.ID, future.ID).Scan(&until))
-	require.True(t, future.ClosesAt.Add(15*time.Minute).Equal(until))
+	// the end of the event is the end of its last part, so the pin of that part follows
+	require.True(t, finish.Add(15*time.Minute).Equal(until))
 	current, err := eventLabRepo.New(f.db.Queries).Get(ctx, l.ID)
 	require.NoError(t, err)
 	require.True(t, finish.Add(time.Duration(l.RetentionMinutes)*time.Minute).Equal(*current.RetentionUntil))

@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useT } from "@/i18n/useT"
 import {getLocale} from "@/utils/language";
-import {useRef} from "react";
+import {useRef, type ReactNode} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {toastFailure} from "@/components/ui/toastApiError";
@@ -42,7 +43,7 @@ export function LiveFreezeToggle({eventID, canManage}: {eventID: string; canMana
                 // Apply the answer only when no newer change waits and it differs from what is shown.
                 if (waiting.current === 0 && JSON.stringify(saved) !== JSON.stringify(shown)) queryClient.setQueryData(queryKey, saved);
                 void queryClient.invalidateQueries({queryKey: ["event-live-results", eventID]});
-                toast.success(t(saved.LiveFreeze ? "manage.live.freeze.on" : "manage.live.freeze.off"));
+                toast.success(t(saved.LiveFreeze ? "manage.live.freeze.on" : "manage.live.freeze.off"), {id: "saved"});
             } catch (failure) {
                 waiting.current -= 1;
                 if (waiting.current === 0) await queryClient.invalidateQueries({queryKey});
@@ -54,7 +55,7 @@ export function LiveFreezeToggle({eventID, canManage}: {eventID: string; canMana
     if (settings.isError) return <div className="event-live-settings__freeze"><EventLoadError compact message={t("manage.live.freeze.readError")} error={settings.error} onRetry={() => void settings.refetch()} /></div>;
     return <div className="event-live-settings__freeze">
         <LiveSwitch label={t("manage.live.freeze.label")} help={t("manage.live.freeze.help")} checked={settings.data?.LiveFreeze ?? true} disabled={!canManage || !settings.data || !settings.data.FreezeEnabled} onChange={change} />
-        {hint && <small>{hint}</small>}
+        {hint && <small>{hint}{canManage && <> <Link className="ib-link" href="/manage/results/visibility">{t("manage.link.freeze")}</Link></>}</small>}
     </div>;
 }
 
@@ -62,19 +63,22 @@ const themes = ["dark", "light"] as const;
 const baseRatios = {"16:9": 16 / 9, "16:10": 16 / 10, "4:3": 4 / 3, "5:3": 5 / 3};
 
 // Settings of the whole screen, shown while no widget is selected.
-export function LiveScreenSettings({eventID, event, layout, results, sample, nowOffset = 0, canManage, disabled, canApplyAll, onApplyAll, onChange}: {
+export function LiveScreenSettings({eventID, event, layout, results, sample, nowOffset = 0, canManage, disabled, canApplyAll, onApplyAll, onChange, tools: lead, part}: {
+    // The column has two slices: what the screen shows and how it looks.
+    part: "screen" | "look";
     eventID: string; event: PublicEventInfo; layout: LiveLayout; results?: ManageResultsSnapshot; sample: boolean;
     // The theme thumbnails show the scene at the moment the canvas does.
     nowOffset?: number;
     canManage: boolean; disabled: boolean; onChange: (next: LiveLayout) => void;
     // “Apply to all screens”: the brand of this screen goes into the drafts of the others.
     canApplyAll: boolean; onApplyAll: () => Promise<void>;
+    // The choices the editor keeps (screen by state, templates, grid), first in the column.
+    tools?: ReactNode;
 }) {
     const t = useT()
     const scale = Math.round(layout.screen.textScale * 100);
     const screenError = layout.screen.width < 320 || layout.screen.width > 7680 || layout.screen.height < 240 || layout.screen.height > 4320 || layout.screen.width <= layout.screen.height ? t("manage.live.validation.screen") : "";
-    return <div className="event-live-settings">
-        <h3>{t("manage.live.screen")}</h3>
+    if (part === "look") return <div className="event-live-settings">
         <LiveField label={t("manage.live.theme")} help={t("manage.live.themeHelp")}>
             {() => <div className="event-live-themes" role="radiogroup" aria-label={t("manage.live.theme")}>
                 {themes.map(theme => <button key={theme} type="button" role="radio" aria-checked={layout.theme === theme} disabled={disabled} className="event-live-theme" onClick={() => onChange({...layout, theme})}>
@@ -100,6 +104,10 @@ export function LiveScreenSettings({eventID, event, layout, results, sample, now
             onChange={value => onChange({...layout, screen: {...layout.screen, safeArea: Number(value) || undefined}})} />
         <LiveSwitch label={t("manage.live.uppercase")} help={t("manage.live.uppercaseHelp")} checked={!!layout.screen.uppercase} disabled={disabled}
             onChange={checked => onChange({...layout, screen: {...layout.screen, uppercase: checked || undefined}})} />
+        <LiveBrandSettings eventID={eventID} event={event} layout={layout} disabled={disabled} canApplyAll={canApplyAll} onChange={onChange} onApplyAll={onApplyAll} />
+    </div>;
+    return <div className="event-live-settings">
+        {lead}
         <LiveField label={t("manage.live.baseFormat")} help={t("manage.live.baseFormatHelp")} required>
             {() => <EventSelect ariaLabel={t("manage.live.baseFormat")} value={layout.aspect} disabled={disabled}
                 onValueChange={value => {
@@ -121,6 +129,5 @@ export function LiveScreenSettings({eventID, event, layout, results, sample, now
             </LiveField>
         </div>}
         <LiveFreezeToggle eventID={eventID} canManage={canManage} />
-        <LiveBrandSettings eventID={eventID} event={event} layout={layout} disabled={disabled} canApplyAll={canApplyAll} onChange={onChange} onApplyAll={onApplyAll} />
     </div>;
 }

@@ -31,6 +31,8 @@ const copy = {
     "navbar.css": "patterns/navbar/navbar.css",
     "modal.css": "components/modal/modal.css",
     "tooltip.css": "components/tooltip/tooltip.css",
+    "table.css": "components/table/table.css",
+    "pagination.css": "components/pagination/pagination.css",
     "accordion.css": "components/accordion/accordion.css",
     "toc.css": "components/toc/toc.css",
     "field.css": "components/field/field.css",
@@ -51,7 +53,6 @@ const copy = {
 }
 const extended = {
     "tokens.css": "tokens.css",
-    "button.css": "components/button/button.css",
     "challenge-board.css": "components/challenge-board/challenge-board.css",
     "challenge-modal.css": "components/challenge-modal/challenge-modal.css",
     "challenge-tile.css": "components/challenge-tile/challenge-tile.css",

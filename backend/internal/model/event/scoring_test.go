@@ -23,7 +23,7 @@ func TestScoringProfileEligibilityAndForcedPrecedence(t *testing.T) {
 		t.Fatalf("NewLifecycle: %v", err)
 	}
 	popularity := ScoringProfile{Mode: ScoringPopularityCurve, MinPercent: 20, FloorAtPercent: 50}
-	if err := popularity.ValidateFor(rolling); !errors.Is(err, ErrEventScoringProfileInvalid.Err()) {
+	if err := popularity.ValidateFor(rolling); !errors.Is(err, ErrEventScoringNeedsLockedJoin.Err()) {
 		t.Fatalf("rolling event must reject popularity scoring, got %v", err)
 	}
 	local := ScoringProfile{Mode: ScoringTimeDecay, MinPercent: 25, FloorAtPercent: 100}

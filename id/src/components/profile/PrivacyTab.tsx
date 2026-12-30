@@ -23,6 +23,8 @@ import { extractError } from "./ProfileTab"
 import { DataExportCard } from "./DataExportCard"
 import { useT, useTextState } from "@/i18n/useT"
 
+const LEAVE_AFTER_MS = 2000
+
 function CookiesAndLegalCard() {
   const t = useT()
   return (
@@ -53,8 +55,11 @@ export function PrivacyTab({ account }: { account: Account }) {
     try {
       await apiDelete("/api/auth/account")
       toast.success(() => t("profile.account.deleted"))
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Reload after account deletion to discard authenticated client state.
-      window.location.href = appPath("/sign-in/")
+      // The answer is read before the page leaves; the dialog stays busy meanwhile.
+      window.setTimeout(() => {
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Reload after account deletion to discard authenticated client state.
+        window.location.href = appPath("/sign-in/")
+      }, LEAVE_AFTER_MS)
     } catch (err) {
       setDeleteError(() => extractError(err))
       setIsDeleting(false)

@@ -51,7 +51,7 @@ describe("errors page", () => {
     const link = await screen.findByRole("link", { name: "database is down" })
     expect(link).toHaveAttribute("href", "/errors?group=g1")
     // The list opens on the open errors: their chip is edited to the resolved ones.
-    fireEvent.click(screen.getByRole("button", { name: /admin.table.filterEdit .*statusLabel/ }))
+    fireEvent.click(screen.getByRole("button", { name: /ui.table.filterEdit .*statusLabel/ }))
     fireEvent.click(await screen.findByRole("checkbox", { name: "admin.errors.status.resolved" }))
     fireEvent.click(screen.getByRole("checkbox", { name: "admin.errors.status.open" }))
     await waitFor(() => expect(mocks.get).toHaveBeenCalledWith(expect.stringContaining("status=resolved"), expect.anything()))
@@ -106,6 +106,8 @@ describe("errors page", () => {
   })
 
   it("switches the status at once, keeps other rows usable, and rolls back with a toast on error", async () => {
+    // «Status» is off by default: the person who turned it on keeps it.
+    window.localStorage.setItem("ib.view.admin.errors", JSON.stringify({ cols: ["title", "kind", "status", "occurrences", "lastSeen"] }))
     mocks.get.mockImplementation(() => Promise.resolve(list([group(), group({ ID: "g2", Title: "second" })])))
     let reject!: (e: unknown) => void
     mocks.patch.mockImplementation(() => new Promise((_, no) => { reject = no }))
@@ -127,7 +129,7 @@ describe("errors page", () => {
     render(<Page />)
     await screen.findByText("database is down")
     expect(screen.queryByRole("button", { name: /admin.errors.statusFor/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole("checkbox", { name: "admin.table.selectAll" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("checkbox", { name: "ui.table.selectAll" })).not.toBeInTheDocument()
   })
 
   it.each(["/errors/ID", "/errors?group=ID"])("renders the group at %s, its stack as text and the user as a link", async (address) => {

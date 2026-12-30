@@ -37,6 +37,18 @@ type Showing struct {
 	// At most one of CloseAt and CloseAfterSeconds (after it showed); neither: to the end of the event.
 	CloseAt           *time.Time
 	CloseAfterSeconds *int32
+	// ShownBeforeOpen: before its opening the module is shown by name, locked, with its time; false: it appears only
+	// then. KeptAfterClose: after its end it stays readable, or disappears (nil: as its part keeps closed tasks).
+	// Showing a module and opening it are two things; while it is open it is always shown. A nil ShownBeforeOpen and
+	// an unset KeptAfterClose leave the stored setting as it is.
+	ShownBeforeOpen *bool
+	KeptAfterClose  OptionalBool
+}
+
+// OptionalBool is a setting that may be left out: Set says it was given, a nil Value clears it.
+type OptionalBool struct {
+	Set   bool
+	Value *bool
 }
 
 // Validate checks the setting on its own.

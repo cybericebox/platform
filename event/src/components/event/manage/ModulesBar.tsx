@@ -6,7 +6,8 @@ import Link from "next/link";
 import {useQuery} from "@tanstack/react-query";
 import {Info, TriangleAlert} from "lucide-react";
 import {getModuleShowing} from "@/api/manageChallenges";
-import {moduleShowingKey} from "./exercises/taskFlagKeys";
+import {usePanelParts} from "@/utils/panelStream";
+import {moduleShowingKey, showingEvery} from "./exercises/taskFlagKeys";
 
 /**
  * Over every page of the organisers once the event runs and participants see no module: a warning, or, when the first
@@ -14,7 +15,8 @@ import {moduleShowingKey} from "./exercises/taskFlagKeys";
  */
 export function ModulesBar({eventID}: {eventID: string}) {
     const t = useT()
-    const query = useQuery({queryKey: moduleShowingKey(eventID), queryFn: () => getModuleShowing(eventID), refetchInterval: 30_000, retry: false});
+    const streamed = usePanelParts(eventID).showing;
+    const query = useQuery({queryKey: moduleShowingKey(eventID), queryFn: () => getModuleShowing(eventID), refetchInterval: read => showingEvery(read.state.data, Date.now(), streamed), retry: false});
     const data = query.data;
     if (!data || !data.Started || data.Finished || data.Visible > 0) return null;
 
@@ -24,6 +26,6 @@ export function ModulesBar({eventID}: {eventID: string}) {
     return <div className={`ib-banner ${planned ? "ib-banner--info" : "ib-banner--warning"} event-modules-bar`} role={planned ? "status" : "alert"}>
         <span className="ib-banner__icon">{planned ? <Info aria-hidden="true" /> : <TriangleAlert aria-hidden="true" />}</span>
         <span className="ib-banner__text"><span className="ib-banner__title">{planned || t("manage.modulesBar.none")}</span></span>
-        <Link className="ib-btn ib-btn--sm event-modules-bar__link" href="/manage/exercises">{t("manage.modulesBar.open")}</Link>
+        <Link className="ib-btn ib-btn--sm event-modules-bar__link" href="/manage/modules">{t("manage.modulesBar.open")}</Link>
     </div>;
 }

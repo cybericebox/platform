@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -22,6 +23,8 @@ import (
 // accessContractUC answers the checks of the handlers: readErr for a right that only looks, manageErr for one that
 // changes or reveals.
 type accessContractUC struct {
+	// searchedAnswers: what the last list was asked to search.
+	searchedAnswers bool
 	eventHandler.IUseCase
 	readErr   error
 	manageErr error
@@ -122,9 +125,18 @@ func TestManagementAccessReportsWhatTheCallerMayDo(t *testing.T) {
 	}
 }
 
-func (u *accessContractUC) ListSolutionAttempts(context.Context, eventUseCase.ListSolutionAttemptsFilter) (eventUseCase.SolutionAttemptsListResult, error) {
+func (u *accessContractUC) SolutionAttemptRightAnswers(context.Context, uuid.UUID, uuid.UUID) ([]string, error) {
+	return []string{}, nil
+}
+
+func (u *accessContractUC) SolutionAttemptAnswer(context.Context, uuid.UUID, uuid.UUID, *uuid.UUID) (string, error) {
+	return "flag{sent}", nil
+}
+
+func (u *accessContractUC) ListSolutionAttempts(_ context.Context, f eventUseCase.ListSolutionAttemptsFilter) (eventUseCase.SolutionAttemptsListResult, error) {
+	u.searchedAnswers = f.SearchAnswers
 	points := int32(100)
-	return eventUseCase.SolutionAttemptsListResult{Total: 1, Items: []eventUseCase.SolutionAttemptView{{ID: uuid.Must(uuid.NewV7()), Answer: "flag{sent}", ExpectedFlag: "flag{expected}", Correct: true, Points: &points}}}, nil
+	return eventUseCase.SolutionAttemptsListResult{Total: 1, Items: []eventUseCase.SolutionAttemptView{{ID: uuid.Must(uuid.NewV7()), Answer: "flag{sent}", Correct: true, Points: &points}}}, nil
 }
 
 func TestSolutionAttemptsShowAnswersOnlyWithTheRight(t *testing.T) {
@@ -141,15 +153,19 @@ func TestSolutionAttemptsShowAnswersOnlyWithTheRight(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			u := &accessContractUC{manageErr: tc.manageErr}
 			w := httptest.NewRecorder()
-			routerAs(&eventCRUDContractUC{IUseCase: u}, u, actor).ServeHTTP(w, httptest.NewRequest(http.MethodGet, url, nil))
+			routerAs(&eventCRUDContractUC{IUseCase: u}, u, actor).ServeHTTP(w, httptest.NewRequest(http.MethodGet, url+"?search=flag%7Bsent%7D", nil))
 			if w.Code != http.StatusOK {
 				t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+			}
+			// The sent text is never in the list, and it is searched only for who may read it.
+			if strings.Contains(w.Body.String(), "flag{sent}") || strings.Contains(w.Body.String(), "ExpectedFlag") || u.searchedAnswers != tc.withAnswers {
+				t.Fatalf("searched=%v want %v: %s", u.searchedAnswers, tc.withAnswers, w.Body.String())
 			}
 			var body struct {
 				Data struct {
 					Items []struct {
-						Answer, ExpectedFlag *string
-						Points               *int32
+						AnswerAvailable bool
+						Points          *int32
 					}
 				}
 			}
@@ -157,8 +173,13 @@ func TestSolutionAttemptsShowAnswersOnlyWithTheRight(t *testing.T) {
 				t.Fatalf("response=%s error=%v", w.Body.String(), err)
 			}
 			item := body.Data.Items[0]
-			if (item.Answer != nil) != tc.withAnswers || (item.ExpectedFlag != nil) != tc.withAnswers {
-				t.Fatalf("answers visible=%v, want %v: %s", item.Answer != nil, tc.withAnswers, w.Body.String())
+			if item.AnswerAvailable != tc.withAnswers {
+				t.Fatalf("answers available=%v, want %v: %s", item.AnswerAvailable, tc.withAnswers, w.Body.String())
+			}
+			one := httptest.NewRecorder()
+			routerAs(&eventCRUDContractUC{IUseCase: u}, u, actor).ServeHTTP(one, httptest.NewRequest(http.MethodGet, url+"/"+uuid.Must(uuid.NewV7()).String()+"/answer", nil))
+			if (one.Code == http.StatusOK) != tc.withAnswers || strings.Contains(one.Body.String(), "flag{sent}") != tc.withAnswers {
+				t.Fatalf("one answer: %d %s", one.Code, one.Body.String())
 			}
 			if item.Points == nil || *item.Points != 100 {
 				t.Fatalf("points missing: %s", w.Body.String())

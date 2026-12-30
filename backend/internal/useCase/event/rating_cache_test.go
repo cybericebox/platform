@@ -3,6 +3,7 @@ package event_test
 import (
 	"context"
 	"encoding/json"
+	"github.com/jackc/pgx/v5/pgtype"
 	"testing"
 	"time"
 
@@ -26,7 +27,7 @@ func TestRatingFollowsThePartsThatCountAtTheMoment(t *testing.T) {
 	one, two := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	start := time.Date(2026, 9, 29, 12, 0, 0, 0, time.UTC) // the clock of the cache at the start of the test
 	stage := func(id uuid.UUID, name string, opens time.Time) postgres.EventStage {
-		return postgres.EventStage{ID: id, EventID: eventID, Name: name, OpensAt: opens, ClosesAt: opens.Add(time.Hour), RatingWeight: 1, KeepReadable: true, CreatedAt: start, UpdatedAt: start}
+		return postgres.EventStage{ID: id, EventID: eventID, Name: name, OpensAt: opens, ClosesAt: pgtype.Timestamptz{Time: opens.Add(time.Hour), Valid: true}, RatingWeight: 1, KeepReadable: true, CreatedAt: start, UpdatedAt: start}
 	}
 	now := time.Now().UTC()
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(publicConfig(eventID, now), nil).AnyTimes()
@@ -80,7 +81,7 @@ func TestLiveRatingStreamReloadsWhenAPartBegins(t *testing.T) {
 	one, two := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	start := time.Date(2026, 9, 29, 12, 0, 0, 0, time.UTC)
 	stage := func(id uuid.UUID, opens time.Time) postgres.EventStage {
-		return postgres.EventStage{ID: id, EventID: eventID, Name: "Part", OpensAt: opens, ClosesAt: opens.Add(time.Hour), RatingWeight: 1, KeepReadable: true, CreatedAt: start, UpdatedAt: start}
+		return postgres.EventStage{ID: id, EventID: eventID, Name: "Part", OpensAt: opens, ClosesAt: pgtype.Timestamptz{Time: opens.Add(time.Hour), Valid: true}, RatingWeight: 1, KeepReadable: true, CreatedAt: start, UpdatedAt: start}
 	}
 	now := time.Now().UTC()
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(publicConfig(eventID, now), nil).AnyTimes()

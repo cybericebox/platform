@@ -17,7 +17,7 @@ func TestInflightConfigDefaultsAndValidation(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	if c.Max != 64 || c.Wait != 50*time.Millisecond || c.StreamsMax != 200 ||
+	if c.Max != 64 || c.Wait != 50*time.Millisecond || c.StreamsMax != 4000 ||
 		c.TransfersMax != 32 ||
 		c.AnonShare != 25 ||
 		c.PerSession != 8 ||

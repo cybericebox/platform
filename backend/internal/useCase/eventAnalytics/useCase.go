@@ -27,6 +27,9 @@ type (
 		UsageStore
 		IntegrityStore
 		ReportStore
+		TeamStore
+		StoryStore
+		FileStore
 		RollupCandidates(ctx context.Context, now time.Time, limit int32) ([]eventAnalyticsRepo.RollupCandidate, error)
 		RefreshBuckets(ctx context.Context, eventID uuid.UUID) error
 		MarkBucketsRefreshed(ctx context.Context, eventID uuid.UUID, at time.Time, revision int64, finalizedAt *time.Time) error
@@ -69,6 +72,10 @@ type (
 	}
 
 	Dependencies struct {
+		// Media, Content and Journal serve the files of the event: their logos and the log of who downloaded them.
+		Media       Media
+		Content     Content
+		Journal     Journal
 		Store       Store
 		Events      Events
 		Configs     Configs
@@ -97,6 +104,9 @@ type (
 	}
 
 	EventAnalyticsUseCase struct {
+		media        Media
+		content      Content
+		journal      Journal
 		reservations Reservations
 		store        Store
 		events       Events
@@ -124,6 +134,9 @@ func New(deps Dependencies) *EventAnalyticsUseCase {
 		settle = 15 * time.Second
 	}
 	return &EventAnalyticsUseCase{
+		media:        deps.Media,
+		content:      deps.Content,
+		journal:      deps.Journal,
 		store:        deps.Store,
 		events:       deps.Events,
 		configs:      deps.Configs,

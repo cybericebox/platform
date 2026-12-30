@@ -534,7 +534,7 @@ func TestReservedAddress(t *testing.T) {
 		"a@LoadTest.INVALID": true, "a@host.test.": true,
 		"a@example.com": false, "a@cybericebox.com": false, "a@invalid.com": false, "a@mytest.org": false, "no-at": false, "": false,
 	} {
-		require.Equal(t, want, reservedAddress(addr), addr)
+		require.Equal(t, want, mailModel.ReservedAddress(addr), addr)
 	}
 }
 

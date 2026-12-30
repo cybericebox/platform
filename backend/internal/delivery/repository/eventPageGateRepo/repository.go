@@ -17,9 +17,11 @@ type Queries interface {
 	GetEventPageGate(context.Context, postgres.GetEventPageGateParams) (postgres.EventPageGate, error)
 	ListEventPageGates(context.Context, uuid.UUID) ([]postgres.EventPageGate, error)
 	UpsertEventPageGate(context.Context, postgres.UpsertEventPageGateParams) (postgres.EventPageGate, error)
+	ListConfirmedEventPageGates(context.Context, postgres.ListConfirmedEventPageGatesParams) ([]postgres.ListConfirmedEventPageGatesRow, error)
 	ListUnconfirmedEventPageGates(context.Context, postgres.ListUnconfirmedEventPageGatesParams) ([]postgres.ListUnconfirmedEventPageGatesRow, error)
 	ConfirmEventPage(context.Context, postgres.ConfirmEventPageParams) (postgres.EventPageConfirmation, error)
 	WaiveEventPage(context.Context, postgres.WaiveEventPageParams) (postgres.EventPageConfirmation, error)
+	ListEventPageGatePeople(context.Context, postgres.ListEventPageGatePeopleParams) ([]postgres.ListEventPageGatePeopleRow, error)
 	CountEventPageConfirmations(context.Context, postgres.CountEventPageConfirmationsParams) (postgres.CountEventPageConfirmationsRow, error)
 }
 
@@ -32,7 +34,7 @@ func toGate(row postgres.EventPageGate) (eventContentModel.PageGate, error) {
 	if err := json.Unmarshal(row.Blocks, &blocks); err != nil {
 		return eventContentModel.PageGate{}, fmt.Errorf("decode page blocks: %w", err)
 	}
-	gate := eventContentModel.PageGate{PageID: row.PageID, EventID: row.EventID, Blocks: blocks, Version: row.Version, UpdatedAt: row.UpdatedAt}
+	gate := eventContentModel.PageGate{PageID: row.PageID, EventID: row.EventID, Blocks: blocks, Version: row.Version, AgreeText: row.AgreeText, AgreeAlign: row.AgreeAlign, AgreedText: row.AgreedText, UpdatedAt: row.UpdatedAt}
 	if row.UpdatedBy.Valid {
 		by := row.UpdatedBy.UUID
 		gate.UpdatedBy = &by
@@ -66,8 +68,8 @@ func (r *Repository) List(ctx context.Context, eventID uuid.UUID) (map[uuid.UUID
 	return out, nil
 }
 
-// Save stores what the page blocks; reconfirm moves the version so everybody is asked again.
-func (r *Repository) Save(ctx context.Context, eventID, pageID uuid.UUID, blocks []eventContentModel.PageBlock, reconfirm bool, by *uuid.UUID, at time.Time) (eventContentModel.PageGate, error) {
+// Save stores what the page blocks; reconfirm moves the version so everybody is asked again; a nil text or place of the button keeps it.
+func (r *Repository) Save(ctx context.Context, eventID, pageID uuid.UUID, blocks []eventContentModel.PageBlock, reconfirm bool, agreeText, agreeAlign, agreedText *string, by *uuid.UUID, at time.Time) (eventContentModel.PageGate, error) {
 	raw, err := json.Marshal(blocks)
 	if err != nil {
 		return eventContentModel.PageGate{}, err
@@ -76,7 +78,13 @@ func (r *Repository) Save(ctx context.Context, eventID, pageID uuid.UUID, blocks
 	if by != nil {
 		updatedBy = uuid.NullUUID{UUID: *by, Valid: true}
 	}
-	row, err := r.q.UpsertEventPageGate(ctx, postgres.UpsertEventPageGateParams{PageID: pageID, EventID: eventID, Blocks: raw, UpdatedBy: updatedBy, UpdatedAt: at, Reconfirm: reconfirm})
+	optional := func(value *string) pgtype.Text {
+		if value == nil {
+			return pgtype.Text{}
+		}
+		return pgtype.Text{String: *value, Valid: true}
+	}
+	row, err := r.q.UpsertEventPageGate(ctx, postgres.UpsertEventPageGateParams{PageID: pageID, EventID: eventID, Blocks: raw, UpdatedBy: updatedBy, UpdatedAt: at, Reconfirm: reconfirm, AgreeText: optional(agreeText), AgreeAlign: optional(agreeAlign), AgreedText: optional(agreedText)})
 	if err != nil {
 		return eventContentModel.PageGate{}, err
 	}
@@ -95,7 +103,7 @@ func (r *Repository) Pending(ctx context.Context, eventID, userID uuid.UUID) ([]
 		if err = json.Unmarshal(row.Blocks, &blocks); err != nil {
 			return nil, fmt.Errorf("decode page blocks: %w", err)
 		}
-		out = append(out, eventContentModel.PendingPage{PageID: row.PageID, Slug: row.Slug, Title: row.Title, Blocks: blocks, Version: row.Version})
+		out = append(out, eventContentModel.PendingPage{PageID: row.PageID, Slug: row.Slug, Title: row.Title, Blocks: blocks, Version: row.Version, AgreeText: row.AgreeText, AgreeAlign: row.AgreeAlign})
 	}
 	return out, nil
 }
@@ -145,11 +153,29 @@ func (r *Repository) Waive(ctx context.Context, eventID, pageID, userID, by uuid
 	return toConfirmation(row), nil
 }
 
-// Counts says how many people confirmed and how many were waived at the current version.
-func (r *Repository) Counts(ctx context.Context, eventID, pageID uuid.UUID) (confirmed, waived int64, err error) {
+// Counts says how many people the page asks and how many of them confirmed or were waived at the current version.
+func (r *Repository) Counts(ctx context.Context, eventID, pageID uuid.UUID) (total, confirmed, waived int64, err error) {
 	row, err := r.q.CountEventPageConfirmations(ctx, postgres.CountEventPageConfirmationsParams{PageID: pageID, EventID: eventID})
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
-	return row.Confirmed, row.Waived, nil
+	return row.Total, row.Confirmed, row.Waived, nil
+}
+
+// People lists the people the page asks, newest first, from a keyset position.
+func (r *Repository) People(ctx context.Context, params postgres.ListEventPageGatePeopleParams) ([]postgres.ListEventPageGatePeopleRow, error) {
+	return r.q.ListEventPageGatePeople(ctx, params)
+}
+
+// Agreed lists the gated, published pages the person has agreed to at their current version.
+func (r *Repository) Agreed(ctx context.Context, eventID, userID uuid.UUID) ([]eventContentModel.AgreedPage, error) {
+	rows, err := r.q.ListConfirmedEventPageGates(ctx, postgres.ListConfirmedEventPageGatesParams{EventID: eventID, UserID: userID})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]eventContentModel.AgreedPage, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, eventContentModel.AgreedPage{PageID: row.PageID, Slug: row.Slug, Title: row.Title, AgreedText: row.AgreedText, AgreeAlign: row.AgreeAlign, AgreedAt: row.ConfirmedAt.Time})
+	}
+	return out, nil
 }

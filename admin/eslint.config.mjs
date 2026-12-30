@@ -4,19 +4,10 @@ import nextPlugin from "@next/eslint-plugin-next"
 import reactHooks from "eslint-plugin-react-hooks"
 import globals from "globals"
 import tseslint from "typescript-eslint"
+import { noNativeTitle, REACT19_RULES } from "../eslint.base.mjs"
 
 // TypeScript 7 runs the build check; the TypeScript 6 API powers typescript-eslint.
-// The browser's own tooltip (the `title` attribute) is not ours. It is banned on HTML elements (an iframe needs its
-// title for accessibility) and on the components that pass it on to the DOM.
-const NATIVE_TITLE_MESSAGE =
-  "No native title tooltips. For text cut off by an ellipsis use data-overflow-tip={text}; for a hint use our tooltip component (and keep aria-label on icon buttons)."
-const DOM_COMPONENTS =
-  "Link|Button|Input|PasswordInput|Textarea|Label|Badge|Checkbox|Switch|Table(Head|Row|Cell)?|SelectTrigger|DialogTrigger|DialogContent|DropdownMenu(Trigger|Content|Item|Label|CheckboxItem|RadioItem|SubTrigger)|Popover(Trigger|Content)"
-const noNativeTitle = [
-  "error",
-  { selector: "JSXOpeningElement[name.name=/^[a-z]/][name.name!='iframe'] > JSXAttribute[name.name='title']", message: NATIVE_TITLE_MESSAGE },
-  { selector: `JSXOpeningElement[name.name=/^(${DOM_COMPONENTS})$/] > JSXAttribute[name.name='title']`, message: NATIVE_TITLE_MESSAGE },
-]
+const noTitle = noNativeTitle("our tooltip component")
 
 const eslintConfig = tseslint.config(
   {
@@ -46,18 +37,8 @@ const eslintConfig = tseslint.config(
     },
     linterOptions: { reportUnusedDisableDirectives: "off" },
     rules: {
-      "no-restricted-syntax": noNativeTitle,
-      // These are React 19 modernization suggestions for existing components,
-      // not regressions introduced by the dependency upgrade.
-      "@eslint-react/no-forward-ref": "off",
-      "@eslint-react/naming-convention-ref-name": "off",
-      "@eslint-react/no-array-index-key": "off",
-      "@eslint-react/set-state-in-effect": "off",
-      "@eslint-react/no-use-context": "off",
-      "@eslint-react/use-state": "off",
-      "@eslint-react/no-context-provider": "off",
-      "@eslint-react/naming-convention-id-name": "off",
-      "@eslint-react/exhaustive-deps": "off", // Covered by react-hooks/exhaustive-deps above.
+      "no-restricted-syntax": noTitle,
+      ...REACT19_RULES,
     },
   },
   {

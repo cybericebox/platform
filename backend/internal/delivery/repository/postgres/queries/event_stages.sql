@@ -1,7 +1,7 @@
 -- name: CreateEventStage :one
-INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, opens_with_event, closes_with_event, lab_retention_minutes,
+INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, lab_retention_minutes,
                           kind, start_mode, countdown_seconds, keep_readable, rating_weight, created_at, updated_at)
-VALUES (sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(name), sqlc.arg(opens_at), sqlc.arg(closes_at), sqlc.arg(opens_with_event), sqlc.arg(closes_with_event), sqlc.narg(lab_retention_minutes),
+VALUES (sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(name), sqlc.arg(opens_at), sqlc.narg(closes_at), sqlc.narg(lab_retention_minutes),
  sqlc.arg(kind), sqlc.arg(start_mode), sqlc.arg(countdown_seconds), sqlc.arg(keep_readable), sqlc.arg(rating_weight), sqlc.arg(created_at), sqlc.arg(updated_at))
 RETURNING *;
 
@@ -22,9 +22,7 @@ ORDER BY opens_at ASC, id ASC;
 UPDATE event_stages
 SET lab_retention_minutes=sqlc.narg(lab_retention_minutes),name       = sqlc.arg(name),
     opens_at   = sqlc.arg(opens_at),
-    closes_at  = sqlc.arg(closes_at),
-    opens_with_event = sqlc.arg(opens_with_event),
-    closes_with_event = sqlc.arg(closes_with_event),
+    closes_at  = sqlc.narg(closes_at),
     kind = sqlc.arg(kind),
     start_mode = sqlc.arg(start_mode),
     started_at = sqlc.narg(started_at),
@@ -49,7 +47,7 @@ WHERE id = sqlc.arg(id)
   -- lock), a press needs the part still unpressed, an extension needs its end still ahead, all by the database.
   AND (sqlc.narg(expected_updated_at)::timestamptz IS NULL OR updated_at = sqlc.narg(expected_updated_at)::timestamptz)
   AND (NOT sqlc.arg(require_unpressed)::boolean OR started_at IS NULL)
-  AND (NOT sqlc.arg(require_open)::boolean OR closes_at > clock_timestamp())
+  AND (NOT sqlc.arg(require_open)::boolean OR closes_at IS NULL OR closes_at > clock_timestamp())
 RETURNING *;
 
 -- name: DeleteEventStage :execrows

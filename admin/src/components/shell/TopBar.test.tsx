@@ -8,7 +8,7 @@ vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 const catalog = vi.hoisted(() => ({ access: { IsAdmin: false, Events: [] as unknown[] } }))
 vi.mock("@/api/client", () => ({ apiGet: vi.fn(async () => catalog.access), apiPost: vi.fn(), mediaUrl: (value: string) => value }))
 vi.mock("@/lib/origins", () => ({ idOrigin: "https://id.test", exercisesOrigin: "https://ex.test" }))
-vi.mock("@/components/user-menus/InboxButton", () => ({ InboxButton: () => <button>inbox</button> }))
+vi.mock("@ui/user-menus/InboxButton", () => ({ InboxButton: () => <button>inbox</button> }))
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: vi.fn() }) }))
 
 describe("top bar", () => {
@@ -23,7 +23,9 @@ describe("top bar", () => {
     render(<TopBar crumbs={[]} />)
     await act(async () => {})
     fireEvent.keyDown(screen.getByRole("button", { name: "accountMenu.label" }), { key: "ArrowDown" })
-    expect(screen.getByRole("menuitem", { name: "accountMenu.exercises" })).toBeInTheDocument()
+    const catalogue = screen.getByRole("menuitem", { name: /accountMenu\.exercises.*ui\.link\.newTab/ })
+    expect(catalogue).toHaveAttribute("target", "_blank")
+    expect(catalogue).toHaveAttribute("rel", "noopener noreferrer")
     catalog.access = { IsAdmin: false, Events: [] }
   })
 

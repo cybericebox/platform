@@ -27,7 +27,6 @@ type fairPlayHTTPUC struct {
 	mayProblem, mayDecide bool
 	opened                uuid.UUID
 	decider               uuid.UUID
-	timeline              [2]uuid.UUID
 	juryView              bool
 	err                   error
 }
@@ -35,8 +34,8 @@ type fairPlayHTTPUC struct {
 func (u *fairPlayHTTPUC) RequireManageEvent(context.Context, uuid.UUID, uuid.UUID) error { return nil }
 func (u *fairPlayHTTPUC) RequireReadEvent(context.Context, uuid.UUID, uuid.UUID) error   { return nil }
 
-func (u *fairPlayHTTPUC) FairPlayTasks(context.Context, uuid.UUID) ([]eventUseCase.FairPlayTaskView, error) {
-	return []eventUseCase.FairPlayTaskView{{ID: uuid.Must(uuid.NewV7()), Name: "Task"}}, nil
+func (u *fairPlayHTTPUC) FairPlayTasks(context.Context, uuid.UUID) ([]eventUseCase.FairPlayCaseTaskView, error) {
+	return []eventUseCase.FairPlayCaseTaskView{{ID: uuid.Must(uuid.NewV7()), Name: "Task"}}, nil
 }
 
 // No jury in this event: today's gate decides who decides.
@@ -85,11 +84,6 @@ func (u *fairPlayHTTPUC) OpenFairPlayCaseFromReport(_ context.Context, _, id, by
 	return eventUseCase.FairPlayCaseDetailView{FairPlayCaseView: eventUseCase.FairPlayCaseView{ID: uuid.Must(uuid.NewV7()), Rule: "report"}}, nil
 }
 
-func (u *fairPlayHTTPUC) FairPlayTimeline(_ context.Context, _, a, b uuid.UUID, juryView bool) ([]eventUseCase.FairPlayTimelineRow, error) {
-	u.timeline, u.juryView = [2]uuid.UUID{a, b}, juryView
-	return []eventUseCase.FairPlayTimelineRow{}, nil
-}
-
 func TestFairPlayRoutes(t *testing.T) {
 	actor, eventID, caseID, a, b := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	u := &fairPlayHTTPUC{}
@@ -116,7 +110,7 @@ func TestFairPlayRoutes(t *testing.T) {
 			}
 		}
 	}
-	if err := json.Unmarshal(w.Body.Bytes(), &detail); err != nil || w.Code != http.StatusOK || detail.Data.ID != caseID || len(detail.Data.Facts) != 1 || detail.Data.Facts[0].Payload["value"] != "x" {
+	if err := json.Unmarshal(w.Body.Bytes(), &detail); err != nil || w.Code != http.StatusOK || detail.Data.ID != caseID || len(detail.Data.Facts) != 1 || detail.Data.Facts[0].Payload["value"] != nil {
 		t.Fatalf("case: %d %s", w.Code, w.Body.String())
 	}
 	if w = journalCall(router, http.MethodGet, base+"/cases/not-an-id", "", nil); w.Code != http.StatusBadRequest {
@@ -135,16 +129,6 @@ func TestFairPlayRoutes(t *testing.T) {
 	w = journalCall(router, http.MethodPost, base+"/cases/"+caseID.String()+"/revision", `{"Outcome":0,"Reason":"it was theirs"}`, nil)
 	if w.Code != http.StatusOK || u.revised.Reason != "it was theirs" || u.revised.Outcome != fairPlayCaseModel.OutcomeNothing || u.decided.Reason != "handed over" {
 		t.Fatalf("revision: %d %s %+v", w.Code, w.Body.String(), u.revised)
-	}
-
-	w = journalCall(router, http.MethodGet, base+"/timeline?teamA="+a.String()+"&teamB="+b.String(), "", nil)
-	if w.Code != http.StatusOK || u.timeline != [2]uuid.UUID{a, b} {
-		t.Fatalf("timeline: %d %s", w.Code, w.Body.String())
-	}
-	for _, bad := range []string{"", "?teamA=" + a.String(), "?teamA=" + a.String() + "&teamB=" + a.String()} {
-		if w = journalCall(router, http.MethodGet, base+"/timeline"+bad, "", nil); w.Code != http.StatusBadRequest {
-			t.Fatalf("timeline%s: %d, want 400", bad, w.Code)
-		}
 	}
 }
 

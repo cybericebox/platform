@@ -4,8 +4,6 @@ import {requireApiOrigin} from "@/utils/origins";
 import {t} from "@/i18n/t";
 import {parseNumberInput} from "@/components/ui/EventNumberInput";
 import {list} from "@/api/wire";
-import {addSortParams} from "@/components/event/manage/journalSort";
-import type {TableSort} from "@/components/event/manage/tableFilterModel";
 
 // W7 “Mail”: event sender and reply-to identity, start reminder,
 // optional event SMTP and the delivery journal (spec 2026-09-29 §6).
@@ -80,12 +78,14 @@ const journalItemSchema = z.object({
     ScopeEventID: z.string().nullable().optional(), EventName: z.string().nullable().optional(),
     // Set when the message is one recipient of a custom broadcast (“Broadcasts”).
     BroadcastID: z.string().nullish(),
+    // A failed delivery this Event may send again (never a message with a code or a sign-in link).
+    Resendable: z.boolean().nullish().transform(value => value ?? false),
     RecipientEmail: z.string().nullable().optional().transform(value => value ?? ""),
     RecipientName: text,
     Targets: z.array(targetSchema).nullable().optional().transform(value => value ?? []),
 });
 const journalPageSchema = z.object({
-    Total: z.number().int(), Items: list(journalItemSchema), NextCursor: z.string().nullable().optional(),
+    Total: z.number().int(), Items: list(journalItemSchema),
 });
 
 export type MailParty = z.infer<typeof partySchema>;
@@ -184,8 +184,6 @@ export function smtpInput(form: SMTPForm): SMTPInput {
     };
 }
 
-export type MailJournalFilters = {type: string | null; status: string | null; result: MailResult | null; transport: MailTransport | null; channel: string};
-export const emptyMailJournalFilters: MailJournalFilters = {type: null, status: null, result: null, transport: null, channel: "email"};
 // Journal kind of an SMTP test send from the mail settings (not a signal type).
 export const mailTestType = "smtp_test";
 // Journal kind of a custom broadcast message.
@@ -194,43 +192,27 @@ export const mailBroadcastType = "broadcast";
 // Label of a journal row type: the SMTP test kind, else the signal label.
 export function mailJournalTypeLabel(type: string, signalTitle: (type: string) => string): string {
     if (type === mailBroadcastType) return t("manage.broadcasts.journalType");
-    return type === mailTestType ? t("manage.mail.journal.smtpTest") : signalTitle(type);
+    if (type === mailTestType) return t("manage.mail.journal.smtpTest");
+    return staffTypeLabels()[type] ?? signalTitle(type);
 }
+
+// Letters to the organizers have no signal page of their own, so their names live here.
+const staffTypeLabels = (): Record<string, string> => ({
+    "event.application.submitted": t("manage.mail.journal.type.applicationSubmitted"),
+    "participant.invitation.declined": t("manage.mail.journal.type.invitationDeclined"),
+    "event.head.assigned": t("manage.mail.journal.type.headAssigned"),
+    "event.head.removed": t("manage.mail.journal.type.headRemoved"),
+    "event.manager.assigned": t("manage.mail.journal.type.managerAssigned"),
+    "event.lab.failed": t("manage.mail.journal.type.labFailed"),
+    "event.modules.unscheduled": t("manage.mail.journal.type.modulesUnscheduled"),
+    "event.modules.none_visible": t("manage.mail.journal.type.modulesNoneVisible"),
+    "event.publication.held": t("manage.mail.journal.type.publicationHeld"),
+});
 
 // Type filter values: the signal types plus the SMTP test kind.
 export function mailJournalTypes(signalTypes: string[]): string[] {
     const withTest = signalTypes.includes(mailTestType) ? signalTypes : [...signalTypes, mailTestType];
     return withTest.includes(mailBroadcastType) ? withTest : [...withTest, mailBroadcastType];
-}
-
-// Delivery result of a journal target: sent, failed or waiting for a send limit.
-export function targetResult(target: MailJournalTarget | null): MailResult | null {
-    return target?.Status === "done" || target?.Status === "skipped" || target?.Status === "error" || target?.Status === "deferred" ? target.Status : null;
-}
-
-export const mailDispatchStatuses = ["pending", "started", "done", "error"] as const;
-export const mailJournalPageSize = 25;
-
-export function mailJournalQueryParams(filters: MailJournalFilters, cursor: string | null = null, limit = mailJournalPageSize): URLSearchParams {
-    const params = new URLSearchParams();
-    params.set("limit", String(limit));
-    if (filters.channel) params.set("channel", filters.channel);
-    if (filters.type) params.set("type", filters.type);
-    if (filters.status) params.set("status", filters.status);
-    if (filters.result) params.set("result", filters.result);
-    if (filters.transport) params.set("transport", filters.transport);
-    if (cursor) params.set("cursor", cursor);
-    return params;
-}
-
-// The target row of the channel shown in the journal; null = not attempted yet.
-export function journalTarget(item: MailJournalItem, channel: string): MailJournalTarget | null {
-    return item.Targets.find(target => target.Channel === channel) ?? null;
-}
-
-// The recipient of a journal target: the user's name (may be empty) and email.
-export function targetRecipient(item: MailJournalItem, target: MailJournalTarget | null): {name: string; email: string} {
-    return {name: (target?.RecipientName || item.RecipientName).trim(), email: target?.Recipient || item.RecipientEmail};
 }
 
 export const smtpErrorKinds = ["smtp_auth", "smtp_rcpt", "smtp_rejected", "smtp_connect", "smtp_other"] as const;
@@ -324,9 +306,16 @@ export async function testEventMailSMTP(eventID: string, input: SMTPInput | null
     return request(eventID, "mail/smtp/test", testResultSchema, "POST", input ?? {});
 }
 
-export async function getEventMailJournal(eventID: string, filters: MailJournalFilters, cursor: string | null, limit = mailJournalPageSize, sort?: TableSort): Promise<MailJournalPage> {
-    const params = mailJournalQueryParams(filters, cursor, limit);
-    addSortParams(params, sort);
-    const query = params.toString();
-    return request(eventID, `mail/journal?${query}`, journalPageSchema);
+export async function getEventMailJournal(eventID: string, params: URLSearchParams): Promise<MailJournalPage> {
+    return request(eventID, `mail/journal?${params}`, journalPageSchema);
+}
+
+/** How many records have each value of `params.field` under the other filters; null when the count did not come. */
+export async function getEventMailJournalFacets(eventID: string, params: URLSearchParams): Promise<Record<string, number> | null> {
+    try {return (await request(eventID, `mail/journal/facets?${params}`, z.object({Counts: z.record(z.string(), z.number()).nullish()}))).Counts ?? null;}
+    catch {return null;}
+}
+
+export async function resendEventMail(eventID: string, dispatchIDs: string[]) {
+    return request(eventID, "mail/journal/resend", z.object({Results: list(z.object({DispatchID: z.string(), Ok: z.boolean()}))}), "POST", {DispatchIDs: dispatchIDs});
 }

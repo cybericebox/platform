@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import { listGroups, type Group } from "@/api/access"
 import { listEventsIndex, type EventRow } from "@/api/events/catalog"
 import type { EventPart } from "@/api/notifications/broadcasts"
-import { isComplete, type FilterBag, type FilterDef } from "@/components/table/filters"
+import { isComplete, type FilterBag, type FilterDef } from "@ui/table/filters"
 import { useT } from "@/i18n/useT"
 import { useAccess } from "@/lib/access"
 
@@ -30,10 +30,10 @@ export function usePeopleFilters(byEvent: boolean): FilterDef[] {
   }, [status, seesGroups])
 
   return useMemo<FilterDef[]>(() => [
-    { key: "event", label: t("admin.notif.broadcast.audience.event"), type: "choice", uncounted: true, ops: ["in"], options: events.map((event) => ({ value: event.ID, label: event.Name || event.Tag })) },
-    ...(byEvent ? [{ key: "part", label: t("admin.notif.broadcast.audience.part"), type: "choice", uncounted: true, ops: ["in"], options: PARTS.map((part) => ({ value: part, label: t(`admin.notif.broadcast.audience.part.${part}`) })) } satisfies FilterDef] : []),
-    ...(seesGroups ? [{ key: "group", label: t("admin.notif.broadcast.audience.group"), type: "choice", uncounted: true, ops: ["in"], options: groups.map((group) => ({ value: group.ID, label: group.Name })) } satisfies FilterDef] : []),
-    { key: "active", label: t("admin.notif.broadcast.audience.active"), type: "choice", uncounted: true, single: true, ops: ["in"], options: ACTIVE_DAYS.map((days) => ({ value: days, label: t("admin.table.lastDays", { count: days }) })) },
+    { key: "event", label: t("ui.notif.broadcast.audience.event"), type: "choice", uncounted: true, ops: ["in"], options: events.map((event) => ({ value: event.ID, label: event.Name || event.Tag })) },
+    ...(byEvent ? [{ key: "part", label: t("ui.notif.broadcast.audience.part"), type: "choice", uncounted: true, ops: ["in"], options: PARTS.map((part) => ({ value: part, label: t(`ui.notif.broadcast.audience.part.${part}`) })) } satisfies FilterDef] : []),
+    ...(seesGroups ? [{ key: "group", label: t("ui.notif.broadcast.audience.group"), type: "choice", uncounted: true, ops: ["in"], options: groups.map((group) => ({ value: group.ID, label: group.Name })) } satisfies FilterDef] : []),
+    { key: "active", label: t("ui.notif.broadcast.audience.active"), type: "choice", uncounted: true, single: true, ops: ["in"], options: ACTIVE_DAYS.map((days) => ({ value: days, label: t("ui.table.lastDays", { count: days }) })) },
   ], [t, events, groups, byEvent, seesGroups])
 }
 

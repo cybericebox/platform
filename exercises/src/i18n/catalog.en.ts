@@ -7,8 +7,10 @@ import aPart from "../../messages/editor/a.en.json"
 import bPart from "../../messages/editor/b.en.json"
 import cPart from "../../messages/editor/c.en.json"
 import dPart from "../../messages/editor/d.en.json"
+import shared from "../../../ui/messages/en.json"
+import common from "../../../ui/messages/common.en.json"
 import type { Catalog } from "./types"
 
 // The English error texts are the base of every language (apiError); English adds no overrides of its own.
-const catalog: Catalog = { messages: { ...base, ...shellPart, ...uiPart, ...aPart, ...bPart, ...cPart, ...dPart }, errors: {} }
+const catalog: Catalog = { messages: { ...common, ...shared, ...base, ...shellPart, ...uiPart, ...aPart, ...bPart, ...cPart, ...dPart }, errors: {} }
 export default catalog

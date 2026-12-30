@@ -3,8 +3,6 @@ SELECT selections FROM event_preview_settings WHERE event_id = $1;
 -- name: UpsertEventPreviewSettings :exec
 INSERT INTO event_preview_settings(event_id,selections,updated_at) VALUES(sqlc.arg(event_id),sqlc.narg(selections),sqlc.arg(updated_at))
 ON CONFLICT(event_id) DO UPDATE SET selections=EXCLUDED.selections,updated_at=EXCLUDED.updated_at;
--- name: DeleteEventPreviewSettings :exec
-DELETE FROM event_preview_settings WHERE event_id=$1;
 -- name: LockEventPreviewOwner :exec
 SELECT pg_advisory_xact_lock(hashtextextended(sqlc.arg(lock_key)::text, 739221));
 -- name: GetEventPreviewRun :one
@@ -17,3 +15,15 @@ ON CONFLICT(event_id,user_id,selection_id) DO UPDATE SET id=EXCLUDED.id,deploy_i
 DELETE FROM event_preview_runs WHERE event_id=$1 AND user_id=$2 AND selection_id=$3;
 -- name: ListEventPreviewRuns :many
 SELECT * FROM event_preview_runs WHERE event_id=$1 AND user_id=$2;
+
+-- name: GetPreviewDecayWindow :one
+-- The window time decay runs over for a task, as event_solved_scores_at takes it: the stage of its set, else the event.
+-- Nothing of any team is read: the demonstration is a world of its own.
+SELECT COALESCE(stage.opens_at, e.start_at)::timestamptz AS decay_from,
+       COALESCE(stage.closed_early_from, stage.closes_at, archived.finish_at, e.finish_at, stage.opens_at, e.start_at)::timestamptz AS decay_to
+FROM event_challenges ec
+JOIN event_exercises ee ON ee.id = ec.event_exercise_id
+JOIN events e ON e.id = ee.event_id
+LEFT JOIN event_stages stage ON stage.id = ee.stage_id
+LEFT JOIN event_archive_snapshots archived ON archived.event_id = e.id
+WHERE e.id = sqlc.arg(event_id) AND ec.id = sqlc.arg(event_challenge_id);

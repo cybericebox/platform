@@ -7,25 +7,25 @@ import (
 	"testing"
 )
 
-// TestCatalogUpToDate fails when error-catalog/errors.en.json differs from a fresh
+// TestCatalogUpToDate fails when ui/errors/en.json differs from a fresh
 // generation; fix it with `mise run error-catalog`.
 func TestCatalogUpToDate(t *testing.T) {
 	got, err := generate("../../internal/model")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := os.ReadFile("../../error-catalog/errors.en.json")
+	want, err := os.ReadFile("../../../ui/errors/en.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got != string(want) {
-		t.Fatal("error-catalog/errors.en.json is stale: run `mise run error-catalog` and commit the result")
+		t.Fatal("ui/errors/en.json is stale: run `mise run error-catalog` and commit the result")
 	}
 }
 
 func loadCatalog(t *testing.T, name string) map[string]string {
 	t.Helper()
-	data, err := os.ReadFile("../../error-catalog/" + name)
+	data, err := os.ReadFile("../../../ui/errors/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,18 +39,18 @@ func loadCatalog(t *testing.T, name string) map[string]string {
 // TestUkrainianCatalogComplete fails when a code has no Ukrainian text (or the
 // uk file keeps a code the backend no longer has), or uk uses an ASCII apostrophe.
 func TestUkrainianCatalogComplete(t *testing.T) {
-	en, uk := loadCatalog(t, "errors.en.json"), loadCatalog(t, "errors.uk.json")
+	en, uk := loadCatalog(t, "en.json"), loadCatalog(t, "uk.json")
 	for code := range en {
 		if _, ok := uk[code]; !ok {
-			t.Errorf("errors.uk.json has no text for code %s: add it", code)
+			t.Errorf("uk.json has no text for code %s: add it", code)
 		}
 	}
 	for code, msg := range uk {
 		if _, ok := en[code]; !ok {
-			t.Errorf("errors.uk.json has code %s that is not in the catalog: remove it", code)
+			t.Errorf("uk.json has code %s that is not in the catalog: remove it", code)
 		}
 		if strings.ContainsAny(msg, "'’") {
-			t.Errorf("errors.uk.json code %s: use ʼ (U+02BC) as the apostrophe", code)
+			t.Errorf("uk.json code %s: use ʼ (U+02BC) as the apostrophe", code)
 		}
 	}
 }
@@ -87,7 +87,7 @@ var ErrB = err.ErrConflict.WithObjectCode(model.EventObjectCode).WithMessage("b"
 
 // The text of a fair play code is its own: no other error answers to it.
 func TestFairPlayCodesAreTheirOwn(t *testing.T) {
-	en := loadCatalog(t, "errors.en.json")
+	en := loadCatalog(t, "en.json")
 	if en["74002"] != "The case is already decided" {
 		t.Fatalf("code 74002: %q", en["74002"])
 	}

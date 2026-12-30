@@ -14,6 +14,7 @@ import (
 
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
 	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
@@ -101,13 +102,28 @@ func TestChallengeSolvesAndTeamMembersRoutes(t *testing.T) {
 	router := participantPagesRouter(h, userID, eventID)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/events/"+eventID.String()+"/teams/challenges/"+challengeID.String()+"/solves", nil))
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `{"TeamName":"Red","NameHidden":false,"SolvedAt":"2026-09-29T10:00:00Z","Own":true,"FirstBlood":true}`) || !strings.Contains(w.Body.String(), `"Total":1`) {
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `{"TeamName":"Red","NameHidden":false,"SolvedAt":"2026-09-29T10:00:00Z","Own":true,"Hidden":false,"FirstBlood":true}`) || !strings.Contains(w.Body.String(), `"Total":1`) {
 		t.Fatalf("solves: %d %s", w.Code, w.Body.String())
 	}
 	w = httptest.NewRecorder()
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/events/"+eventID.String()+"/teams/mine/members", nil))
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `{"UserID":"`+userID.String()+`","DisplayName":"Neo","Role":0,"Own":true,"Pending":false}`) {
 		t.Fatalf("members: %d %s", w.Code, w.Body.String())
+	}
+}
+
+// An event that asks nothing: an empty answer, so the pages that look for missing fields get no failed request.
+func TestParticipantAnswersOfAnEventThatAsksNothing(t *testing.T) {
+	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	h := NewEventSelfAPIHandler(fakeUseCase{
+		answers: func(context.Context, uuid.UUID, uuid.UUID, map[string]any) (eventUseCase.OwnParticipantAnswersView, error) {
+			return eventUseCase.OwnParticipantAnswersView{}, eventModel.ErrParticipantFormNotFound.Err()
+		},
+	}, allowAllProtection{})
+	w := httptest.NewRecorder()
+	participantPagesRouter(h, userID, eventID).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/events/self/participant-answers", nil))
+	if w.Code != http.StatusOK || strings.Contains(w.Body.String(), `"Form"`) {
+		t.Fatalf("answers: %d %s", w.Code, w.Body.String())
 	}
 }
 

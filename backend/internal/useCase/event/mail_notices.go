@@ -40,6 +40,7 @@ func (u *EventUseCase) RunEventMailNotices(ctx context.Context) error {
 		u.emitExpiredInvitations(ctx, now),
 		u.emitRequirementReminders(ctx, now),
 		u.emitModuleNotices(ctx, now),
+		u.passPublicationGate(ctx, now),
 	)
 }
 

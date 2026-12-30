@@ -1,10 +1,12 @@
 "use client";
 
+import {useSignedInHint} from "@/utils/signedInHint";
 import { useLang } from "@/i18n/useT"
+import {BusyMark} from "@/components/ui/EventButton";
 import {useOptionalRouter} from "@/utils/useOptionalRouter";
 import {BlockContent} from "./BlockContent";
 import type {BlockLayoutProps} from "./blockLayout";
-import {useEffect, useState} from "react";
+import {useEffect, useState, type ReactNode} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {getCurrentUser, getInvitationInfo, getJoinStatus} from "@/api/clientAuth";
 import {useStaffAccess} from "@/components/event/useStaffAccess";
@@ -14,7 +16,8 @@ import {t} from "@/i18n/t";
 import {joinIntentHref} from "@/utils/joinIntent";
 import {ContentLink} from "@/components/ui/ContentLink";
 
-type Action = {label: string; kind?: "link" | "join_event"; href?: string};
+// A label is a node in the constructor, where it is written right on the button.
+type Action = {label: ReactNode; kind?: "link" | "join_event"; href?: string};
 
 function safeHref(href: string | undefined): string | undefined {
     if (!href || /[\\\r\n\t]/.test(href) || href.startsWith("//")) return undefined;
@@ -85,8 +88,8 @@ const joinLabel = (kind: "invite" | "pending" | "approved" | "rejected") => t(`c
 export function ActionBlock({layoutProps, id, title, text, variant, alignment, selected, primaryHeading, preview, previewViewer, actions, registrationOpen, joinPolicy, startAt, finishAt, eventID}: {
     layoutProps?: BlockLayoutProps;
     id: string;
-    title: string;
-    text: string;
+    title: ReactNode;
+    text: ReactNode;
     variant?: string;
     alignment?: string;
     selected?: boolean;
@@ -115,6 +118,7 @@ export function ActionBlock({layoutProps, id, title, text, variant, alignment, s
     // real clock and join policy must not close it again.
     const timeWindowOpen = viewer ? true : registrationWindowOpen(true, joinPolicy, startAt, finishAt, now);
     const windowOpen = registrationOpen && timeWindowOpen;
+    const hinted = useSignedInHint();
     const staff = useStaffAccess(eventID, hasJoin && !viewer);
     const identity = useQuery({queryKey: ["event-current-user"], queryFn: getCurrentUser, enabled: hasJoin && !viewer, retry: false, refetchInterval: false});
     const join = useQuery({queryKey: ["event-join-status", eventID], queryFn: getJoinStatus, enabled: hasJoin && !viewer && !participantPreview.active && !!eventID && !!identity.data, retry: false, refetchInterval: false});
@@ -126,19 +130,21 @@ export function ActionBlock({layoutProps, id, title, text, variant, alignment, s
     const state = hasJoin ? joinState({
         preview: viewer, staff: !participantPreview.active && staff.staff, windowOpen: participantPreview.active || windowOpen, timeWindowOpen, signInHref,
         registerAllowed: participantPreview.active ? true : participation.isPending ? "loading" : participation.data ? participation.data.Register.Allowed : undefined,
-        identity: participantPreview.active ? "user" : identity.isPending ? "loading" : identity.data ? "user" : "guest",
+        // Without the sign-in hint the visitor is read as a guest at once: the button comes with the page.
+        identity: participantPreview.active ? "user" : identity.isPending ? hinted ? "loading" : "guest" : identity.data ? "user" : "guest",
         status: participantPreview.active ? participantPreview.state!.status : join.isPending ? "loading" : join.isError ? "error" : join.data,
         invitation: participantPreview.active ? {Invited:false,InvitationExpired:false} : invitation.isPending ? "loading" : invitation.data,
     }) : {kind: "hidden" as const};
     // A signed-in visitor's “Join” carries this browser's intent, so a registration without fields is sent at once.
     const joinIntent = !viewer && !participantPreview.active && !!identity.data;
-    const visible = actions.flatMap((action, index): {index: number; label: string; href?: string; status?: "loading" | "static"; intent?: boolean}[] => {
+    const visible = actions.flatMap((action, index): {index: number; label: ReactNode; href?: string; status?: "loading" | "static"; intent?: boolean}[] => {
         if (action.kind !== "join_event") {
             const href = safeHref(action.href);
             return href && action.label ? [{href, label: action.label, index}] : [];
         }
         switch (state.kind) {
-            case "hidden": return [];
+            // No way in is said, not left silent.
+            case "hidden": return windowOpen ? [] : [{label: t("content.join.closed"), index, status: "static"}];
             case "loading": return action.label ? [{label: action.label, index, status: "loading"}] : [];
             case "join": return action.label ? [{href: state.href, label: action.label, index, intent: joinIntent && !!router}] : [];
             case "staffPreview": return [];
@@ -151,10 +157,13 @@ export function ActionBlock({layoutProps, id, title, text, variant, alignment, s
     const branded = variant === "mass";
     return <section className={`ib-block ib-block-cta${branded ? " ib-mass ib-mass-waves" : ""}${!title && !text ? " ib-block-cta--buttons-only" : ""} ib-block-cta--actions-${alignment ?? "end"}`} id={id} {...layoutProps} data-preview-selected={selected || undefined}>
         <BlockContent constrained={layoutProps?.["data-layout-width"]}><div>{title && (primaryHeading ? <h1 className="ib-block-cta__title">{title}</h1> : <h2 className="ib-block-cta__title">{title}</h2>)}{text && <p className="ib-block-cta__text">{text}</p>}</div>
-            {visible.length > 0 && <div className="ib-block-cta__acts">{visible.map((action, position) => {
+            {visible.length > 0 && <div className="ib-block-cta__acts">{visible.map(action => {
+                // The first thing one can press is the main one: a word about the registration is not a button.
+                const position = action.status === "static" ? -1 : visible.filter(item => item.status !== "static").indexOf(action);
                 const className = `ib-btn${position === 0 ? branded ? " ib-btn--mass" : " ib-btn--primary" : branded ? " ib-btn--mass-outline" : ""}`;
-                if (action.status === "loading") return <span key={action.index} className={`${className} ib-block-cta__reserved`} aria-hidden="true">{action.label}</span>;
-                if (action.status === "static") return <span key={action.index} className={`${className} ib-block-cta__status`} role="status">{action.label}</span>;
+                if (action.status === "loading") return <span key={action.index} className={`${className} ib-block-cta__reserved`} aria-hidden="true">{action.label}<BusyMark /></span>;
+                // A word about the registration, not a control: it must not look like one.
+                if (action.status === "static") return <span key={action.index} className="event-cta-note" role="status">{action.label}</span>;
                 return <ContentLink key={action.index} className={className} href={action.href!} onClick={action.intent ? click => {
                     if (click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
                     click.preventDefault();

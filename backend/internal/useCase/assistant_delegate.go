@@ -112,3 +112,23 @@ func (u *UseCase) StopOpponentRun(ctx context.Context, actor exerciseUseCase.Act
 func (u *UseCase) OpponentRunEvents(ctx context.Context, actor exerciseUseCase.Actor, exerciseID, versionID, variantID uuid.UUID, index int, runID uuid.UUID) (func(ctx context.Context, after int64, limit int) ([]assistantModel.RunEvent, assistantModel.RunState, error), error) {
 	return u.Assistant.OpponentRunEvents(ctx, actor, exerciseID, versionID, variantID, index, runID)
 }
+
+// Inference reads where the models of cyber-brain come from.
+func (u *UseCase) Inference(ctx context.Context) (assistantUseCase.InferenceView, error) {
+	return u.Assistant.Inference(ctx)
+}
+
+// SetInference changes the source of the models.
+func (u *UseCase) SetInference(ctx context.Context, in assistantUseCase.InferenceInput, ifRevision string) (assistantUseCase.InferenceView, error) {
+	return u.Assistant.SetInference(ctx, in, ifRevision)
+}
+
+// ResetInference goes back to the default source of the models.
+func (u *UseCase) ResetInference(ctx context.Context, ifRevision string) (assistantUseCase.InferenceView, error) {
+	return u.Assistant.ResetInference(ctx, ifRevision)
+}
+
+// CheckInference tries a change of the source of the models.
+func (u *UseCase) CheckInference(ctx context.Context, in assistantUseCase.InferenceInput) (assistantUseCase.InferenceCheck, error) {
+	return u.Assistant.CheckInference(ctx, in)
+}

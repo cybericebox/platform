@@ -40,6 +40,9 @@ func (u *EventUseCase) CreateEvent(ctx context.Context, in CreateEventInput) (Ev
 	if err != nil {
 		return EventView{}, err
 	}
+	if in.Registration != nil && !in.Registration.Valid() {
+		return EventView{}, eventConfigModel.ErrRegistrationInvalid.Err()
+	}
 	var source eventModel.Event
 	if in.CopyFromEventID != uuid.Nil {
 		// Before anything of the source is read or counted: the copy shows it to whoever asked.
@@ -121,6 +124,12 @@ func (u *EventUseCase) CreateEvent(ctx context.Context, in CreateEventInput) (Ev
 			return EventView{}, err
 		}
 	}
+	// After the copy, which brings the source's settings: the type chosen here wins.
+	if in.Registration != nil {
+		if err = setCreatedRegistration(txCtx, txRepo, created.ID, *in.Registration, now); err != nil {
+			return EventView{}, err
+		}
+	}
 	// After the copy: the head named here wins over a moderator of the same name among the copied ones.
 	var appointed AfterCommit
 	head := in.HeadEmail
@@ -152,8 +161,26 @@ func (u *EventUseCase) CreateEvent(ctx context.Context, in CreateEventInput) (Ev
 	if in.CopyFromEventID != uuid.Nil {
 		u.copyEventMedia(ctx, in.CopyFromEventID, created.ID, ownVersions)
 	}
-	u.tagsChanged()
 	return toEventView(created, now), nil
+}
+
+// setCreatedRegistration writes the type of an event being created into its settings.
+func setCreatedRegistration(ctx context.Context, repo IRepository, eventID uuid.UUID, registration eventConfigModel.Registration, now time.Time) error {
+	configs := eventConfigRepo.New(repo)
+	config, err := configs.Get(ctx, eventID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to read event config").Err()
+	}
+	expected := config.UpdatedAt
+	config.Registration, config.UpdatedAt = registration, now
+	affected, err := configs.Update(ctx, config, expected)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to set the type of the event").Err()
+	}
+	if affected != 1 {
+		return model.ErrPlatform.WithMessage("The type of the event was not set").Err()
+	}
+	return nil
 }
 
 // creationInfrastructureAllowed resolves the admin's infrastructure choice:
@@ -201,41 +228,15 @@ func (u *EventUseCase) GetEvent(ctx context.Context, id uuid.UUID) (EventView, e
 // package must not import that delivery package). Not route-gated: it backs
 // participant-facing tenant resolution, not an admin route.
 func (u *EventUseCase) ResolveEventByTag(ctx context.Context, tag string, now time.Time) (EventTenantView, error) {
-	e, err := u.events.GetLiveByTag(ctx, tag, now)
+	row, err := u.events.ResolveSite(ctx, tag, now)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
 			return EventTenantView{}, eventModel.ErrEventNotFound.Err()
 		}
 		return EventTenantView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to resolve event by tag").Err()
 	}
-	return toEventTenantView(e, now), nil
-}
-
-// EventTagExists reports whether an event with the tag exists in any lifecycle
-// state (archived included; a deleted event is gone). It backs the browser
-// origin allow-list: an event site may call the API for as long as its event
-// exists. Not route-gated.
-func (u *EventUseCase) EventTagExists(ctx context.Context, tag string) (bool, error) {
-	ok, err := u.events.TagExists(ctx, tag)
-	if err != nil {
-		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to check the event tag").Err()
-	}
-	return ok, nil
-}
-
-// TagListener is told when the set of event tags may have changed (an event was
-// created, deleted or retagged), so caches keyed by tag can drop their entries.
-type TagListener interface {
-	Invalidate()
-}
-
-// SetTagListener wires the listener; nil until wired.
-func (u *EventUseCase) SetTagListener(l TagListener) { u.tagListener = l }
-
-func (u *EventUseCase) tagsChanged() {
-	if u.tagListener != nil {
-		u.tagListener.Invalidate()
-	}
+	return EventTenantView{EventID: row.ID, Tag: row.Tag, Public: row.Open && !row.Closed, Open: row.Open,
+		AvailableFrom: row.AvailableFrom, ArchiveAt: row.ArchiveAt.Time}, nil
 }
 
 // ListEvents returns a keyset page filtered by search. Route gate: events.read.
@@ -397,7 +398,6 @@ func (u *EventUseCase) UpdateEvent(ctx context.Context, id uuid.UUID, in UpdateE
 	if err != nil {
 		return EventView{}, err
 	}
-	u.tagsChanged()
 	return toEventView(e, now), nil
 }
 
@@ -626,7 +626,6 @@ func (u *EventUseCase) DeleteEvent(ctx context.Context, id uuid.UUID, confirmNam
 	}
 	u.wakeLabCleanup(ctx)
 	u.cancelEventNotices(ctx, id)
-	u.tagsChanged()
 	return nil
 }
 

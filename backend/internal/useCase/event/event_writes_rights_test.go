@@ -34,6 +34,6 @@ func TestForkEventExerciseNeedsTheRightToChangeTheTasks(t *testing.T) {
 func TestPutPreviewSettingsNeedsTheRightToChangeTheSettings(t *testing.T) {
 	uc := event.NewEventUseCase(event.Dependencies{})
 	ctx := holding(rights.EventSee, rights.EventOpen, rights.EventTasksView, rights.EventPreview)
-	_, err := uc.PutPreviewSettings(ctx, uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), event.PreviewSettingsInput{Inherit: true})
+	_, err := uc.PutPreviewSettings(ctx, uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), event.PreviewSettingsInput{})
 	require.Error(t, err)
 }

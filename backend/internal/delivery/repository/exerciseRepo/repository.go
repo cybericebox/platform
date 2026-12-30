@@ -101,6 +101,7 @@ type Queries interface {
 	ListVisibleVariantDevices(ctx context.Context, arg postgres.ListVisibleVariantDevicesParams) ([]postgres.ListVisibleVariantDevicesRow, error)
 	ListVersionVariantDevices(ctx context.Context, ids []uuid.UUID) ([]postgres.ListVersionVariantDevicesRow, error)
 	ListFileExerciseIDs(ctx context.Context, arg postgres.ListFileExerciseIDsParams) ([]uuid.UUID, error)
+	IsFileInPublishedExerciseVersion(ctx context.Context, arg postgres.IsFileInPublishedExerciseVersionParams) (bool, error)
 	ListFileOwners(ctx context.Context, ids []uuid.UUID) ([]postgres.ListFileOwnersRow, error)
 	ListFileContentTypes(ctx context.Context, ids []uuid.UUID) ([]postgres.ListFileContentTypesRow, error)
 	GetExerciseFileByHash(ctx context.Context, arg postgres.GetExerciseFileByHashParams) (postgres.GetExerciseFileByHashRow, error)
@@ -956,11 +957,14 @@ func (r *Repository) VersionVariants(ctx context.Context, versionIDs []uuid.UUID
 // CardExtras decorates a page of exercises (owner event name, fork source
 // name, infrastructure, pending proposal) in one query.
 type CardExtras struct {
-	OwnerEventName    string
-	ForkedFromName    string
-	Infrastructure    bool
-	Fit               string
-	WithoutFlag       int
+	OwnerEventName string
+	ForkedFromName string
+	Infrastructure bool
+	Fit            string
+	// StateTask: the name of the first task checked by the state of the lab ("" without one).
+	StateTask string
+	// OfDraft: the module was never published, so Fit and StateTask are those of its draft.
+	OfDraft           bool
 	PendingProposalID uuid.NullUUID
 	// Sources are those of the working copy (nil: none); shown only to whoever may edit the module.
 	Sources *exerciseModel.Sources
@@ -980,7 +984,7 @@ func (r *Repository) CardExtras(ctx context.Context, ids []uuid.UUID) (map[uuid.
 		if err != nil {
 			return nil, err
 		}
-		out[row.ID] = CardExtras{Sources: sources, OwnerEventName: row.OwnerEventName, ForkedFromName: row.ForkedFromName, Infrastructure: row.Infrastructure, Fit: row.Fit, WithoutFlag: int(row.WithoutFlag), PendingProposalID: row.PendingProposalID}
+		out[row.ID] = CardExtras{Sources: sources, OwnerEventName: row.OwnerEventName, ForkedFromName: row.ForkedFromName, Infrastructure: row.Infrastructure, Fit: row.Fit, StateTask: row.StateTask, OfDraft: row.OfDraft, PendingProposalID: row.PendingProposalID}
 	}
 	return out, nil
 }
@@ -988,6 +992,11 @@ func (r *Repository) CardExtras(ctx context.Context, ids []uuid.UUID) (map[uuid.
 // FileExerciseIDs lists the exercises whose versions reference a file.
 func (r *Repository) FileExerciseIDs(ctx context.Context, fileID uuid.UUID, refType string) ([]uuid.UUID, error) {
 	return r.q.ListFileExerciseIDs(ctx, postgres.ListFileExerciseIDsParams{FileID: fileID, RefType: refType})
+}
+
+// FileInPublished says whether the published version of the exercise names the file.
+func (r *Repository) FileInPublished(ctx context.Context, exerciseID, fileID uuid.UUID, refType string) (bool, error) {
+	return r.q.IsFileInPublishedExerciseVersion(ctx, postgres.IsFileInPublishedExerciseVersionParams{FileID: fileID, RefType: refType, ExerciseID: exerciseID})
 }
 
 // FileOwners returns who uploaded each of the files; a file that does not exist is absent from the map, and

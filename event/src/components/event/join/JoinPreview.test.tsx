@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import {afterEach, beforeEach, expect, it, vi} from "vitest";
-import {cleanup, fireEvent, render, screen, within} from "@testing-library/react";
+import {cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import type {ReactNode} from "react";
 import type {PublicEventInfo} from "@/types/publicEventInfo";
-import {ParticipantPreviewProvider, ParticipantPreviewEntry, useParticipantPreview} from "../ParticipantPreview";
+import {ParticipantPreviewProvider, useParticipantPreview} from "../ParticipantPreview";
 import {JoinPreview} from "./JoinPreview";
 
 vi.mock("next/navigation", () => ({usePathname: () => "/join", useRouter: () => ({push: vi.fn()})}));
@@ -25,6 +25,10 @@ vi.mock("@/api/manageParticipantForm", async importOriginal => ({
 const fetchMock = vi.fn();
 const event = (extra: Partial<PublicEventInfo> = {}) => ({EventID: "event-1", Name: "Олімпіада", Participation: 0, Registration: 1, ...extra}) as PublicEventInfo;
 
+function ParticipantPreviewEntry({eventID, registration}: {eventID: string; registration?: number}) {
+    const preview = useParticipantPreview();
+    return <button type="button" onClick={() => preview.start(eventID, registration)}>Тестувати як учасник</button>;
+}
 function view(info: PublicEventInfo, warm = false) {
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
     client.setQueryData(["event-current-user"], {ID: "00000000-0000-4000-8000-000000000001"});
@@ -39,45 +43,25 @@ function view(info: PublicEventInfo, warm = false) {
 
 function ActivePreview({event}: {event: PublicEventInfo}) {const preview = useParticipantPreview(event.EventID); return preview.active ? <JoinPreview event={event} /> : null;}
 
-async function chooseOutcome(name: string) {
-    fireEvent.pointerDown(within(screen.getByRole("dialog")).getByRole("button", {name: "Дії тестового режиму"}), {button: 0, ctrlKey: false});
-    fireEvent.click(await screen.findByRole("menuitemradio", {name}));
-}
 
 const writes = () => fetchMock.mock.calls.filter(([, init]) => ["POST", "PUT", "PATCH", "DELETE"].includes(String(init?.method ?? "GET").toUpperCase()));
 
 beforeEach(() => { formState.empty = false; sessionStorage.clear(); localStorage.clear(); HTMLDialogElement.prototype.showModal = function () {this.open = true;}; HTMLDialogElement.prototype.close = function () {this.open = false;}; fetchMock.mockReset(); vi.stubGlobal("fetch", fetchMock); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-it("shows a pending result in a dialog without offering team access or writing to the server", async () => {
-    view(event());
+it("ends the demonstration's registration approved, with no chooser and nothing written to the server", async () => {
+    view(event({Participation: 1, Registration: 2}));
     fireEvent.click(await screen.findByRole("button", {name: "Тестувати як учасник"}));
     const input = await screen.findByLabelText(/Школа/);
+    expect(screen.queryByRole("button", {name: /Результат заявки/})).toBeNull();
     fireEvent.click(screen.getByRole("button", {name: "Надіслати заявку"}));
     // The message sits under its question, so it does not repeat the question.
     expect(screen.getByRole("alert").textContent).toBe("Обовʼязкове поле");
     expect(input.getAttribute("aria-describedby")).toContain(screen.getByRole("alert").id);
     fireEvent.change(input, {target: {value: "Ліцей"}});
     fireEvent.click(screen.getByRole("button", {name: "Надіслати заявку"}));
-    expect(screen.getByRole("dialog", {name: "Заявку подано"})).toBeTruthy();
-    expect(screen.getByRole("button", {name: "Гаразд"})).toBeTruthy();
-    expect(screen.queryByRole("link", {name: "Перейти до команди"})).toBeNull();
-    expect(screen.queryByRole("button", {name: "Далі"})).toBeNull();
-    expect(writes()).toEqual([]);
-});
-
-it("offers team access only for an approved application, with no intermediate completion screen", async () => {
-    view(event({Participation: 1, Registration: 2}));
-    fireEvent.click(await screen.findByRole("button", {name: "Тестувати як учасник"}));
-    fireEvent.change(await screen.findByLabelText(/Школа/), {target: {value: "Ліцей"}});
-    await chooseOutcome("Відхилено");
-    fireEvent.click(screen.getByRole("button", {name: "Надіслати заявку"}));
-    expect(screen.getByRole("dialog", {name: "Заявку відхилено"})).toBeTruthy();
-    expect(screen.queryByRole("link", {name: "Перейти до команди"})).toBeNull();
-    await chooseOutcome("Схвалено");
     expect(screen.getByRole("dialog", {name: "Ви зареєстровані"})).toBeTruthy();
-    expect(screen.getByRole("link", {name: "Перейти до команди"}).getAttribute("href")).toBe("/participation?tab=team");
-    expect(screen.queryByRole("button", {name: "Далі"})).toBeNull();
+    expect(screen.getByRole("link", {name: "Перейти до команди"}).getAttribute("href")).toBe("/team");
     expect(writes()).toEqual([]);
 });
 
@@ -95,7 +79,6 @@ it("opens the same modal as a direct /join for an event without fields", async (
     view(event({Registration: 2}));
     fireEvent.click(await screen.findByRole("button", {name: "Тестувати як учасник"}));
     expect(await screen.findByRole("button", {name: /Підтвердити участь|Надіслати/})).toBeTruthy();
-    expect(screen.getByText(/попередній перегляд/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", {name: "Підтвердити участь"}));
     expect(screen.getByRole("dialog", {name: /Ви зареєстровані|Схвалено|Заявку/})).toBeTruthy();
     expect(writes()).toHaveLength(0);

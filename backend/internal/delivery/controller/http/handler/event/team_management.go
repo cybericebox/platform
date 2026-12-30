@@ -53,22 +53,39 @@ func (h *Handler) getTeamProfile(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	private, ok := h.seesPersonalData(ctx, eventID)
+	team, ok := h.shownTeam(ctx, eventID, profile.Team)
 	if !ok {
 		return
 	}
-	out := teamProfileResponse{Team: toTeamResponse(profile.Team)}
-	teams := []teamResponse{out.Team}
-	maskTeamEmails(private, teams)
-	if !h.redactSensitive(ctx, eventID, private, nil, teams) {
-		return
-	}
-	out.Team = teams[0]
+	out := teamProfileResponse{Team: team}
 	if profile.Results != nil {
 		results := toManageResultsTeamResponse(*profile.Results)
 		out.Results = &results
 	}
 	response.AbortWithData(ctx, out)
+}
+
+// shownTeam is a team as this caller may see it: without the personal-data key the addresses are masked and the sensitive
+// answers are left out. Every answer that carries one team goes through it, after a change as well as on a read. false:
+// the error is sent and the handler stops.
+func (h *Handler) shownTeam(ctx *gin.Context, eventID uuid.UUID, team eventUseCase.TeamView) (teamResponse, bool) {
+	private, ok := h.seesPersonalData(ctx, eventID)
+	if !ok {
+		return teamResponse{}, false
+	}
+	teams := []teamResponse{toTeamResponse(team)}
+	maskTeamEmails(private, teams)
+	if !h.redactSensitive(ctx, eventID, private, nil, teams) {
+		return teamResponse{}, false
+	}
+	return teams[0], true
+}
+
+// respondTeam answers a change with the team as the caller may see it.
+func (h *Handler) respondTeam(ctx *gin.Context, eventID uuid.UUID, team eventUseCase.TeamView) {
+	if shown, ok := h.shownTeam(ctx, eventID, team); ok {
+		response.AbortWithData(ctx, shown)
+	}
 }
 
 // @Summary Create an event team as moderator
@@ -94,7 +111,7 @@ func (h *Handler) createManagedTeam(ctx *gin.Context) {
 		return
 	}
 	audit.AddCreated(ctx, "team", team.ID.String())
-	response.AbortWithData(ctx, toTeamResponse(team))
+	h.respondTeam(ctx, eventID, team)
 }
 
 // @Summary Update an event team as moderator
@@ -115,12 +132,17 @@ func (h *Handler) updateManagedTeam(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	team, err := h.useCase.UpdateManagedTeam(ctx, eventID, teamID, eventUseCase.UpdateManagedTeamInput{Name: req.Name, Hidden: req.Hidden, Fields: req.Fields})
+	// Without the personal-data key the sensitive answers are not shown: they stay as stored.
+	unseen, ok := h.unseenKeys(ctx, eventID, true)
+	if !ok || !h.allowSeenValues(ctx, eventID, true, req.Fields) {
+		return
+	}
+	team, err := h.useCase.UpdateManagedTeam(ctx, eventID, teamID, eventUseCase.UpdateManagedTeamInput{Name: req.Name, Hidden: req.Hidden, Fields: req.Fields, Unseen: unseen})
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, toTeamResponse(team))
+	h.respondTeam(ctx, eventID, team)
 }
 
 // @Summary Delete an event team as moderator
@@ -238,7 +260,7 @@ func (h *Handler) setTeamAdmission(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, toTeamResponse(team))
+	h.respondTeam(ctx, eventID, team)
 }
 
 // setTeamHidden godoc
@@ -266,7 +288,7 @@ func (h *Handler) setTeamHidden(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, toTeamResponse(team))
+	h.respondTeam(ctx, eventID, team)
 }
 
 // getListColumns godoc
@@ -329,56 +351,68 @@ func (h *Handler) putListColumns(ctx *gin.Context) {
 }
 
 // formManagedTeam godoc
-type formManagedTeamsResponse struct {
-	// Formed is how many teams this call formed (already formed ones are not counted).
-	Formed int `json:"Formed"`
+// formTeamsRequest is what the organizer was asked about and chose; the server counts again and refuses when it differs.
+type formTeamsRequest struct {
+	// Teams is how many open rosters the question counted.
+	Teams int `json:"Teams"`
+	// Outside are the teams outside the size limits the question named.
+	Outside []uuid.UUID `json:"Outside"`
+	// AdmitOutside fixes and admits those too.
+	AdmitOutside bool `json:"AdmitOutside"`
 }
 
-// @Summary Form every team of the event as a moderator
-// @Description Fixes the roster of every regular team that is not formed yet, without the minimum team size check (for example right after an import). From then on participants cannot change those teams.
+type formTeamsResponse struct {
+	Fixed   int `json:"Fixed"`
+	Skipped int `json:"Skipped"`
+}
+
+// @Summary Fix the roster of every team of the event
+// @Description From then on participants cannot change those teams. Teams outside the size limits are left open unless AdmitOutside, which also admits them by hand. A question whose numbers are no longer true is refused.
 // @Tags events
-// @Produce json
+// @Accept json
 // @Param id path string true "event ID"
-// @Success 200 {object} response.Response{data=formManagedTeamsResponse}
-// @Router /events/{id}/manage/teams/form [post]
+// @Param body body formTeamsRequest true "the question and the choice"
+// @Success 200 {object} response.Response{data=formTeamsResponse}
+// @Router /events/{id}/manage/teams/roster [post]
 func (h *Handler) formManagedTeams(ctx *gin.Context) {
 	eventID, ok := parseEventID(ctx)
 	if !ok {
 		return
 	}
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok {
-		response.AbortWithUnauthenticated(ctx)
-		return
-	}
-	formed, err := h.useCase.FormManagedTeams(ctx, eventID, claims.UserID)
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	response.AbortWithData(ctx, formManagedTeamsResponse{Formed: formed})
+	h.formTeams(ctx, eventID, nil)
 }
 
-// @Summary Form an event team as a moderator
-// @Description Closes the roster for good without the minimum team size check; for a team that can never reach it. From then on nobody switches teams and the team gets its tasks.
+// @Summary Fix the roster of one team
 // @Tags events
+// @Accept json
 // @Param id path string true "event ID"
 // @Param teamID path string true "team ID"
-// @Success 200 {object} response.Response
-// @Router /events/{id}/manage/teams/{teamID}/form [post]
+// @Param body body formTeamsRequest true "the question and the choice"
+// @Success 200 {object} response.Response{data=formTeamsResponse}
+// @Router /events/{id}/manage/teams/{teamID}/roster [post]
 func (h *Handler) formManagedTeam(ctx *gin.Context) {
 	eventID, teamID, ok := parseManagedTeamID(ctx)
 	if !ok {
 		return
 	}
+	h.formTeams(ctx, eventID, &teamID)
+}
+
+func (h *Handler) formTeams(ctx *gin.Context, eventID uuid.UUID, teamID *uuid.UUID) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
 	if !ok {
 		response.AbortWithUnauthenticated(ctx)
 		return
 	}
-	if err := h.useCase.FormManagedTeam(ctx, eventID, teamID, claims.UserID); err != nil {
+	var req formTeamsRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	result, err := h.useCase.FormManagedTeams(ctx, eventID, claims.UserID, eventUseCase.FormTeamsInput{TeamID: teamID, Teams: req.Teams, Outside: req.Outside, AdmitOutside: req.AdmitOutside})
+	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithSuccess(ctx)
+	response.AbortWithData(ctx, formTeamsResponse{Fixed: result.Fixed, Skipped: result.Skipped})
 }

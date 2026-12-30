@@ -3,7 +3,7 @@ export const state: {
     start?: Date; finish?: Date;
     partOne?: string; partTwo?: string;
     form?: {ID: string}; ruleID?: string;
-    challenges: Record<string, {ID: string; EventChallengeID: string; Hints: {ID: string}[]}>;
+    challenges: Record<string, {ID: string; EventChallengeID: string; Hints: {ID: string; Cost: number}[]}>;
     corrected: string; withdrawalID?: string;
     textName?: string;
 } = {challenges: {}, corrected: ""};

@@ -13,8 +13,7 @@ type Queries interface {
 	ListFairPlayCaseEventsToScan(context.Context, postgres.ListFairPlayCaseEventsToScanParams) ([]postgres.ListFairPlayCaseEventsToScanRow, error)
 	MarkFairPlayCaseScanned(context.Context, postgres.MarkFairPlayCaseScannedParams) error
 	ListFairPlayForeignFlagHits(context.Context, uuid.UUID) ([]postgres.ListFairPlayForeignFlagHitsRow, error)
-	ListFairPlaySharedWrongAnswers(context.Context, uuid.UUID) ([]postgres.ListFairPlaySharedWrongAnswersRow, error)
-	GetLatestFairPlayCaseByKey(context.Context, postgres.GetLatestFairPlayCaseByKeyParams) (postgres.GetLatestFairPlayCaseByKeyRow, error)
+	GetFairPlayCaseByKey(context.Context, postgres.GetFairPlayCaseByKeyParams) (postgres.GetFairPlayCaseByKeyRow, error)
 	CreateFairPlayCase(context.Context, postgres.CreateFairPlayCaseParams) error
 	RefreshFairPlayCase(context.Context, postgres.RefreshFairPlayCaseParams) error
 	WithdrawFairPlayCases(context.Context, postgres.WithdrawFairPlayCasesParams) (int64, error)
@@ -25,6 +24,10 @@ type Queries interface {
 	CountOpenFairPlayReportsOfTeam(context.Context, uuid.UUID) (int32, error)
 	CreateFairPlayReport(context.Context, postgres.CreateFairPlayReportParams) error
 	ListFairPlayReports(context.Context, postgres.ListFairPlayReportsParams) ([]postgres.ListFairPlayReportsRow, error)
+	ListFairPlayReportsPage(context.Context, postgres.ListFairPlayReportsPageParams) ([]postgres.ListFairPlayReportsPageRow, error)
+	CountFairPlayReportsPage(context.Context, postgres.CountFairPlayReportsPageParams) (int64, error)
+	ListFairPlayCasesPage(context.Context, postgres.ListFairPlayCasesPageParams) ([]postgres.ListFairPlayCasesPageRow, error)
+	CountFairPlayCasesPage(context.Context, postgres.CountFairPlayCasesPageParams) (int64, error)
 	GetFairPlayReport(context.Context, postgres.GetFairPlayReportParams) (postgres.GetFairPlayReportRow, error)
 	AnswerFairPlayReport(context.Context, postgres.AnswerFairPlayReportParams) (uuid.UUID, error)
 	LinkFairPlayReportCase(context.Context, postgres.LinkFairPlayReportCaseParams) (int64, error)
@@ -46,5 +49,7 @@ type Queries interface {
 	GetFairPlayCase(context.Context, postgres.GetFairPlayCaseParams) (postgres.GetFairPlayCaseRow, error)
 	DecideFairPlayCase(context.Context, postgres.DecideFairPlayCaseParams) (uuid.UUID, error)
 	ListFairPlayCaseTeamIDs(context.Context, uuid.UUID) ([]postgres.ListFairPlayCaseTeamIDsRow, error)
-	ListFairPlayTimeline(context.Context, postgres.ListFairPlayTimelineParams) ([]postgres.ListFairPlayTimelineRow, error)
+	ListFairPlayCaseEvents(context.Context, postgres.ListFairPlayCaseEventsParams) ([]postgres.ListFairPlayCaseEventsRow, error)
+	ListFairPlayCasePeople(context.Context, postgres.ListFairPlayCasePeopleParams) ([]postgres.ListFairPlayCasePeopleRow, error)
+	ListFairPlayTeams(context.Context, uuid.UUID) ([]postgres.ListFairPlayTeamsRow, error)
 }

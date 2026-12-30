@@ -19,9 +19,11 @@ const ownText = (tag: string) =>
 
 describe("control size", () => {
   it("has no small or large button", () => {
-    const button = readFileSync(join(SRC, "components/ui/button.tsx"), "utf8")
-    expect(button).not.toMatch(/\n\s+(sm|lg|"icon-sm"): "/)
-    expect(button).toContain('default: "h-8 px-4 pointer-coarse:h-11"')
+    const button = readFileSync(join(SRC, "../../ui/src/button/button.tsx"), "utf8")
+    expect(button).not.toMatch(/\b(sm|lg): |ib-btn--(sm|lg)/)
+    const look = readFileSync(join(SRC, "../../ui/src/button/button.css"), "utf8")
+    expect(look).toContain("height:var(--ib-control-h);padding:0 var(--ib-4)")
+    expect(look).toContain("@media (pointer:coarse){.ib-btn{height:44px}}")
   })
 
   it.each(files)("%s sets no height of its own on a control", (name) => {

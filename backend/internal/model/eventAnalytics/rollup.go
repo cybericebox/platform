@@ -20,13 +20,3 @@ const (
 func Final(finish *time.Time, now time.Time) bool {
 	return finish != nil && !now.Before(finish.Add(FinalizeGrace))
 }
-
-// FreezeAt is when the results freeze starts: minutes before the finish,
-// when the freeze is enabled and the event has a finish.
-func FreezeAt(finish *time.Time, enabled bool, minutes int32) *time.Time {
-	if !enabled || finish == nil || minutes <= 0 {
-		return nil
-	}
-	at := finish.Add(-time.Duration(minutes) * time.Minute)
-	return &at
-}

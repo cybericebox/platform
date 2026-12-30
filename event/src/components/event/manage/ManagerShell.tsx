@@ -1,16 +1,18 @@
 "use client";
 
+import {InsideContext} from "@/components/event/insideFrame";
+import {safetyPollMs} from "@/utils/participantSignals";
 import { useT } from "@/i18n/useT"
-import {useCallback, useContext, useEffect, useRef, useState, type ReactNode} from "react";
+import {useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode} from "react";
+import {isRouteWaiting, subscribeRouteWait} from "@/utils/routeWait";
 import {isJuryView, JURY_HOME, ManagerContext} from "./managerContext";
 import {EventErrorScreen} from "@/components/event/EventErrorScreen";
-import Link from "next/link";
 import {usePathname, useRouter} from "next/navigation";
 import {useQuery} from "@tanstack/react-query";
-import {Menu, X} from "lucide-react";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {getCurrentUser} from "@/api/clientAuth";
-import {getManageAccess, getManagePages, ManageApiError} from "@/api/manage";
+import {useManageAccess} from "../useManageAccess";
+import {getManageAccess, getManageLifecycle, getManagePages, ManageApiError} from "@/api/manage";
 import {SiteBannerBar} from "../SiteBanners";
 import {EventLoading} from "../EventLoading";
 import {EventHeaderActions} from "../EventNavigation";
@@ -18,18 +20,24 @@ import {OutageShell} from "../OutageShell";
 import {NoAccessScreen} from "../NoAccessScreen";
 import {SignInRedirect} from "../SignInRedirect";
 import {useAnalyticsAccess} from "./analytics/useAnalyticsAccess";
-import {SetupChip} from "./setup/SetupChip";
+import {EventState, ManagerTopBar} from "./ManagerTopBar";
+import {SetupCount} from "./setup/SetupChip";
+import {menuPlace} from "./managerMenu";
+import {ManagerSideAccount} from "./ManagerSideAccount";
+import {useMediaQuery} from "@/utils/useMediaQuery";
 import {ManagerSidebar} from "./ManagerSidebar";
 import {useWaitingReports} from "./review/useWaitingReports";
 import {useDrawerContract} from "./useDrawerContract";
 import {managerCrumbs} from "./managerNavigation";
-import {loadFailure} from "@/utils/loadFailure";
 import {SECOND_FACTOR_ENROLMENT_REQUIRED} from "@/utils/signInRedirect";
 import {SkipLink} from "@/components/ui/SkipLink";
 
-import {ParticipantPreviewEntry} from "../ParticipantPreview";
+import {ViewEventEntry} from "../ViewAsEntry";
+import {useRunStream} from "./useRunStream";
 import {ManualDraftProvider} from "./manualDraft";
 import {ModulesBar} from "./ModulesBar";
+import {PageLine, PageTitleContext} from "./PageLine";
+import {CompactMenuContext} from "./compactMenu";
 import {useScrollMemory} from "../useScrollMemory";
 
 
@@ -46,20 +54,28 @@ export function ManagerShell({event, children, onSection, fallback}: {event: Pub
     const pathname = usePathname();
     const router = useRouter();
     const [drawerOpen, setDrawerOpen] = useState(false);
+    const [compact, setCompact] = useState(false);
     const sidebarRef = useRef<HTMLElement>(null);
     const menuRef = useRef<HTMLButtonElement>(null);
     const scrollRef = useRef<HTMLElement>(null);
     useScrollMemory(scrollRef);
-    const crumbsRef = useRef<HTMLOListElement>(null);
+    // The next page of the panel is on the way (told after a moment only, so a quick one comes with no sign at all).
+    const pageWaiting = useSyncExternalStore(subscribeRouteWait, isRouteWaiting, () => false);
+    // A wide screen has no top bar: all of it stands in the side menu. A phone keeps the bar.
+    const desktop = useMediaQuery("(min-width: 768px)", false);
+    const titleRef = useRef<HTMLParagraphElement>(null);
+    const [ownTitle, setOwnTitle] = useState<string | null>(null);
     const actionsRef = useRef<HTMLDivElement>(null);
     const closeDrawer = useCallback(() => setDrawerOpen(false), []);
     // The phone menu opens under the top bar (AGENTS.md «Mobile menu»): the bar stays in place and its menu button
     // turns into «close»; everything else behind the menu is inert, and a tap outside the menu closes it.
-    useDrawerContract({open: drawerOpen, onClose: closeDrawer, drawer: sidebarRef, opener: menuRef, behind: [scrollRef, crumbsRef, actionsRef]});
+    useDrawerContract({open: drawerOpen, onClose: closeDrawer, drawer: sidebarRef, opener: menuRef, behind: [scrollRef, titleRef, actionsRef]});
     useEffect(() => {
         if (!drawerOpen) return;
         const outside = (event: PointerEvent) => {
             if (event.target instanceof Node && (sidebarRef.current?.contains(event.target) || menuRef.current?.contains(event.target))) return;
+            // A menu opened from the drawer is drawn outside it: a tap in it is a tap in the drawer.
+            if (event.target instanceof Element && event.target.closest("[data-radix-popper-content-wrapper]")) return;
             closeDrawer();
         };
         // Widened to the desktop layout (sidebar in place): the menu closes, so nothing stays inert behind it.
@@ -72,9 +88,12 @@ export function ManagerShell({event, children, onSection, fallback}: {event: Pub
             desktop?.removeEventListener?.("change", onWide);
         };
     }, [drawerOpen, closeDrawer]);
+    // The manage API is not asked for a guest or for a participant who is no staff: the answer is known and it is «no».
+    const viewer = useManageAccess(event.EventID);
     const access = useQuery({
         queryKey: ["event-management-access", event.EventID],
         queryFn: () => getManageAccess(event.EventID),
+        enabled: viewer.mayManage,
         retry: false,
         refetchInterval: false,
         refetchOnWindowFocus: false,
@@ -94,25 +113,34 @@ export function ManagerShell({event, children, onSection, fallback}: {event: Pub
     const jury = !!access.data && isJuryView(access.data.Keys);
     const analytics = useAnalyticsAccess(event.EventID, !!access.data && !jury);
     // Appeals and reports without an answer are the jury's own work, so a juror gets the number too.
-    const reportCount = useWaitingReports(event.EventID, {enabled: !!access.data, keys: access.data?.Keys}).length;
+    const reportCount = useWaitingReports(event.EventID, {enabled: !!access.data, keys: access.data?.Keys}).total;
+    // The preparation stays in the menu through the whole event: while it runs and after it, it shows what is set.
+    const runLive = useRunStream(event.EventID, !!access.data);
+    const lifecycle = useQuery({queryKey: ["event-management-lifecycle", event.EventID], queryFn: () => getManageLifecycle(event.EventID), enabled: !!access.data && !jury, retry: false, refetchOnWindowFocus: false, refetchInterval: runLive ? safetyPollMs : 60000});
+    const preparing = !!lifecycle.data;
     const juryPlace = pathname === JURY_HOME || pathname.startsWith(`${JURY_HOME}/`);
     const juryEntry = jury && (pathname === "/manage" || pathname === "/manage/");
     useEffect(() => {
         if (juryEntry) router.replace(JURY_HOME);
     }, [juryEntry, router]);
     const crumbs = access.data ? managerCrumbs(pathname, pages.data ?? [], event.Participation === 1) : null;
-    const section = crumbs ? crumbs[crumbs.length - 1].label : null;
+    const place = menuPlace(pathname);
+    const section = place?.tab.href === pathname ? place.tab.label() : crumbs ? crumbs[crumbs.length - 1].label : null;
+    // The top bar of a phone names the item of the menu the page stands under.
+    const title = place ? ((event.Participation !== 1 && place.item.soloLabel) || place.item.label)() : crumbs ? (crumbs.findLast(crumb => crumb.href) ?? crumbs[crumbs.length - 1]).label : t("manage.nav.eventManagement");
     useEffect(() => {
         onSection?.(section);
         return () => onSection?.(null);
     }, [section, onSection]);
 
     if (fallback && (!access.data || !profile.data)) return fallback;
-    if (access.isPending || profile.isPending) return <EventLoading event={event} full label={t("manage.shell.checkingAccess")} />;
+    if (viewer.signedOut) return <SignInRedirect event={event} />;
+    if (viewer.denied) return <NoAccessScreen event={event} title={t("manage.shell.forbiddenTitle")} homeHref="/" />;
+    // The menu comes whole: the state of the event and the analytics right are part of it.
+    if (access.isPending || profile.isPending || !!access.data && (analytics.isLoading || lifecycle.isLoading)) return <EventLoading event={event} full label={t("manage.shell.checkingAccess")} />;
     if (access.isError) {
         const status = access.error instanceof ManageApiError ? access.error.status : 0;
-        // An outage keeps the frame under the outage modal; access refetches on recovery.
-        if (loadFailure(access.error) === "unavailable") return <OutageShell manage event={event} />;
+        // In an outage the modal covers this error; where only this read fails there is no modal, and the error is what shows.
         // 401: no session, straight to the sign-in and back here (no screen in between). 403: signed in without rights.
         if (status === 401) return <SignInRedirect event={event} />;
         // 403 held at enrolment: the call already sent the browser to the ID second-factor page.
@@ -128,16 +156,13 @@ export function ManagerShell({event, children, onSection, fallback}: {event: Pub
         <div className={`ib-admin-shell event-manage-shell${drawerOpen ? " is-drawer-open" : ""}`}>
         <SkipLink />
         <div className="ib-admin-shell__layout">
-            <ManagerSidebar asideRef={sidebarRef} drawerOpen={drawerOpen} event={event} pathname={pathname} pages={pages.data} pagesError={pages.isError} canManage={access.data.CanManage} keys={access.data.Keys} platformStaff={platformStaff} infrastructureAllowed={access.data.InfrastructureAllowed} analytics={analytics.data} reportCount={reportCount} onRetryPages={() => void pages.refetch()} onNavigate={closeDrawer} />
+            <ManagerSidebar asideRef={sidebarRef} drawerOpen={drawerOpen} desktop={desktop} compact={compact} account={<ManagerSideAccount event={event} inbox={!jury} />} event={event} pathname={pathname} pages={pages.data} pagesError={pages.isError} canManage={access.data.CanManage} keys={access.data.Keys} platformStaff={platformStaff} infrastructureAllowed={access.data.InfrastructureAllowed} analytics={analytics.data} reportCount={reportCount} preparation={{shown: preparing, badge: ["not_published", "published", "started"].includes(lifecycle.data?.Status ?? "") && <SetupCount eventID={event.EventID} />}}
+                status={!jury && <EventState eventID={event.EventID} short />} preview={!jury && <ViewEventEntry eventID={event.EventID} registration={event.Registration} keys={access.data.Keys} canManage={access.data.CanManage} />} onRetryPages={() => void pages.refetch()} onNavigate={closeDrawer} />
             <div className="ib-admin-shell__main">
-                <header className="ib-topbar">
-                    <button ref={menuRef} className="ib-topbar__icon-btn ib-topbar__menu" type="button" aria-label={drawerOpen ? t("manage.shell.closeMenu") : t("manage.shell.openMenu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(open => !open)}>{drawerOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}</button>
-                    <ol ref={crumbsRef} className="ib-topbar__crumbs">{(crumbs ?? [{label: t("manage.nav.eventManagement")}]).map((crumb, index, all) => index === all.length - 1
-                        ? <li key={index} aria-current="page">{crumb.label}</li>
-                        : <li key={index}>{crumb.href ? <Link href={crumb.href}>{crumb.label}</Link> : crumb.label}</li>)}</ol>
-                    <div ref={actionsRef} className="ib-topbar__actions">{!jury && <SetupChip eventID={event.EventID} />}{access.data.CanManage && <ParticipantPreviewEntry eventID={event.EventID} registration={event.Registration} />}{!access.data.CanManage && !jury && <span className="event-manage-mode">{t("manage.shell.readOnly")}</span>}<EventHeaderActions event={event} authenticated inbox={!jury} /></div>
-                </header>
-                <main ref={scrollRef} id="main" tabIndex={-1} className="ib-admin-shell__scroll"><ManagerContext.Provider value={{event, canManage: access.data.CanManage, canExport: access.data.CanExport, keys: access.data.Keys}}>{jury && !juryPlace ? (juryEntry ? <EventLoading event={event} label={t("manage.shell.checkingAccess")} /> : <NoAccessScreen framed title={t("manage.shell.juryForbiddenTitle")} homeHref={JURY_HOME} homeLabel={t("manage.shell.juryHome")} noSwitch />) : <>{!jury && <ModulesBar eventID={event.EventID} />}{children}</>}</ManagerContext.Provider></main>
+                {!desktop && <ManagerTopBar title={ownTitle ?? title} drawerOpen={drawerOpen} onMenu={() => setDrawerOpen(open => !open)} menuRef={menuRef} titleRef={titleRef} actionsRef={actionsRef}
+                    account={<EventHeaderActions event={event} authenticated inbox={!jury} />} />}
+                <main ref={scrollRef} id="main" tabIndex={-1} className="ib-admin-shell__scroll"><InsideContext.Provider value="panel"><ManagerContext.Provider value={{event, canManage: access.data.CanManage, canExport: access.data.CanExport, keys: access.data.Keys, inactive: access.data.Inactive, runLive}}>{jury && !juryPlace ? (juryEntry ? <EventLoading event={event} label={t("manage.shell.checkingAccess")} /> : <NoAccessScreen framed title={t("manage.shell.juryForbiddenTitle")} homeHref={JURY_HOME} homeLabel={t("manage.shell.juryHome")} noSwitch />) : <>{!jury && <ModulesBar eventID={event.EventID} />}<CompactMenuContext.Provider value={setCompact}><PageTitleContext.Provider value={setOwnTitle}><PageLine pathname={pathname} gone={ownTitle === ""} title={ownTitle !== "" && (place || crumbs) ? title : undefined} viewer={{jury, canManage: access.data.CanManage, keys: access.data.Keys, infrastructure: access.data.InfrastructureAllowed, sensitive: !!analytics.data?.Sensitive, analytics: !!analytics.data?.Sections, teams: event.Participation === 1}} solo={event.Participation !== 1}>{children}</PageLine></PageTitleContext.Provider></CompactMenuContext.Provider></>}</ManagerContext.Provider></InsideContext.Provider></main>
+                {pageWaiting && <div className="event-manage-wait"><EventLoading event={event} /></div>}
             </div>
         </div>
         <button className="ib-admin-shell__backdrop" type="button" aria-label={t("manage.shell.closeMenu")} onClick={closeDrawer} />

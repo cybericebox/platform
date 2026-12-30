@@ -3,7 +3,7 @@
  *
  * Covers:
  *  - Recipient renders as "Ann Lee" link to /users/detail?id=u1 (not raw id)
- *  - Status pill shows translated i18n key (admin.notif.status.done), not raw "done"
+ *  - Status pill shows translated i18n key (ui.notif.journal.status.done), not raw "done"
  *  - Clicking the filter affordance causes subsequent fetch with user=u1 and
  *    shows a "filtered by Ann Lee" chip
  *  - Clicking the chip's ✕ clears the filter (user= removed from next fetch)
@@ -140,11 +140,11 @@ describe('LogsTab', () => {
     expect(screen.queryByText('u1'.slice(0, 8))).not.toBeInTheDocument()
   })
 
-  it('status pill shows translated label (admin.notif.status.done), not raw "done"', async () => {
+  it('status pill shows translated label (ui.notif.journal.status.done), not raw "done"', async () => {
     render(<LogsTab />)
     await waitFor(() => {
-      // t is mocked to return the key; statusLabelKey('done') → 'admin.notif.status.done'
-      const translated = screen.getAllByText('admin.notif.status.done')
+      // t is mocked to return the key; statusLabelKey('done') → 'ui.notif.journal.status.done'
+      const translated = screen.getAllByText('ui.notif.journal.status.done')
       expect(translated.length).toBeGreaterThanOrEqual(1)
     })
     // Raw 'done' must not appear as standalone text content
@@ -157,10 +157,10 @@ describe('LogsTab', () => {
     mockApiGet.mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'admin.notif.logs.filterByUser' }))
     await waitFor(() => expect((mockApiGet.mock.calls as [string][]).some(([url]) => url.includes('user=u1'))).toBe(true))
-    expect(screen.getByRole('button', { name: /admin.table.filterEdit/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /ui.table.filterEdit/ })).toBeInTheDocument()
     expect(window.location.search).toContain('f.user=in%3Au1')
     mockApiGet.mockClear()
-    fireEvent.click(screen.getByRole('button', { name: /admin.table.filterRemove/ }))
+    fireEvent.click(screen.getByRole('button', { name: /ui.table.filterRemove/ }))
     await waitFor(() => {
       const lists = (mockApiGet.mock.calls as [string][]).filter(([url]) => url.startsWith('/api/notifications/dispatches?'))
       expect(lists.length).toBeGreaterThan(0)
@@ -202,9 +202,9 @@ describe('LogsTab', () => {
     fireEvent.click(within(typeCell.closest('tr')!).getAllByRole('button')[0])
 
     // Wait for the dialog to show the target status pill with the translated label
-    // t('admin.notif.status.error') → 'admin.notif.status.error' (t mocked to return key)
+    // t('ui.notif.journal.status.error') → 'ui.notif.journal.status.error' (t mocked to return key)
     await waitFor(() => {
-      expect(screen.getByText('admin.notif.status.error')).toBeInTheDocument()
+      expect(screen.getByText('ui.notif.journal.status.error')).toBeInTheDocument()
     })
 
     // Raw 'error' string must not appear standalone as visible text
@@ -228,7 +228,7 @@ describe('LogsTab', () => {
     await waitFor(() => expect(screen.getByRole('link', { name: 'Ann Lee' })).toBeInTheDocument())
     fireEvent.click(within(screen.getAllByRole('cell')[1].closest('tr')!).getAllByRole('button')[0])
 
-    await waitFor(() => expect(screen.getByText('admin.notif.status.deferred')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('ui.notif.journal.status.deferred')).toBeInTheDocument())
     expect(screen.getByText(/Відкладено: вичерпано добовий ліміт/)).toBeInTheDocument()
   })
 
@@ -250,7 +250,7 @@ describe('LogsTab', () => {
     await waitFor(() => expect(screen.getByRole('link', { name: 'Ann Lee' })).toBeInTheDocument())
     fireEvent.click(within(screen.getAllByRole('cell')[1].closest('tr')!).getAllByRole('button')[0])
 
-    await waitFor(() => expect(screen.getByText('admin.notif.status.skipped')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('ui.notif.journal.status.skipped')).toBeInTheDocument())
     expect(screen.getByText(/admin\.notif\.logs\.reasonCode\.skipped_reserved_domain/)).toBeInTheDocument()
     expect(screen.queryByText(/Пропущено: …/)).not.toBeInTheDocument()
     expect(screen.getByText(/cannot parse/)).toBeInTheDocument()
@@ -262,13 +262,13 @@ describe('LogsTab', () => {
       return Promise.resolve({ Items: [DISPATCH_ROW], Total: 120 })
     })
     render(<LogsTab />)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'admin.table.next' })).not.toBeDisabled())
-    fireEvent.click(screen.getByRole('button', { name: 'admin.table.next' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'ui.table.next' })).not.toBeDisabled())
+    fireEvent.click(screen.getByRole('button', { name: 'ui.table.next' }))
     await waitFor(() => expect(mockApiGet).toHaveBeenCalledWith(expect.stringContaining('page=2')))
     expect(screen.getByRole('link', { name: 'Ann Lee' })).toBeInTheDocument()
   })
 
-  it('renders journal columns: email, event name, transport, fallback and error', async () => {
+  it('renders the columns of the event panel journal plus the event; transport and errors stay in the details', async () => {
     mockApiGet.mockImplementation((url: string) => {
       if (url.startsWith('/api/events')) return Promise.resolve(EVENTS_RESPONSE)
       return Promise.resolve({ Items: JOURNAL_ROWS, Total: 2 })
@@ -278,10 +278,8 @@ describe('LogsTab', () => {
     expect(screen.getByText('bob@example.com')).toBeInTheDocument()
     const rows = screen.getAllByRole('row')
     expect(rows[1].textContent).toContain('Kyiv CTF')
-    expect(rows[1].textContent).toContain('platform')
-    expect(rows[1].textContent).toContain('admin.notif.logs.fallbackPrefix')
-    expect(rows[2].textContent).toContain('env')
-    expect(rows[2].textContent).toContain('mail is not configured')
+    expect(rows[1].textContent).toContain('email, in_app')
+    expect(rows[1].textContent).not.toContain('ui.notif.journal.fallbackPrefix')
   })
 
   it('sends the channel, result, transport, event, recipient and period filters of the address to the API', async () => {
@@ -306,7 +304,7 @@ describe('LogsTab', () => {
       return Promise.resolve([])
     })
     render(<LogsTab />)
-    await waitFor(() => expect(screen.getAllByText('admin.notif.logs.testBadge')).toHaveLength(1))
+    await waitFor(() => expect(screen.getAllByText('ui.notif.journal.testBadge')).toHaveLength(1))
     await waitFor(() => expect(mockApiGet).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/notifications\/dispatches\?(?=.*type=smtp_test)/)))
   })
 
@@ -321,8 +319,8 @@ describe('LogsTab', () => {
     const rows = screen.getAllByRole('row')
     expect(within(rows[1]).getByRole('checkbox')).toBeDisabled()
     fireEvent.click(within(rows[2]).getByRole('checkbox'))
-    fireEvent.click(screen.getByRole('button', { name: 'admin.notif.logs.resend' }))
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'admin.notif.logs.resend.confirm' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ui.notif.journal.resend' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'ui.notif.journal.resend.confirm' }))
     await waitFor(() => expect(mockApiPost).toHaveBeenCalledWith('/api/notifications/dispatches/resend', { DispatchIDs: ['j2'] }))
   })
 })

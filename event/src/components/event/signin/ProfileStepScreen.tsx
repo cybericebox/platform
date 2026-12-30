@@ -101,7 +101,7 @@ function StepForm({step}: {step: ProfileStep}) {
         return [{name, node: href ? <a className="ib-link" href={href} target="_blank" rel="noopener noreferrer">{t(listed.label)}</a> : <>{t(listed.label)}</>}];
     });
 
-    return <form ref={form} className="ib-form" noValidate onSubmit={event => void submit(event)}>
+    return <form method="post" ref={form} className="ib-form" noValidate onSubmit={event => void submit(event)}>
         {!step.FirstName && field("step-first-name", t("signIn.step.firstName"), firstName, setFirstName, errors.first, "given-name")}
         {!step.LastName && field("step-last-name", t("signIn.step.lastName"), lastName, setLastName, errors.last, "family-name")}
         {links.length > 0 && <p className="event-signin__documents">{links.length === 1

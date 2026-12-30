@@ -9,7 +9,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import { FieldLabel } from "@/components/ui/field-label"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
-import type { SelectMenuOption } from "@/components/ui/select-menu"
+import type { SelectMenuOption } from "@ui/controls/select-menu"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import {
   CONSOLE_MODES, CONSOLE_PORT_NAME_RE, DEFAULT_CONSOLE_COMMAND, DEFAULT_CONSOLE_USER, SERIAL_PORT_NAME_RE, cablesOnPort, canHavePorts, emptyConsolePort,
@@ -250,7 +250,7 @@ function RemovePortButton({ label, disabled, onClick }: { label: string; disable
   if (disabled) return <span />
   return <HoverTooltip text={label} className={`self-start @md:mt-6 ${REVEAL}`}>
     <Button type="button" variant="outline" size="icon" aria-label={label} onClick={onClick}
-      className="h-8 w-8 text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive pointer-coarse:h-11 pointer-coarse:w-11"><Trash2 aria-hidden="true" className="h-4 w-4" /></Button>
+      className="ib-btn--danger-icon h-8 w-8 text-muted-foreground hover:border-destructive/40 pointer-coarse:h-11 pointer-coarse:w-11"><Trash2 aria-hidden="true" className="h-4 w-4" /></Button>
   </HoverTooltip>
 }
 

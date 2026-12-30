@@ -46,6 +46,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventSignInRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventStageRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventStandRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventTaskMarkRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventTeamRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/fairPlayCaseRepo"
@@ -65,6 +66,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/scoreboardRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/sessionRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/signalOutboxRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/signalRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/teamChallengeRepo"
 	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
@@ -72,15 +74,18 @@ import (
 	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
 	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 	eventActivityModel "github.com/cybericebox/platform/backend/internal/model/eventActivity"
+	eventAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/eventAnalytics"
 	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
 	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
 	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
+	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
 	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
 	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
 	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
 	signalModel "github.com/cybericebox/platform/backend/internal/model/signal"
@@ -94,11 +99,16 @@ import (
 // (each now including its list/count shapes), so the use case holds no postgres.*
 // types. The gomock Querier and the real Queries both satisfy it structurally.
 type IRepository interface {
+	// The members of the hidden team of the organisers (as_participant.go).
+	IsHiddenTeamMember(ctx context.Context, arg postgres.IsHiddenTeamMemberParams) (bool, error)
+	ApplyExpiredHiddenTeamAccess(ctx context.Context) error
 	// The grants of a person, for the checker that reads them inside a change (rightsRepo).
 	rightsRepo.Queries
 	eventCopyQueries
 	// The anonymous task statistics kept before an event is deleted (StatsKeeper).
 	assistantStatsRepo.Queries
+	// The stamps behind the signals of the participants.
+	signalRepo.Queries
 	// The head of an event (head.go).
 	ListEventHeads(context.Context, []uuid.UUID) ([]postgres.ListEventHeadsRow, error)
 	ListEventHeadRows(context.Context, uuid.UUID) ([]uuid.UUID, error)
@@ -107,6 +117,7 @@ type IRepository interface {
 	DeleteUserEventGrants(context.Context, postgres.DeleteUserEventGrantsParams) error
 	// The recipients of a notice sent by hand are counted by the rules of its delivery.
 	ListEventRightHolderUserIDs(context.Context, postgres.ListEventRightHolderUserIDsParams) ([]uuid.UUID, error)
+	ResolveInboxBySubjectRef(context.Context, postgres.ResolveInboxBySubjectRefParams) (int64, error)
 	ListEffectiveEnabledSignalNotificationSubscriptions(context.Context, postgres.ListEffectiveEnabledSignalNotificationSubscriptionsParams) ([]postgres.ListEffectiveEnabledSignalNotificationSubscriptionsRow, error)
 	participantPreviewRepo.Queries
 	platformSettingsRepo.Queries
@@ -131,10 +142,12 @@ type IRepository interface {
 	eventNotificationRepo.Queries
 	eventContentRepo.Queries
 	eventPageGateRepo.Queries
+	overviewQueries
 	challengeAttemptRepo.Queries
 	requestIdempotencyRepo.Queries
 	eventResultRepo.Queries
 	eventCorrectionRepo.Queries
+	eventTaskMarkRepo.Queries
 	scoreboardRepo.Queries
 	labBindingRepo.Queries
 	eventLabRepo.Queries
@@ -162,8 +175,6 @@ type IRepository interface {
 	DeleteUserVPNConfig(ctx context.Context, arg postgres.DeleteUserVPNConfigParams) (int64, error)
 	// HasRecentStaffNotice says whether the person was told of this role at this event within the window.
 	HasRecentStaffNotice(ctx context.Context, arg postgres.HasRecentStaffNoticeParams) (bool, error)
-	// FairPlayTeamsStandTogether says whether a case or a report a juror may read names the two teams together.
-	FairPlayTeamsStandTogether(ctx context.Context, arg postgres.FairPlayTeamsStandTogetherParams) (bool, error)
 }
 
 // SignalPublisher is deliberately limited to emitting a prepared typed signal;
@@ -218,6 +229,28 @@ func (u *EventUseCase) RequireReadEvent(ctx context.Context, eventID, userID uui
 	return eventManagerUseCase.RequireRead(ctx, eventID, userID)
 }
 
+// RequireViewEvent lets a signed-in person into the site of an event that lets no visitor in: its staff always, the
+// people of it (participant, added, applicant; not a rejected one) while the participants' access is open. Both are
+// always read, so a refusal costs the same for an event that exists and for one that does not (eventID nil).
+func (u *EventUseCase) RequireViewEvent(ctx context.Context, eventID, userID uuid.UUID, open bool) error {
+	staffErr := u.RequireReadEvent(ctx, eventID, userID)
+	participant, participantErr := u.participants.Get(ctx, eventID, userID)
+	if staffErr == nil {
+		return nil
+	}
+	if !errors.Is(staffErr, eventManagerModel.ErrEventManagementForbidden.Err()) {
+		return staffErr
+	}
+	if participantErr != nil && !repositoryTools.IsObjectNotFoundError(participantErr) {
+		return model.ErrPlatform.WithError(participantErr).WithMessage("Failed to get event participant").Err()
+	}
+	if open && participantErr == nil &&
+		(participant.Status == participantModel.StatusApproved || participant.Status == participantModel.StatusPending) {
+		return nil
+	}
+	return staffErr
+}
+
 type EventUseCase struct {
 	previewLabs                                PreviewTestLabs
 	lifecycleControls                          bool
@@ -270,6 +303,7 @@ type EventUseCase struct {
 	liveScreens              *liveScreenRepo.Repository
 	liveScreenTokens         *liveScreenTokenSet
 	teamChallenges           *teamChallengeRepo.Repository
+	signals                  *signalRepo.Repository
 	attempts                 *challengeAttemptRepo.Repository
 	idempotency              *requestIdempotencyRepo.Repository
 	results                  *eventResultRepo.Repository
@@ -307,11 +341,12 @@ type EventUseCase struct {
 	uow                postgres.IUnitOfWorker[IRepository]
 	statsKeeper        StatsKeeper
 	// entryKeys and eventSessions serve the sign-in by the entry code of an event (SetEntryCodes).
-	entryKeys        authModel.EntryCodeKeys
-	eventSessions    EventSessions
-	signalPublishers SignalPublisherFactory
-	flagRandomBytes  int
-	mail             *mailRepo.Repository
+	entryKeys         authModel.EntryCodeKeys
+	eventSessions     EventSessions
+	signalPublishers  SignalPublisherFactory
+	noPublicationGate bool
+	flagRandomBytes   int
+	mail              *mailRepo.Repository
 	// resultsCache shares results reads between the viewers of an event.
 	resultsCache *resultsCache
 	// activity is the event activity log (analytics); taskOpens dedupes the
@@ -320,11 +355,11 @@ type EventUseCase struct {
 	// journal is the log of the organiser's actions (journal.go): written in the transaction of the change.
 	journal   *eventJournalRepo.Repository
 	taskOpens *taskOpenThrottle
-	// tagListener is told when an event is created, deleted or retagged.
-	tagListener TagListener
 	// resources is the platform's device resources settings (zero: the owner's defaults, see resourcePolicy);
 	// elevations reads the approved elevations of exercises (nil: none exist).
 	resources resourcesModel.Policy
+	// noWork reads the solves without work for the case engine (nil: no such cases).
+	noWork NoWorkReader
 	// autoRecreate counts the automatic recreations of failed Labs (nil: off).
 	autoRecreate AutoRecreateStore
 	waitDetails  WaitDetailStore
@@ -364,7 +399,14 @@ type RevealDeclineStore interface {
 	Decline(ctx context.Context, eventID, setID, teamID uuid.UUID, reason string, now time.Time) error
 }
 
+// NoWorkReader reads the tasks solved without working on them, and those that cannot be judged now.
+type NoWorkReader interface {
+	SolvesWithoutWork(ctx context.Context, eventID uuid.UUID, now time.Time) (found []eventAnalyticsModel.NoWorkSolve, unjudged []eventAnalyticsModel.NoWorkSolve, err error)
+}
+
 type Dependencies struct {
+	// NoWork feeds the no_work cases of fair play; nil opens none.
+	NoWork NoWorkReader
 	// WaitDetails keeps the need and the room of a waiting Lab; nil keeps nothing.
 	WaitDetails WaitDetailStore
 	// StandVariables pins the variables of the infrastructure per team and event exercise; nil draws them on every build.
@@ -387,7 +429,10 @@ type Dependencies struct {
 	Topologies               TopologyResolver
 	VPN                      VPNStore
 	SignalPublishers         SignalPublisherFactory
-	FlagRandomBytes          int
+	// NoPublicationGate: a save that publishes now is not held while the event is incomplete (the seeder of test
+	// events builds its events in steps).
+	NoPublicationGate bool
+	FlagRandomBytes   int
 	// StandDeployBudget is the Lab deploy calls per event and engine pass; 0 means the default.
 	StandDeployBudget int
 	// StandPrewarmLead is how long before an event's stand deploy time its images are prewarmed in
@@ -504,11 +549,13 @@ func NewEventUseCase(deps Dependencies) *EventUseCase {
 		liveScreens:              liveScreenRepo.New(deps.Repo),
 		liveScreenTokens:         &liveScreenTokenSet{},
 		teamChallenges:           teamChallengeRepo.New(deps.Repo),
+		signals:                  signalRepo.New(deps.Repo),
 		attempts:                 challengeAttemptRepo.New(deps.Repo),
 		idempotency:              requestIdempotencyRepo.New(deps.Repo),
 		results:                  eventResultRepo.New(deps.Repo),
 		scoreboard:               scoreboardRepo.New(deps.Repo),
 		labBindings:              labBindingRepo.New(deps.Repo),
+		noWork:                   deps.NoWork,
 		autoRecreate:             deps.AutoRecreate,
 		waitDetails:              deps.WaitDetails,
 		standVariables:           deps.StandVariables,
@@ -540,6 +587,7 @@ func NewEventUseCase(deps Dependencies) *EventUseCase {
 		runHub:                   &runHubHolder{},
 		uow:                      withJournalUnit(deps.UoW),
 		signalPublishers:         deps.SignalPublishers,
+		noPublicationGate:        deps.NoPublicationGate,
 		mail:                     mailRepo.New(deps.Repo),
 		activity:                 eventActivityRepo.New(deps.Repo),
 		journal:                  eventJournalRepo.New(deps.Repo),
@@ -722,7 +770,7 @@ func (u *EventUseCase) saveEventAvailabilityWithStages(ctx context.Context, e ev
 	if err != nil {
 		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
 	}
-	if err = eventModel.ValidateStages(stages, e.Lifecycle.StartAt, e.Lifecycle.FinishAt, e.ArchiveAt); err != nil {
+	if err = eventModel.ValidateStages(stages, e.Lifecycle.PublishAt, e.Lifecycle.WithdrawAt, e.ArchiveAt); err != nil {
 		return 0, err
 	}
 	affected, err := events.Update(txCtx, e, expected)

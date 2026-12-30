@@ -23,14 +23,17 @@ function renderPage(signal = FINISHED, versionID?: string) {
     return render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><EmailTemplatePage signal={signal} versionID={versionID} /></QueryClientProvider>);
 }
 
+const openMenu = async () => fireEvent.keyDown(await screen.findByRole("button", {name: "Інші дії"}), {key: "ArrowDown"});
+const choose = async (name: string) => {await openMenu(); fireEvent.click(await screen.findByRole("menuitem", {name}));};
+
 describe("Email page", () => {
     afterEach(() => { cleanup(); manager.canManage = true; router.replace.mockClear(); vi.restoreAllMocks(); });
 
     it("shows the platform template read-only with its live preview", async () => {
         fakeServer("email", subs, [emailTemplate(1, FINISHED)]);
         renderPage();
-        const frame = await screen.findByTitle("Попередній вигляд електронного листа");
-        expect(frame.getAttribute("srcdoc")).toContain("Привіт, учаснику");
+        const frame = await screen.findByTitle("Перегляд листа");
+        await waitFor(() => expect(frame.getAttribute("srcdoc")).toContain("Привіт, учаснику"));
         expect(screen.getByRole("heading", {level: 1, name: "Захід завершено"})).toBeTruthy();
         expect(screen.getByRole("textbox", {name: "Тема листа", hidden: true}).closest("[inert]")).not.toBeNull();
         // Only the top orange notice: no second “View only” box in the body.
@@ -78,7 +81,7 @@ describe("Email page", () => {
         const calls = fakeServer("email", subs, [emailTemplate(1, FINISHED)]);
         renderPage();
         fireEvent.click(await screen.findByRole("button", {name: "Налаштувати для заходу"}));
-        await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/manage/email/${FINISHED}?id=${uuid(900)}`));
+        await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/manage/notifications/templates/email/${FINISHED}?id=${uuid(900)}`));
         expect(calls.some(call => call.method === "POST" && call.path.endsWith(`${uuid(1)}/customize`))).toBe(true);
     });
 
@@ -88,12 +91,11 @@ describe("Email page", () => {
         const subject = await screen.findByRole("textbox", {name: "Тема листа"});
         expect(subject.closest("[inert]")).toBeNull();
         expect(screen.getByRole("button", {name: "Опублікувати"})).toBeTruthy();
-        expect(screen.getByRole("button", {name: "Зберегти чернетку"})).toHaveProperty("disabled", true);
+        expect(screen.queryByRole("button", {name: "Зберегти чернетку"})).toBeNull();
         subject.textContent = "Нова тема";
         fireEvent.input(subject);
-        expect(screen.queryByRole("button", {name: "Опублікувати"})).toBeNull();
-        fireEvent.click(screen.getByRole("button", {name: "Зберегти чернетку"}));
-        await waitFor(() => expect(calls.some(call => call.method === "PUT" && call.path.endsWith(uuid(2)))).toBe(true));
+        expect(screen.getByRole("button", {name: "Опублікувати"})).toBeTruthy();
+        await waitFor(() => expect(calls.some(call => call.method === "PUT" && call.path.endsWith(uuid(2)))).toBe(true), {timeout: 3000});
         expect((calls.find(call => call.method === "PUT" && call.path.endsWith(uuid(2)))!.body as {Subject: string}).Subject).toBe("Нова тема");
     });
 
@@ -104,7 +106,7 @@ describe("Email page", () => {
         subject.textContent = "";
         fireEvent.input(subject);
         expect(screen.getByRole("alert").textContent).toContain("тему листа");
-        expect((screen.getByRole("button", {name: "Зберегти чернетку"}) as HTMLButtonElement).disabled).toBe(true);
+        expect(screen.getByText("Не збережено: є помилки")).toBeTruthy();
     });
 
     it("acknowledges the saved subject without clearing a later edit", async () => {
@@ -116,25 +118,24 @@ describe("Email page", () => {
         globalThis.fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => init?.method === "PUT" ? pending : fetch(input, init)) as typeof fetch;
         renderPage();
         const subject = await screen.findByRole("textbox", {name: "Тема листа"});
+        const sent = () => vi.mocked(globalThis.fetch).mock.calls.filter(([, init]) => init?.method === "PUT");
         subject.textContent = "Sent subject"; fireEvent.input(subject);
-        fireEvent.click(screen.getByRole("button", {name: "Зберегти чернетку"}));
+        await waitFor(() => expect(sent()).toHaveLength(1), {timeout: 3000});
         expect(subject.closest("[inert]")).toBeNull();
         subject.textContent = "Later subject"; fireEvent.input(subject);
         acknowledge(new Response(JSON.stringify({Status: {Code: 0}, Data: {...template, Subject: "Sent subject"}}), {status: 200}));
-        await waitFor(() => expect((screen.getByRole("button", {name: "Зберегти чернетку"}) as HTMLButtonElement).disabled).toBe(false));
+        await waitFor(() => expect(sent()).toHaveLength(2), {timeout: 3000});
         expect(subject.textContent).toBe("Later subject");
-        subject.textContent = "Sent subject"; fireEvent.input(subject);
-        expect(screen.getByRole("button", {name: "Зберегти чернетку"})).toHaveProperty("disabled", true);
     });
 
     it("returns to the standard template only after a confirmation", async () => {
         const calls = fakeServer("email", subs, [emailTemplate(1, FINISHED), emailTemplate(2, FINISHED, {Source: "event", Status: "draft"})]);
         renderPage();
-        fireEvent.click(await screen.findByRole("button", {name: "Відновити шаблон за замовчуванням"}));
+        await choose("Відновити шаблон за замовчуванням");
         expect(calls.some(call => call.method === "DELETE")).toBe(false);
-        fireEvent.click(within(screen.getByText("Відновити шаблон за замовчуванням?").closest("dialog")!).getByRole("button", {name: "Відновити шаблон за замовчуванням", hidden: true}));
+        fireEvent.click(within(screen.getByRole("alertdialog", {name: "Відновити шаблон за замовчуванням?", hidden: true})).getByRole("button", {name: "Відновити шаблон за замовчуванням", hidden: true}));
         await waitFor(() => expect(calls.some(call => call.method === "DELETE" && call.path.endsWith(`email/type/${FINISHED}`))).toBe(true));
-        await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/manage/email/${FINISHED}`));
+        await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/manage/notifications/templates/email/${FINISHED}`));
     });
 
     it("lists the versions and restores an older one as a draft", async () => {
@@ -142,12 +143,12 @@ describe("Email page", () => {
             emailTemplate(1, FINISHED), emailTemplate(2, FINISHED, {Source: "event", Status: "published", Subject: "Опублікована тема"}), emailTemplate(3, FINISHED, {Source: "event", Status: "unpublished", Subject: "Стара тема", PublishedAt: "2026-08-01T00:00:00Z"}),
         ]);
         renderPage();
-        fireEvent.click(await screen.findByRole("button", {name: "Версії шаблону"}));
+        await choose("Версії шаблону");
         expect(screen.getByText("Стара тема")).toBeTruthy();
         expect(screen.getByText("Поточна версія")).toBeTruthy();
-        expect(screen.getByRole("link", {name: "Відкрити"}).getAttribute("href")).toBe(`/manage/email/${FINISHED}?id=${uuid(3)}`);
-        fireEvent.click(screen.getAllByRole("button", {name: "Відновити"})[1]);
-        fireEvent.click(within(screen.getByText("Відновити цю версію?").closest("dialog")!).getByRole("button", {name: "Відновити", hidden: true}));
+        expect(screen.getByRole("link", {name: "Відкрити"}).getAttribute("href")).toBe(`/manage/notifications/templates/email/${FINISHED}?id=${uuid(3)}`);
+        fireEvent.click(screen.getAllByRole("button", {name: "Відновити як чернетку"})[1]);
+        fireEvent.click(within(screen.getByRole("alertdialog", {name: "Відновити цю версію?", hidden: true})).getByRole("button", {name: "Відновити як чернетку", hidden: true}));
         await waitFor(() => expect(calls.some(call => call.method === "POST" && call.path.endsWith(`${uuid(3)}/rollback`))).toBe(true));
     });
 
@@ -166,7 +167,7 @@ describe("Email page", () => {
         manager.canManage = false;
         fakeServer("email", subs, [emailTemplate(1, FINISHED)]);
         renderPage();
-        await screen.findByTitle("Попередній вигляд електронного листа");
+        await screen.findByTitle("Перегляд листа");
         expect(screen.queryByRole("spinbutton", {name: /За скільки днів/})).toBeNull();
         expect(screen.queryByRole("button", {name: "Налаштувати для заходу"})).toBeNull();
     });

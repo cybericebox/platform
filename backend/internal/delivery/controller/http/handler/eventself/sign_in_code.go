@@ -37,12 +37,13 @@ type SignInCodeUseCase interface {
 	CompleteEventProfileStep(ctx context.Context, userID uuid.UUID, firstName, lastName string, accepted []string) error
 }
 
-func (h *Handler) initSignInCode(router *gin.RouterGroup, resolveTenant gin.HandlerFunc) {
+func (h *Handler) initSignInCode(router *gin.RouterGroup, resolveSite gin.HandlerFunc) {
 	if h.openSession == nil {
 		return
 	}
-	// Public flows: the code itself is the credential. The general limiter counts them (UngatedPublicRoutes).
-	codeEntry := router.Group("events/self/sign-in-code", resolveTenant)
+	// Public flows: the code itself is the credential. The general limiter counts them (UngatedPublicRoutes). The site
+	// is resolved without the visibility gate: a closed event takes codes too, and a tag without an event answers alike.
+	codeEntry := router.Group("events/self/sign-in-code", resolveSite)
 	codeEntry.GET("", h.prot.Route(authz.PublicRoute(""), nil), h.signInCodeStatus)
 	codeEntry.POST("", h.prot.Route(authz.PublicRoute(""), nil), h.signInByCode)
 }
@@ -68,10 +69,14 @@ func (h *Handler) signInCodeStatus(ctx *gin.Context) {
 		response.AbortWithNotFound(ctx)
 		return
 	}
-	enabled, err := h.signIn.EventCodeSignInEnabled(ctx.Request.Context(), tenant.EventID)
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
+	// An event that lets no visitor in, or none at all, says the same: the neutral page takes a code.
+	enabled := true
+	if tenant.Public {
+		var err error
+		if enabled, err = h.signIn.EventCodeSignInEnabled(ctx.Request.Context(), tenant.EventID); err != nil {
+			response.AbortWithError(ctx, err)
+			return
+		}
 	}
 	ctx.Header("Cache-Control", "no-store")
 	response.AbortWithData(ctx, signInCodeStatusResponse{Enabled: enabled})
@@ -105,8 +110,13 @@ func (h *Handler) signInByCode(ctx *gin.Context) {
 		return
 	}
 	address := clientaddr.FromRequest(ctx.Request)
+	eventID, hidden := tenant.EventID, !tenant.Public
+	if !tenant.Open {
+		// Nobody signs in to it: the tries are counted against a stand-in of the tag, like those of a real event.
+		eventID = uuid.NewV5(uuid.NamespaceDNS, "sign-in-code:"+tenant.Tag)
+	}
 	cookie, err := h.signIn.SignInWithEventCode(ctx.Request.Context(), authUseCase.EventCodeSignIn{
-		EventID: tenant.EventID, Code: req.Code, Browser: browser, Address: address,
+		EventID: eventID, Hidden: hidden, Code: req.Code, Browser: browser, Address: address,
 		Meta: authModel.SessionMetadata{UserAgent: ctx.Request.UserAgent(), IP: authModel.SessionIP(address)},
 	})
 	if err != nil {

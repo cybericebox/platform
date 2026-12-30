@@ -1,4 +1,5 @@
 import {z} from "zod";
+import {readOnce} from "@/utils/readOnce";
 import {readApiErrorCode} from "@/api/apiErrors";
 import {ownTeamSchema, type OwnTeam} from "@/types/ownTeam";
 export type {OwnTeam} from "@/types/ownTeam";
@@ -26,6 +27,8 @@ export const participationSchema = z.object({
     Phase: z.enum(["not_published", "published", "started", "finished", "withdrawn"]).catch("not_published"),
     RegistrationClosesAt: z.string().nullish().transform(value => value ?? null),
     Staff: z.boolean().nullish().transform(value => value ?? false),
+    // Holds a management right of the event; absent from an older backend.
+    Manager: z.boolean().optional(),
     RegistrationWindowOpen: z.boolean().nullish().transform(value => value ?? false), RosterOpen: z.boolean().nullish().transform(value => value ?? false),
     RegistrationReason: z.string().nullish().transform(value => value ?? ""), RosterReason: z.string().nullish().transform(value => value ?? ""),
     Register: capabilitySchema, CreateTeam: capabilitySchema, JoinTeam: capabilitySchema, LeaveTeam: capabilitySchema, ManageTeam: capabilitySchema, RemoveMember: capabilitySchema,
@@ -90,20 +93,20 @@ export function profilePictureUrl(picture: string): string | undefined {
     return /^https:\/\//.test(picture) ? picture : undefined;
 }
 
+// One answer serves the status, the invitation and the participation: asked at once, it is read once.
+const readJoinInfo = readOnce(async url => readData(await fetch(url, {credentials: "include", cache: "no-store"}), joinSchema), true);
+
 export async function getJoinStatus(): Promise<number> {
-    const response = await fetch(apiUrl("/events/self/join/info"), {credentials: "include", cache: "no-store"});
-    return (await readData(response, joinSchema)).Status;
+    return (await readJoinInfo(apiUrl("/events/self/join/info"))).Status;
 }
 
 export async function getInvitationInfo(): Promise<JoinInfo> {
-    const response = await fetch(apiUrl("/events/self/join/info"), {credentials: "include", cache: "no-store"});
-    return readData(response, joinSchema);
+    return readJoinInfo(apiUrl("/events/self/join/info"));
 }
 
 // The caller's participation block (null when the server did not send one).
 export async function getParticipation(): Promise<Participation | null> {
-    const response = await fetch(apiUrl("/events/self/join/info"), {credentials: "include", cache: "no-store"});
-    return (await readData(response, joinSchema)).Participation;
+    return (await readJoinInfo(apiUrl("/events/self/join/info"))).Participation;
 }
 
 export async function getOwnTeam(eventID: string): Promise<OwnTeam | null> {

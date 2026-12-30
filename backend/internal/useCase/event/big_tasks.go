@@ -40,6 +40,10 @@ type BigTaskView struct {
 	CoverURL *string
 	// Cover is the generated cover; nil while the task is closed, as the story is.
 	Cover *coverModel.Cover
+	// Tags are the tags of the module, given only when the event shows them; empty while the task is closed.
+	Tags []string
+	// moduleTags are the tags before the event's setting is asked: only the board that reads it may give them out.
+	moduleTags []string
 	// Files are the files of the whole module; empty while the task is closed.
 	Files []ChallengeFileView
 	// State is open | closed | over. Reason is "" | time | button | dependency | confirmation.
@@ -86,6 +90,7 @@ func bigTaskViews(tasks []teamChallengeRepo.BigTaskOfTeam, access teamAccess, no
 		view.CoverFileID = task.Narrative.CoverFileID
 		if decision.State != taskAccessModel.BigTaskClosed {
 			view.Cover = coverModel.Make(task.ModuleID, task.Name, task.Tags, task.Description)
+			view.moduleTags = task.Tags
 			view.Story = task.Narrative.Story
 			view.StoryPlaceholders = task.Narrative.Placeholders
 			view.Files = narrativeFiles(task.Narrative)
@@ -95,6 +100,13 @@ func bigTaskViews(tasks []teamChallengeRepo.BigTaskOfTeam, access teamAccess, no
 		out = append(out, view)
 	}
 	return out, places
+}
+
+// showTags gives the open modules of a board their tags.
+func showTags(tasks []BigTaskView) {
+	for i := range tasks {
+		tasks[i].Tags = tasks[i].moduleTags
+	}
 }
 
 // narrativeFiles lists the files of a module for the board; sizes are filled by the caller.

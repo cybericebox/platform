@@ -1,0 +1,67 @@
+/* The head of a page and the tabs under it, one look for every site. */
+/* Tabs: the selected tab must stand out from the others in both themes (DS tabs.css keeps ink on dim, which is
+   too close in the dark theme). Tokens: selected text and underline are the strongest ink; the underline is 3px. */
+:root, [data-theme="light"] { --ib-tab-on: var(--ib-ink); --ib-tab-on-line: var(--ib-action); }
+[data-theme="dark"] { --ib-tab-on: #FFFFFF; --ib-tab-on-line: #FFFFFF; }
+.ib-tabs > [role="tab"][aria-selected="true"],
+.ib-tabs > a[aria-current="page"] { color: var(--ib-tab-on); border-bottom-color: var(--ib-tab-on-line); border-bottom-width: 3px; }
+
+/* Route tabs: links that look like the DS tabs (settings sub-pages). */
+.ib-tabs > a {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 44px; padding: 0; margin-bottom: -1px;
+  border-bottom: 2px solid transparent; color: var(--ib-dim); font: var(--ib-w-medium) var(--ib-fs-14)/var(--ib-lh-ui) var(--ib-font);
+  white-space: nowrap; text-decoration: none;
+  transition: color var(--ib-dur-fast) var(--ib-ease), border-color var(--ib-dur-fast) var(--ib-ease);
+}
+.ib-tabs > a:hover { color: var(--ib-ink); border-bottom-color: var(--ib-line); }
+.ib-tabs > a[aria-current="page"] { font-weight: var(--ib-w-semibold); }
+.ib-tabs > a:focus-visible { outline: 2px solid var(--ib-action); outline-offset: 2px; border-radius: var(--ib-r-sm); }
+.ib-tabs.ib-tabs--scroll > a:focus-visible { outline-offset: -2px; }
+
+/* The page header: the title and the page's buttons on one line, on a phone too. */
+.ib-page-header { gap: var(--ib-2); }
+.ib-page-header .ib-page-header__top { flex-direction: row; align-items: center; gap: var(--ib-3); }
+.ib-page-header .ib-page-header__title { font-size: var(--ib-fs-20); line-height: 32px; }
+.ib-page-header .ib-page-header__actions > * { flex: none; }
+/* A phone: buttons that do not fit beside the title go under it, never over it or off the screen. */
+@media (max-width: 767px) {
+  .ib-page-header .ib-page-header__top { flex-wrap: wrap; }
+  .ib-page-header .ib-page-header__actions { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; margin-left: auto; }
+}
+.ib-page-header__back { display: inline-flex; align-items: center; gap: var(--ib-1); align-self: flex-start; font-size: var(--ib-fs-13); color: var(--ib-dim); }
+.ib-page-header__back:hover { color: var(--ib-ink); }
+.ib-page-header__back svg { width: 14px; height: 14px; }
+@media (max-width: 767px) { .ib-page-header__back { display: none; } }
+
+/* «⋯» beside the page's one button. */
+.ib-page-menu__trigger { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--ib-control-h); height: var(--ib-control-h); padding: 0; border: 1px solid var(--ib-line-strong, var(--ib-line)); border-radius: var(--ib-r); background: var(--ib-raised); color: var(--ib-ink); cursor: pointer; }
+.ib-page-menu__trigger:hover, .ib-page-menu__trigger[data-state="open"] { background: var(--ib-soft); }
+.ib-page-menu__trigger:focus-visible { outline: 2px solid var(--ib-action); outline-offset: 2px; }
+/* The live sign of a page that updates itself (ui/src/live). */
+.ib-live { display: inline-flex; flex: none; align-items: center; gap: 4px; border-radius: var(--ib-r-sm); color: var(--ib-dim); font-size: var(--ib-fs-12); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ib-live svg { color: var(--ib-ok); }
+.ib-live.is-off svg { color: var(--ib-dim); }
+.ib-live:focus-visible { outline: 2px solid var(--ib-action); outline-offset: 2px; }
+.ib-page-menu { z-index: 50; min-width: 200px; max-width: calc(100vw - 16px); padding: var(--ib-1); border: 1px solid var(--ib-line); border-radius: var(--ib-r); background: var(--ib-raised); }
+.ib-page-menu__item { display: flex; align-items: center; gap: var(--ib-2); min-height: var(--ib-control-h); padding: 0 var(--ib-3); border-radius: var(--ib-r-sm); color: var(--ib-ink); font: var(--ib-w-regular) var(--ib-fs-14)/var(--ib-lh-ui) var(--ib-font); text-decoration: none; cursor: pointer; outline: none; }
+.ib-page-menu__item[data-highlighted] { background: var(--ib-soft); }
+.ib-page-menu__item[data-disabled] { color: var(--ib-faint); cursor: default; }
+.ib-page-menu__item[data-danger] { color: var(--ib-danger); }
+.ib-page-menu__hint { display: flex; }
+.ib-page-menu__hint > .ib-page-menu__item { flex: 1; }
+
+/* The panels on a phone: the top bar names the page, so there is no second title under it; the main button and «⋯»
+   stand in a strip at the foot of the window. */
+@media (max-width: 767px) {
+  :root[data-ib-panel] .ib-page-header .ib-page-header__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root[data-ib-panel] .ib-page-header .ib-page-header__actions:has(> *) { position: fixed; z-index: 20; right: 0; bottom: 0; left: 0; justify-content: flex-end; max-width: none; margin: 0; padding: var(--ib-2) var(--ib-4); border-top: 1px solid var(--ib-line); background: var(--ib-surface); }
+  /* The name went to the top bar: its «?» must not stay behind alone. */
+  :root[data-ib-panel] .ib-page-header .ib-page-header__help { display: none; }
+  :root[data-ib-panel] .ib-page-header:not(:has(.ib-page-header__sub, .ib-page-header__filters)) { margin-bottom: 0; }
+  :root[data-ib-panel] body:has(.ib-page-header__actions > *) main, :root[data-ib-panel] body:has(.ib-page-header__actions > *) .ib-admin-shell__scroll { padding-bottom: 64px; }
+}
+
+/* An action menu («⋯», «Додати», a row's menu) is as wide as its longest item and lies over everything: the sticky head, the tabs, the table. */
+.ib-listbox[role="menu"]:not(.event-select__menu) { z-index: 80; width: max-content; min-width: 200px; max-width: calc(100vw - 16px); }
+/* A list under a field: the shadow of the overlays. */
+.ib-field-popup { box-shadow: var(--ib-shadow-overlay); }

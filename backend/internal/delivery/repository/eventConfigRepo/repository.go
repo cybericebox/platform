@@ -127,6 +127,7 @@ func (r *Repository) Create(ctx context.Context, c eventConfigModel.EventConfig)
 		AllowPseudonyms:           c.AllowPseudonyms,
 		StandTeardownDelayMinutes: c.StandTiming.TeardownDelayMinutes,
 		ShowDifficulty:            c.ShowDifficulty,
+		ShowTags:                  c.ShowTags,
 		HintChargeMode:            int16(c.HintChargeMode),
 		ResultsFreezeEnabled:      c.Results.FreezeEnabled,
 		ResultsFreezeMinutes:      c.Results.FreezeMinutes,
@@ -135,19 +136,21 @@ func (r *Repository) Create(ctx context.Context, c eventConfigModel.EventConfig)
 		ResultsFreezeBannerLevel:  string(eventConfigModel.FreezeBannerLevelOrDefault(c.Results.FreezeBannerLevel)),
 		ResultsOpenedAt:           nullableTime(c.Results.OpenedAt),
 		ResultsLiveFreeze:         c.Results.LiveFreeze,
-		ResultsChartEnabled:       c.Results.ChartEnabled,
-		ResultsChartTeams:         c.Results.ChartTeams,
-		ResultsRowsLimit:          nullableInt32(c.Results.RowsLimit),
-		SolvesVisibility:          string(c.Results.SolvesVisibility.OrDefault()),
-		ShowOwnPoints:             c.Results.ShowOwnPoints,
-		ResultsDetail:             string(c.Results.ResultsDetail.OrDefault()),
-		TeamDetail:                string(c.Results.TeamDetail.OrDefault()),
-		ShowStartCountdown:        c.Countdown.ShowStart,
-		ShowFinishCountdown:       c.Countdown.ShowFinish,
-		FinishCountdownMinutes:    c.Countdown.FinishMinutes,
-		TaskRevealMode:            string(revealModeOrDefault(c.TaskRevealMode)),
-		MaxFlagAttempts:           nullableInt32(c.MaxFlagAttempts),
-		FinishCountdownMode:       finishModeToDB(c.Countdown.Mode()),
+		ResultsFreezeStartMode:    string(c.Results.FreezeStartMode.OrDefault()),
+		ResultsFreezeAt:           nullableTime(c.Results.FreezeAt),
+		// The chart, rows, own points and detail settings are gone; their columns keep fixed values until dropped.
+		ResultsChartEnabled:    true,
+		ResultsChartTeams:      eventConfigModel.ResultsChartTeams,
+		SolvesVisibility:       string(c.Results.SolvesVisibility.OrDefault()),
+		ShowOwnPoints:          true,
+		ResultsDetail:          "full",
+		TeamDetail:             string(c.Results.TeamDetail.OrDefault()),
+		ShowStartCountdown:     c.Countdown.ShowStart,
+		ShowFinishCountdown:    c.Countdown.ShowFinish,
+		FinishCountdownMinutes: c.Countdown.FinishMinutes,
+		TaskRevealMode:         string(revealModeOrDefault(c.TaskRevealMode)),
+		MaxFlagAttempts:        nullableInt32(c.MaxFlagAttempts),
+		FinishCountdownMode:    finishModeToDB(c.Countdown.Mode()),
 	})
 	if err != nil {
 		return eventConfigModel.EventConfig{}, err
@@ -192,7 +195,9 @@ func (r *Repository) Update(ctx context.Context, c eventConfigModel.EventConfig,
 		StandTeardownDelayMinutes: c.StandTiming.TeardownDelayMinutes,
 		BoardView:                 int16(c.BoardView),
 		ShowPartNamesBeforeOpen:   c.ShowPartNamesBeforeOpen,
+		Venue:                     string(c.Venue.OrDefault()),
 		ShowDifficulty:            c.ShowDifficulty,
+		ShowTags:                  c.ShowTags,
 		HintChargeMode:            int16(c.HintChargeMode),
 		ResultsFreezeEnabled:      c.Results.FreezeEnabled,
 		ResultsFreezeMinutes:      c.Results.FreezeMinutes,
@@ -201,19 +206,21 @@ func (r *Repository) Update(ctx context.Context, c eventConfigModel.EventConfig,
 		ResultsFreezeBannerLevel:  string(eventConfigModel.FreezeBannerLevelOrDefault(c.Results.FreezeBannerLevel)),
 		ResultsOpenedAt:           nullableTime(c.Results.OpenedAt),
 		ResultsLiveFreeze:         c.Results.LiveFreeze,
-		ResultsChartEnabled:       c.Results.ChartEnabled,
-		ResultsChartTeams:         c.Results.ChartTeams,
-		ResultsRowsLimit:          nullableInt32(c.Results.RowsLimit),
-		SolvesVisibility:          string(c.Results.SolvesVisibility.OrDefault()),
-		ShowOwnPoints:             c.Results.ShowOwnPoints,
-		ResultsDetail:             string(c.Results.ResultsDetail.OrDefault()),
-		TeamDetail:                string(c.Results.TeamDetail.OrDefault()),
-		ShowStartCountdown:        c.Countdown.ShowStart,
-		ShowFinishCountdown:       c.Countdown.ShowFinish,
-		FinishCountdownMinutes:    c.Countdown.FinishMinutes,
-		TaskRevealMode:            string(revealModeOrDefault(c.TaskRevealMode)),
-		MaxFlagAttempts:           nullableInt32(c.MaxFlagAttempts),
-		FinishCountdownMode:       finishModeToDB(c.Countdown.Mode()),
+		ResultsFreezeStartMode:    string(c.Results.FreezeStartMode.OrDefault()),
+		ResultsFreezeAt:           nullableTime(c.Results.FreezeAt),
+		// The chart, rows, own points and detail settings are gone; their columns keep fixed values until dropped.
+		ResultsChartEnabled:    true,
+		ResultsChartTeams:      eventConfigModel.ResultsChartTeams,
+		SolvesVisibility:       string(c.Results.SolvesVisibility.OrDefault()),
+		ShowOwnPoints:          true,
+		ResultsDetail:          "full",
+		TeamDetail:             string(c.Results.TeamDetail.OrDefault()),
+		ShowStartCountdown:     c.Countdown.ShowStart,
+		ShowFinishCountdown:    c.Countdown.ShowFinish,
+		FinishCountdownMinutes: c.Countdown.FinishMinutes,
+		TaskRevealMode:         string(revealModeOrDefault(c.TaskRevealMode)),
+		MaxFlagAttempts:        nullableInt32(c.MaxFlagAttempts),
+		FinishCountdownMode:    finishModeToDB(c.Countdown.Mode()),
 	})
 }
 
@@ -254,8 +261,10 @@ func ToDomain(row postgres.EventConfig) eventConfigModel.EventConfig {
 		Theme:                   theme,
 		AllowPseudonyms:         row.AllowPseudonyms,
 		ShowDifficulty:          row.ShowDifficulty,
+		ShowTags:                row.ShowTags,
 		BoardView:               eventConfigModel.BoardView(row.BoardView),
 		ShowPartNamesBeforeOpen: row.ShowPartNamesBeforeOpen,
+		Venue:                   eventConfigModel.Venue(row.Venue).OrDefault(),
 		HintChargeMode:          eventConfigModel.HintChargeMode(row.HintChargeMode),
 		MaxFlagAttempts:         int32FromDB(row.MaxFlagAttempts),
 		StandTiming:             standTimingFromDB(row.StandTeardownDelayMinutes),
@@ -307,20 +316,24 @@ func nullableTime(value *time.Time) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: *value, Valid: true}
 }
 
-// resultsFromDB forgives zero-valued generated test rows (minutes and chart
-// teams are checked to be positive in real rows) with the migration defaults.
+// resultsFromDB forgives zero-valued generated test rows (minutes are checked to be positive in real rows) with the migration defaults.
 func resultsFromDB(row postgres.EventConfig) eventConfigModel.ResultsSettings {
 	defaults := eventConfigModel.DefaultResultsSettings()
-	if row.ResultsFreezeMinutes == 0 || row.ResultsChartTeams == 0 {
+	if row.ResultsFreezeMinutes == 0 {
 		return defaults
 	}
 	out := eventConfigModel.ResultsSettings{
 		FreezeEnabled: row.ResultsFreezeEnabled, FreezeMinutes: row.ResultsFreezeMinutes, LiveFreeze: row.ResultsLiveFreeze,
 		FreezeEndMode:    eventConfigModel.FreezeEndMode(row.ResultsFreezeEndMode).OrDefault(),
 		FreezeBannerText: row.ResultsFreezeBannerText, FreezeBannerLevel: eventConfigModel.FreezeBannerLevelOrDefault(siteBannerModel.Level(row.ResultsFreezeBannerLevel)),
-		ChartEnabled: row.ResultsChartEnabled, ChartTeams: row.ResultsChartTeams, RowsLimit: int32FromDB(row.ResultsRowsLimit),
-		SolvesVisibility: eventConfigModel.SolvesVisibility(row.SolvesVisibility).OrDefault(), ShowOwnPoints: row.ShowOwnPoints,
-		ResultsDetail: eventConfigModel.ResultsDetail(row.ResultsDetail).OrDefault(), TeamDetail: eventConfigModel.TeamDetail(row.TeamDetail).OrDefault(),
+		FreezeStartMode:  eventConfigModel.FreezeStartMode(row.ResultsFreezeStartMode).OrDefault(),
+		SolvesVisibility: eventConfigModel.SolvesVisibility(row.SolvesVisibility).OrDefault(),
+
+		TeamDetail: eventConfigModel.TeamDetailFor(eventConfigModel.TeamDetail(row.TeamDetail).ShowsLastAnswer()),
+	}
+	if row.ResultsFreezeAt.Valid {
+		at := row.ResultsFreezeAt.Time
+		out.FreezeAt = &at
 	}
 	if row.ResultsOpenedAt.Valid {
 		at := row.ResultsOpenedAt.Time

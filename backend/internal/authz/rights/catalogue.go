@@ -81,7 +81,6 @@ const (
 	EventLabsModteam          Right = "event.labs.modteam"
 	EventPreview              Right = "event.preview"
 	EventRegistryView         Right = "event.registry.view"
-	EventRegistryEdit         Right = "event.registry.edit"
 	EventCommsView            Right = "event.comms.view"
 	EventCommsSend            Right = "event.comms.send"
 	EventCommsDelete          Right = "event.comms.delete"
@@ -89,7 +88,6 @@ const (
 	EventStatsView            Right = "event.stats.view"
 	EventStatsPeople          Right = "event.stats.people"
 	EventStatsSensitive       Right = "event.stats.sensitive"
-	EventStatsReview          Right = "event.stats.review"
 	EventExport               Right = "event.export"
 	EventJournalView          Right = "event.journal.view"
 	EventStaffView            Right = "event.staff.view"
@@ -199,10 +197,9 @@ var catalogue = []Spec{
 	{EventResultsEdit, ClassEvent, false, []Right{EventResultsView}, 0, 0, "Publish and announce results", false},
 	{EventLabsView, ClassEvent, false, []Right{EventOpen}, 0, 0, "State of the stands and resources", false},
 	{EventLabsOperate, ClassEvent, false, []Right{EventLabsView}, 0, Destroys, "Reset and recreate stands, request resources", false},
-	{EventLabsModteam, ClassEvent, false, []Right{EventLabsView, EventTasksView}, 0, 0, "Solve tasks as the hidden team of the moderators", false},
-	{EventPreview, ClassEvent, false, []Right{EventTasksView}, 0, 0, "Walk through the modules as a participant", false},
+	{EventLabsModteam, ClassEvent, false, []Right{EventLabsView, EventTasksView}, 0, 0, "Solve tasks as the hidden team of the organizers", false},
+	{EventPreview, ClassEvent, false, []Right{EventTasksView, EventLabsModteam}, 0, 0, "Walk through the modules as a participant", false},
 	{EventRegistryView, ClassEvent, false, []Right{EventOpen}, 0, 0, "Availability of images", false},
-	{EventRegistryEdit, ClassEvent, false, []Right{EventRegistryView}, RevealsSecrets, Destroys, "Registry secrets of the event", false},
 	{EventCommsView, ClassEvent, false, []Right{EventOpen}, RevealsPersonal, 0, "Broadcasts, banners, templates and letters, with addresses", false},
 	{EventCommsSend, ClassEvent, false, []Right{EventCommsView}, 0, 0, "Send broadcasts, banners and templates", false},
 	{EventCommsDelete, ClassEvent, false, []Right{EventCommsView}, 0, Destroys, "Delete broadcasts, banners and templates", false},
@@ -210,7 +207,6 @@ var catalogue = []Spec{
 	{EventStatsView, ClassEvent, false, []Right{EventOpen}, 0, 0, "Counts and charts of the event", false},
 	{EventStatsPeople, ClassEvent, false, []Right{EventStatsView}, RevealsPersonal, 0, "Per-person rows and VPN sessions", false},
 	{EventStatsSensitive, ClassEvent, false, []Right{EventStatsView}, RevealsAnswers, 0, "Integrity signals and wrong answers", false},
-	{EventStatsReview, ClassEvent, false, []Right{EventStatsSensitive}, 0, 0, "Mark an integrity signal reviewed", false},
 	{EventExport, ClassEvent, false, []Right{EventOpen}, 0, Exports, "Export files; the data itself needs its own right", false},
 	{EventJournalView, ClassEvent, false, []Right{EventOpen}, 0, 0, "The journal of the event", false},
 	{EventStaffView, ClassEvent, false, []Right{EventOpen}, 0, 0, "Who holds rights on the event", false},

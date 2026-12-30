@@ -1,3 +1,4 @@
+import {exceededMaximum} from "./challengeBoardModel";
 import {describe, expect, it} from "vitest";
 import {challengeSchema, type OwnChallenge} from "@/api/participantChallenges";
 import {
@@ -17,10 +18,10 @@ function challenge(n: number, group: number, extra: Partial<OwnChallenge> = {}):
 
 describe("challenge board model", () => {
     it("pluralizes Ukrainian counts", () => {
-        expect(solvesLabel(1)).toBe("1 рішення");
-        expect(solvesLabel(22)).toBe("22 рішення");
-        expect(solvesLabel(11)).toBe("11 рішень");
-        expect(solvesLabel(7)).toBe("7 рішень");
+        expect(solvesLabel(1)).toBe("1 розвʼязання");
+        expect(solvesLabel(22)).toBe("22 розвʼязання");
+        expect(solvesLabel(11)).toBe("11 розвʼязань");
+        expect(solvesLabel(7)).toBe("7 розвʼязань");
     });
 
     it("formats points and file sizes", () => {
@@ -143,4 +144,12 @@ it("opens a link that names groups as if it named none, and drops them from the 
     const filters = parseBoardFilters(`?group=${uuid(1)}&group=${uuid(2)}&stage=${uuid(91)}`);
     expect(filters).toEqual({stage: uuid(91), status: ""});
     expect(boardFilterSearch("?group=old&category=legacy", DEFAULT_BOARD_FILTERS)).toBe("");
+});
+
+describe("a team over the maximum", () => {
+    it("is told by how many it is over, never when the event names no maximum", () => {
+        expect(exceededMaximum(5, 4)).toBe(4);
+        expect(exceededMaximum(4, 4)).toBeNull();
+        expect(exceededMaximum(9, null)).toBeNull();
+    });
 });

@@ -14,15 +14,13 @@ import (
 	jobsModel "github.com/cybericebox/platform/backend/internal/model/jobs"
 	mediaModel "github.com/cybericebox/platform/backend/internal/model/media"
 	exercise "github.com/cybericebox/platform/backend/internal/useCase/exercise"
-	imageRegistryUseCase "github.com/cybericebox/platform/backend/internal/useCase/imageRegistry"
 )
 
 // pinningImages is the image registry of an import that also fixes external references by digest: a reference without a
 // digest gets the digest "sha256:" + 64 hex made of its length, so every test reads it without a registry.
 type pinningImages struct {
 	*fakeImages
-	scopes []imageRegistryUseCase.Scope
-	asked  [][]string
+	asked [][]string
 	// deadlines are the context deadlines the lookups ran under; unbounded is set when one had none.
 	deadlines []time.Time
 	unbounded bool
@@ -34,11 +32,10 @@ func fakeDigest(image string) string {
 	return "sha256:" + strings.Repeat(string(rune('a'+len(image)%6)), 64)
 }
 
-func (p *pinningImages) PinImages(ctx context.Context, scope imageRegistryUseCase.Scope, images []string) (map[string]string, error) {
+func (p *pinningImages) PinImages(ctx context.Context, images []string) (map[string]string, error) {
 	deadline, bounded := ctx.Deadline()
 	p.deadlines = append(p.deadlines, deadline)
 	p.unbounded = p.unbounded || !bounded
-	p.scopes = append(p.scopes, scope)
 	p.asked = append(p.asked, images)
 	pins := map[string]string{}
 	for _, image := range images {
@@ -89,7 +86,6 @@ func TestImportArchivePinsExternalImages(t *testing.T) {
 	}, f.writtenImages(t))
 	require.Len(t, pinning.asked, 1)
 	require.ElementsMatch(t, []string{"nginx:1.27", "nginx:1.27", "postgres"}, pinning.asked[0], "neither the pushed platform image nor the one with a digest is asked about")
-	require.Equal(t, []imageRegistryUseCase.Scope{{}}, pinning.scopes, "a catalog import reads registries in the public scope")
 }
 
 // An image that cannot be resolved fails the whole import, names the image, and creates nothing.
@@ -112,18 +108,17 @@ func TestImportArchivePinFailureCreatesNothing(t *testing.T) {
 	require.Equal(t, "not_found", view.Error.Context["reason"])
 }
 
-// An archive without image files is imported at once and pinned the same way, in the scope of the event it goes to.
+// An archive without image files is imported at once and pinned the same way.
 func TestImportUploadedArchiveWithoutImageFilesIsPinned(t *testing.T) {
 	f := newImportFixture(t)
 	f.expectCreation(t)
-	pinning := f.withPinning(t)
+	f.withPinning(t)
 	f.sources.stage(archiveUpID, importer, zipOf(t, map[string][]byte{"exercise.json": imageTask("Plain", [2]string{"web", "nginx:1.27"})}), mediaModel.UploadPurposeExerciseArchive)
 	event := uuid.Must(uuid.NewV7())
 	start, err := f.uc.ImportUploadedArchive(context.Background(), exercise.ImportUploadInput{UploadID: archiveUpID, CreatedBy: importer, OwnerEventID: &event})
 	require.NoError(t, err)
 	require.Len(t, start.Exercises, 1)
 	require.Equal(t, map[string]string{"web": "nginx:1.27@" + fakeDigest("nginx:1.27")}, f.writtenImages(t))
-	require.Equal(t, []imageRegistryUseCase.Scope{{EventID: &event}}, pinning.scopes)
 }
 
 // The lookups of one import share a deadline, so many images on a slow registry cannot hold the import for long.

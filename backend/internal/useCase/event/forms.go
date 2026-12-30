@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"github.com/jackc/pgx/v5"
 	"strings"
 	"time"
 
@@ -169,6 +170,38 @@ func (u *EventUseCase) updateEventForm(ctx context.Context, eventID, formID uuid
 		return EventFormView{}, err
 	}
 	return u.GetEventForm(ctx, eventID, formID)
+}
+
+// DeleteEventForm removes a form nobody has answered, with its versions, rules and deliveries. A form with an answer is
+// kept (it can be switched off).
+func (u *EventUseCase) DeleteEventForm(ctx context.Context, eventID, formID uuid.UUID) error {
+	return u.inUnit(ctx, func(ctx context.Context, tx *EventUseCase) error {
+		// Held against a version published or a rule given at the same moment.
+		if err := tx.forms.LockForm(ctx, eventID, formID); err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to lock the event form").Err()
+		}
+		current, err := tx.forms.GetForm(ctx, eventID, formID)
+		if err != nil {
+			if repositoryTools.IsObjectNotFoundError(err) {
+				return participantModel.ErrEventFormNotFound.Err()
+			}
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to get event form").Err()
+		}
+		deleted, err := tx.forms.DeleteForm(ctx, eventID, formID)
+		if err != nil {
+			// An answer written meanwhile holds its version: the database refuses.
+			if repositoryTools.IsForeignKeyViolation(err) {
+				return participantModel.ErrEventFormHasAnswers.Err()
+			}
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to delete event form").Err()
+		}
+		if !deleted {
+			return participantModel.ErrEventFormHasAnswers.Err()
+		}
+		return tx.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionFormDeleted,
+			ObjectType: eventJournalModel.ObjectForm, ObjectID: formID, ObjectLabel: current.Title,
+			Before: eventJournalModel.Facts{"enabled": current.Enabled, "required": current.Required, "version": int(current.Current.Form.Version)}})
+	})
 }
 
 func (u *EventUseCase) ListEventFormAnswers(ctx context.Context, eventID, formID uuid.UUID) ([]EventFormAnswerView, error) {
@@ -449,6 +482,13 @@ func (u *EventUseCase) submitEventFormResponse(ctx context.Context, eventID, for
 	if err = version.Form.ValidateAnswers(bound.values); err != nil {
 		return participantAnswersError(err)
 	}
+	previous, err := u.forms.Answer(ctx, eventID, userID, version.ID)
+	if err != nil && !repositoryTools.IsObjectNotFoundError(err) && err != pgx.ErrNoRows {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event form response").Err()
+	}
+	if err = version.Form.CheckAnswers(bound.values, previous.Values); err != nil {
+		return participantAnswersError(err)
+	}
 	review, err := u.forms.ReviewOf(ctx, delivery.AssignmentID)
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to read how the form is checked").Err()
@@ -599,7 +639,7 @@ func toEventFormDeliveryView(delivery eventFormRepo.Delivery) EventFormDeliveryV
 }
 
 func toEventFormView(value eventFormRepo.Form) EventFormView {
-	return EventFormView{ID: value.ID, EventID: value.EventID, Title: value.Title, Enabled: value.Enabled, Required: value.Required, CurrentVersionID: value.Current.ID, Version: value.Current.Form.Version, Document: value.Current.Form.Document, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt,
+	return EventFormView{HasAnswers: value.HasAnswers, ID: value.ID, EventID: value.EventID, Title: value.Title, Enabled: value.Enabled, Required: value.Required, CurrentVersionID: value.Current.ID, Version: value.Current.Form.Version, Document: value.Current.Form.Document, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt,
 		SensitiveRetentionDays: sensitiveDays(value.Current.Form.Document)}
 }
 

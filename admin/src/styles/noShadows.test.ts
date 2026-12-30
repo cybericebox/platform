@@ -9,6 +9,8 @@ import fs from "node:fs"
 import path from "node:path"
 
 const SRC = path.resolve(import.meta.dirname, "..")
+// The shared components of ui/ are held to the same rule.
+const UI = path.resolve(SRC, "../../ui")
 
 function files(dir: string, ext: RegExp): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -25,7 +27,7 @@ describe("no shadows", () => {
   it("has no Tailwind shadow utilities in components", () => {
     const hits: string[] = []
     const utility = /^!?-?(?:drop-|inset-|text-)?shadow(?:-|$)/
-    for (const file of files(SRC, /\.tsx?$/)) {
+    for (const file of [...files(SRC, /\.tsx?$/), ...files(path.join(UI, "src"), /\.tsx?$/)]) {
       const text = stripComments(fs.readFileSync(file, "utf8")).replace(/\/\/[^\n]*/g, "")
       for (const match of text.matchAll(/[^\s"'`{}]+/g)) {
         const base = match[0].split(":").pop() ?? ""
@@ -40,7 +42,7 @@ describe("no shadows", () => {
 
   it("has no box-shadow outside focus styles in CSS", () => {
     const hits: string[] = []
-    for (const file of files(SRC, /\.css$/)) {
+    for (const file of [...files(SRC, /\.css$/), ...files(path.join(UI, "styles"), /\.css$/)]) {
       const text = stripComments(fs.readFileSync(file, "utf8"))
       for (const match of text.matchAll(/(--[\w-]*shadow[\w-]*|box-shadow|text-shadow|filter)\s*:\s*([^;}]*)/g)) {
         const [, prop, value] = match

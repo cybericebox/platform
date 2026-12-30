@@ -20,7 +20,7 @@ export function RemoveAction({ ariaLabel, onClick, disabled = false, className, 
   wrapperClassName?: string
 }) {
   return <HoverTooltip text={ariaLabel} className={wrapperClassName}><Button ref={buttonRef} type="button" variant="ghost" size="icon" aria-label={ariaLabel} disabled={disabled}
-    className={cn("shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive", className)}
+    className={cn("ib-btn--danger-icon shrink-0 text-destructive", className)}
     onClick={onClick}>
     <Trash2 aria-hidden="true" className="h-4 w-4" />
   </Button></HoverTooltip>

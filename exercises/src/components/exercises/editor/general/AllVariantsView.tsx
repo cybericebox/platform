@@ -11,10 +11,10 @@ import { t } from "@/i18n/t"
 import "@/styles/editor-a.css"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@ui/controls/dropdown-menu"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
+import { Textarea } from "@ui/controls/textarea"
 import { toast } from "@/components/ui/toast"
 import { uploadExerciseAttachment } from "@/api/exercises/files"
 import { exerciseErrorMessage } from "@/lib/exerciseErrors"
@@ -98,7 +98,7 @@ function OwnAnswer({ variantIndex, position, base, disabled }: { variantIndex: n
         placeholder={type === "flag" ? "ICE{…}" : t("ed.a.variants.answerPlaceholder")} aria-label={t("ed.a.variants.answerOf", { n: variantIndex + 1, task: position + 1 })}
         onChange={(event) => set([event.target.value, ...(values ?? []).slice(1)])} />
       {(values?.length ?? 0) > 1 && <span className="text-xs text-muted-foreground">+{(values?.length ?? 1) - 1}</span>}
-      {!disabled && <Button type="button" variant="outline" onClick={() => set([])}><RefreshCw aria-hidden="true" className="mr-1 h-3.5 w-3.5" />{t("ed.a.variants.reset")}</Button>}
+      {!disabled && <Button type="button" variant="outline" onClick={() => set([])}><RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />{t("ed.a.variants.reset")}</Button>}
     </div>
     {error && <FieldError path={`${path}.0`} message={error} className="max-w-md" />}
   </div>
@@ -140,9 +140,9 @@ function OwnFiles({ variantIndex, position, base, disabled }: { variantIndex: nu
       <input id={inputId} type="file" multiple className="sr-only" aria-label={t("ed.a.variants.addFileTo", { task: position + 1 })}
         onChange={(event) => { if (event.target.files) void add(event.target.files); event.target.value = "" }} />
       <Button type="button" variant="outline" busy={progress !== null} busyLabel={t("ed.a.variants.uploading", { percent: progress ?? 0 })} onClick={() => document.getElementById(inputId)?.click()}>
-        <Plus aria-hidden="true" className="mr-1 h-3.5 w-3.5" />{t(files.length === 0 ? "ed.a.variants.ownFiles" : "ed.a.variants.addFile")}
+        <Plus aria-hidden="true" className="h-3.5 w-3.5" />{t(files.length === 0 ? "ed.a.variants.ownFiles" : "ed.a.variants.addFile")}
       </Button>
-      {files.length > 0 && <Button type="button" variant="outline" onClick={() => form.setValue(path, [], { shouldDirty: true })}><RefreshCw aria-hidden="true" className="mr-1 h-3.5 w-3.5" />{t("ed.a.variants.reset")}</Button>}
+      {files.length > 0 && <Button type="button" variant="outline" onClick={() => form.setValue(path, [], { shouldDirty: true })}><RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />{t("ed.a.variants.reset")}</Button>}
     </>}
     {error && <p role="alert" className="w-full text-xs font-medium text-destructive">{error}</p>}
   </div>
@@ -172,7 +172,7 @@ function OwnImage({ variantIndex, baseIndex, deviceId, disabled }: { variantInde
         const overridesNow = form.getValues(`Variants.${variantIndex}.ImageOverrides`) ?? []
         form.setValue(`Variants.${variantIndex}.ImageOverrides`, overridesNow.map((override) => override.DeviceID === deviceId ? { ...override, Image: event.target.value } : override), { shouldDirty: true })
       }} />
-    {!disabled && <Button type="button" variant="outline" onClick={() => set("")}><RefreshCw aria-hidden="true" className="mr-1 h-3.5 w-3.5" />{t("ed.a.variants.reset")}</Button>}
+    {!disabled && <Button type="button" variant="outline" onClick={() => set("")}><RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />{t("ed.a.variants.reset")}</Button>}
   </div>
 }
 
@@ -298,9 +298,9 @@ export function AllVariantsView() {
   const pendingKids = pending && pending.kind === "delete" ? variants.filter((_, other) => baseIndexOf(variants, other) === pending.index).length : 0
 
   return <div className="flex min-w-0 flex-col gap-3">
-    <ViewToolbar add={!disabled ? <Button type="button" id="ea-add" onClick={openWizard}><Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("ed.a.variants.add")}</Button> : undefined}>
+    <ViewToolbar add={!disabled ? <Button type="button" id="ea-add" onClick={openWizard}><Plus aria-hidden="true" className="h-4 w-4" />{t("ed.a.variants.add")}</Button> : undefined}>
       <h2 className="text-sm font-semibold text-foreground">{t("ed.a.variants.title")}<span className="ml-1.5 text-[13px] font-normal text-muted-foreground">· {variants.length}</span></h2>
-      {variantStats && exerciseId && <Button type="button" variant="ghost" className="text-muted-foreground" onClick={() => setStatsOpen(true)}><BarChart3 aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("admin.exStats.open")}</Button>}
+      {variantStats && exerciseId && <Button type="button" variant="ghost" className="text-muted-foreground" onClick={() => setStatsOpen(true)}><BarChart3 aria-hidden="true" className="h-4 w-4" />{t("admin.exStats.open")}</Button>}
     </ViewToolbar>
     {needless && <div role="note" id="ea-needless" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-foreground">{t("ed.a.variants.needless")}</div>}
     <div role="list" aria-label={t("ed.a.variants.title")} className="min-w-0 rounded-md border border-border">

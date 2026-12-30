@@ -1,6 +1,7 @@
 package event
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -20,11 +21,33 @@ type showingRequest struct {
 	// CloseAt or CloseAfterSeconds (after the module showed) or neither: to the end of the event.
 	CloseAt           *time.Time `json:"CloseAt"`
 	CloseAfterSeconds *int32     `json:"CloseAfterSeconds"`
+	// ShownBeforeOpen: before its opening the module is shown by name with a lock and its time (false: it appears at
+	// the opening). Left out: stays.
+	ShownBeforeOpen *bool `json:"ShownBeforeOpen"`
+	// KeptAfterClose: after its end it stays readable (true), disappears (false) or follows its part (null). Left out:
+	// stays.
+	KeptAfterClose json.RawMessage `json:"KeptAfterClose" swaggertype:"boolean"`
 }
 
-func (r showingRequest) showing() eventExerciseModel.Showing {
+// keptAfterClose reads the setting that may be left out, null or a boolean.
+func (r showingRequest) keptAfterClose() (eventExerciseModel.OptionalBool, error) {
+	if len(r.KeptAfterClose) == 0 {
+		return eventExerciseModel.OptionalBool{}, nil
+	}
+	var value *bool
+	if err := json.Unmarshal(r.KeptAfterClose, &value); err != nil {
+		return eventExerciseModel.OptionalBool{}, err
+	}
+	return eventExerciseModel.OptionalBool{Set: true, Value: value}, nil
+}
+
+func (r showingRequest) showing() (eventExerciseModel.Showing, error) {
+	kept, err := r.keptAfterClose()
+	if err != nil {
+		return eventExerciseModel.Showing{}, err
+	}
 	return eventExerciseModel.Showing{OpenMode: eventExerciseModel.OpenMode(r.OpenMode), OpenAt: r.OpenAt, OpenAfterSeconds: r.OpenAfterSeconds,
-		CloseAt: r.CloseAt, CloseAfterSeconds: r.CloseAfterSeconds}
+		CloseAt: r.CloseAt, CloseAfterSeconds: r.CloseAfterSeconds, ShownBeforeOpen: r.ShownBeforeOpen, KeptAfterClose: kept}, nil
 }
 
 type moduleShowingResponse struct {
@@ -37,6 +60,20 @@ type moduleShowingResponse struct {
 	Visible        int        `json:"Visible"`
 	NextShowAt     *time.Time `json:"NextShowAt" extensions:"x-nullable"`
 	AwaitingButton bool       `json:"AwaitingButton"`
+	// Empty is the first part, started or starting within a day, with no task to see; null when there is none.
+	Empty *emptyOpeningResponse `json:"Empty" extensions:"x-nullable"`
+}
+
+type emptyOpeningResponse struct {
+	// PartID is null for an event without parts; PartName may be empty.
+	PartID   *string   `json:"PartID" extensions:"x-nullable"`
+	PartName string    `json:"PartName"`
+	Since    time.Time `json:"Since"`
+	// Reason: no_modules, not_chosen, later (the first tasks show at OpensAt), by_button, hidden.
+	Reason  string     `json:"Reason" enums:"no_modules,not_chosen,later,by_button,hidden"`
+	OpensAt *time.Time `json:"OpensAt" extensions:"x-nullable"`
+	// ModuleIDs are the modules that cause it; empty when there are none.
+	ModuleIDs []string `json:"ModuleIDs"`
 }
 
 type hintsSwitchResponse struct {
@@ -71,6 +108,18 @@ func (h *Handler) getModuleShowing(ctx *gin.Context) {
 	for _, id := range view.Unscheduled {
 		out.Unscheduled = append(out.Unscheduled, id.String())
 	}
+	if empty := view.Empty; empty != nil {
+		row := emptyOpeningResponse{PartName: empty.PartName, Since: empty.Since, Reason: empty.Reason, OpensAt: empty.OpensAt,
+			ModuleIDs: make([]string, 0, len(empty.ModuleIDs))}
+		if empty.PartID != nil {
+			id := empty.PartID.String()
+			row.PartID = &id
+		}
+		for _, id := range empty.ModuleIDs {
+			row.ModuleIDs = append(row.ModuleIDs, id.String())
+		}
+		out.Empty = &row
+	}
 	response.AbortWithData(ctx, out)
 }
 
@@ -93,7 +142,12 @@ func (h *Handler) bulkSetEventExerciseShowing(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	if _, err := h.useCase.SetModulesShowing(ctx, eventID, req.ExerciseIDs, req.showing()); err != nil {
+	showing, err := req.showing()
+	if err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	if _, err = h.useCase.SetModulesShowing(ctx, eventID, req.ExerciseIDs, showing); err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}

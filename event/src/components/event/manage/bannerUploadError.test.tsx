@@ -17,8 +17,8 @@ describe("banner picture field", () => {
     it("shows only the upload error, not the required error, after a failed upload", async () => {
         vi.mocked(uploadManageBannerImage).mockRejectedValue({code: ApiErrorCode.ImageTooManyPixels});
         const problems = landingProblems({blocks: [block]}, []);
-        render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><PageBlockEditor eventID="e" coverImage="" block={block} index={0} count={1} values={{}} catalog={[]} canEdit open
-            error={problems[0]?.message} errors={Object.fromEntries(problems.filter(p => p.field).map(p => [p.field!, p.message]))} onSelect={() => {}} onUpdate={() => {}} onMove={() => {}} onDelete={() => {}} /></QueryClientProvider>);
+        render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><PageBlockEditor eventID="e" coverImage="" block={block} values={{}} catalog={[]} canEdit
+            error={problems[0]?.message} errors={Object.fromEntries(problems.filter(p => p.field).map(p => [p.field!, p.message]))} onUpdate={() => {}} /></QueryClientProvider>);
         const group = screen.getByRole("group", {name: "Окреме зображення"});
         expect(group.querySelectorAll('[role="alert"]')).toHaveLength(1);
         const input = group.querySelector<HTMLInputElement>('input[type="file"]')!;

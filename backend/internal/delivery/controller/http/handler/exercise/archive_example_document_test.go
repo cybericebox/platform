@@ -17,7 +17,7 @@ import (
 )
 
 func TestImportExampleDocument_ServesBothForms(t *testing.T) {
-	wantYAML, wantJSON, err := exerciseUseCase.ExampleDocuments()
+	wantYAML, wantJSON, err := exerciseUseCase.ExampleDocuments("uk")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,7 +6,7 @@ import {labAccessScope} from "./labAccessScope";
 import {hasCurrentRuntime, descriptionValues} from "./descriptionValues";
 import type {LabRuntime} from "@/api/manageLabs";
 import {fixtureChallenge} from "./fixtures/challengeFixture";
-import {applySubmission, applyModeratorSubmission, labLifecycleKey, newestLab, reconcileBoard, reconcileChallenges, rememberLab, rememberRuntimeQuestionLab} from "./labLifecycleCache";
+import {applySubmission, applyModeratorSubmission, labLifecycleKey, newestLab, reconcileBoard, reconcileChallenges, rememberLab, rememberRuntimeQuestionLab, markRefused} from "./labLifecycleCache";
 
 const otherLab = {...runningLab, ID: "00000000-0000-4000-8000-000000000101"};
 // Fixtures use arbitrary question names only after the transport schema boundary.
@@ -212,4 +212,13 @@ it("binds an initially unknown identity/team once without losing its fence or ca
     client.setQueryData(["event-current-user"], {ID: "first-account"});
     client.setQueryData(["event-own-team", "event-a"], {ID: "next-team"});
     expect(reconcileChallenges(client, "moderators", "event-a", [legacy])[0].Lab).toBeNull();
+});
+
+it("marks a refused answer on the board at once and leaves a solved task alone", () => {
+    const client = new QueryClient();
+    client.setQueryData(["event-own-challenges", "e"], {Challenges: [{EventChallengeID: "a", SolvedAt: null, LastAnswer: null}, {EventChallengeID: "b", SolvedAt: "2026-10-01T00:00:00Z", LastAnswer: null}]});
+    markRefused(client, "participant", "e", "a", "no", "2026-10-01T00:00:00Z");
+    markRefused(client, "participant", "e", "b", "no", "2026-10-01T00:00:00Z");
+    const board = client.getQueryData<{Challenges: {LastAnswer: {Correct: boolean} | null}[]}>(["event-own-challenges", "e"])!;
+    expect(board.Challenges.map(item => item.LastAnswer?.Correct)).toEqual([false, undefined]);
 });

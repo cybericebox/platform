@@ -1,0 +1,27 @@
+/* An index page (ui/table, .ib-index) on an event site: its header and the panel's text size. */
+.ib-index { --ib-fs-14: 13px; }
+.ib-index .ib-page-header { gap: var(--ib-2); margin-bottom: 0; }
+.ib-index .ib-page-header__top { flex-direction: row; align-items: center; gap: var(--ib-3); }
+.ib-index .ib-page-header__title { font-size: var(--ib-fs-20); line-height: 32px; }
+.ib-index .ib-page-header__actions > * { flex: none; }
+.ib-index .ib-page-header__back { display: inline-flex; align-items: center; gap: var(--ib-1); align-self: flex-start; font-size: var(--ib-fs-13); color: var(--ib-dim); }
+.ib-index .ib-page-header__back svg { width: 14px; height: 14px; }
+@media (max-width: 767px) { .ib-index .ib-page-header__back { display: none; } }
+/* The search icon stands inside the field: the text starts after it. */
+.event-manage-shell input.event-manage-input[type="search"] { padding-left: 36px; }
+
+/* A page of panes that is the whole page: edge to edge, to the foot of the window. */
+.event-manage-shell .ib-admin-shell__scroll:has(.event-page-full) { padding: 0; }
+.event-manage-shell .ib-admin-shell__scroll:has(.event-page-full) > .event-page-line { top: 0; margin: 0; }
+.event-manage-shell .ib-admin-shell__scroll > .event-page-full { display: flex; flex-direction: column; gap: 0; max-width: none; height: 100%; margin: 0; padding: 0; }
+.event-manage-shell .ib-admin-shell__scroll > .event-page-line ~ .event-page-full { flex: 1; min-height: 0; height: auto; }
+
+/* A table page looks as in the admin panel: air around it, the table in its frame, to the foot of the window.
+   (`event-table-bleed` is the mark of a table page.) */
+.event-manage-shell .ib-admin-shell__scroll:has(:is(.event-table-bleed, .event-page-full)) { display: flex; flex-direction: column; }
+.event-manage-shell .ib-admin-shell__scroll > .event-table-bleed { display: flex; flex: 1; flex-direction: column; gap: var(--ib-3); width: 100%; max-width: none; min-height: 0; height: auto; margin: 0; padding: 0; }
+
+@media (max-width: 767px) {
+  /* Rows are cards on a phone: they have no columns to choose. */
+  .ib-index .ib-table-frame > :first-child > .ml-auto { display: none; }
+}

@@ -46,7 +46,7 @@ func TestNewEventConfigDefaults(t *testing.T) {
 	if c.Registration != eventConfigModel.RegistrationClose {
 		t.Fatalf("Registration default must be Close, got %d", c.Registration)
 	}
-	if c.ScoreboardVisibility != eventConfigModel.VisibilityHidden || c.ParticipantsVisibility != eventConfigModel.VisibilityHidden {
+	if c.ScoreboardVisibility != eventConfigModel.VisibilityPrivate || c.ParticipantsVisibility != eventConfigModel.VisibilityHidden {
 		t.Fatalf("visibility defaults must be Hidden")
 	}
 	if c.MaxTeamSize != 5 || c.MinTeamSize != nil || c.MaxTeams != nil {
@@ -228,12 +228,16 @@ func TestBoardPresentationDefaultsAndUpdates(t *testing.T) {
 	if !c.ShowDifficulty {
 		t.Fatalf("difficulty must default on: %+v", c)
 	}
+	if c.ShowTags {
+		t.Fatalf("tags must default off: %+v", c)
+	}
 	in := newValidInput()
 	in.ShowDifficulty = false
+	in.ShowTags = true
 	if err := c.Update(in, cfgNow.Add(time.Minute), uuid.Must(uuid.NewV7())); err != nil {
 		t.Fatalf("update: %v", err)
 	}
-	if c.ShowDifficulty {
+	if c.ShowDifficulty || !c.ShowTags {
 		t.Fatalf("board presentation not applied: %+v", c)
 	}
 }

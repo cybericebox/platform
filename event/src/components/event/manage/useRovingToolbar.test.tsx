@@ -2,7 +2,7 @@
 import {afterEach, describe, expect, it} from "vitest";
 import {cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {useRef} from "react";
-import {useRovingToolbar} from "./useRovingToolbar";
+import {useRovingToolbar} from "@ui/templates/editor/useRovingToolbar";
 
 afterEach(cleanup);
 

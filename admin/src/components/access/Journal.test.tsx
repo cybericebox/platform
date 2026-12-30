@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { Journal } from "./Journal"
 
 const api = vi.hoisted(() => ({
@@ -42,5 +42,18 @@ describe("access journal", () => {
     expect(screen.getByText("Видалено роль")).toBeInTheDocument()
     expect(screen.getByText("Видалена роль")).toBeInTheDocument()
     expect(screen.getByText("−1")).toBeInTheDocument()
+  })
+
+  it("pages by the standard foot: the next page starts before the last entry shown", async () => {
+    window.history.replaceState(null, "", "/access/journal")
+    const entry = (ID: number) => ({ ID, At: "2026-12-22T09:41:00Z", ActorID: "a", ActorName: `Людина ${ID}`, Action: "member.add", Scope: "group", EventID: null, ModuleID: null, ObjectName: "", SubjectType: "user", SubjectID: "s", SubjectName: "Андрій", GroupID: "g1", GroupName: "Викладачі", AddedRights: null, RemovedRights: null, Role: "", RoleName: "", Reason: "" })
+    api.listJournal.mockImplementation((async (filter: { before?: number }) => filter.before ? { More: false, Entries: [entry(1)] } : { More: true, Entries: [entry(2)] }) as never)
+    render(<Journal />)
+    expect(await screen.findByText("Людина 2")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Далі" }))
+    expect(await screen.findByText("Людина 1")).toBeInTheDocument()
+    expect(api.listJournal).toHaveBeenCalledWith(expect.objectContaining({ before: 2, pageSize: 50 }))
+    expect(screen.getByRole("button", { name: "Далі" })).toBeDisabled()
+    window.history.replaceState(null, "", "/")
   })
 })

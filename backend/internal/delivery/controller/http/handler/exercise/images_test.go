@@ -21,20 +21,14 @@ import (
 	imageRegistryUseCase "github.com/cybericebox/platform/backend/internal/useCase/imageRegistry"
 )
 
-func (f *fakeUC) CheckImageAvailability(_ context.Context, scope imageRegistryUseCase.Scope, images []string) ([]imageRegistryModel.Availability, error) {
-	f.imageScope, f.checkedImages = scope, images
+func (f *fakeUC) CheckImageAvailability(_ context.Context, images []string) ([]imageRegistryModel.Availability, error) {
+	f.checkedImages = images
 	return f.availability, f.err
 }
 
 func (f *fakeUC) ImageServices(_ context.Context, images []string) []imageRegistryUseCase.ImageServiceInfo {
 	f.checkedImages = images
 	return f.services
-}
-
-// ExerciseImageScope: the owner event of an event-owned exercise (from the fake's exercise view).
-func (f *fakeUC) ExerciseImageScope(_ context.Context, _ uuid.UUID) (imageRegistryUseCase.Scope, error) {
-	f.scopeAsked = true
-	return imageRegistryUseCase.Scope{EventID: f.exerciseView.OwnerEventID}, f.err
 }
 
 func postImages(r *gin.Engine, exID uuid.UUID, body string) *httptest.ResponseRecorder {
@@ -45,10 +39,10 @@ func postImages(r *gin.Engine, exID uuid.UUID, body string) *httptest.ResponseRe
 	return w
 }
 
-func TestCheckImagesUsesTheOwnerEventAndReturnsTheResults(t *testing.T) {
-	exID, owner := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+func TestCheckImagesReturnsTheResults(t *testing.T) {
+	exID := uuid.Must(uuid.NewV7())
 	uc := &fakeUC{
-		exerciseView: exerciseUseCase.ExerciseView{ID: exID, OwnerEventID: &owner},
+		exerciseView: exerciseUseCase.ExerciseView{ID: exID},
 		availability: []imageRegistryModel.Availability{
 			{Image: "nginx:1", Status: imageRegistryModel.StatusAvailable},
 			{Image: "ghcr.io/acme/x:1", Status: imageRegistryModel.StatusUnavailable, Reason: imageRegistryModel.ReasonUnauthorized},
@@ -58,8 +52,8 @@ func TestCheckImagesUsesTheOwnerEventAndReturnsTheResults(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status %d body %s", w.Code, w.Body.String())
 	}
-	if !uc.scopeAsked || uc.imageScope.EventID == nil || *uc.imageScope.EventID != owner || len(uc.checkedImages) != 2 {
-		t.Fatalf("scope %+v images %v", uc.imageScope, uc.checkedImages)
+	if len(uc.checkedImages) != 2 {
+		t.Fatalf("images %v", uc.checkedImages)
 	}
 	var body struct{ Data []map[string]string }
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
@@ -67,14 +61,6 @@ func TestCheckImagesUsesTheOwnerEventAndReturnsTheResults(t *testing.T) {
 	}
 	if len(body.Data) != 2 || body.Data[1]["Image"] != "ghcr.io/acme/x:1" || body.Data[1]["Status"] != "unavailable" || body.Data[1]["Reason"] != "unauthorized" {
 		t.Fatalf("body %s", w.Body.String())
-	}
-}
-
-func TestCheckImagesCatalogExerciseHasNoEvent(t *testing.T) {
-	exID := uuid.Must(uuid.NewV7())
-	uc := &fakeUC{exerciseView: exerciseUseCase.ExerciseView{ID: exID}}
-	if w := postImages(newEngine(uc, uuid.Must(uuid.NewV7())), exID, `{"Images":["nginx:1"]}`); w.Code != http.StatusOK || uc.imageScope.EventID != nil {
-		t.Fatalf("status %d scope %+v", w.Code, uc.imageScope)
 	}
 }
 

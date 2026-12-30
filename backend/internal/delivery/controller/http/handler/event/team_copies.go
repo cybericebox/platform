@@ -5,6 +5,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
 	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
 
@@ -16,6 +17,8 @@ type teamCopiesResponse struct {
 }
 
 type teamCopyDiffResponse struct {
+	// Moderators: the team is the hidden team of the organisers.
+	Moderators    bool      `json:"Moderators"`
 	TeamID        uuid.UUID `json:"TeamID"`
 	TeamName      string    `json:"TeamName"`
 	ChallengeID   uuid.UUID `json:"ChallengeID"`
@@ -37,6 +40,7 @@ func toTeamCopiesResponse(v eventUseCase.TeamCopiesView) teamCopiesResponse {
 			out.Items,
 			teamCopyDiffResponse{
 				TeamID:        item.TeamID,
+				Moderators:    usertext.IsOrganisersTeam(item.TeamName),
 				TeamName:      item.TeamName,
 				ChallengeID:   item.ChallengeID,
 				ChallengeName: item.ChallengeName,

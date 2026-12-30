@@ -104,7 +104,7 @@ WITH scoped AS (
            (CASE
                 WHEN NOT e.lifecycle_configured THEN 0
                 WHEN e.withdraw_at IS NOT NULL AND e.withdraw_at <= $1::timestamptz THEN 4
-                WHEN $1::timestamptz < e.publish_at THEN 0
+                WHEN $1::timestamptz < e.publish_at OR e.publish_held_at IS NOT NULL THEN 0
                 WHEN NOT event_started(e.start_at, e.start_mode, e.started_at, $1::timestamptz) THEN 1
                 WHEN (e.manual_finished_at IS NOT NULL AND e.manual_finished_at <= $1::timestamptz)
                      OR (e.finish_at IS NOT NULL AND e.finish_at <= $1::timestamptz) THEN 3
@@ -160,7 +160,7 @@ func (q *Queries) ListPlatformAnalyticsEventStatuses(ctx context.Context, arg Li
 const listPlatformAnalyticsEvents = `-- name: ListPlatformAnalyticsEvents :many
 WITH scoped AS (
     SELECT e.id, e.tag, e.name, e.start_at, e.lifecycle_configured,
-           e.publish_at, e.finish_at, e.withdraw_at, e.manual_finished_at, e.created_at,
+           e.publish_at, e.publish_held_at, e.finish_at, e.withdraw_at, e.manual_finished_at, e.created_at,
            count(*) OVER () AS total
     FROM events e
     WHERE (e.lifecycle_configured
@@ -198,7 +198,7 @@ SELECT s.id                                                AS event_id,
        (CASE
             WHEN NOT s.lifecycle_configured THEN 0
             WHEN s.withdraw_at IS NOT NULL AND s.withdraw_at <= $1::timestamptz THEN 4
-            WHEN $1::timestamptz < s.publish_at THEN 0
+            WHEN $1::timestamptz < s.publish_at OR s.publish_held_at IS NOT NULL THEN 0
             WHEN $1::timestamptz < s.start_at THEN 1
             WHEN (s.manual_finished_at IS NOT NULL AND s.manual_finished_at <= $1::timestamptz)
                  OR (s.finish_at IS NOT NULL AND s.finish_at <= $1::timestamptz) THEN 3
@@ -288,7 +288,7 @@ func (q *Queries) ListPlatformAnalyticsEvents(ctx context.Context, arg ListPlatf
 const listPlatformAnalyticsEventsPage = `-- name: ListPlatformAnalyticsEventsPage :many
 WITH scoped AS (
     SELECT e.id, e.tag, e.name, e.start_at, e.lifecycle_configured,
-           e.publish_at, e.finish_at, e.withdraw_at, e.manual_finished_at, e.created_at
+           e.publish_at, e.publish_held_at, e.finish_at, e.withdraw_at, e.manual_finished_at, e.created_at
     FROM events e
     WHERE ((e.lifecycle_configured
            AND e.start_at < $7::timestamptz
@@ -324,7 +324,7 @@ SELECT s.id                                                AS event_id,
        (CASE
             WHEN NOT s.lifecycle_configured THEN 0
             WHEN s.withdraw_at IS NOT NULL AND s.withdraw_at <= $1::timestamptz THEN 4
-            WHEN $1::timestamptz < s.publish_at THEN 0
+            WHEN $1::timestamptz < s.publish_at OR s.publish_held_at IS NOT NULL THEN 0
             WHEN $1::timestamptz < s.start_at THEN 1
             WHEN (s.manual_finished_at IS NOT NULL AND s.manual_finished_at <= $1::timestamptz)
                  OR (s.finish_at IS NOT NULL AND s.finish_at <= $1::timestamptz) THEN 3
@@ -346,7 +346,7 @@ WHERE COALESCE(cardinality($2::smallint[]), 0) = 0
    OR (CASE
             WHEN NOT s.lifecycle_configured THEN 0
             WHEN s.withdraw_at IS NOT NULL AND s.withdraw_at <= $1::timestamptz THEN 4
-            WHEN $1::timestamptz < s.publish_at THEN 0
+            WHEN $1::timestamptz < s.publish_at OR s.publish_held_at IS NOT NULL THEN 0
             WHEN $1::timestamptz < s.start_at THEN 1
             WHEN (s.manual_finished_at IS NOT NULL AND s.manual_finished_at <= $1::timestamptz)
                  OR (s.finish_at IS NOT NULL AND s.finish_at <= $1::timestamptz) THEN 3
@@ -362,7 +362,7 @@ ORDER BY
   CASE WHEN $3::text = 'status' AND $4::text = 'asc' THEN (CASE
             WHEN NOT s.lifecycle_configured THEN 0
             WHEN s.withdraw_at IS NOT NULL AND s.withdraw_at <= $1::timestamptz THEN 4
-            WHEN $1::timestamptz < s.publish_at THEN 0
+            WHEN $1::timestamptz < s.publish_at OR s.publish_held_at IS NOT NULL THEN 0
             WHEN $1::timestamptz < s.start_at THEN 1
             WHEN (s.manual_finished_at IS NOT NULL AND s.manual_finished_at <= $1::timestamptz)
                  OR (s.finish_at IS NOT NULL AND s.finish_at <= $1::timestamptz) THEN 3
@@ -371,7 +371,7 @@ ORDER BY
   CASE WHEN $3::text = 'status' AND $4::text = 'desc' THEN (CASE
             WHEN NOT s.lifecycle_configured THEN 0
             WHEN s.withdraw_at IS NOT NULL AND s.withdraw_at <= $1::timestamptz THEN 4
-            WHEN $1::timestamptz < s.publish_at THEN 0
+            WHEN $1::timestamptz < s.publish_at OR s.publish_held_at IS NOT NULL THEN 0
             WHEN $1::timestamptz < s.start_at THEN 1
             WHEN (s.manual_finished_at IS NOT NULL AND s.manual_finished_at <= $1::timestamptz)
                  OR (s.finish_at IS NOT NULL AND s.finish_at <= $1::timestamptz) THEN 3
@@ -467,7 +467,7 @@ func (q *Queries) ListPlatformAnalyticsEventsPage(ctx context.Context, arg ListP
 
 const listPlatformAnalyticsUpcomingEvents = `-- name: ListPlatformAnalyticsUpcomingEvents :many
 WITH next AS (
-    SELECT e.id, e.tag, e.name, e.start_at, e.publish_at
+    SELECT e.id, e.tag, e.name, e.start_at, e.publish_at, e.publish_held_at
     FROM events e
     WHERE e.lifecycle_configured
       AND e.start_at > $1::timestamptz
@@ -488,7 +488,7 @@ SELECT n.id                                  AS event_id,
        n.tag::text                           AS tag,
        n.name::text                          AS name,
        n.start_at::timestamptz               AS start_at,
-       (n.publish_at <= $1::timestamptz)::boolean AS published,
+       (n.publish_at <= $1::timestamptz AND n.publish_held_at IS NULL)::boolean AS published,
        COALESCE(r.n, 0)::bigint              AS registrations
 FROM next n
 LEFT JOIN registered r ON r.event_id = n.id

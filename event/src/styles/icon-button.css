@@ -1,12 +1,12 @@
 /* Icon button — .ib-icon-btn. Always carries aria-label (or .ib-sr text).
-   Default: ghost square 40 · --sm 32 · --outline (control border) · --mass (on brand mass, e.g. bell in the tower)
+   Default: ghost square 32 (44 on touch) · --sm smaller icon · --outline (control border) · --mass (on brand mass, e.g. bell in the tower)
    States: :hover/.is-hover · :focus-visible · [aria-pressed=true]/[aria-expanded=true] (active) · [disabled]
    An .ib-counter placed inside is positioned at the top-right corner. */
 
 .ib-icon-btn{
   --_fg:var(--ib-dim);--_fg-h:var(--ib-ink);--_bd:transparent;--_hover:color-mix(in srgb,var(--ib-ink) 6%,transparent);--_on:var(--ib-soft);
   position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;
-  width:var(--ib-control-h-lg);height:var(--ib-control-h-lg);padding:0;
+  width:var(--ib-control-h);height:var(--ib-control-h);padding:0;
   border:1px solid var(--_bd);border-radius:var(--ib-r);background:transparent;color:var(--_fg);cursor:pointer;
   transition:background-color var(--ib-dur-fast) var(--ib-ease),color var(--ib-dur-fast) var(--ib-ease);
 }
@@ -16,7 +16,7 @@
 .ib-icon-btn[aria-pressed="true"],.ib-icon-btn[aria-expanded="true"],.ib-icon-btn.is-active{background:var(--_on);color:var(--_fg-h)}
 .ib-icon-btn:disabled,.ib-icon-btn[aria-disabled="true"]{opacity:.5;cursor:not-allowed;background:transparent}
 
-.ib-icon-btn--sm{width:var(--ib-control-h);height:var(--ib-control-h)}
+@media (pointer:coarse){.ib-icon-btn{width:44px;height:44px}}
 .ib-icon-btn--sm>svg{width:16px;height:16px}
 .ib-icon-btn--outline{--_bd:var(--ib-control);--_fg:var(--ib-ink)}
 

@@ -18,7 +18,7 @@ func TestDefaultsAreTheDocumentedOnes(t *testing.T) {
 	if c.AccountActions != 20 || c.LiveScreenPerMinute != 600 {
 		t.Fatalf("request defaults: %+v", c)
 	}
-	if c.StreamsPerUser != 8 || c.StreamsPerScreen != 10 || c.StreamsAnonymousPerEvent != 500 || c.AttemptStreamsPerUser != 6 || c.ErrorStreamsPerUser != 3 {
+	if c.StreamsPerUser != 8 || c.StreamsPerScreen != 10 || c.StreamsAnonymousPerEvent != 500 || c.ErrorStreamsPerUser != 3 {
 		t.Fatalf("stream defaults: %+v", c)
 	}
 	if err := c.Validate(); err != nil {

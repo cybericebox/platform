@@ -2,9 +2,16 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { join, relative } from "node:path"
 import { describe, expect, it } from "vitest"
-import en from "../../messages/en.json"
-import uk from "../../messages/uk.json"
+import own_en from "../../messages/en.json"
+import common_en from "../../../ui/messages/common.en.json"
+import shared_en from "../../../ui/messages/en.json"
+import own_uk from "../../messages/uk.json"
+import common_uk from "../../../ui/messages/common.uk.json"
+import shared_uk from "../../../ui/messages/uk.json"
 import { EVENT_ROLES, PLATFORM_ROLES, eventRoleLabel, roleLabel } from "./roles"
+
+const en = { ...common_en, ...shared_en, ...own_en }
+const uk = { ...common_uk, ...shared_uk, ...own_uk }
 
 const LABELS = {
   uk: {

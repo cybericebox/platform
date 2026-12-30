@@ -27,7 +27,9 @@ type Queries interface {
 	GetEventLiveScreen(context.Context, postgres.GetEventLiveScreenParams) (postgres.EventLiveScreen, error)
 	GetFirstEventLiveScreen(context.Context, uuid.UUID) (postgres.EventLiveScreen, error)
 	LockEventForLiveScreenChange(context.Context, uuid.UUID) (uuid.UUID, error)
-	CountEventLiveScreens(context.Context, uuid.UUID) (int64, error)
+	GetShownEventLiveScreen(context.Context, uuid.UUID) (postgres.EventLiveScreen, error)
+	HideShownEventLiveScreen(context.Context, postgres.HideShownEventLiveScreenParams) error
+	ShowEventLiveScreen(context.Context, postgres.ShowEventLiveScreenParams) (int64, error)
 	CreateEventLiveScreen(context.Context, postgres.CreateEventLiveScreenParams) (postgres.EventLiveScreen, error)
 	RenameEventLiveScreen(context.Context, postgres.RenameEventLiveScreenParams) (postgres.EventLiveScreen, error)
 	SetEventLiveScreenPosition(context.Context, postgres.SetEventLiveScreenPositionParams) (int64, error)

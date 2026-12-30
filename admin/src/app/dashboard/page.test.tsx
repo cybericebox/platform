@@ -39,7 +39,7 @@ describe("dashboard", () => {
   it("says that mail is not set up and leads to the mail settings", async () => {
     api.get.mockResolvedValue({ ...wire, Attention: [{ Kind: "mail_not_set_up", Count: 0, Target: "mail", Items: [] }] })
     render(<Page />)
-    expect(await screen.findByRole("link", { name: /admin.dashboard.attention.mail_not_set_up/ })).toHaveAttribute("href", "/settings/mail")
+    expect(await screen.findByRole("link", { name: /admin.dashboard.attention.mail_not_set_up/ })).toHaveAttribute("href", "/settings")
   })
 
   it("shows running events with their counts, the 7-day trends and the infrastructure", async () => {

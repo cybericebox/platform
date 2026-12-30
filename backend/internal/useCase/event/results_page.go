@@ -8,11 +8,13 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/platform/backend/internal/model"
 	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
 )
 
-// The built-in results page of an event. Every event has it without creating anything. A published page with a results
+// The results page of an event: it draws the screen marked «participants see it» (the standard one until the
+// organizers move the mark). A published page with a results
 // block replaces it: while there is one, the built-in way reads nothing, whoever may open that page.
 
 // resultsPage is a published page that holds a results block.
@@ -65,9 +67,9 @@ func (u *EventUseCase) resultsPageChoice(ctx context.Context, eventID uuid.UUID,
 	return choice, nil
 }
 
-// builtinDisplay is the screen of the built-in page: the table and, when the settings show it, the chart. With an own
-// results page it is "not found", as any page the event does not have.
-func (u *EventUseCase) builtinDisplay(ctx context.Context, eventID uuid.UUID, policy resultsPolicy) (eventContentModel.LiveDisplay, error) {
+// shownDisplay is the screen of the results page: the one marked for participants. With an own results page it is
+// "not found", as any page the event does not have.
+func (u *EventUseCase) shownDisplay(ctx context.Context, eventID uuid.UUID) (eventContentModel.LiveDisplay, error) {
 	pages, err := u.resultsPages(ctx, eventID)
 	if err != nil {
 		return eventContentModel.LiveDisplay{}, err
@@ -75,11 +77,17 @@ func (u *EventUseCase) builtinDisplay(ctx context.Context, eventID uuid.UUID, po
 	if len(pages) > 0 {
 		return eventContentModel.LiveDisplay{}, eventContentModel.ErrPageNotFound.Err()
 	}
-	settings := policy.cfg.Results
-	return eventContentModel.LiveDisplay{Layout: eventContentModel.BuiltinResultsLayout(settings.ChartEnabled, int(settings.ChartTeams))}, nil
+	display, err := u.liveScreens.ShownDisplay(ctx, eventID)
+	if err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) {
+			return eventContentModel.LiveDisplay{}, eventContentModel.ErrPageNotFound.Err()
+		}
+		return eventContentModel.LiveDisplay{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get the screen of the results page").Err()
+	}
+	return display, nil
 }
 
-// ResultsPageScreen is what the built-in results page draws: the event identity and its built-in layout.
+// ResultsPageScreen is what the results page draws: the event identity and the published layout of the marked screen.
 func (u *EventUseCase) ResultsPageScreen(ctx context.Context, eventID uuid.UUID, access ResultsAccess) (LiveScreenView, error) {
 	shared, err := u.sharedResults(ctx, eventID)
 	if err != nil {
@@ -89,7 +97,7 @@ func (u *EventUseCase) ResultsPageScreen(ctx context.Context, eventID uuid.UUID,
 	if err = policy.readErr(time.Now(), false); err != nil {
 		return LiveScreenView{}, err
 	}
-	display, err := u.builtinDisplay(ctx, eventID, policy)
+	display, err := u.shownDisplay(ctx, eventID)
 	if err != nil {
 		return LiveScreenView{}, err
 	}

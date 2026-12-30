@@ -31,7 +31,7 @@ func TestDraftDocument(t *testing.T) {
 		ID: publishedID, ExerciseID: exID, Status: "published", Variants: mustMarshal(t, variants),
 	}, nil).AnyTimes()
 
-	withFlags, err := uc.DraftDocument(ctx, exID, true)
+	withFlags, err := uc.DraftDocument(ctx, exID, true, true)
 	require.NoError(t, err)
 	text := string(withFlags)
 	require.True(t, strings.HasPrefix(text, "schema: cib-exercise/1.0\n"), text)
@@ -40,7 +40,7 @@ func TestDraftDocument(t *testing.T) {
 	require.Contains(t, text, "ICE{the-answer}")
 	require.Less(t, strings.Index(text, "exercise:"), strings.Index(text, "versions:"), "keys keep the order of the document")
 
-	noFlags, err := uc.DraftDocument(ctx, exID, false)
+	noFlags, err := uc.DraftDocument(ctx, exID, false, true)
 	require.NoError(t, err)
 	require.NotContains(t, string(noFlags), "ICE{the-answer}")
 	require.NotContains(t, string(noFlags), "hunter2-secret")

@@ -15,6 +15,7 @@ import (
 	inAppModel "github.com/cybericebox/platform/backend/internal/model/notification/inapp"
 	"github.com/cybericebox/platform/backend/internal/model/notification/inappdefaults"
 	inboxModel "github.com/cybericebox/platform/backend/internal/model/notification/inbox"
+	"github.com/cybericebox/platform/backend/internal/model/notification/owntext"
 	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
 	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 	"github.com/cybericebox/platform/backend/internal/useCase/notification/channels/render"
@@ -69,6 +70,14 @@ func (h *Handler) Handle(
 		}
 		if templateID != nil && tmpl.NotificationType != string(t) {
 			return notificationModel.ErrTemplateNotFound.Err()
+		}
+	}
+	// The author's own words for this one sending take the place of the ready text, in both languages.
+	if text, _ := vars[owntext.Variable].(string); text != "" {
+		keep := notificationTypes.KeptVariables(t)
+		tmpl.Body = owntext.HTML(tmpl.Body, text, keep...)
+		if tmpl.BodyEn != "" {
+			tmpl.BodyEn = owntext.HTML(tmpl.BodyEn, text, keep...)
 		}
 	}
 	title, err := render.RenderText(tmpl.Title, vars)

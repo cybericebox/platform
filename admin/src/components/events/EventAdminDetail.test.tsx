@@ -252,6 +252,12 @@ describe("EventAdminDetail", () => {
     expect(screen.getByRole("link", { name: /admin.events.summary.panel/ })).toHaveAttribute("href", expect.stringContaining("https://spring.cybericebox-dev.pp.ua/manage"))
   })
 
+  it("says next to the panel button when a site that is not available yet opens", async () => {
+    mock.get.mockResolvedValue({ ...event, Status: "pending", AvailableFrom: new Date(Date.now() + 86_400_000).toISOString(), ArchiveAt: null })
+    render(<EventAdminDetail id="event-1" />)
+    expect(await screen.findByText(/admin.events.summary.panelOpens/)).toBeInTheDocument()
+  })
+
   it("does not submit equivalent names and retains a new name edit after an older save", async () => {
     let resolve!: (value: typeof event) => void
     mock.update.mockReturnValue(new Promise((done) => { resolve = done }))

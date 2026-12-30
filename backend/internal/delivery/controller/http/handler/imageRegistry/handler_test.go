@@ -25,11 +25,8 @@ type fakeUseCase struct {
 	listed imageRegistryUseCase.ListRepositoriesInput
 	clears int
 
-	checks                int
-	secretEvent, secretID uuid.UUID
-	secretInput           imageRegistryUseCase.EventSecretInput
-	deletes               int
-	availabilityEvent     uuid.UUID
+	checks            int
+	availabilityEvent uuid.UUID
 }
 
 func (f *fakeUseCase) view() imageRegistryUseCase.SettingsView {

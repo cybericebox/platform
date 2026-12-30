@@ -1,3 +1,4 @@
+import {moderatorsFlag, organisersNamed} from "@/utils/teamName";
 import {z} from "zod";
 import type {Showing} from "@/components/event/manage/exercises/showingModel";
 import {attemptLimit} from "@/api/attemptLimit";
@@ -5,6 +6,7 @@ import {manageApiError} from "@/api/manage";
 import {hintLevelSchema, placeholderSchema} from "@/api/participantChallenges";
 import {requireApiOrigin} from "@/utils/origins";
 import {list} from "@/api/wire";
+import {readOnce} from "@/utils/readOnce";
 
 const id = z.string().uuid();
 // What a set of tasks reserves: the sum of its container devices in fixed blocks (the server's totals, never recomputed here); Min–Max over its variants (planning reserves the largest).
@@ -40,6 +42,11 @@ const attachmentSchema = z.object({
     // Who connected the module. AccessLost: they may no longer use it; it keeps working in the event.
     AttachedByName: z.string().nullish().transform(value => value ?? ""),
     AccessLost: z.boolean().nullish().transform(value => value ?? false),
+    // The legend of the module (a rich-text document) of the pinned version.
+    Narrative: z.object({Story: z.unknown()}).nullish(),
+    // The module's picture, the one its participants see: the drawn cover, and the uploaded file when the reader may open it.
+    Cover: z.object({Objects: z.array(z.string()).nullish(), Seed: z.string().nullish()}).nullish(),
+    CoverURL: z.string().nullish().transform(value => value ? (value.startsWith("/") ? `${requireApiOrigin()}${value}` : value) : null),
     Status: z.number().int(), ReplacesID: id.nullish().transform(value => value ?? null),
     SupersededAt: z.string().nullish().transform(value => value ?? null),
     DetachedAt: z.string().nullish().transform(value => value ?? null), CreatedAt: z.string(),
@@ -95,7 +102,7 @@ const challengeSchema = z.object({
     MaxFlagAttempts: attemptLimit,
     Snapshot: z.object({name: z.string(), description: z.unknown().optional(), difficulty: z.string().optional(),
         // How the task is answered: theory is only read, a task without an answer block is a flag.
-        kind: z.string().optional(), answer: z.object({type: z.string()}).nullish(),
+        kind: z.string().optional(), answer: z.object({type: z.string(), options: list(z.object({text: z.string()})), left: list(z.object({text: z.string()})), right: list(z.object({text: z.string()}))}).nullish(),
         placeholders: z.array(placeholderSchema).nullish().transform(value => value ?? [])}),
     Hints: z.array(challengeHintSchema).nullish().transform(value => value ?? []),
 });
@@ -111,9 +118,10 @@ const catalogChoiceSchema = z.object({
     AvgDifficulty: z.number().nullish().transform(value => value ?? null),
     TaskCount: z.number().int().nullish().transform(value => value ?? null),
     TaskNames: z.array(z.string()).nullish().transform(value => value ?? []),
-    // What the set fits (by its published version) and, for a mixed one, the subtasks not answered by a flag.
+    // The mark of the set (by its published version) and, for an unmarked one, the subtasks not answered by a flag.
     Suitability: z.string().nullish().transform(value => value ?? ""),
     WithoutFlag: z.number().int().nullish().transform(value => value ?? 0),
+    StateTask: z.string().nullish().transform(value => value ?? ""),
     // The same on every row: how many exercises match the filters (the list stops at 100) and how many the event may attach at all.
     MatchedCount: z.number().int().nullish().transform(value => value ?? null),
     AvailableCount: z.number().int().nullish().transform(value => value ?? null),
@@ -129,9 +137,9 @@ const catalogPreviewSchema = z.object({
     Tasks: list(z.object({Name: z.string(), Difficulty: z.string(), HintCount: z.number().int().nullish().transform(value => value ?? 0)})),
 });
 const hintUnlockSchema = z.object({
-    TeamID: id, TeamName: z.string(), EventChallengeID: id, ChallengeName: z.string(), HintID: id,
+    Moderators: moderatorsFlag, TeamID: id, TeamName: z.string(), EventChallengeID: id, ChallengeName: z.string(), HintID: id,
     HintIndex: z.number().int(), UnlockedBy: id.nullable(), UnlockedByName: z.string(), UnlockedAt: z.string(), Cost: z.number().int(),
-});
+}).transform(organisersNamed("TeamName"));
 
 export type EventExerciseAttachment = z.infer<typeof attachmentSchema>;
 export type EventBoardChallenge = z.infer<typeof challengeSchema>;
@@ -149,10 +157,10 @@ export type InfrastructureFilter = "all" | "yes" | "no";
 export type HintCostInput = {HintID: string; Cost: number | null};
 export {attachmentSchema as EventExerciseAttachmentSchema, catalogChoiceSchema as PublishedExerciseChoiceSchema, hintUnlockSchema as HintUnlockSchema};
 
-async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, method = "GET", payload?: unknown): Promise<T> {
+async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, method = "GET", payload?: unknown, signal?: AbortSignal): Promise<T> {
     const api = requireApiOrigin();
     const response = await fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/${path}`, {
-        method, credentials: "include", cache: "no-store",
+        method, credentials: "include", cache: "no-store", signal,
         headers: {Accept: "application/json", ...(payload === undefined ? {} : {"Content-Type": "application/json"})},
         body: payload === undefined ? undefined : JSON.stringify(payload),
     });
@@ -168,7 +176,7 @@ export type CatalogFilter = {
     attached?: AttachedFilter;
     suitability?: SuitabilityFilter;
 };
-export type SuitabilityFilter = "all" | "competition" | "mixed" | "not_for_events";
+export type SuitabilityFilter = "all" | "competition" | "not_for_events";
 export type CatalogDifficulty = "elementary" | "easy" | "medium" | "hard" | "expert" | "none";
 export type AttachedFilter = "all" | "no" | "yes";
 
@@ -188,12 +196,15 @@ export const getEventResourcePlan = (eventID: string) => request(eventID, "resou
 // The big tasks with the version of their order (the ETag of the list), which the order write sends back in If-Match.
 export type EventExerciseOrder = {Items: EventExerciseAttachment[]; Version: string};
 
-export async function getEventExerciseOrder(eventID: string): Promise<EventExerciseOrder> {
-    const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/exercises`, {
-        credentials: "include", cache: "no-store", headers: {Accept: "application/json"},
-    });
+// The list of the attached tasks and its version: the list and the order read it, so asked together it is read once.
+const readExercises = readOnce(async url => {
+    const response = await fetch(url, {credentials: "include", cache: "no-store", headers: {Accept: "application/json"}});
     if (!response.ok) throw await manageApiError(response);
     return {Items: z.object({Data: list(attachmentSchema)}).parse(await response.json()).Data, Version: response.headers.get("ETag") ?? ""};
+});
+
+export async function getEventExerciseOrder(eventID: string): Promise<EventExerciseOrder> {
+    return readExercises(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/exercises`);
 }
 
 // Every attached big task in its new order, in one write. 409: the tasks or their order changed since the list was read.
@@ -206,15 +217,35 @@ export async function putEventExerciseOrder(eventID: string, ids: string[], vers
     if (!response.ok) throw await manageApiError(response);
     return response.headers.get("ETag") ?? "";
 }
-export const getEventExerciseAttachments = (eventID: string) => request(eventID, "exercises", list(attachmentSchema));
+export const getEventExerciseAttachments = async (eventID: string) => (await getEventExerciseOrder(eventID)).Items;
 // The button of a big task: opens it for its teams once; nothing takes it back. A second press returns the same moment.
 export const openEventExercise = (eventID: string, attachmentID: string) => request(eventID, `exercises/${attachmentID}/open`, z.object({OpenedAt: z.string().nullish().transform(value => value ?? null)}), "POST");
 export const getEventBoardChallenges = (eventID: string, attachmentID: string) => request(eventID, `exercises/${attachmentID}/challenges`, list(challengeSchema));
+// The boards of all modules of the event in one read (those replaced by another are left out).
+export const getEventTaskBoards = (eventID: string) => request(eventID, "task-boards", list(z.object({EventExerciseID: z.string(), Challenges: list(challengeSchema)})));
 // Own event exercises first, then the catalog ones available to the event; tags match any.
-export const getPublishedExerciseChoices = (eventID: string, filter: CatalogFilter = {}) => request(eventID, `exercise-catalog?${catalogQuery(filter)}`, list(catalogChoiceSchema));
+export const getPublishedExerciseChoices = (eventID: string, filter: CatalogFilter = {}, signal?: AbortSignal) => request(eventID, `exercise-catalog?${catalogQuery(filter)}`, list(catalogChoiceSchema), "GET", undefined, signal);
 // Tags of the exercises this event may attach, most used first; an empty prefix returns the most used.
 export const getPublishedExerciseTags = (eventID: string, prefix: string, limit = 50) => request(eventID, `exercise-catalog/tags?${new URLSearchParams({prefix, limit: String(limit)})}`, z.array(catalogTagSchema).nullish().transform(value => value ?? []));
 export const getPublishedExercisePreview = (eventID: string, versionID: string, variant = 0) => request(eventID, `exercise-catalog/${encodeURIComponent(versionID)}?variant=${variant}`, catalogPreviewSchema);
+// The tasks of one variant as a participant reads them, open to who may open the module in the catalogue (403 else).
+// No answers, flags, checks or hints.
+const words = z.array(z.string()).nullish().transform(value => value ?? []);
+const moduleReadingSchema = z.object({
+    VariantCount: z.number().int(),
+    Tasks: list(z.object({
+        ID: id, Name: z.string(), Description: z.unknown().optional(), Texts: z.array(z.unknown()).nullish().transform(value => value ?? []),
+        Placeholders: z.array(placeholderSchema).nullish().transform(value => value ?? []), Options: words, Left: words, Right: words, Files: words,
+    })),
+});
+export type ModuleReading = z.infer<typeof moduleReadingSchema>;
+export async function getModuleReading(exerciseID: string, versionID: string, variant = 0): Promise<ModuleReading> {
+    const response = await fetch(`${requireApiOrigin()}/api/exercises/${encodeURIComponent(exerciseID)}/versions/${encodeURIComponent(versionID)}/reading?variant=${variant}`, {
+        credentials: "include", cache: "no-store", headers: {Accept: "application/json"},
+    });
+    if (!response.ok) throw await manageApiError(response);
+    return z.object({Data: moduleReadingSchema}).parse(await response.json()).Data;
+}
 export const attachEventExercise = (eventID: string, versionID: string, variantMode: 0 | 1, fixedVariantIndex: number | null) => request(eventID, "exercises", attachmentSchema, "POST", {ExerciseVersionID: versionID, VariantMode: variantMode, FixedVariantIndex: fixedVariantIndex});
 // “Reload”: the latest published version; event settings carry over (409 1809 when a removed task has attempts).
 // While the set's stage runs the server answers 409 1813 with the affected teams; recreateStands=true confirms recreating their stands.
@@ -239,13 +270,37 @@ export const detachEventExercise = (eventID: string, attachmentID: string, confi
 export const updateEventBoardChallenge = (eventID: string, attachmentID: string, challengeID: string, input: {Points: number; HintsEnabled: boolean; MaxFlagAttempts?: number | null; PointsFromTable?: boolean}) => request(eventID, `exercises/${attachmentID}/challenges/${challengeID}`, challengeSchema, "PUT", input);
 export const updateEventChallengeScoring = (eventID: string, attachmentID: string, challengeID: string, override: ChallengeScoringOverride | null) => request(eventID, `exercises/${attachmentID}/challenges/scoring`, z.object({updated: z.number().int()}), "PUT", {ChallengeIDs: [challengeID], Override: override});
 // Cost null clears the event's price (the hint becomes free).
+// «This task is wrong»: a note of an organiser that changes nothing for participants.
+const taskMarkSchema = z.object({ChallengeID: z.string(), Comment: z.string(), MarkedAt: z.string()});
+export type TaskWrongMark = z.infer<typeof taskMarkSchema>;
+export const TASK_MARK_COMMENT_MAX = 500;
+export const listTaskWrongMarks = (eventID: string) => request(eventID, "task-marks", z.array(taskMarkSchema));
+export const markTaskWrong = (eventID: string, attachmentID: string, challengeID: string, comment: string) =>
+    request(eventID, `exercises/${attachmentID}/challenges/${challengeID}/wrong-mark`, taskMarkSchema, "PUT", {Comment: comment});
+export const unmarkTaskWrong = (eventID: string, attachmentID: string, challengeID: string) =>
+    request(eventID, `exercises/${attachmentID}/challenges/${challengeID}/wrong-mark`, z.unknown(), "DELETE");
+
 export const updateEventChallengeHintCosts = (eventID: string, attachmentID: string, challengeID: string, costs: HintCostInput[]) => request(eventID, `exercises/${attachmentID}/challenges/${challengeID}/hints`, challengeSchema, "PUT", {Costs: costs});
-export const getHintUnlocks = (eventID: string) => request(eventID, "hint-unlocks", z.array(hintUnlockSchema).nullable().transform(value => value ?? []));
+const hintUnlockPageSchema = z.object({Items: z.array(hintUnlockSchema).nullable().transform(value => value ?? []), Total: z.number().int(), NextCursor: z.string().optional()});
+// One page of the log: the server searches, filters and sorts it. A cursor belongs to the sort it was given for.
+// From is inclusive and to exclusive, both moments (RFC 3339).
+export type HintUnlocksRequest = {pageSize: number; cursor?: string | null; sortBy: string; sortDir: "asc" | "desc"; search?: string; teamID?: string | null; participantID?: string | null; challengeID?: string | null; from?: string; to?: string};
+export function getHintUnlocksPage(eventID: string, {pageSize, cursor, sortBy, sortDir, search, teamID, participantID, challengeID, from, to}: HintUnlocksRequest) {
+    const params = new URLSearchParams({pageSize: String(pageSize), sortBy, sortDir});
+    for (const [name, value] of Object.entries({cursor, q: search, teamId: teamID, participantId: participantID, challengeId: challengeID, from, to})) if (value) params.set(name, value);
+    return request(eventID, `hint-unlocks?${params}`, hintUnlockPageSchema);
+}
 
 // What the organisers are warned about: modules that never show and a running event without a visible module.
 const moduleShowingSchema = z.object({
     Modules: z.number().int(), Unscheduled: z.array(id), Started: z.boolean(), Finished: z.boolean(), Visible: z.number().int(),
     NextShowAt: z.string().nullable(), AwaitingButton: z.boolean(),
+    // The first part, running or opening within a day, at whose start participants see no task.
+    Empty: z.object({
+        PartID: id.nullable(), PartName: z.string(), Since: z.string(),
+        Reason: z.enum(["no_modules", "not_chosen", "later", "by_button", "hidden"]),
+        OpensAt: z.string().nullable(), ModuleIDs: z.array(id),
+    }).nullish(),
 });
 export type ModuleShowing = z.infer<typeof moduleShowingSchema>;
 export const getModuleShowing = (eventID: string) => request(eventID, "showing", moduleShowingSchema);

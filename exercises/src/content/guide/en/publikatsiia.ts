@@ -64,7 +64,7 @@ ${table(["Role", "What it gives"], [
 ${terms([
   ["“For competitions”", "Every task is answered by a flag."],
   ["“Mixed”", "There are other kinds too, which give no points at an event."],
-  ["“Not for events”", "An event does not take such a module."],
+  ["“Not for competitions”", "An event does not take such a module."],
 ])}
 <p>While adding, the organiser sees how many times the module has been shown and when it was last. Only the events whose team includes the organiser are named.</p>
 <h2>Archiving</h2>

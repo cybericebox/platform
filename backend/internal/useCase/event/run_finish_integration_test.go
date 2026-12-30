@@ -30,6 +30,7 @@ const (
 func TestRunFinish_EndsTheRunningEvent(t *testing.T) {
 	f := newFlagAttemptFixture(t)
 	ctx := context.Background()
+	f.onePart(t)
 	f.wrong(t, 1)
 	before, err := f.uc.GetRunState(ctx, f.eventID)
 	require.NoError(t, err)
@@ -55,7 +56,7 @@ func TestRunFinish_EndsTheRunningEvent(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, again.Event.EndAt.Equal(*state.Event.EndAt))
 	require.Equal(t, 1, f.eventCount(t, countFinishEntries))
-	items := f.journal(t, event.JournalFilter{Action: "run.finished"})
+	items := f.journal(t, event.JournalFilter{Actions: []string{"run.finished"}})
 	require.Len(t, items, 1)
 	require.True(t, strings.Contains(string(items[0].After), "manual_finish_at"), string(items[0].After))
 

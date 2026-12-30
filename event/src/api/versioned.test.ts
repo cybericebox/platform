@@ -52,7 +52,7 @@ describe("versioned writes", () => {
         const api = server();
         await manage.getManageScoring("e1");
         await manage.putManageScoring("e1", input);
-        await manage.putManageLifecycle("e1", {JoinPolicy: 0, PublishAt: null, StartAt: null, FinishAt: null, WithdrawAt: null}).catch(() => undefined);
+        await manage.putManageLifecycle("e1", {JoinPolicy: 0, PublishAt: null, WithdrawAt: null}).catch(() => undefined);
         expect(api.sent).toEqual(['"1"', '"2"']);
     });
 

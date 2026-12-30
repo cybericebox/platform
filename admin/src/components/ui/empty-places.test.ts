@@ -6,13 +6,9 @@ import { describe, expect, it } from "vitest"
 // (EmptyState compact or tray) is only for dropdowns, popovers, menus and narrow side blocks: a file gets
 // into this list only when its block is one of those.
 const SMALL_PLACES: string[] = [
-  "components/errors/ErrorEmailPicker.tsx",
-  "components/events/EventSourcePicker.tsx",
+    "components/events/EventSourcePicker.tsx",
   "components/infrastructure/MonitoringFacts.tsx",
   "components/notifications/banners/EventPicker.tsx",
-  "components/notifications/editor/VariablePickerMenu.tsx",
-  "components/table/PersonSearch.tsx",
-  "components/user-menus/site.tsx",
 ]
 
 const root = join(process.cwd(), "src")
@@ -31,6 +27,6 @@ describe("the tray icon stays in small places", () => {
   })
 
   it("is never what a table draws", () => {
-    for (const table of ["components/common/DsTable.tsx", "components/analytics/DataTable.tsx", "components/table/IndexTable.tsx", "app/users/page.tsx", "components/resources/ChangeRequestsTab.tsx"]) expect(usesTray(readFileSync(join(root, table), "utf8")), table).toBe(false)
+    for (const table of ["../../ui/src/table/DsTable.tsx", "components/analytics/DataTable.tsx", "../../ui/src/table/IndexTable.tsx", "app/users/page.tsx", "components/resources/ChangeRequestsTab.tsx"]) expect(usesTray(readFileSync(join(root, table), "utf8")), table).toBe(false)
   })
 })

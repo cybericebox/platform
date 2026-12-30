@@ -25,6 +25,7 @@ import { Tooltip } from "@/components/ui/tooltip"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/toast"
+import { savedToast } from "@ui/feedback/saved"
 import { FormError, reportFormError } from "@/components/ui/form-error"
 import { apiPatch, apiUrl, mediaUrl } from "@/api/client"
 import { uploadWithProgress } from "@/api/upload"
@@ -217,7 +218,7 @@ export function ProfileTab({
         if (keepValues) { sessionStorage.setItem(draftKey, JSON.stringify(form.getValues())) }
         else sessionStorage.removeItem(draftKey)
       } catch { /* storage may be unavailable */ }
-      toast.success(() => t("profile.profile.saved"))
+      savedToast(t, t("profile.profile.savedWhat"))
       onUpdated()
     } catch (err) {
       // A 401 is auto-redirected by the api client (the draft is already persisted).
@@ -253,7 +254,7 @@ export function ProfileTab({
           <div className="min-w-0 space-y-2">
             <div className="flex items-center gap-1">
               <p className="text-sm font-medium">{t("profile.profile.photo")}</p>
-              <Tooltip content={t("profile.images.autoShrink", { side: fitImageMaxSide })} side="bottom" align="end" className="[&>.ib-tip\_\_bubble]:max-w-60!">
+              <Tooltip content={t("profile.images.autoShrink", { side: fitImageMaxSide })} side="bottom" help>
                 <button type="button" className="ib-help ib-tap" aria-label={t("profile.images.help")}>
                   <CircleHelp aria-hidden="true" />
                 </button>
@@ -322,7 +323,7 @@ export function ProfileTab({
         <FormError message={errorMsg} />
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
+          <form method="post" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
             <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
             <FormField
               control={form.control}

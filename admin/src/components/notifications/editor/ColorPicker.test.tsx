@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { ColorPicker } from './ColorPicker'
+import { ColorPicker } from '@ui/templates/editor/ColorPicker'
 
 describe('ColorPicker', () => {
   it('renders without throwing', () => {

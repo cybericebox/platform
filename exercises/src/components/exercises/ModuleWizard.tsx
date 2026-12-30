@@ -10,9 +10,9 @@ import { TagInput } from "@/components/exercises/TagInput"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { Segmented } from "@/components/ui/segmented"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 import { Switch } from "@/components/ui/switch"
-import { Textarea } from "@/components/ui/textarea"
+import { Textarea } from "@ui/controls/textarea"
 import RichTextEditor from "@/components/editor/RichTextEditor"
 import { answerValueError } from "@/lib/editor/schemas/task"
 import { richTextHasContent } from "@/lib/hintText"
@@ -26,6 +26,7 @@ import { exerciseHref } from "@/lib/exerciseRoutes"
 import { defaultOwner, infrastructureAllowed, ownerOptions } from "@/lib/exerciseRights"
 import { emptyDraft, identitySchema, toSaveDraftInput } from "@/lib/exerciseSchemas"
 import { cn } from "@/utils/cn"
+import {taskDifficultyKey} from "@ui/difficulty/difficulty"
 
 type TaskKind = "practice" | "theory"
 type Way = "own" | "brain" | "archive"
@@ -145,7 +146,7 @@ export function ModuleWizard({ access, eventId, userId, brain, canImport, onImpo
         <div><FieldLabel htmlFor={`${ids}-task`} text={t("exercises.create.taskName")} required />
           <Input id={`${ids}-task`} autoFocus aria-required value={taskName} {...invalid("Task")} onChange={(event) => { settle("Task"); setTaskName(event.target.value) }} />{message("Task")}</div>
         {kind === "practice" && <div><FieldLabel as="span" className="mb-1" text={t("exercises.create.level")} />
-          <SelectMenu ariaLabel={t("exercises.create.level")} className="w-full" value={level} onChange={(value) => setLevel(value as Difficulty)} placeholder={t("ed.b.difficulty.none")} options={DIFFICULTY_LEVELS.map((value) => ({ value, label: t(`admin.ex.difficulty.${value}`) }))} /></div>}
+          <SelectMenu ariaLabel={t("exercises.create.level")} className="w-full" value={level} onChange={(value) => setLevel(value as Difficulty)} placeholder={t("ed.b.difficulty.none")} options={DIFFICULTY_LEVELS.map((value) => ({ value, label: t(taskDifficultyKey(value)) }))} /></div>}
         <div className="sm:col-span-2"><FieldLabel as="span" className="mb-1" text={t("exercises.create.kind")} helpText={t("exercises.create.kindHelp")} />
           <Segmented ariaLabel={t("exercises.create.kind")} value={kind} onChange={(value) => setKind(value as TaskKind)} options={(["practice", "theory"] as const).map((value) => ({ value, label: t(`exercises.create.kind.${value}`) }))} /></div>
         {kind === "practice" && <div className="sm:col-span-2"><FieldLabel htmlFor={`${ids}-flag`} text={t("ed.b.kind.flag")} helpText={t("exercises.create.flagHelp")} />
@@ -159,5 +160,6 @@ export function ModuleWizard({ access, eventId, userId, brain, canImport, onImpo
         <RichTextEditor ariaLabel={t("admin.exTask.description")} value={text} onChange={setText} minHeightClassName="min-h-52" /></div>}
     </div> },
   ]
-  return <Wizard broad title={t("exercises.create.title")} steps={steps} submitLabel={t("exercises.create.submit")} busy={busy} busyLabel={t("exercises.create.busy")} error={error} onSubmit={submit} onClose={onClose} />
+  return <Wizard broad title={t("exercises.create.title")} steps={steps} submitLabel={t("exercises.create.submit")} busy={busy} busyLabel={t("exercises.create.busy")} error={error}
+    dirty={!!(name || description || tags.length || taskName || level || text || flag || lab) || way !== "own" || kind !== "practice" || owner !== defaultOwner(access, eventId)} onSubmit={submit} onClose={onClose} />
 }

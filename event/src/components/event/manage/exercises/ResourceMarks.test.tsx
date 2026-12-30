@@ -13,7 +13,7 @@ describe("resource marks", () => {
     });
 
     it("marks a set no laboratory can run", () => {
-        expect(render(<NoAgentFitsTag show />).container.textContent).toBe("Немає лабораторії для запуску");
+        expect(render(<NoAgentFitsTag show />).container.textContent).toBe("Стенд ніде запустити");
         cleanup();
         expect(render(<NoAgentFitsTag show={false} />).container.firstChild).toBeNull();
     });

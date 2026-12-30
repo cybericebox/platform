@@ -1,0 +1,36 @@
+/* «Налаштування» of notifications: how the mail goes (two tiles), then cards over the whole width. */
+.event-manage-shell .ib-admin-shell__scroll>.event-manage-mail{max-width:none}
+.event-mail-settings{display:flex;flex-direction:column;gap:var(--ib-4)}
+.event-mail-settings>.ib-banner{border:1px solid var(--ib-line);border-radius:var(--ib-r-lg,12px)}
+.event-mail-ways,.event-mail-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ib-4);align-items:start}
+.event-mail-column{display:flex;flex-direction:column;gap:var(--ib-4);min-width:0}
+.event-mail-card{display:flex;flex-direction:column;gap:var(--ib-3);min-width:0;padding:var(--ib-4);background:var(--ib-surface);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg,12px)}
+.event-mail-card>header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--ib-2)}
+.event-mail-card h2{display:flex;align-items:center;gap:var(--ib-2);margin:0;font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
+.event-mail-card h3{margin:0;font-size:var(--ib-fs-13);font-weight:var(--ib-w-semibold)}
+.event-mail-card .event-manage-fields-two{gap:var(--ib-4)}
+.event-mail-card>.event-manage-section__actions:empty{display:none}
+.event-mail-tile{position:relative;display:flex;min-width:0}
+.event-mail-tile>button[role="radio"]{display:flex;flex:1;align-items:center;gap:var(--ib-4);min-width:0;padding:var(--ib-4) 76px var(--ib-4) var(--ib-4);background:var(--ib-surface);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg,12px);color:var(--ib-ink);font:inherit;text-align:left;cursor:pointer}
+.event-mail-tile.is-on>button[role="radio"]{border-color:var(--ib-action);outline:1px solid var(--ib-action);outline-offset:-2px;cursor:default}
+.event-mail-tile>button[role="radio"]:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px}
+.event-mail-tile b{display:block;font-size:var(--ib-fs-14)}
+.event-mail-tile small{display:block;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-mail-tile__picture{display:grid;flex:none;width:56px;height:56px;place-items:center;border-radius:var(--ib-r-lg,12px);background:var(--ib-soft);color:var(--ib-action)}
+.event-mail-tile__dot{position:absolute;top:50%;right:var(--ib-4);width:18px;height:18px;margin-top:-9px;border:2px solid var(--ib-line);border-radius:50%}
+.event-mail-tile.is-on .event-mail-tile__dot{border:6px solid var(--ib-action)}
+.event-mail-tile>:not(button[role="radio"]){position:absolute;top:50%;right:46px;display:flex;transform:translateY(-50%)}
+.event-mail-quota>span{display:block;height:6px;overflow:hidden;border-radius:3px;background:var(--ib-line)}
+.event-mail-quota i{display:block;height:100%;background:var(--ib-action)}
+.event-mail-quota small{display:block;margin-top:var(--ib-1);color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-mail-letter{overflow:hidden;border:1px solid var(--ib-line);border-radius:var(--ib-r-md,10px);font-size:var(--ib-fs-13)}
+.event-mail-letter__row{display:flex;align-items:center;gap:var(--ib-3);padding:var(--ib-3);border-bottom:1px solid var(--ib-line)}
+.event-mail-letter__row>span{display:grid;flex:none;width:36px;height:36px;place-items:center;border-radius:50%;background:var(--ib-action);color:var(--ib-action-ink,#fff);font-weight:var(--ib-w-semibold)}
+.event-mail-letter__row p{min-width:0;margin:0}
+.event-mail-letter__row b,.event-mail-letter__row small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.event-mail-letter__row small{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-mail-letter dl{display:grid;gap:var(--ib-1);margin:0;padding:var(--ib-3)}
+.event-mail-letter dl>div{display:grid;grid-template-columns:90px minmax(0,1fr);gap:var(--ib-3)}
+.event-mail-letter dt{color:var(--ib-dim)}
+.event-mail-letter dd{margin:0;overflow-wrap:anywhere}
+@media(max-width:900px){.event-mail-ways,.event-mail-columns{grid-template-columns:minmax(0,1fr)}}

@@ -14,9 +14,9 @@ import (
 )
 
 const getEventParticipantDetail = `-- name: GetEventParticipantDetail :one
-SELECT participant.event_id, participant.user_id, participant.status, participant.created_at, participant.decided_at, participant.decided_by, participant.team_id, participant.team_role, participant.invited_by, participant.invited, participant.invited_team_id, participant.invited_to_team, participant.pseudonym, participant.invitation_sent_at, participant.invitation_expired_notified_at, participant.fields_missing,
-       person.first_name,
-       person.last_name,
+SELECT participant.event_id, participant.user_id, participant.status, participant.created_at, participant.decided_at, participant.decided_by, participant.team_id, participant.team_role, participant.invited_by, participant.invited, participant.invited_team_id, participant.invited_to_team, participant.pseudonym, participant.invitation_sent_at, participant.invitation_expired_notified_at, participant.fields_missing, participant.confirmed_at,
+       event_shown_name(participant.event_id, participant.user_id, person.first_name)::text AS first_name,
+       event_shown_name(participant.event_id, participant.user_id, person.last_name)::text AS last_name,
        person.email,
        event_participant_public_name(participant.event_id, participant.user_id)::text AS display_name,
        COALESCE(team.hidden, false)::boolean                                            AS team_hidden,
@@ -60,6 +60,7 @@ type GetEventParticipantDetailRow struct {
 	InvitationSentAt            pgtype.Timestamptz `json:"invitation_sent_at"`
 	InvitationExpiredNotifiedAt pgtype.Timestamptz `json:"invitation_expired_notified_at"`
 	FieldsMissing               int32              `json:"fields_missing"`
+	ConfirmedAt                 pgtype.Timestamptz `json:"confirmed_at"`
 	FirstName                   string             `json:"first_name"`
 	LastName                    string             `json:"last_name"`
 	Email                       string             `json:"email"`
@@ -97,6 +98,7 @@ func (q *Queries) GetEventParticipantDetail(ctx context.Context, arg GetEventPar
 		&i.InvitationSentAt,
 		&i.InvitationExpiredNotifiedAt,
 		&i.FieldsMissing,
+		&i.ConfirmedAt,
 		&i.FirstName,
 		&i.LastName,
 		&i.Email,

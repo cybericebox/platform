@@ -39,7 +39,7 @@
 .ib-navbar__more-btn.is-current{color:var(--ib-ink);font-weight:var(--ib-w-semibold)}
 .ib-navbar__link[aria-current="page"]::after,
 .ib-navbar__more-btn.is-current::after{
-  content:"";position:absolute;left:var(--ib-3);right:var(--ib-3);bottom:-1px;height:2px;background:var(--ib-action);
+  content:"";position:absolute;left:var(--ib-3);right:var(--ib-3);bottom:-1px;height:2px;background:var(--ib-mark);
 }
 .ib-navbar__more-btn .ib-icon{width:14px;height:14px;transition:transform var(--ib-dur) var(--ib-ease)}
 .ib-navbar__more-btn[aria-expanded="true"] .ib-icon{transform:rotate(180deg)}

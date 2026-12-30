@@ -1,6 +1,6 @@
 import type { PublicEventInfo } from "@/types/publicEventInfo"
 import { whiteTextContrast } from "../../deriveTheme"
-import { DEFAULT_BRAND, type BrandColors } from "./emailBlocks"
+import { DEFAULT_BRAND, type BrandColors } from "@ui/templates/editor/emailBlocks"
 
 /** What the `theme:*` tokens stand for in this Event's emails: its brand, accent and the readable text on the accent. */
 export function eventBrandColors(event: Pick<PublicEventInfo, "Theme">): BrandColors {

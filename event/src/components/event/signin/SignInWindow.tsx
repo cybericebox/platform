@@ -61,7 +61,7 @@ function CodeForm({accountHref}: {accountHref: string}) {
         }
     }
 
-    return <form className="ib-form event-signin" noValidate onSubmit={event => void submit(event)}>
+    return <form method="post" className="ib-form event-signin" noValidate onSubmit={event => void submit(event)}>
         <div className="ib-field">
             <label className="ib-field__label" htmlFor="entry-code">{t("signIn.code.label")}</label>
             <input ref={input} id="entry-code" className="ib-input event-signin__code" type="text" value={code} onChange={event => change(event.target)}

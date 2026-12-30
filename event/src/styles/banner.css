@@ -10,10 +10,10 @@
 }
 [data-theme="dark"]{
   /* 10% тону поверх paper — тихіше за --ib-*-bg, щоб dim-текст тримав ≥4.5 */
-  --ib-banner-info-bg:color-mix(in srgb,#565757,var(--ev-brand) 25%);              /* dim 4.7 · body 6.4 · action 7.2 */
-  --ib-banner-success-bg:color-mix(in srgb,#49574E,var(--ev-brand) 25%);           /* dim 4.9 · ok 6.2 */
-  --ib-banner-warning-bg:color-mix(in srgb,#585145,var(--ev-brand) 25%);           /* dim 5.0 · warn 5.1 */
-  --ib-banner-danger-bg:color-mix(in srgb,#5A4E4D,var(--ev-brand) 25%);            /* dim 5.0 · danger 5.1 */
+  --ib-banner-info-bg:color-mix(in srgb,#565757,var(--ev-brand-shade,var(--ev-brand)) 25%);              /* dim 4.7 · body 6.4 · action 7.2 */
+  --ib-banner-success-bg:color-mix(in srgb,#49574E,var(--ev-brand-shade,var(--ev-brand)) 25%);           /* dim 4.9 · ok 6.2 */
+  --ib-banner-warning-bg:color-mix(in srgb,#585145,var(--ev-brand-shade,var(--ev-brand)) 25%);           /* dim 5.0 · warn 5.1 */
+  --ib-banner-danger-bg:color-mix(in srgb,#5A4E4D,var(--ev-brand-shade,var(--ev-brand)) 25%);            /* dim 5.0 · danger 5.1 */
   --ib-banner-control:#A9A7B7;              /* ≥3.8 на всіх тонах; --ib-control тут дає лише 3.1 */
 }
 

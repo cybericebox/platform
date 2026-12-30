@@ -54,10 +54,14 @@ type (
 	IProtection interface {
 		RequirePermission(required rbac.Permission) gin.HandlerFunc
 		Route(decl authz.Decl, legacy gin.HandlerFunc) gin.HandlerFunc
+		// Allows says whether a route of this declaration is open to the user.
+		Allows(ctx context.Context, userID uuid.UUID, path string, decl authz.Decl, param func(string) string) (bool, error)
 	}
 
 	IUseCase interface {
 		previewUseCase
+		GetManagerOverview(ctx context.Context, eventID uuid.UUID, may eventUseCase.OverviewRights) (eventUseCase.OverviewView, error)
+		SeesJuryReportsOnly(ctx context.Context, eventID, userID uuid.UUID) (bool, error)
 		GetEventStands(ctx context.Context, eventID uuid.UUID) (eventUseCase.StandsView, error)
 		UpdateEventStandSettings(ctx context.Context, eventID uuid.UUID, timing eventStandModel.Timing, by uuid.UUID) (eventUseCase.StandsView, error)
 		RecreateTeamStand(ctx context.Context, eventID, teamID, by uuid.UUID) (eventUseCase.StandTeamView, error)
@@ -71,7 +75,6 @@ type (
 		OpenModeratorsLabLink(ctx context.Context, eventID, userID, challengeID uuid.UUID, device string, port int32) (labaccess.Link, error)
 		OpenModeratorsScreenLink(ctx context.Context, eventID, userID, challengeID uuid.UUID, device string) (labaccess.Link, error)
 		ListModeratorsBoard(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.OwnChallengeView, error)
-		GetModeratorsTeam(ctx context.Context, eventID uuid.UUID) (eventUseCase.ModeratorsTeamView, error)
 		SubmitModeratorsChallenge(ctx context.Context, eventID, userID, challengeID uuid.UUID, in eventUseCase.SubmitChallengeInput) (eventUseCase.SubmitChallengeResult, error)
 		ListModeratorsChallengeSolves(ctx context.Context, eventID, challengeID, cursor uuid.UUID, pageSize int) (eventUseCase.ChallengeSolvesPage, error)
 		StreamModeratorsChallengeAttachment(ctx context.Context, eventID, challengeID, fileID uuid.UUID) (io.ReadCloser, mediaModel.File, error)
@@ -82,6 +85,8 @@ type (
 		GetEventPublicName(ctx context.Context, id uuid.UUID) (string, error)
 		UpdateEventPublicName(ctx context.Context, id uuid.UUID, name string, updatedBy uuid.UUID) (string, error)
 		GetEventLifecycle(ctx context.Context, id uuid.UUID) (eventUseCase.EventLifecycleView, error)
+		GetEventSchedule(ctx context.Context, id uuid.UUID) (eventUseCase.EventScheduleView, error)
+		SaveEventSchedule(ctx context.Context, id uuid.UUID, in eventUseCase.SaveScheduleInput, by uuid.UUID) (eventUseCase.EventScheduleView, error)
 		UpdateEventLifecycle(ctx context.Context, id uuid.UUID, in eventUseCase.UpdateLifecycleInput, updatedBy uuid.UUID) (eventUseCase.EventLifecycleView, error)
 		GetEventScoringProfile(ctx context.Context, id uuid.UUID) (eventUseCase.EventScoringProfileView, error)
 		SetEventInfrastructure(ctx context.Context, id uuid.UUID, allowed bool, by uuid.UUID) (eventUseCase.EventView, error)
@@ -102,6 +107,7 @@ type (
 		SaveLandingDraft(ctx context.Context, eventID uuid.UUID, document eventContentModel.Document) error
 		PublishLanding(ctx context.Context, eventID uuid.UUID) error
 		DiscardLandingDraft(ctx context.Context, eventID uuid.UUID) error
+		UnpublishLanding(ctx context.Context, eventID uuid.UUID) error
 		// Live screens: screenID uuid.Nil is the event's first screen (the
 		// single-screen routes).
 		ListLiveScreens(ctx context.Context, eventID uuid.UUID, withLinks bool) ([]eventUseCase.LiveScreenSummaryView, error)
@@ -113,6 +119,7 @@ type (
 		DeleteLiveScreen(ctx context.Context, eventID, screenID uuid.UUID) error
 		SaveLiveLayoutDraft(ctx context.Context, eventID, screenID uuid.UUID, layout eventContentModel.LiveLayout) error
 		PublishLiveLayout(ctx context.Context, eventID, screenID uuid.UUID) (eventContentModel.LiveLayout, error)
+		ShowLiveScreenToParticipants(ctx context.Context, eventID, screenID uuid.UUID) ([]eventUseCase.LiveScreenSummaryView, error)
 		UploadLiveLogo(ctx context.Context, eventID, userID uuid.UUID, reader io.Reader, size int64) (string, error)
 		GetLiveScreenLink(ctx context.Context, eventID, screenID uuid.UUID) (*eventUseCase.LiveScreenLinkView, error)
 		IssueLiveScreenLink(ctx context.Context, eventID, screenID, by uuid.UUID, expiry eventContentModel.LiveScreenExpiry) (eventUseCase.IssuedLiveScreenLinkView, error)
@@ -125,8 +132,9 @@ type (
 		PublishEventPage(ctx context.Context, eventID, pageID uuid.UUID) (eventUseCase.EventPageView, error)
 		DiscardEventPageDraft(ctx context.Context, eventID, pageID uuid.UUID) error
 		GetEventPageGate(ctx context.Context, eventID, pageID uuid.UUID) (eventUseCase.PageGateView, error)
-		SetEventPageGate(ctx context.Context, eventID, pageID uuid.UUID, blocks []string, reconfirm bool, by uuid.UUID) (eventUseCase.PageGateView, error)
+		SetEventPageGate(ctx context.Context, eventID, pageID uuid.UUID, blocks []string, reconfirm bool, agreeText, agreeAlign, agreedText *string, by uuid.UUID) (eventUseCase.PageGateView, error)
 		WaiveEventPage(ctx context.Context, eventID, pageID, userID, by uuid.UUID, reason string) error
+		ListEventPageGatePeople(ctx context.Context, f eventUseCase.PageGatePeopleFilter) (eventUseCase.PageGatePeopleView, error)
 		DeleteEventPage(ctx context.Context, eventID, pageID uuid.UUID) error
 		UpdateEventConfig(ctx context.Context, eventID uuid.UUID, in eventUseCase.UpdateConfigInput, by uuid.UUID) (eventUseCase.EventConfigView, error)
 		UpdateEventTheme(ctx context.Context, eventID uuid.UUID, brand, accent string, by uuid.UUID) (eventUseCase.EventConfigView, error)
@@ -143,6 +151,7 @@ type (
 		GetParticipantForm(ctx context.Context, eventID uuid.UUID) (eventUseCase.ParticipantFormView, error)
 		GetTeamFields(ctx context.Context, eventID uuid.UUID) (eventUseCase.ParticipantFormView, error)
 		GetParticipantStaffFields(ctx context.Context, eventID, userID uuid.UUID) (eventUseCase.StaffFieldsView, error)
+		UpdateParticipantAnswers(ctx context.Context, eventID, userID, actorID uuid.UUID, in eventUseCase.ParticipantAnswersEdit) (map[string]any, error)
 		UpdateParticipantStaffFields(ctx context.Context, eventID, userID, actorID uuid.UUID, values map[string]any) (eventUseCase.StaffFieldsView, error)
 		GetTeamStaffFields(ctx context.Context, eventID, teamID uuid.UUID) (eventUseCase.StaffFieldsView, error)
 		UpdateTeamStaffFields(ctx context.Context, eventID, teamID, actorID uuid.UUID, values map[string]any) (eventUseCase.StaffFieldsView, error)
@@ -194,6 +203,7 @@ type (
 		CreateEventForm(ctx context.Context, eventID uuid.UUID, in eventUseCase.CreateEventFormInput) (eventUseCase.EventFormView, error)
 		ListEventForms(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.EventFormView, error)
 		GetEventForm(ctx context.Context, eventID, formID uuid.UUID) (eventUseCase.EventFormView, error)
+		DeleteEventForm(ctx context.Context, eventID, formID uuid.UUID) error
 		UpdateEventForm(ctx context.Context, eventID, formID uuid.UUID, in eventUseCase.CreateEventFormInput) (eventUseCase.EventFormView, error)
 		ListEventFormAnswers(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.EventFormAnswerView, error)
 		ListEventFormDeliveries(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.EventFormDeliveryView, error)
@@ -220,8 +230,7 @@ type (
 		CreateManagedTeams(ctx context.Context, eventID, by uuid.UUID, in []eventUseCase.BatchTeamInput, dryRun, noEmail bool) (eventUseCase.BatchTeamsResult, error)
 		UpdateManagedTeam(ctx context.Context, eventID, teamID uuid.UUID, in eventUseCase.UpdateManagedTeamInput) (eventUseCase.TeamView, error)
 		RemoveParticipantFromTeam(ctx context.Context, eventID, teamID, userID uuid.UUID) error
-		FormManagedTeam(ctx context.Context, eventID, teamID, moderatorID uuid.UUID) error
-		FormManagedTeams(ctx context.Context, eventID, moderatorID uuid.UUID) (int, error)
+		FormManagedTeams(ctx context.Context, eventID, moderatorID uuid.UUID, in eventUseCase.FormTeamsInput) (eventUseCase.FormTeamsResult, error)
 		DeleteManagedTeam(ctx context.Context, eventID, teamID uuid.UUID) error
 		TransferManagedTeamCaptaincy(ctx context.Context, eventID, teamID, newCaptainID uuid.UUID) error
 		AttachExercise(ctx context.Context, eventID uuid.UUID, in eventUseCase.AttachExerciseInput, by uuid.UUID) (eventUseCase.EventExerciseView, error)
@@ -236,9 +245,14 @@ type (
 		ForkEventExercise(ctx context.Context, eventID, eventExerciseID, by uuid.UUID, recreateStands bool) (eventUseCase.EventExerciseView, error)
 		RevertEventExercise(ctx context.Context, eventID, eventExerciseID, by uuid.UUID, recreateStands bool) (eventUseCase.EventExerciseView, error)
 		DetachEventExercise(ctx context.Context, eventID, eventExerciseID uuid.UUID, confirmed bool, by uuid.UUID) error
+		ListWrongTaskMarks(ctx context.Context, eventID uuid.UUID) ([]eventChallengeModel.WrongMark, error)
+		MarkTaskWrong(ctx context.Context, eventID, eventExerciseID, challengeID uuid.UUID, comment string) (eventChallengeModel.WrongMark, error)
+		UnmarkTaskWrong(ctx context.Context, eventID, challengeID uuid.UUID) error
 		UpdateChallengeHintCosts(ctx context.Context, eventID, eventExerciseID, challengeID uuid.UUID, costs []eventUseCase.HintCostInput) (eventUseCase.EventChallengeView, error)
 		ListHintUnlocks(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.HintUnlockView, error)
+		ListHintUnlocksPage(ctx context.Context, eventID uuid.UUID, q eventUseCase.HintUnlockQuery) ([]eventUseCase.HintUnlockView, string, int64, error)
 		ListEventChallenges(ctx context.Context, eventID, eventExerciseID uuid.UUID) ([]eventUseCase.EventChallengeView, error)
+		ListEventTaskBoards(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.EventTaskBoard, error)
 		UpdateEventChallenge(ctx context.Context, eventID, eventExerciseID, challengeID uuid.UUID, in eventUseCase.UpdateEventChallengeInput) (eventUseCase.EventChallengeView, error)
 		BulkUpdateChallengeScoring(ctx context.Context, eventID, eventExerciseID uuid.UUID, in eventUseCase.BulkUpdateChallengeScoringInput) error
 		OpenEventExercise(ctx context.Context, eventID, eventExerciseID, by uuid.UUID) (eventUseCase.EventExerciseView, error)
@@ -275,6 +289,8 @@ type (
 		SetEventManager(ctx context.Context, eventID uuid.UUID, in eventUseCase.SetEventManagerInput) (eventUseCase.EventManagerView, error)
 		RemoveEventManager(ctx context.Context, eventID, userID uuid.UUID) error
 		ListSolutionAttempts(ctx context.Context, f eventUseCase.ListSolutionAttemptsFilter) (eventUseCase.SolutionAttemptsListResult, error)
+		SolutionAttemptAnswer(ctx context.Context, eventID, attemptID uuid.UUID, challengeID *uuid.UUID) (string, error)
+		SolutionAttemptRightAnswers(ctx context.Context, eventID, attemptID uuid.UUID) ([]string, error)
 		ListNotificationSubscriptions(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.NotificationSubscriptionView, error)
 		UpsertNotificationSubscription(ctx context.Context, eventID uuid.UUID, in eventUseCase.UpsertNotificationSubscriptionInput) (eventUseCase.NotificationSubscriptionView, error)
 		ResetNotificationSubscription(ctx context.Context, eventID uuid.UUID, signalType, channel string) error
@@ -282,7 +298,8 @@ type (
 		CreateEventEmailTemplate(ctx context.Context, eventID uuid.UUID, in emailModel.CreateTemplateInput) (emailModel.EmailTemplate, error)
 		GetEventEmailTemplate(ctx context.Context, eventID, templateID uuid.UUID) (eventUseCase.EventEmailTemplateView, error)
 		CustomizeEventEmailTemplate(ctx context.Context, eventID, platformTemplateID, updatedBy uuid.UUID) (emailModel.EmailTemplate, error)
-		SendEventEmailTemplateTest(ctx context.Context, eventID, templateID, userID uuid.UUID) (string, error)
+		SendEventEmailTemplateTest(ctx context.Context, eventID, templateID, userID uuid.UUID, values map[string]string) (string, error)
+		SendEventInAppTemplateTest(ctx context.Context, eventID, templateID, userID uuid.UUID, values map[string]string) (string, error)
 		UpdateEventEmailTemplate(ctx context.Context, eventID uuid.UUID, in emailModel.UpdateTemplateInput) (emailModel.EmailTemplate, error)
 		DeleteEventEmailTemplate(ctx context.Context, eventID, templateID uuid.UUID) error
 		ResetEventEmailTemplateType(ctx context.Context, eventID uuid.UUID, notificationType string) error
@@ -313,7 +330,6 @@ type (
 		UndoCorrection(ctx context.Context, in eventUseCase.QuestionCorrectionInput, correctionID uuid.UUID) (eventUseCase.CorrectionView, error)
 		ListQuestionChoices(ctx context.Context, eventID, challengeID uuid.UUID) (eventUseCase.QuestionChoices, error)
 		ListQuestionCorrections(ctx context.Context, eventID uuid.UUID, eventChallengeID *uuid.UUID) ([]eventChallengeModel.Correction, error)
-		GetSolutionAttemptsStamp(ctx context.Context, eventID uuid.UUID) (eventUseCase.SolutionAttemptsStampView, error)
 		GetManageResults(ctx context.Context, eventID uuid.UUID) (eventUseCase.ManageResultsView, error)
 		GetResultsSettings(ctx context.Context, eventID uuid.UUID) (eventUseCase.ResultsSettingsView, error)
 		UpdateResultsSettings(ctx context.Context, eventID uuid.UUID, visibility eventConfigModel.Visibility, in eventConfigModel.ResultsSettings, by uuid.UUID) (eventUseCase.ResultsSettingsView, error)
@@ -369,11 +385,13 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage := ev.Group(":id/manage", h.prot.RequirePermission(rbac.PermSelf))
 		manage.GET("access", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.getManagementAccess)
 		manage.GET("name", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.getPublicName)
+		manage.GET("overview", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.getOverview)
 		manage.GET("journal", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventJournalRead), nil), h.listJournal)
 		manage.GET("fairplay/cases", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.listFairPlayCases)
 		manage.GET("fairplay/cases/:caseId", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead).WithData(authz.EventAttemptsAnswersRead), nil), h.getFairPlayCase)
+		manage.POST("fairplay/cases", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventVerdictsDecide).WithData(authz.EventAttemptsAnswersRead), nil), h.openFairPlayCase)
+		manage.GET("fairplay/teams", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventVerdictsDecide), nil), h.listFairPlayTeams)
 		manage.GET("fairplay/tasks", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.listFairPlayTasks)
-		manage.GET("fairplay/timeline", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.fairPlayTimeline)
 		manage.POST("fairplay/cases/:caseId/decision", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventVerdictsDecide).WithData(authz.EventAttemptsAnswersRead), nil), h.decideFairPlayCase)
 		manage.GET("fairplay/reports", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.listFairPlayReports)
 		manage.GET("fairplay/reports/:reportId", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.getFairPlayReport)
@@ -386,6 +404,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("content/variables", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesRead), nil), h.getContentVariables)
 		manage.PUT("content/landing", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireWritableEvent, h.saveLandingDraft)
 		manage.POST("content/landing/publish", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireWritableEvent, h.publishLanding)
+		manage.DELETE("content/landing/publish", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireWritableEvent, h.unpublishLanding)
 		manage.DELETE("content/landing/draft", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireWritableEvent, h.discardLandingDraft)
 		manage.GET("content/live", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesRead), nil), h.getLiveLayoutEditor)
 		manage.GET("content/live/version", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesRead), nil), h.getLiveLayoutVersion)
@@ -407,6 +426,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("content/live/screens/:screenID/version", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesRead), nil), h.getLiveScreenVersion)
 		manage.PUT("content/live/screens/:screenID/draft", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireWritableEvent, h.saveLiveScreenDraft)
 		manage.POST("content/live/screens/:screenID/publish", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireWritableEvent, h.publishLiveScreen)
+		manage.PUT("content/live/screens/:screenID/participants", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireWritableEvent, h.showLiveScreenToParticipants)
 		manage.GET("content/live/screens/:screenID/link", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireWritableEvent, h.getLiveScreenLinkOf)
 		manage.POST("content/live/screens/:screenID/link", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireWritableEvent, h.issueLiveScreenLinkOf)
 		manage.POST("content/live/screens/:screenID/link/regenerate", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireWritableEvent, h.regenerateLiveScreenLinkOf)
@@ -418,6 +438,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.POST("pages/:pageID/publish", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireWritableEvent, h.publishEventPage)
 		manage.GET("page-gates/:pageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesRead), nil), h.getEventPageGate)
 		manage.PUT("page-gates/:pageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireWritableEvent, h.setEventPageGate)
+		manage.GET("page-gates/:pageID/people", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsList).WithData(authz.EventPersonalDataRead), nil), h.listEventPageGatePeople)
 		manage.POST("page-gates/:pageID/waive", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireWritableEvent, h.waiveEventPage)
 		manage.DELETE("pages/:pageID/draft", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireWritableEvent, h.discardEventPageDraft)
 		manage.DELETE("pages/:pageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesDelete), nil), h.requireWritableEvent, h.deleteEventPage)
@@ -436,6 +457,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("team-fields", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsRead), nil), h.getTeamFields)
 		manage.PUT("team-fields", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireWritableEvent, h.configureTeamFields)
 		manage.GET("participant-form/answers", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsRead), nil), h.listParticipantFormAnswers)
+		manage.PUT("participants/:userID/answers", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsUpdate), nil), h.requireWritableEvent, h.updateParticipantAnswers)
 		manage.GET("participants/:userID/staff-fields", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsRead).WithData(authz.EventPersonalDataRead), nil), h.getParticipantStaffFields)
 		manage.PUT("participants/:userID/staff-fields", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsUpdate), nil), h.requireWritableEvent, h.updateParticipantStaffFields)
 		manage.GET("teams/:teamID/staff-fields", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsRead), nil), h.getTeamStaffFields)
@@ -446,6 +468,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.POST("forms", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireWritableEvent, h.createForm)
 		manage.GET("forms/:formID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsRead), nil), h.getForm)
 		manage.PUT("forms/:formID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireWritableEvent, h.updateForm)
+		manage.DELETE("forms/:formID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireWritableEvent, h.deleteForm)
 		manage.GET("forms/:formID/answers", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsRead), nil), h.listFormAnswers)
 		manage.GET("forms/:formID/deliveries", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsRead), nil), h.listFormDeliveries)
 		manage.POST("forms/:formID/deliveries", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireWritableEvent, h.assignForm)
@@ -459,6 +482,8 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.POST("forms/:formID/deliveries/:userID/return", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireWritableEvent, h.reviewFormDelivery(eventUseCase.ReviewReturn))
 		manage.POST("forms/:formID/deliveries/:userID/waive", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireWritableEvent, h.reviewFormDelivery(eventUseCase.ReviewWaive))
 		manage.GET("lifecycle", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.getLifecycle)
+		manage.GET("schedule", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.getSchedule)
+		manage.PUT("schedule", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireWritableEvent, h.saveSchedule)
 		manage.GET("lifecycle/changes", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.listScheduleChanges)
 		manage.GET("readiness", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead).WithData(authz.EventTasksRead), nil), h.getReadiness)
 		manage.PUT("lifecycle", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireWritableEvent, h.updateLifecycle)
@@ -467,7 +492,9 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("participants", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsList).WithData(authz.EventPersonalDataRead), nil), h.listParticipants)
 		manage.GET("participants/:userID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsRead).WithData(authz.EventPersonalDataRead), nil), h.getParticipantDetail)
 		manage.POST("participants/invitations", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsUpdate), nil), h.requireWritableEvent, h.inviteParticipants)
+		manage.POST("participants/invitations/check", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsUpdate), nil), h.requireWritableEvent, h.checkInvitations)
 		manage.POST("teams/:teamID/invitations", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireWritableEvent, h.inviteParticipants)
+		manage.POST("teams/:teamID/invitations/check", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireWritableEvent, h.checkInvitations)
 		manage.POST("participants/:userID/invitation/resend", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsUpdate), nil), h.requireWritableEvent, h.resendInvitation)
 		manage.DELETE("participants/:userID/invitation", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsDelete), nil), h.requireWritableEvent, h.revokeInvitation)
 		manage.POST(
@@ -486,11 +513,12 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.PUT("participants/:userID/team/:teamID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsUpdate), nil), h.requireWritableEvent, h.moveParticipantToTeam)
 		manage.GET("list-columns/:list", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.getListColumns)
 		manage.PUT("list-columns/:list", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireWritableEvent, h.putListColumns)
-		// Viewers read the journal without submitted answers and expected flags.
+		// The journal never carries the sent answers: one is read per attempt, by who may read answers.
+		manage.GET("solution-attempts/:attemptID/answer", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsAnswersRead), nil), h.getSolutionAttemptAnswer)
+		manage.GET("solution-attempts/:attemptID/right-answer", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsAnswersRead), nil), h.getSolutionAttemptRightAnswer)
 		manage.GET("solution-attempts", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsRead).WithData(authz.EventAttemptsAnswersRead), nil), h.listManageSolutionAttempts)
 		// Exports take data out of the system: owners and write moderators only, never a viewer (observer).
 		manage.GET("solution-attempts/export.csv", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventExport).WithData(authz.EventAttemptsAnswersRead), nil), h.exportSolutionAttempts)
-		manage.GET("solution-attempts/live", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsRead).WithData(authz.EventAttemptsAnswersRead), nil), h.liveSolutionAttempts)
 		manage.POST("solution-attempts/annul", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventVerdictsDecide), nil), h.annulSolve)
 		// Corrections of a broken question: the preview reads only (and is a POST for its body), the confirmation changes the results.
 		manage.GET("question-corrections", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsRead).WithData(authz.EventAttemptsAnswersRead), nil), h.listQuestionCorrections)
@@ -509,7 +537,8 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("teams/:teamID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsRead), nil), h.getTeamProfile)
 		manage.POST("teams", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireWritableEvent, h.createManagedTeam)
 		manage.POST("teams/batch", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireWritableEvent, h.createManagedTeams)
-		manage.POST("teams/form", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireWritableEvent, h.formManagedTeams)
+		manage.POST("teams/batch/check", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireWritableEvent, h.checkManagedTeams)
+		manage.POST("teams/roster", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireWritableEvent, h.formManagedTeams)
 		manage.PUT("teams/:teamID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireWritableEvent, h.updateManagedTeam)
 		manage.DELETE("teams/:teamID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsDelete), nil), h.requireWritableEvent, h.deleteManagedTeam)
 		manage.POST("teams/:teamID/members/:userID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireWritableEvent, h.assignParticipantToTeam)
@@ -517,7 +546,9 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.PUT("teams/:teamID/captain/:userID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireWritableEvent, h.transferManagedTeamCaptaincy)
 		manage.PUT("teams/:teamID/admission", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireWritableEvent, h.setTeamAdmission)
 		manage.PUT("teams/:teamID/hidden", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireWritableEvent, h.setTeamHidden)
-		manage.POST("teams/:teamID/form", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireWritableEvent, h.formManagedTeam)
+		manage.POST("teams/:teamID/roster", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireWritableEvent, h.formManagedTeam)
+		// One limit for both test sends of a person: each one is a real letter or inbox entry.
+		templateTests := middleware.RateLimitPerUser(templateTestsPerMinute, time.Minute)
 		manage.GET("notification-subscriptions", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead), nil), h.listNotificationSubscriptions)
 		manage.GET("notification-types", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead), nil), h.listNotificationTypes)
 		manage.PUT("notification-subscriptions", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.requireWritableEvent, h.upsertNotificationSubscription)
@@ -540,7 +571,8 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.POST("notification-templates/email/:templateID/publish", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.requireWritableEvent, h.publishEventEmailTemplate)
 		manage.POST("notification-templates/email/:templateID/rollback", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.requireWritableEvent, h.rollbackEventEmailTemplate)
 		manage.POST("notification-templates/email/:templateID/customize", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.requireWritableEvent, h.customizeEventEmailTemplate)
-		manage.POST("notification-templates/email/:templateID/test", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.requireWritableEvent, h.testEventEmailTemplate)
+		manage.POST("notification-templates/email/:templateID/test", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.requireWritableEvent, templateTests, h.testEventEmailTemplate)
+		manage.POST("notification-templates/in-app/:templateID/test", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.requireWritableEvent, templateTests, h.testEventInAppTemplate)
 		manage.GET("notification-templates/in-app", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead), nil), h.listEventInAppTemplates)
 		manage.POST("notification-templates/in-app", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsUpdate), nil), h.requireWritableEvent, h.createEventInAppTemplate)
 		manage.GET("notification-templates/in-app/:templateID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventCommsRead), nil), h.getEventInAppTemplate)
@@ -570,8 +602,12 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.PUT("exercises/bulk/scoring", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireWritableEvent, h.bulkSetEventExerciseScoring)
 		manage.POST("exercises/bulk/detach", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksDelete), nil), h.requireWritableEvent, h.bulkDetachEventExercises)
 		manage.PUT("exercises/:exerciseID/challenges/:challengeID/hints", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireWritableEvent, h.updateChallengeHintCosts)
+		manage.GET("task-marks", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksRead), nil), h.listWrongTaskMarks)
+		manage.PUT("exercises/:exerciseID/challenges/:challengeID/wrong-mark", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireWritableEvent, h.markTaskWrong)
+		manage.DELETE("exercises/:exerciseID/challenges/:challengeID/wrong-mark", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireWritableEvent, h.unmarkTaskWrong)
 		manage.GET("hint-unlocks", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsRead), nil), h.listHintUnlocks)
 		manage.GET("exercises/:exerciseID/challenges", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksRead).WithData(authz.EventFlagsRead), nil), h.listEventChallenges)
+		manage.GET("task-boards", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksRead).WithData(authz.EventFlagsRead), nil), h.listEventTaskBoards)
 		manage.GET("exercises/:exerciseID/team-copies", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksRead).WithData(authz.EventFlagsRead), nil), h.getTeamCopies)
 		manage.POST("exercises/:exerciseID/team-copies/sync", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireWritableEvent, h.syncTeamCopies)
 		manage.PUT("exercises/:exerciseID/challenges/:challengeID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireWritableEvent, h.updateEventChallenge)
@@ -587,7 +623,6 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.PUT("stages/:stageID/teams", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireWritableEvent, h.setStageTeams)
 		manage.GET("stages/:stageID/teams/preview", h.prot.Route(authz.AllOf(authz.SourceEventParam("id"), authz.EventTeamsRead, authz.EventScoreboardRead), nil), h.previewStageTeams)
 		manage.POST("stages/:stageID/teams/copy", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireWritableEvent, h.copyStageTeams)
-		manage.GET("run/live", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.liveRun)
 		manage.GET("run", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.getRun)
 		manage.GET("run/pulse", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead).WithData(authz.EventAttemptsAnswersRead, authz.EventLabsRead), nil), h.getRunPulse)
 		manage.POST("run/start", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireWritableEvent, h.pressRun)
@@ -612,7 +647,6 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		// The moderators board works without infrastructure (the team exists
 		// on every event); owner and moderators only, like the VPN route.
 		manage.GET("labs/moderators/board", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventLabsModeratorTeamUse), nil), h.requireWritableEvent, h.moderatorsBoard)
-		manage.GET("labs/moderators/team", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventLabsModeratorTeamUse), nil), h.requireWritableEvent, h.moderatorsTeam)
 		manage.POST("labs/moderators/challenges/:challengeID/submit", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventLabsModeratorTeamUse), nil), h.requireWritableEvent, middleware.ReceivedAfterBody, h.moderatorsSubmit)
 		manage.GET("labs/moderators/challenges/:challengeID/solves", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventLabsModeratorTeamUse), nil), h.requireWritableEvent, h.moderatorsSolves)
 		manage.GET("labs/moderators/challenges/:challengeID/files/:fileID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventLabsModeratorTeamUse), nil), h.requireWritableEvent, h.moderatorsChallengeFile)
@@ -655,7 +689,7 @@ func (h *Handler) getResourcePlan(ctx *gin.Context) {
 // @Param infrastructure query string false "yes or no: only exercises with or without a lab topology"
 // @Param tags query []string false "keep exercises with any of these tags (union); combined with the other filters by AND" collectionFormat(multi)
 // @Param difficulty query []string false "keep exercises whose rounded average difficulty is any of these levels (elementary, easy, medium, hard, expert; none: no difficulty)" collectionFormat(multi)
-// @Param suitability query string false "competition, mixed or not_for_events: only modules of that fit"
+// @Param suitability query string false "competition or not_for_events: only modules with that mark"
 // @Param attached query string false "yes or no: only exercises the event already uses (or does not)"
 // @Success 200 {object} response.Response{data=[]publishedExerciseChoiceResponse}
 // @Failure 400 {object} response.Response
@@ -685,7 +719,7 @@ func (h *Handler) listPublishedExercisesForEvent(ctx *gin.Context) {
 			tags = []string{}
 		}
 		out = append(out, publishedExerciseChoiceResponse{ID: item.ID, Name: item.Name, Description: item.Description, PublishedVersionID: item.PublishedVersionID,
-			Tags: tags, Scope: item.Scope, Infrastructure: item.Infrastructure, UsesConsole: item.UsesConsole, Attached: item.Attached, Fit: item.Fit, WithoutFlag: item.WithoutFlag,
+			Tags: tags, Scope: item.Scope, Infrastructure: item.Infrastructure, UsesConsole: item.UsesConsole, Attached: item.Attached, Fit: item.Fit, WithoutFlag: item.WithoutFlag, StateTask: item.StateTask,
 			Resources: rangeResponse(item.Resources), ResourceHeavy: item.ResourceHeavy,
 			AvgDifficulty: item.AvgDifficulty, TaskCount: item.TaskCount, TaskNames: nonNilStrings(item.TaskNames),
 			MatchedCount: item.MatchedCount, AvailableCount: item.AvailableCount,
@@ -973,7 +1007,7 @@ func (h *Handler) updateEventChallengeRelations(ctx *gin.Context) {
 // @Param id path string true "event ID"
 // @Param search query string false "team name search"
 // @Param admission query string false "admitted | notAdmitted"
-// @Param filters query string false "JSON array of filters [{Key, Op: contains|any|bool|present|range, Value, Values, Type, From, To}]; Key is a form field or a column (@name, @captain, @captainPending, @members, @status, @created, @pending)"
+// @Param filters query string false "JSON array of filters [{Key, Op: contains|any|bool|present|range, Value, Values, Type, From, To}]; Key is a form field or a column (@name, @captain, @captainPending, @members, @status, @created, @pending); in the offset mode search also finds a team by its people"
 // @Param page query int false "offset mode: page number (enables sortBy/sortDir and returns an offset page)"
 // @Param sortBy query string false "offset mode: column key or form field key"
 // @Param sortDir query string false "offset mode: asc | desc"
@@ -1106,6 +1140,11 @@ func (h *Handler) getParticipantForm(ctx *gin.Context) {
 		return
 	}
 	v, err := h.useCase.GetParticipantForm(ctx, id)
+	// An event without a form is the ordinary case, not an error: there is nothing to edit yet.
+	if errors.Is(err, eventModel.ErrParticipantFormNotFound.Err()) {
+		response.AbortWithData(ctx, nil)
+		return
+	}
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -1297,6 +1336,32 @@ func (h *Handler) updateForm(ctx *gin.Context) {
 		return
 	}
 	response.AbortWithData(ctx, value)
+}
+
+// deleteForm godoc
+// @Summary Delete a form nobody has answered
+// @Description A form with at least one answer answers 409 and stays: it can only be switched off.
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID} [delete]
+func (h *Handler) deleteForm(ctx *gin.Context) {
+	id, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	formID, err := uuid.FromString(ctx.Param("formID"))
+	if err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	if err = h.useCase.DeleteEventForm(ctx, id, formID); err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, nil)
 }
 
 // listFormAnswers godoc
@@ -1964,6 +2029,10 @@ func (h *Handler) create(ctx *gin.Context) {
 	if req.CopyFromEventID != nil {
 		input.CopyFromEventID = *req.CopyFromEventID
 	}
+	if req.Registration != nil {
+		registration := eventConfigModel.Registration(*req.Registration)
+		input.Registration = &registration
+	}
 	v, err := h.useCase.CreateEvent(ctx, input)
 	if err != nil {
 		response.AbortWithError(ctx, err)
@@ -2295,7 +2364,7 @@ func (h *Handler) updateTheme(ctx *gin.Context) {
 // @Param    id        path   string  true   "event ID"
 // @Param    status    query  []int   false  "participant status filter, any of them"  collectionFormat(multi)
 // @Param    search    query  string  false  "name, email or pseudonym search"
-// @Param    filters   query  string  false  "JSON array of filters [{Key, Op: contains|any|bool|present|range, Value, Values, Type, From, To}]; Key is a form field or a column (@name, @email, @pseudonym, @status, @invitation, @team, @date)"
+// @Param    filters   query  string  false  "JSON array of filters [{Key, Op: contains|any|bool|present|range, Value, Values, Type, From, To}]; Key is a form field or a column (@name, @email, @pseudonym, @status, @invitation, @team, @date, @missing, @lastSeen, @lastLab, and @state: member | invited | application, @inTeam: in | none, @attention: bool)"
 // @Param    page      query  int     false  "offset mode: page number (enables sortBy/sortDir and returns an offset page)"
 // @Param    sortBy    query  string  false  "offset mode: column key or form field key"
 // @Param    sortDir   query  string  false  "offset mode: asc | desc"
@@ -2683,12 +2752,28 @@ func (h *Handler) updateChallengeHintCosts(ctx *gin.Context) {
 // @Summary Who unlocked which hint, when and for how much
 // @Tags events
 // @Produce json
+// @Description With pageSize or cursor the answer is one page {Total, Items, NextCursor}, filtered and sorted on the server; without them it is the array of the newest 1000.
 // @Param id path string true "event ID"
+// @Param pageSize query int false "1-200; asks for a page"
+// @Param cursor query string false "NextCursor of the previous page, of the same sort"
+// @Param sortBy query string false "time (default) | team | task | hint | openedBy | cost"
+// @Param sortDir query string false "asc | desc (default)"
+// @Param q query string false "team, task or person name contains this text"
+// @Param teamId query string false "team ID"
+// @Param participantId query string false "who unlocked"
+// @Param challengeId query string false "event challenge ID"
+// @Param from query string false "RFC3339 inclusive lower time bound"
+// @Param to query string false "RFC3339 exclusive upper time bound"
 // @Success 200 {object} response.Response{data=[]hintUnlockResponse}
+// @Failure 400 {object} response.Response
 // @Router /events/{id}/manage/hint-unlocks [get]
 func (h *Handler) listHintUnlocks(ctx *gin.Context) {
 	eventID, ok := parseEventID(ctx)
 	if !ok {
+		return
+	}
+	if ctx.Query("pageSize") != "" || ctx.Query("cursor") != "" {
+		h.writeHintUnlocksPage(ctx, eventID)
 		return
 	}
 	items, err := h.useCase.ListHintUnlocks(ctx, eventID)
@@ -2698,7 +2783,7 @@ func (h *Handler) listHintUnlocks(ctx *gin.Context) {
 	}
 	out := make([]hintUnlockResponse, 0, len(items))
 	for _, item := range items {
-		out = append(out, hintUnlockResponse(item))
+		out = append(out, toHintUnlockResponse(item))
 	}
 	response.AbortWithData(ctx, out)
 }

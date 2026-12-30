@@ -12,7 +12,7 @@ export function SectionAddButton({ label, onClick, blockedReason }: { label: str
   const button = <Button type="button" variant="outline" aria-disabled={blockedReason ? true : undefined}
     className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
     onClick={() => { if (!blockedReason) onClick() }}>
-    <Plus aria-hidden="true" className="mr-1 h-4 w-4" />{label}
+    <Plus aria-hidden="true" className="h-4 w-4" />{label}
   </Button>
   return <span className="subtask-section-action">
     {blockedReason ? <HoverTooltip text={blockedReason} describe="always">{button}</HoverTooltip> : button}

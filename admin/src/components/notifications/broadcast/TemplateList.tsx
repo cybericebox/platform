@@ -1,10 +1,10 @@
 "use client"
 import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
-import { TableWrap } from "@/components/common/DsTable"
+import { TableWrap } from "@ui/table/DsTable"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
-import { SearchInput } from "@/components/ui/search-input"
+import { SearchInput } from "@ui/table/search-input"
 import { LoadingArea } from "@/components/ui/spinner"
 import { listBroadcastTemplates } from "@/api/notifications/broadcastTemplates"
 import { cn } from "@/utils/cn"
@@ -44,20 +44,20 @@ export function TemplateList({ channels, value, onPick }: { channels: { email: b
     </button>
   </li>
 
-  return <TableWrap fill label={t("admin.notif.broadcast.template.start")} rows={6} toolbar={<SearchInput value={search} onChange={setSearch} label={t("admin.notif.broadcast.template.search")} />}
-    footer={<span className="text-sm text-muted-foreground">{t("admin.table.totalCount", { total: shown.length })}</span>}>
-    {error ? <LoadError className="h-full" message={t("admin.notif.broadcast.template.loadError")} error={error.cause} onRetry={() => { setError(null); setAttempt((n) => n + 1) }} />
+  return <TableWrap fill label={t("ui.notif.broadcast.template.start")} rows={6} toolbar={<SearchInput value={search} onChange={setSearch} label={t("ui.notif.broadcast.template.search")} />}
+    footer={<span className="text-sm text-muted-foreground">{t("ui.table.totalCount", { total: shown.length })}</span>}>
+    {error ? <LoadError className="h-full" message={t("ui.notif.broadcast.template.loadError")} error={error.cause} onRetry={() => { setError(null); setAttempt((n) => n + 1) }} />
       : !templates ? <LoadingArea className="h-full" label={t("admin.loading")} />
-      : <div role="radiogroup" aria-label={t("admin.notif.broadcast.template.start")} className="divide-y divide-border">
-        {!needle && <ul className="py-1">{row("", t("admin.notif.broadcast.template.blank"), null)}</ul>}
+      : <div role="radiogroup" aria-label={t("ui.notif.broadcast.template.start")} className="divide-y divide-border">
+        {!needle && <ul className="py-1">{row("", t("ui.notif.broadcast.template.blank"), null)}</ul>}
         {(["saved", "signals"] as const).map((group) => {
           const items = shown.filter((template) => template.group === group)
-          return items.length > 0 && <section key={group} aria-label={t(`admin.notif.broadcast.template.group.${group}`)} className="py-2">
-            <h3 className="px-4 pb-1 text-xs font-semibold text-muted-foreground">{t(`admin.notif.broadcast.template.group.${group}`)}</h3>
+          return items.length > 0 && <section key={group} aria-label={t(`ui.notif.broadcast.template.group.${group}`)} className="py-2">
+            <h3 className="px-4 pb-1 text-xs font-semibold text-muted-foreground">{t(`ui.notif.broadcast.template.group.${group}`)}</h3>
             <ul>{items.map((template) => row(template.type, template.label, template))}</ul>
           </section>
         })}
-        {shown.length === 0 && <EmptyState className="min-h-48" picture="search" message={t(needle ? "admin.table.nothingFound" : "admin.notif.broadcast.template.noneForChannels")} />}
+        {shown.length === 0 && <EmptyState className="min-h-48" picture="search" message={t(needle ? "ui.table.nothingFound" : "ui.notif.broadcast.template.noneForChannels")} />}
       </div>}
   </TableWrap>
 }

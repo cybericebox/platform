@@ -12,6 +12,17 @@ async function usable(): Promise<boolean> {
   return (await apiGet<{ Connected: boolean }>("/api/assistant/status")).Connected
 }
 
+// The navigation and the page ask at the same moment: they share the answer on its way, nothing is kept after it.
+const asking = new Map<string, Promise<boolean>>()
+function usableOnce(identity: string): Promise<boolean> {
+  let answer = asking.get(identity)
+  if (!answer) {
+    answer = usable().finally(() => asking.delete(identity))
+    asking.set(identity, answer)
+  }
+  return answer
+}
+
 /** Whether the person may work with Cyber Brain: it is connected and they hold its right. null: not known yet. */
 export function useBrainUse(): boolean | null {
   const { identity } = useRole()
@@ -19,7 +30,7 @@ export function useBrainUse(): boolean | null {
   useEffect(() => {
     if (!identity) return
     let active = true
-    usable()
+    usableOnce(identity)
       .then((use) => { if (active) setState({ for: identity, use }) })
       .catch(() => { if (active) setState({ for: identity, use: false }) })
     return () => { active = false }

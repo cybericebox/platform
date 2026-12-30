@@ -42,7 +42,7 @@ describe("stands tab", () => {
     serve([stand, { ...stand, TeamID: "team-2", TeamName: "", Moderators: true, Status: "creating", Reason: "" }])
     render(<Page />)
     expect(await screen.findByText("Червоні")).toBeInTheDocument()
-    expect(screen.getByText("Команда модераторів")).toBeInTheDocument()
+    expect(screen.getByText("Команда організаторів")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /Генерація|Покоління/ })).toBeInTheDocument()
     expect(screen.getAllByRole("button", { name: /Перестворити стенд/ }).length).toBeGreaterThan(0)
     await waitFor(() => expect(new URLSearchParams(call("/stands?").split("?")[1]).get("status")).toBe("failed"))

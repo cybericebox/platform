@@ -56,11 +56,14 @@ describe("flag attempts in the challenge modal", () => {
         api.submit.mockResolvedValue({Correct: false, FirstSolve: false});
         const {onRejected} = renderModal({...open, MaxAttempts: 3, AttemptsLeft: 2});
         await send("ICE{wrong}");
+        expect(screen.getByRole("alert").textContent).toBe("Неправильно");
         expect(screen.getByText("Залишилось спроб: 1")).toBeTruthy();
         expect(onRejected).toHaveBeenCalledTimes(1);
         await send("ICE{wrong2}");
+        // Nothing left to send: the field is locked with what was sent, the button is gone, the line says why.
         expect(flag().disabled).toBe(true);
-        expect(submitButton().disabled).toBe(true);
+        expect(flag().value).toBe("ICE{wrong2}");
+        expect(screen.queryByRole("button", {name: "Надіслати"})).toBeNull();
         expect(screen.queryByText(/Залишилось спроб/)).toBeNull();
         expect(screen.getByText(/Спроби для цього завдання вичерпано/)).toBeTruthy();
     });
@@ -68,7 +71,7 @@ describe("flag attempts in the challenge modal", () => {
     it("is disabled with a message when no attempts are left", () => {
         renderModal({...open, MaxAttempts: 3, AttemptsLeft: 0});
         expect(flag().disabled).toBe(true);
-        expect(submitButton().disabled).toBe(true);
+        expect(screen.queryByRole("button", {name: "Надіслати"})).toBeNull();
         expect(screen.getByText(/Спроби для цього завдання вичерпано/)).toBeTruthy();
     });
 
@@ -85,11 +88,11 @@ describe("flag attempts in the challenge modal", () => {
         api.submit.mockResolvedValue({Correct: false, FirstSolve: false});
         const view = renderModal({...open, MaxAttempts: 3, AttemptsLeft: 2});
         await send("ICE{wrong}");
-        expect(screen.getByText("Залишилось спроб: 1")).toBeTruthy();
+        expect(screen.getByText(/Залишилось спроб: 1/)).toBeTruthy();
         // The board refetch already includes that attempt.
         view.rerender(<QueryClientProvider client={new QueryClient()}>
             <ChallengeModal challenge={{...open, MaxAttempts: 3, AttemptsLeft: 1}} eventID="e" mode="participant" teamMode finished={false} showDifficulty showHints hintChargeMode="reward" onClose={() => {}} onAccepted={() => {}} />
         </QueryClientProvider>);
-        expect(screen.getByText("Залишилось спроб: 1")).toBeTruthy();
+        expect(screen.getByText(/Залишилось спроб: 1/)).toBeTruthy();
     });
 });

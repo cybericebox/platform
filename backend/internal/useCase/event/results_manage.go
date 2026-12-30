@@ -35,7 +35,23 @@ func (u *EventUseCase) GetResultsSettings(ctx context.Context, eventID uuid.UUID
 // visibility; live clients reload since the freeze or the presentation moved.
 func (u *EventUseCase) UpdateResultsSettings(ctx context.Context, eventID uuid.UUID, visibility eventConfigModel.Visibility, in eventConfigModel.ResultsSettings, by uuid.UUID) (ResultsSettingsView, error) {
 	now := time.Now()
+	// The window the freeze has to fit into. Read before the transaction.
+	var start time.Time
+	var finish *time.Time
+	if in.FreezeEnabled {
+		lifecycle, err := u.eventLifecycle(ctx, eventID)
+		if err != nil {
+			return ResultsSettingsView{}, err
+		}
+		if lifecycle.Configured {
+			start = lifecycle.StartAt
+		}
+		finish = lifecycle.EffectiveFinishAt()
+	}
 	cfg, err := u.mutateEventConfigAs(ctx, eventID, eventJournalModel.ActionResultsSettings, func(c *eventConfigModel.EventConfig) error {
+		if field := freezeOutsideEvent(c.Results, in, start, finish); field != "" {
+			return eventConfigModel.ErrResultsSettingsInvalid.WithPublicContext("field", field).Err()
+		}
 		return c.SetResultsSettings(visibility, in, now, by)
 	})
 	if err != nil {
@@ -47,6 +63,39 @@ func (u *EventUseCase) UpdateResultsSettings(ctx context.Context, eventID uuid.U
 		return ResultsSettingsView{}, err
 	}
 	return u.resultsSettingsView(ctx, cfg)
+}
+
+// freezeOutsideEvent names the field of a freeze the event cannot hold, "" when it can: a freeze never starts before
+// the event does or after its end, and an event without an end can only be frozen at a fixed time. Only a changed
+// value is held to that, so a moved or shortened event does not block the other settings.
+func freezeOutsideEvent(current, in eventConfigModel.ResultsSettings, start time.Time, finish *time.Time) string {
+	if !in.FreezeEnabled {
+		return ""
+	}
+	switching := !current.FreezeEnabled || in.FreezeStartMode.OrDefault() != current.FreezeStartMode.OrDefault()
+	if in.FreezeStartMode.OrDefault() == eventConfigModel.FreezeStartAtTime {
+		at := in.FreezeAt
+		if at == nil {
+			return "FreezeAt"
+		}
+		if !switching && current.FreezeAt != nil && at.Equal(*current.FreezeAt) {
+			return ""
+		}
+		if at.Before(start) || (finish != nil && at.After(*finish)) {
+			return "FreezeAt"
+		}
+		return ""
+	}
+	if finish == nil {
+		if switching {
+			return "FreezeStartMode"
+		}
+		return ""
+	}
+	if in.FreezeMinutes != current.FreezeMinutes && time.Duration(in.FreezeMinutes)*time.Minute > finish.Sub(start) {
+		return "FreezeMinutes"
+	}
+	return ""
 }
 
 // SetResultsOpened ends the freeze ("open results") or restores it. It tells nobody: the organizers send the notice
@@ -101,10 +150,10 @@ func (u *EventUseCase) resultsSettingsView(ctx context.Context, cfg eventConfigM
 	if err != nil {
 		return ResultsSettingsView{}, err
 	}
-	return ResultsSettingsView{NoticeSentAt: sentAt, NoticeRecipients: recipients, UpdatedAt: cfg.UpdatedAt, ScoreboardVisibility: cfg.ScoreboardVisibility, FreezeEnabled: s.FreezeEnabled, FreezeMinutes: s.FreezeMinutes, FreezeEndMode: s.FreezeEndMode.OrDefault(), LiveFreeze: s.LiveFreeze,
+	return ResultsSettingsView{NoticeSentAt: sentAt, NoticeRecipients: recipients, UpdatedAt: cfg.UpdatedAt, ScoreboardVisibility: cfg.ScoreboardVisibility, FreezeEnabled: s.FreezeEnabled, FreezeStartMode: s.FreezeStartMode.OrDefault(), FreezeMinutes: s.FreezeMinutes, FreezeAt: s.FreezeAt, FreezeEndMode: s.FreezeEndMode.OrDefault(), LiveFreeze: s.LiveFreeze,
 		FreezeBannerText: s.FreezeBannerText, FreezeBannerLevel: eventConfigModel.FreezeBannerLevelOrDefault(s.FreezeBannerLevel),
-		ChartEnabled: s.ChartEnabled, ChartTeams: s.ChartTeams, RowsLimit: s.RowsLimit, OpenedAt: s.OpenedAt, Freeze: freezeView(s, finish, time.Now()),
-		SolvesVisibility: s.SolvesVisibility.OrDefault(), ShowOwnPoints: s.ShowOwnPoints, ResultsDetail: s.ResultsDetail.OrDefault(), TeamDetail: s.TeamDetail.OrDefault()}, nil
+		OpenedAt: s.OpenedAt, Freeze: freezeView(s, finish, time.Now()),
+		SolvesVisibility: s.SolvesVisibility.OrDefault(), ShowLastAnswer: s.TeamDetail.ShowsLastAnswer()}, nil
 }
 
 func (u *EventUseCase) eventFinish(ctx context.Context, eventID uuid.UUID) (*time.Time, error) {

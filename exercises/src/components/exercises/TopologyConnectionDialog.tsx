@@ -6,7 +6,7 @@ import { useFormContext, useWatch } from "react-hook-form"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 import type { NormalizedEndpoint } from "@/api/exercises/versions"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import { availableDevicePorts, shortForwardingPort } from "@/lib/topologyPorts"
@@ -107,11 +107,11 @@ function ConsoleCableChoice({ firstLabel, secondLabel, first, second, connection
     <div className="grid min-w-0 gap-3 sm:grid-cols-2">
       <div className="min-w-0 space-y-1"><HoverTooltip text={firstLabel} className="block min-w-0"><p className="truncate text-xs font-medium text-muted-foreground">{firstLabel}</p></HoverTooltip>
         <SelectMenu value={firstPort} onChange={setFirstPort} options={firstOptions} ariaLabel={t("admin.exTopo.endpoint.first")} portalled={false} modal={false} sideOffset={8}
-          placeholder={t("admin.exTopo.endpoint.placeholder")} className="h-8 w-full min-w-0 text-sm" menuClassName="max-h-60 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain" />
+          placeholder={t("admin.exTopo.endpoint.placeholder")} className="h-8 w-full min-w-0" menuClassName="max-h-60 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain" />
       </div>
       <div className="min-w-0 space-y-1"><HoverTooltip text={secondLabel} className="block min-w-0"><p className="truncate text-xs font-medium text-muted-foreground">{secondLabel}</p></HoverTooltip>
         <SelectMenu value={secondPort} onChange={setSecondPort} options={secondOptions} ariaLabel={t("admin.exTopo.endpoint.second")} portalled={false} modal={false} sideOffset={8}
-          placeholder={t("admin.exTopo.endpoint.placeholder")} className="h-8 w-full min-w-0 text-sm" menuClassName="max-h-60 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain" />
+          placeholder={t("admin.exTopo.endpoint.placeholder")} className="h-8 w-full min-w-0" menuClassName="max-h-60 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain" />
       </div>
     </div>
     <div className="flex justify-end gap-2">
@@ -146,11 +146,11 @@ function CanvasConnectionChoice({ firstLabel, secondLabel, firstOptions, secondO
     <div className="grid min-w-0 gap-3 sm:grid-cols-2">
       <div className="min-w-0 space-y-1"><HoverTooltip text={firstLabel} className="block min-w-0"><p className="truncate text-xs font-medium text-muted-foreground">{firstLabel}</p></HoverTooltip>
         <SelectMenu value={first} onChange={setFirst} options={firstOptions} ariaLabel={t("admin.exTopo.endpoint.first")} aria-invalid={clashAria["aria-invalid"]} aria-describedby={clashAria["aria-describedby"]} portalled={false} modal={false} sideOffset={8}
-          placeholder={t("admin.exTopo.endpoint.placeholder")} className="h-8 w-full min-w-0 text-sm" menuClassName="max-h-60 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain" />
+          placeholder={t("admin.exTopo.endpoint.placeholder")} className="h-8 w-full min-w-0" menuClassName="max-h-60 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain" />
       </div>
       <div className="min-w-0 space-y-1"><HoverTooltip text={secondLabel} className="block min-w-0"><p className="truncate text-xs font-medium text-muted-foreground">{secondLabel}</p></HoverTooltip>
         <SelectMenu value={second} onChange={setSecond} options={secondOptions} ariaLabel={t("admin.exTopo.endpoint.second")} aria-invalid={clashAria["aria-invalid"]} aria-describedby={clashAria["aria-describedby"]} portalled={false} modal={false} sideOffset={8}
-          placeholder={t("admin.exTopo.endpoint.placeholder")} className="h-8 w-full min-w-0 text-sm" menuClassName="max-h-60 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain" />
+          placeholder={t("admin.exTopo.endpoint.placeholder")} className="h-8 w-full min-w-0" menuClassName="max-h-60 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain" />
       </div>
     </div>
     {clash && <FieldError path="canvas-connection" message={t("ed.c.gw.networkTaken", { name: clash })} />}

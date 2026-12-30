@@ -1069,7 +1069,7 @@ func (u *EventUseCase) tryDeployStandLab(ctx context.Context, e eventModel.Event
 	// its images need. The variant's images are checked once per pass, whatever number of teams deploy it.
 	pulled, cachedPull := pulls[key]
 	if !cachedPull {
-		pulled.DeployImages, pulled.err = u.prepareEventLabImages(ctx, e.ID, topology)
+		pulled.DeployImages, pulled.err = u.prepareEventLabImages(ctx, topology)
 		pulls[key] = pulled
 	}
 	waitKey := lab.Binding.ID.String() + "/" + lab.Binding.LabName
@@ -1731,8 +1731,15 @@ func ensureEventTeamLabWithPreparation(ctx context.Context, repo IRepository, ev
 			if stage.LabRetentionMinutes != nil {
 				minutes = *stage.LabRetentionMinutes
 			}
-			until := stage.ClosesAt.Add(time.Duration(minutes) * time.Minute)
-			retention = &until
+			// A part with no end lasts as long as the event: its closing, or no limit while it never closes.
+			end := stage.ClosesAt
+			if end == nil {
+				end = event.Lifecycle.EffectiveFinishAt()
+			}
+			if end != nil {
+				until := end.Add(time.Duration(minutes) * time.Minute)
+				retention = &until
+			}
 		} else if finish := event.Lifecycle.EffectiveFinishAt(); finish != nil {
 			until := finish.Add(time.Duration(policy.RetentionMinutes) * time.Minute)
 			retention = &until

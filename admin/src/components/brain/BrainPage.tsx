@@ -19,6 +19,7 @@ import { localizedError } from "@/i18n/apiError"
 import { formatDateTime } from "@/lib/locale"
 import { useCachedState } from "@/lib/pageCache"
 import { usePolling } from "@/lib/usePolling"
+import { BrainModels } from "./BrainModels"
 import { ConnectBrain } from "./ConnectBrain"
 
 const TONE: Record<BrainConnection["State"], BadgeTone> = { off: "neutral", connected: "ok", unreachable: "warn" }
@@ -63,20 +64,22 @@ export function BrainPage() {
     [t("admin.brain.checkedAt"), data.CheckedAt ? formatDateTime(data.CheckedAt) : "—"],
   ]
 
-  return <div className="ib-index">
-    <PageHeader title={t("admin.nav.brain")} help={t("admin.brain.help")} onTitleLine="always" badge={on && <Badge tone={TONE[data.State]}>{t(`admin.brain.state.${data.State}`)}</Badge>}
+  return <div className="ib-index ib-brain">
+    <PageHeader title={t("admin.nav.brain")} help={t("admin.brain.help")} onTitleLine badge={on && <Badge tone={TONE[data.State]}>{t(`admin.brain.state.${data.State}`)}</Badge>}
       actions={on && <>
         <PageMenu items={[{ label: t("admin.brain.reconnect"), icon: RefreshCw, onSelect: () => setConnecting(true) }, { label: t("admin.brain.disconnect"), icon: Unplug, danger: true, onSelect: () => { setLeaveError(""); setLeaving(true) } }]} />
         <Button type="button" busy={checking} busyLabel={t("busy.checking")} onClick={() => void check()}>{t("admin.brain.check")}</Button>
       </>} />
     {!data ? error ? <LoadError className="flex-1" message={t("admin.brain.loadError")} error={error.cause} onRetry={() => void refresh(true)} /> : <LoadingArea className="flex-1" label={t("admin.loading")} />
       : !on ? <EmptyState className="flex-1" picture="brain" message={t("admin.brain.off")} action={<Button type="button" onClick={() => setConnecting(true)}>{t("admin.brain.connect")}</Button>} />
-      : <AnalyticsBlock title={t("admin.brain.connection")}>
+      : <div className="grid gap-3"><AnalyticsBlock title={t("admin.brain.connection")}>
         {data.State === "unreachable" && <p role="status" className="mb-4 rounded-md bg-[var(--ib-warn-bg)] p-3 text-sm text-[var(--ib-warn)]">{t(`admin.brain.error.${data.Error || "unreachable"}`)}</p>}
         <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
           {facts.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 break-words text-foreground">{value}</dd></div>)}
         </dl>
-      </AnalyticsBlock>}
+      </AnalyticsBlock>
+      {data.State === "connected" && <BrainModels />}
+      </div>}
     {connecting && data && <ConnectBrain current={data} onClose={() => setConnecting(false)} onDone={(next) => { setData(next); setConnecting(false); toast.success(t("admin.brain.connected")) }} />}
     <ConfirmDialog open={leaving} onCancel={() => { if (!leaveBusy) setLeaving(false) }} tone="danger" title={t("admin.brain.disconnect.title")} description={t("admin.brain.disconnect.body")}
       confirmLabel={t("admin.brain.disconnect")} busy={leaveBusy} busyLabel={t("busy.disconnecting")} error={leaveError} onConfirm={() => void leave()} />

@@ -26,6 +26,9 @@ var (
 				WithMessage("Event page has no unpublished changes").WithDetailCode(24)
 	ErrPageModified = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 			WithMessage("Event page changed while publishing; reload and try again").WithDetailCode(25)
+	// ErrLandingRequired: a public event always has a main page.
+	ErrLandingRequired = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+				WithMessage("A public event needs a main page").WithDetailCode(71)
 	ErrLandingDraftNotFound = err.ErrObjectNotFound.WithObjectCode(model.EventObjectCode).
 				WithMessage("Event landing has no unpublished changes").WithDetailCode(26)
 	ErrLiveScreenLinkExpiryInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
@@ -44,14 +47,23 @@ var (
 				WithMessage("Event live screen not found").WithDetailCode(55)
 	ErrLiveScreenLimit = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
 				WithMessage("An event has at most 10 live screens").WithDetailCode(56)
-	ErrLiveScreenLast = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-				WithMessage("The only live screen of the event cannot be deleted").WithDetailCode(57)
+	// ErrLiveScreenStandard: every event keeps its standard results screen.
+	ErrLiveScreenStandard = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+				WithMessage("The standard results screen cannot be deleted").WithDetailCode(74)
+	ErrLiveScreenShown = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+				WithMessage("Participants see this screen: show them another one first").WithDetailCode(75)
+	ErrLiveScreenUnpublished = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+					WithMessage("Only a published screen can be shown to participants").WithDetailCode(76)
+	ErrLiveScreenFormatInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("Unknown kind of screen").WithDetailCode(77)
 	ErrLiveScreenInUse = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 				WithMessage("The live screen is shown by a results block of a page").WithDetailCode(65)
 	ErrLiveScreenNameInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
 					WithMessage("A live screen name has 1 to 40 characters").WithDetailCode(58)
 	ErrLiveScreenOrderInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
 					WithMessage("The live screen order must list every screen of the event once").WithDetailCode(59)
+	ErrPageButtonTextInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("The text of the button is one line of up to 40 characters").WithDetailCode(78)
 	ErrPageDraftSlugTaken = err.ErrObjectExists.WithObjectCode(model.EventObjectCode).
 				WithMessage("Another event page already uses this address").WithDetailCode(27)
 )

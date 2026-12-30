@@ -41,6 +41,9 @@ var (
 	// ErrDispatchPayloadGone: the message content is no longer stored, so it cannot be sent again.
 	ErrDispatchPayloadGone = err.ErrConflict.WithObjectCode(model.NotificationObjectCode).
 				WithMessage("The notification content is no longer stored").WithDetailCode(31)
+	// ErrDispatchNotResendable: an Event sends again only messages that carry no code or sign-in link.
+	ErrDispatchNotResendable = err.ErrConflict.WithObjectCode(model.NotificationObjectCode).
+					WithMessage("This kind of message cannot be sent again").WithDetailCode(32)
 )
 
 // Broadcast template errors: a saved broadcast message of one scope (the

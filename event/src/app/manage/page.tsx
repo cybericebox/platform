@@ -1,7 +1,5 @@
-"use client";
+import {NowPage} from "@/components/event/manage/now/NowPage";
 
-import {SetupWizard} from "@/components/event/manage/setup/SetupWizard";
-
-export default function ManageIndex() {
-    return <SetupWizard />;
+export default function Page() {
+    return <NowPage />;
 }

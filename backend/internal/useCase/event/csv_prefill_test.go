@@ -45,7 +45,7 @@ func TestInviteParticipantsPrefillsAnswersAndReportsBadValues(t *testing.T) {
 	eventID, managerID, userID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetLatestEventFormVersion(gomock.Any(), eventID).Return(prefillFormVersion(eventID, versionID), nil)
 	expectNoStoredAnswers(q)
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, Tag: "ctf", Name: "CTF", LifecycleConfigured: true}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(registrationOpenEventRow(eventID), nil)
 	q.EXPECT().GetUserByEmail(gomock.Any(), "ok@example.test").Return(postgres.User{ID: userID, Email: "ok@example.test", Status: "active"}, nil)
 	q.EXPECT().InviteEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 1, Invited: true}, nil)
 	q.EXPECT().UpsertEventFormAnswer(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.UpsertEventFormAnswerParams) (postgres.EventFormAnswer, error) {
@@ -56,6 +56,7 @@ func TestInviteParticipantsPrefillsAnswersAndReportsBadValues(t *testing.T) {
 		require.Equal(t, map[string]any{"school": "KPI", "size": float64(4)}, saved, "the missing required city stays empty")
 		return postgres.EventFormAnswer{EventID: eventID, UserID: userID, FormVersionID: versionID, Answers: arg.Answers}, nil
 	})
+	allowSeating(q)
 	results, err := uc.InviteParticipants(context.Background(), eventID, managerID, []event.ParticipantInvitationInput{
 		{Email: "ok@example.test", Fields: map[string]any{"school": "KPI", "size": float64(4)}},
 		{Email: "bad@example.test", Fields: map[string]any{"size": "four"}},
@@ -121,7 +122,7 @@ func batchMockWithMinSize(t *testing.T, eventID uuid.UUID) *postgresMocks.MockQu
 		EventID: eventID, Participation: pgtype.Int2{Int16: int16(eventConfigModel.ParticipationTeam), Valid: true},
 		MaxTeamSize: 3, MinTeamSize: pgtype.Int4{Int32: 1, Valid: true},
 	}, nil)
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, Tag: "ctf", Name: "CTF", LifecycleConfigured: true}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(registrationOpenEventRow(eventID), nil)
 	return q
 }
 
@@ -164,6 +165,7 @@ func importTeamWithFields(t *testing.T, teamFields map[string]any, wantMissing i
 		require.JSONEq(t, `{"school":"KPI"}`, string(arg.Answers))
 		return postgres.EventFormAnswer{Answers: arg.Answers}, nil
 	})
+	allowSeating(q)
 	result, err := uc.CreateManagedTeams(context.Background(), eventID, managerID, []event.BatchTeamInput{{
 		Name: "Blue Team", CaptainEmail: "cap@example.test", Partial: true, Fields: teamFields,
 		Members: []event.BatchTeamMemberInput{{Email: "cap@example.test", Fields: map[string]any{"school": "KPI"}}},
@@ -223,7 +225,7 @@ func TestInviteParticipantsPrefillCountsMissingRequiredFields(t *testing.T) {
 	version.RequireExisting = true // "Require from everyone": the gaps are counted
 	q.EXPECT().GetLatestEventFormVersion(gomock.Any(), eventID).Return(version, nil)
 	expectNoStoredAnswers(q)
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, Tag: "ctf", Name: "CTF", LifecycleConfigured: true}, nil).Times(2)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(registrationOpenEventRow(eventID), nil).Times(2)
 	users := map[string]uuid.UUID{"gap@example.test": uuid.Must(uuid.NewV7()), "full@example.test": uuid.Must(uuid.NewV7())}
 	q.EXPECT().GetUserByEmail(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, email string) (postgres.User, error) {
 		return postgres.User{ID: users[email], Email: email, Status: "active"}, nil
@@ -242,6 +244,7 @@ func TestInviteParticipantsPrefillCountsMissingRequiredFields(t *testing.T) {
 		return nil
 	}).Times(2)
 	// city and school are required: one is given for the first person, both for the second.
+	allowSeating(q)
 	results, err := uc.InviteParticipants(context.Background(), eventID, managerID, []event.ParticipantInvitationInput{
 		{Email: "gap@example.test", Fields: map[string]any{"school": "KPI"}},
 		{Email: "full@example.test", Fields: map[string]any{"school": "KPI", "city": "Kyiv"}},

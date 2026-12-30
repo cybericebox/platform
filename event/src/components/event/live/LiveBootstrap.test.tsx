@@ -2,7 +2,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {act, cleanup, render, screen} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {defaultLiveLayout, liveScreenTokenFromHash, liveScreenURL, LiveScreenLinkError} from "@/api/manageLive";
+import {defaultLiveLayout, liveScreenURL, LiveScreenLinkError} from "@/api/manageLive";
 import {ManageApiError} from "@/api/manage";
 import {LiveBootstrap} from "./LiveBootstrap";
 import type {LiveScreenStart} from "@/api/liveScreenServer";
@@ -36,18 +36,6 @@ afterEach(() => {cleanup(); window.history.replaceState(null, "", "/"); vi.useRe
 describe("live screen links", () => {
     it("puts the token in the query of the screen URL, so the server renders the screen", () => {
         expect(liveScreenURL("https://ctf.example", "abc_DEF-1")).toBe("https://ctf.example/live?token=abc_DEF-1");
-        expect(liveScreenTokenFromHash("#screen=abc_DEF-1")).toBe("abc_DEF-1");
-        expect(liveScreenTokenFromHash("")).toBeNull();
-    });
-
-    it("moves the token of an older #screen= link into the query once and loads the page again", async () => {
-        window.history.replaceState(null, "", "/live#screen=old-token");
-        mount();
-        await act(async () => {await Promise.resolve();});
-        expect(window.location.pathname).toBe("/live");
-        expect(window.location.search).toBe("?token=old-token");
-        expect(window.location.hash).toBe("");
-        expect(api.info).not.toHaveBeenCalled();
     });
 
     it("starts from the screen the server read: no request before the first paint", async () => {

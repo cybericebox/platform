@@ -85,7 +85,7 @@ type eventModulesUnscheduledSignalPayload struct {
 	SubjectUserID string `var:"subject_user_id" desc:"Organiser who receives the warning" default:"01900000-0000-7000-8000-000000000002"`
 	EventTag      string `var:"event_tag" desc:"Event short tag" default:"ctf-2026"`
 	EventName     string `var:"event_name" desc:"Event name" default:"Cyber ICE Box CTF"`
-	ManageURL     string `var:"manage_url" desc:"Organisers' page of the exercises" default:"https://ctf-2026.example.org/manage/exercises"`
+	ManageURL     string `var:"manage_url" desc:"Organisers' page of the exercises" default:"https://ctf-2026.example.org/manage/modules"`
 	Count         string `var:"count" desc:"Number of exercises without a show time" default:"3"`
 	StartAt       string `var:"start_at" desc:"Event start (Kyiv time)" default:"01.10.2026 10:00"`
 	UserID        string `var:"user_id" desc:"Recipient identifier" default:"01900000-0000-7000-8000-000000000003"`
@@ -96,14 +96,37 @@ type eventModulesUnscheduledSignalPayload struct {
 	UserName      string `var:"user_name" desc:"Recipient full name" default:"Jane Doe"`
 }
 
-// eventModulesNoneVisibleSignalPayload is the variable contract of the alarm of a started event without a module.
+// eventModulesNoneVisibleSignalPayload is the variable contract of the notice about a part with no task to see.
 type eventModulesNoneVisibleSignalPayload struct {
 	ScopeEventID  string `var:"scope_event_id" desc:"Event identifier" default:"01900000-0000-7000-8000-000000000000"`
 	SubjectUserID string `var:"subject_user_id" desc:"Organiser who receives the warning" default:"01900000-0000-7000-8000-000000000002"`
 	EventTag      string `var:"event_tag" desc:"Event short tag" default:"ctf-2026"`
 	EventName     string `var:"event_name" desc:"Event name" default:"Cyber ICE Box CTF"`
-	ManageURL     string `var:"manage_url" desc:"Organisers' page of the exercises" default:"https://ctf-2026.example.org/manage/exercises"`
+	ManageURL     string `var:"manage_url" desc:"Organisers' page of the exercises" default:"https://ctf-2026.example.org/manage/modules"`
 	StartAt       string `var:"start_at" desc:"Event start (Kyiv time)" default:"01.10.2026 10:00"`
+	PartName      string `var:"part_name" desc:"Part of the event, or the event itself" default:"the event"`
+	Reason        string `var:"reason" desc:"Why no task is visible" default:"there are no tasks yet"`
+	Headline      string `var:"headline" desc:"Heading of the notice" default:"No tasks at the start"`
+	Sentence      string `var:"sentence" desc:"The notice, one sentence" default:"The event starts on 01.10.2026 10:00, but no task will open: there are no tasks yet."`
+	HeadlineEn    string `var:"headline_en" desc:"Heading of the notice in English" default:"No tasks at the start"`
+	SentenceEn    string `var:"sentence_en" desc:"The notice in English, one sentence" default:"The event starts on 01.10.2026 10:00, but no task will open: there are no tasks yet."`
+	UserID        string `var:"user_id" desc:"Recipient identifier" default:"01900000-0000-7000-8000-000000000003"`
+	UserEmail     string `var:"user_email" desc:"Recipient email" default:"moderator@example.org"`
+	UserFirstName string `var:"user_first_name" desc:"Recipient first name" default:"Jane"`
+	UserLastName  string `var:"user_last_name" desc:"Recipient last name" default:"Doe"`
+	UserPicture   string `var:"user_picture" desc:"Recipient profile image URL" default:"https://example.org/avatar.png"`
+	UserName      string `var:"user_name" desc:"Recipient full name" default:"Jane Doe"`
+}
+
+// eventPublicationHeldSignalPayload is the variable contract of the notice of a waiting publication.
+type eventPublicationHeldSignalPayload struct {
+	ScopeEventID  string `var:"scope_event_id" desc:"Event identifier" default:"01900000-0000-7000-8000-000000000000"`
+	SubjectUserID string `var:"subject_user_id" desc:"Organiser who receives the warning" default:"01900000-0000-7000-8000-000000000002"`
+	EventTag      string `var:"event_tag" desc:"Event short tag" default:"ctf-2026"`
+	EventName     string `var:"event_name" desc:"Event name" default:"Cyber ICE Box CTF"`
+	ManageURL     string `var:"manage_url" desc:"Organisers' preparation page" default:"https://ctf-2026.example.org/manage/setup"`
+	PublishAt     string `var:"publish_at" desc:"Planned publication (Kyiv time)" default:"01.10.2026 10:00"`
+	Missing       string `var:"missing" desc:"What is still missing" default:"main page"`
 	UserID        string `var:"user_id" desc:"Recipient identifier" default:"01900000-0000-7000-8000-000000000003"`
 	UserEmail     string `var:"user_email" desc:"Recipient email" default:"moderator@example.org"`
 	UserFirstName string `var:"user_first_name" desc:"Recipient first name" default:"Jane"`
@@ -129,6 +152,16 @@ func (eventModulesNoneVisibleSignalPayload) NotificationChannels() []Notificatio
 	return []NotificationChannel{NotificationChannelEmail, NotificationChannelInApp}
 }
 func (eventModulesNoneVisibleSignalPayload) Marshal() (json.RawMessage, error) {
+	return json.RawMessage(`{}`), nil
+}
+
+func (eventPublicationHeldSignalPayload) NotificationType() NotificationType {
+	return NotificationType(signalModel.TypeEventPublicationHeld)
+}
+func (eventPublicationHeldSignalPayload) NotificationChannels() []NotificationChannel {
+	return []NotificationChannel{NotificationChannelEmail, NotificationChannelInApp}
+}
+func (eventPublicationHeldSignalPayload) Marshal() (json.RawMessage, error) {
 	return json.RawMessage(`{}`), nil
 }
 
@@ -175,15 +208,22 @@ func init() {
 	}
 	Register(eventModulesUnscheduledSignalPayload{})
 	Register(eventModulesNoneVisibleSignalPayload{})
+	Register(eventPublicationHeldSignalPayload{})
 	for _, typ := range eventScopedSignals {
 		Register(eventSignalPayload{Type: NotificationType(typ)})
 	}
 	// Invitation emails contain a recipient-specific setup or join link. Other
 	// participant signals do not guarantee this variable.
 	invitationType := NotificationType(signalModel.TypeParticipantInvitationSent)
-	descriptorsByType[invitationType] = append(descriptorsByType[invitationType], VariableDescriptor{
-		Name: "invite_url", Description: "Invitation acceptance link", Default: "https://example.org/join",
-	})
+	teamInvitationType := NotificationType(signalModel.TypeParticipantTeamInvitationSent)
+	for _, typ := range []NotificationType{invitationType, teamInvitationType} {
+		descriptorsByType[typ] = append(descriptorsByType[typ],
+			VariableDescriptor{Name: "invite_url", Description: "Link to the event, or to create the account first", Default: "https://ctf-2026.example.org/"},
+			VariableDescriptor{Name: "next_step", Description: "What the added person does next", Default: usertext.AddedSignInAndAgree},
+			VariableDescriptor{Name: "open_label", Description: "Text of the button", Default: usertext.AddedOpenEvent},
+			VariableDescriptor{Name: "bell_rules", Description: "The note about the rules inside the site", Default: usertext.AddedBellRules},
+		)
+	}
 	// Event-wide notices link to the Event site and carry its times.
 	for _, typ := range []signalModel.Type{signalModel.TypeParticipantEventStartReminder, signalModel.TypeParticipantEventFinished} {
 		noticeType := NotificationType(typ)
@@ -199,6 +239,16 @@ func init() {
 	descriptorsByType[finishedType] = append(descriptorsByType[finishedType], VariableDescriptor{
 		Name: "finish_at", Description: "Event finish (Kyiv time)", Default: "01.10.2026 18:00",
 	})
+	// The message about a new team size names the limits and the recipient's team.
+	teamSizeType := NotificationType(signalModel.TypeParticipantTeamSizeChanged)
+	descriptorsByType[teamSizeType] = append(descriptorsByType[teamSizeType],
+		VariableDescriptor{Name: "team_name", Description: "The recipient's team", Default: "Blue Team"},
+		VariableDescriptor{Name: "team_url", Description: "The team page on the event site", Default: "https://ctf-2026.example.org/profile"},
+		VariableDescriptor{Name: "team_size", Description: "Members of that team, with the word", Default: usertext.Members(5)},
+		VariableDescriptor{Name: "team_members", Description: "Members of that team, the number only", Default: "5"},
+		VariableDescriptor{Name: "min", Description: "The smallest team", Default: "1"},
+		VariableDescriptor{Name: "max", Description: "The largest team", Default: "4"},
+	)
 	// A message of fair play carries its own neutral text.
 	for _, typ := range []signalModel.Type{signalModel.TypeParticipantFairPlayDecision, signalModel.TypeParticipantFairPlayAnswer} {
 		noticeType := NotificationType(typ)
@@ -217,11 +267,9 @@ func init() {
 				VariableDescriptor{Name: "deadline_at", Description: "The deadline (Kyiv time)", Default: "01.10.2026 10:00"})
 		}
 	}
-	teamInvitationType := NotificationType(signalModel.TypeParticipantTeamInvitationSent)
 	descriptorsByType[teamInvitationType] = append(descriptorsByType[teamInvitationType],
-		VariableDescriptor{Name: "invite_url", Description: "Team invitation acceptance link", Default: "https://example.org/join"},
-		VariableDescriptor{Name: "team_name", Description: "Invited team name", Default: "Blue Team"},
-		VariableDescriptor{Name: "team_url", Description: "Event team page link", Default: "https://ctf-2026.example.org/participation?tab=team"},
+		VariableDescriptor{Name: "team_name", Description: "Team of the added person", Default: "Blue Team"},
+		VariableDescriptor{Name: "team_url", Description: "Event team page link", Default: "https://ctf-2026.example.org/team"},
 	)
 }
 

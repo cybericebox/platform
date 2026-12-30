@@ -2,10 +2,12 @@ import type {LiveWidget} from "@/api/manageLive";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {clockLabel} from "@/utils/resultsFreeze";
 import {t} from "@/i18n/t";
+import {partLabel} from "@/utils/partLabel";
 
 // A stage as the live screen needs it: the screen link sends these, the
 // staff screen reads the management stage list.
-export type LiveStage = {Name: string; OpensAt: string; ClosesAt: string};
+// ClosesAt is empty for a last part with no end; Name is empty for a part the organizer gave none.
+export type LiveStage = {Name: string; OpensAt: string; ClosesAt?: string | null};
 
 export type LiveTimerSource = "auto" | "start" | "finish" | "freeze" | "custom" | "stage-end" | "stage-next";
 export const liveTimerSources: LiveTimerSource[] = ["auto", "stage-end", "stage-next", "start", "finish", "freeze", "custom"];
@@ -14,7 +16,8 @@ export const liveTimerSources: LiveTimerSource[] = ["auto", "stage-end", "stage-
 // (a running event with no finish), or a word instead of the digits: the
 // target `passed` (“Finished”), or there is `none`. Never 00:00:00.
 export type LiveTimerState =
-    | {mode: "countdown"; target: number; label: string}
+    // `name`: the part the label starts with, the one thing a narrow block cuts.
+    | {mode: "countdown"; target: number; label: string; name?: string}
     | {mode: "elapsed"; since: number; label: string}
     | {mode: "word"; word: string; label: string; reason: "passed" | "none"};
 
@@ -24,7 +27,7 @@ function time(value: string): number {
 
 // The stage running at `now` (opened, not closed yet).
 export function liveCurrentStage(stages: LiveStage[], now: number): LiveStage | null {
-    return stages.find(stage => time(stage.OpensAt) <= now && now < time(stage.ClosesAt)) ?? null;
+    return stages.find(stage => time(stage.OpensAt) <= now && (!stage.ClosesAt || now < time(stage.ClosesAt))) ?? null;
 }
 
 // The next stage to open after `now`.
@@ -32,13 +35,15 @@ export function liveNextStage(stages: LiveStage[], now: number): LiveStage | nul
     return [...stages].sort((a, b) => time(a.OpensAt) - time(b.OpensAt)).find(stage => time(stage.OpensAt) > now) ?? null;
 }
 
-// “Until the end: Stage 1”; without the name (“Until the stage ends”) when the title
-// already shows the stage.
-function stageLabel(key: "live.timer.stageEnd" | "live.timer.stageNext", stage: LiveStage, named: boolean): string {
-    return named ? t(key, {stage: stage.Name}) : t(`${key}Short`);
-}
-
 const countdown = (target: number, label: string): LiveTimerState => ({mode: "countdown", target, label});
+
+// «Фінал · залишилось», «Фінал · почнеться через»: the part's name first, its number when it has none. When the title
+// already shows the name (`named` off), only the words stay.
+function partCountdown(kind: "end" | "next", target: number, stage: LiveStage, stages: LiveStage[], named: boolean): LiveTimerState {
+    if (!named && stage.Name) return countdown(target, t(kind === "end" ? "time.left" : "time.startsIn"));
+    const name = partLabel(stage, [...stages].sort((a, b) => time(a.OpensAt) - time(b.OpensAt)));
+    return {mode: "countdown", target, name, label: t(kind === "end" ? "time.partLeft" : "time.partStarts", {part: name})};
+}
 const word = (value: string, label = "", reason: "passed" | "none" = "passed"): LiveTimerState => ({mode: "word", word: value, label, reason});
 
 // The event without its stages: before the start → to the start, running →
@@ -61,9 +66,10 @@ function autoState(event: PublicEventInfo, stages: LiveStage[], now: number, nam
     const finish = event.FinishTime ? time(event.FinishTime) : null;
     if (now < start || finish !== null && now >= finish) return eventState(event, now);
     const current = liveCurrentStage(stages, now);
-    if (current) return countdown(time(current.ClosesAt), stageLabel("live.timer.stageEnd", current, named));
+    if (current?.ClosesAt) return partCountdown("end", time(current.ClosesAt), current, stages, named);
+    if (current) return eventState(event, now);
     const next = liveNextStage(stages, now);
-    if (next && (finish === null || time(next.OpensAt) < finish)) return countdown(time(next.OpensAt), stageLabel("live.timer.stageNext", next, named));
+    if (next && (finish === null || time(next.OpensAt) < finish)) return partCountdown("next", time(next.OpensAt), next, stages, named);
     return eventState(event, now);
 }
 
@@ -92,14 +98,15 @@ export function liveTimerState(props: LiveWidget["props"], event: PublicEventInf
     }
     if (source === "stage-end") {
         const current = liveCurrentStage(stages, now);
-        if (current) return countdown(time(current.ClosesAt), stageLabel("live.timer.stageEnd", current, named));
+        if (current?.ClosesAt) return partCountdown("end", time(current.ClosesAt), current, stages, named);
+        if (current) return eventState(event, now);
         const next = liveNextStage(stages, now);
-        if (next) return countdown(time(next.OpensAt), stageLabel("live.timer.stageNext", next, named));
+        if (next) return partCountdown("next", time(next.OpensAt), next, stages, named);
         return stages.length ? word(t("live.timer.stagesDone")) : autoState(event, stages, now, named);
     }
     if (source === "stage-next") {
         const next = liveNextStage(stages, now);
-        if (next) return countdown(time(next.OpensAt), stageLabel("live.timer.stageNext", next, named));
+        if (next) return partCountdown("next", time(next.OpensAt), next, stages, named);
         return stages.length ? word(t("live.timer.stagesDone")) : autoState(event, stages, now, named);
     }
     return autoState(event, stages, now, named);
@@ -138,13 +145,16 @@ export function liveTimerDigits(state: LiveTimerState, now: number, showSeconds:
     if (state.mode === "word") return null;
     const span = state.mode === "countdown" ? state.target - now : now - state.since;
     const seconds = Math.max(0, Math.floor(span / 1000));
-    const hours = Math.floor(seconds / 3600), minutes = Math.floor(seconds / 60) % 60, rest = seconds % 60;
+    const days = Math.floor(seconds / 86400), hours = Math.floor(seconds / 3600) % 24, minutes = Math.floor(seconds / 60) % 60, rest = seconds % 60;
+    const pad = (part: number) => String(part).padStart(2, "0");
     if (format === "words") {
+        if (days) return t("live.timer.wordsDHM", {days, hours, minutes});
         if (hours) return t("live.timer.wordsHM", {hours, minutes});
         if (minutes) return showSeconds ? t("live.timer.wordsMS", {minutes, seconds: rest}) : t("live.timer.wordsM", {minutes});
         return t("live.timer.wordsS", {seconds: rest});
     }
-    const pad = (part: number) => String(part).padStart(2, "0");
+    // A day or more reads in days, never as hundreds of hours.
+    if (days) return t("live.timer.days", {days, time: [hours, minutes, ...(showSeconds ? [rest] : [])].map(pad).join(":")});
     // With seconds, empty hours are dropped (05:09, not 00:05:09); without them it stays HH:MM.
     if (!hours && showSeconds) return [minutes, rest].map(pad).join(":");
     return [hours, minutes, ...(showSeconds ? [rest] : [])].map(pad).join(":");
@@ -181,7 +191,7 @@ export function liveStageSubtitle(stages: LiveStage[], now: number): string {
     const current = liveCurrentStage(stages, now);
     if (current) return current.Name;
     const next = liveNextStage(stages, now);
-    return next ? t("live.stage.next", {stage: next.Name, time: clockLabel(next.OpensAt)}) : "";
+    return next?.Name ? t("live.stage.next", {stage: next.Name, time: clockLabel(next.OpensAt)}) : "";
 }
 
 // The widest name a stages block sizes for: the longest stage name, at least 14 characters.

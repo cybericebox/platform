@@ -3,7 +3,7 @@ import type {ManageConfig} from "@/api/manage";
 type RGB = [number, number, number];
 type Theme = ManageConfig["Theme"];
 
-function parseColor(value: string): RGB | null {
+export function parseColor(value: string): RGB | null {
     if (!/^#[0-9a-fA-F]{6}$/.test(value.trim())) return null;
     const hex = value.trim();
     return [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16)) as RGB;
@@ -38,11 +38,11 @@ export function whiteTextContrast(brandInput: string): number | null {
     return brand ? contrast(brand, [255, 255, 255]) : null;
 }
 
-function mix(a: RGB, b: RGB, share: number): RGB {
+export function mix(a: RGB, b: RGB, share: number): RGB {
     return a.map((value, index) => Math.floor(value * (1 - share) + b[index] * share + 0.5)) as RGB;
 }
 
-function readable(accent: RGB, background: RGB): string {
+export function readable(accent: RGB, background: RGB): string {
     const target: RGB = luminance(background) <= 0.4 ? [255, 255, 255] : [0, 0, 0];
     for (let step = 0; step <= 50; step++) {
         const candidate = mix(accent, target, step * 0.02);

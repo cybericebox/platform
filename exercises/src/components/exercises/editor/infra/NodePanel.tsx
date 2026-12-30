@@ -1,7 +1,8 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import { useMemo, type ReactElement } from "react"
+import { ModuleReadsContext } from "../../ModuleReadsContext"
+import { useMemo, type ReactElement, useContext } from "react"
 import { useFormContext, useWatch } from "react-hook-form"
 import { Settings2, Trash2 } from "lucide-react"
 import { t } from "@/i18n/t"
@@ -42,6 +43,7 @@ export function NodePanel({ variantIndex, nodeKey, readOnly, readOnlyReason, onC
   const t = useT()
   const { control } = useFormContext<DraftFormValues>()
   const { goTo } = useEditor()
+  const { standContent } = useContext(ModuleReadsContext)
   const topology = useWatch({ control, name: `Variants.${variantIndex}.Topology` })
   const tasks = useWatch({ control, name: `Variants.${variantIndex}.Tasks` }) ?? []
   const config = useResourcesConfig()
@@ -103,8 +105,9 @@ export function NodePanel({ variantIndex, nodeKey, readOnly, readOnlyReason, onC
           return <span key={port.name} className="block"><span className="font-mono text-[13px]">{port.name}</span> <span className="text-muted-foreground">{port.detail}{otherName ? ` → ${otherName}` : ""}</span></span>
         })}</>
         : muted(t("ed.c.panel.none")) }] : []),
-      { key: "init", label: t("ed.c.panel.init"), onSelect: open("init"), value: init.length ? lines(init) : muted(t("ed.c.panel.none")) },
-      { key: "service", label: t("ed.c.panel.service"), onSelect: open("service"), value: lines(service) },
+      ...(standContent ? [{ key: "init", label: t("ed.c.panel.init"), onSelect: open("init"), value: init.length ? lines(init) : muted(t("ed.c.panel.none")) }] : []),
+      // whose stand it is not sees no command; the names of the variables stay
+      ...(standContent || device.Bootstrap.Env.length ? [{ key: "service", label: t("ed.c.panel.service"), onSelect: open("service"), value: lines(standContent ? service : service.slice(1)) }] : []),
       { key: "access", label: t("ed.c.panel.access"), onSelect: open("access"), value: access.length ? lines(access) : muted(t("ed.c.panel.none")) },
       { key: "tasks", label: t("ed.c.panel.tasks"), value: related.length
         ? <>{related.map((item) => <span key={item.index} className="block"><button type="button" className="text-left text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
@@ -136,9 +139,9 @@ export function NodePanel({ variantIndex, nodeKey, readOnly, readOnlyReason, onC
   return <SidePanel title={label} subtitle={kindText} onClose={onClose} className="bg-background"
     footer={<>
       {guarded(<Button type="button" variant="outline" aria-disabled={settingsReason ? true : undefined} className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-        onClick={() => { if (!settingsReason) onConfigure() }}><Settings2 aria-hidden="true" className="mr-1.5 h-4 w-4" />{settingsLabel}</Button>, settingsReason)}
+        onClick={() => { if (!settingsReason) onConfigure() }}><Settings2 aria-hidden="true" className="h-4 w-4" />{settingsLabel}</Button>, settingsReason)}
       {guarded(<Button type="button" variant="outline" size="icon" aria-label={t("ed.c.panel.delete")} aria-disabled={deleteReason ? true : undefined}
-        className="text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+        className="ib-btn--danger-icon text-muted-foreground hover:border-destructive/40 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
         onClick={() => { if (!deleteReason) onDelete() }}><Trash2 aria-hidden="true" className="h-4 w-4" /></Button>, deleteReason ?? t("ed.c.panel.delete"))}
     </>}>
     <SummaryList rows={rows} />

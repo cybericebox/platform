@@ -289,7 +289,7 @@ export function SecondFactorCard({ account, refreshKey = 0 }: { account: Account
               <DialogTitle>{t("totp.title")}</DialogTitle>
             </DialogHeader>
             {enrolment && (
-              <form className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-6" noValidate onSubmit={(event) => { event.preventDefault(); if (!scanBusy) void finish() }}>
+              <form method="post" className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-6" noValidate onSubmit={(event) => { event.preventDefault(); if (!scanBusy) void finish() }}>
                 <div className="space-y-2 sm:col-start-2 sm:row-start-1">
                   <p className="text-sm font-medium text-ink">{t("totp.stepScan")}</p>
                   <div id="totp-key" className="space-y-1.5">

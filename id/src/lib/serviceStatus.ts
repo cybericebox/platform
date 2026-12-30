@@ -17,7 +17,8 @@ type Listener = (status: ServiceStatus) => void
 
 let status: ServiceStatus = "up"
 const listeners = new Set<Listener>()
-const restoredListeners = new Set<() => void>()
+// wasDown: the outage was confirmed (the modal showed); false: one failed call, and the probe then answered.
+const restoredListeners = new Set<(wasDown: boolean) => void>()
 
 export function isServiceDown(): boolean {
   return status !== "up"
@@ -41,9 +42,10 @@ export function confirmServiceUnavailable(): void {
 
 export function reportServiceAvailable(): void {
   if (status === "up") return
+  const wasDown = status === "down"
   status = "up"
   listeners.forEach((l) => l(status))
-  restoredListeners.forEach((l) => l())
+  restoredListeners.forEach((l) => l(wasDown))
 }
 
 export function subscribeServiceStatus(l: Listener): () => void {
@@ -52,7 +54,7 @@ export function subscribeServiceStatus(l: Listener): () => void {
 }
 
 /** Run `fn` each time the API comes back after an outage. Returns an unsubscribe. */
-export function onServiceRestored(fn: () => void): () => void {
+export function onServiceRestored(fn: (wasDown: boolean) => void): () => void {
   restoredListeners.add(fn)
   return () => restoredListeners.delete(fn)
 }

@@ -6,7 +6,7 @@ import type {ReactNode} from "react";
 
 const api = vi.hoisted(() => ({access: vi.fn(), reports: vi.fn()}));
 vi.mock("@/api/manageAnalytics", async original => ({...(await original() as object), getAnalyticsAccess: () => api.access()}));
-vi.mock("@/api/manageFairplay", async original => ({...(await original() as object), getReports: () => api.reports()}));
+vi.mock("@/api/manageFairplay", async original => ({...(await original() as object), getReportsPage: () => api.reports()}));
 
 import {useWaitingReports} from "./useWaitingReports";
 
@@ -16,15 +16,15 @@ const wrapper = ({children}: {children: ReactNode}) => <QueryClientProvider clie
 
 describe("useWaitingReports with the keys of the event", () => {
     it("counts for whoever holds the key of fair play, a juror too, without asking the analytics", async () => {
-        api.reports.mockResolvedValue([{}, {}]);
+        api.reports.mockResolvedValue({Items: [{}, {}], Total: 130});
         const {result} = renderHook(() => useWaitingReports("e1", {keys: ["event.read", "event.stats.sensitive.read"]}), {wrapper});
-        await waitFor(() => expect(result.current.length).toBe(2));
+        await waitFor(() => expect(result.current.total).toBe(130));
         expect(api.access).not.toHaveBeenCalled();
     });
     it("sends nothing without the key", async () => {
         const {result} = renderHook(() => useWaitingReports("e1", {keys: ["event.read"]}), {wrapper});
         await new Promise(resolve => setTimeout(resolve, 20));
-        expect(result.current).toEqual([]);
+        expect(result.current).toEqual({items: [], total: 0});
         expect(api.reports).not.toHaveBeenCalled();
         expect(api.access).not.toHaveBeenCalled();
     });

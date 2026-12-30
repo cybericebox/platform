@@ -135,7 +135,7 @@ func newPreviewTxFixture(t *testing.T) *previewTxFixture {
 	_, err = exercises.Publish(ctx, exercise.ID, now)
 	require.NoError(t, err)
 	f.selection = uuid.NewV5(uuid.NamespaceURL, "cybericebox:participant-preview:"+version.ID.String()+":"+f.variant.String())
-	require.NoError(t, participantPreviewRepo.New(db.Queries).SaveConfiguration(ctx, created.ID, []preview.Selection{{ID: f.selection, ExerciseVersionID: version.ID, VariantID: f.variant}}, false, now))
+	require.NoError(t, participantPreviewRepo.New(db.Queries).SaveSettings(ctx, created.ID, []preview.Selection{{ID: f.selection, ExerciseVersionID: version.ID, VariantID: f.variant}}, now))
 
 	f.labs = &slowPreviewLabs{entered: make(chan struct{}, 8), release: make(chan struct{})}
 	f.uc = event.NewEventUseCase(event.Dependencies{Repo: db.Queries, UoW: postgres.NewUnitOfWorker[event.IRepository](postgres.NewUoWFactory(db.Pool)), PreviewLabs: f.labs})
@@ -265,7 +265,7 @@ func TestPreviewEnd_ASlowRemovalHoldsNothing(t *testing.T) {
 			<-f.labs.entered
 			_, err := f.uc.PreviewBoard(f.within(t), f.event, f.user)
 			assert.NoError(t, err)
-			_, err = f.uc.UnlockPreviewHint(f.within(t), f.event, f.user, f.selection, f.task, uuid.Nil)
+			_, err = f.uc.UnlockPreviewHint(f.within(t), f.event, f.user, f.selection, f.task, uuid.Nil, nil)
 			assert.ErrorIs(t, err, preview.ErrUnavailable.Err(), "the lock of the runs is free")
 			require.NoError(t, f.finish(t, done))
 			assert.Equal(t, f.labs.deployed, f.labs.destroyed)

@@ -5,6 +5,8 @@ import (
 	"time"
 )
 
+var t0 = time.Date(2026, 10, 17, 10, 0, 0, 0, time.UTC)
+
 func TestProvider(t *testing.T) {
 	cases := []struct {
 		p                Provider

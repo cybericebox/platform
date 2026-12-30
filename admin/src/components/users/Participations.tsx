@@ -3,10 +3,10 @@ import { useT } from "@/i18n/useT"
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { listParticipations, type Participation } from "@/api/users"
-import { IndexTable } from "@/components/table/IndexTable"
-import type { FilterDef } from "@/components/table/filters"
-import { localFacets, localPage, matchChoice, type LocalSpec } from "@/components/table/localList"
-import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
+import { IndexTable } from "@ui/table/IndexTable"
+import type { FilterDef } from "@ui/table/filters"
+import { localFacets, localPage, matchChoice, type LocalSpec } from "@ui/table/localList"
+import { useIndexList, type ColumnDef } from "@ui/table/useIndexList"
 import { getLocale } from "@/lib/language"
 import { participationRoleText } from "@/lib/roles"
 
@@ -47,6 +47,6 @@ export function Participations({ userID }: { userID: string }) {
     { key: "role", label: t("admin.userDetail.teamRole"), sort: "role", width: 180, dim: true, cell: (row) => roleText(row) || "—" },
   ]
   return <IndexTable bare list={list} columns={columns} identity="event" title={t("admin.userDetail.participations")} rowId={rowID} rowLabel={eventName} defs={defs} facets={async (def, others) => localFacets(await load(), def, others, SPEC)}
-    searchLabel={t("admin.userDetail.eventSearch")} emptyLabel={t("admin.table.nothingFound")} emptyInitialLabel={t("admin.userDetail.participationsEmpty")} errorLabel={t("admin.userDetail.participationsError")}
+    searchLabel={t("admin.userDetail.eventSearch")} emptyLabel={t("ui.table.nothingFound")} emptyInitialLabel={t("admin.userDetail.participationsEmpty")} errorLabel={t("admin.userDetail.participationsError")}
     actionsLabel={t("admin.users.col.actions")} />
 }

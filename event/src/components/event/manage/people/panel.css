@@ -1,0 +1,38 @@
+/* The details of a person or a team: the mark in the head, blocks that fold, rows of people, answers as text. */
+.people .ib-details__head{align-items:flex-start;gap:var(--ib-2)}
+.people .ib-details__head>div{flex:1;min-width:0}
+.people-mark{display:grid;flex:none;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ib-soft);color:var(--ib-ink);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold)}
+.people .ib-details__head>.people-mark{width:40px;height:40px;font-size:var(--ib-fs-13)}
+.people-mark--team{border:1px solid var(--ib-line);background:var(--ib-surface)}
+.people-main{display:flex;gap:var(--ib-2);padding:var(--ib-3) var(--ib-4)}
+.people-block{padding:var(--ib-2) var(--ib-4);border-top:1px solid var(--ib-line);font-size:var(--ib-fs-13);color:var(--ib-ink)}
+.people-block__head{display:flex;align-items:center;gap:var(--ib-2);min-height:var(--ib-control-h)}
+.people-block__head h3{flex:1;min-width:0;margin:0;font-size:var(--ib-fs-13);font-weight:var(--ib-w-semibold)}
+.people-block__head h3 button{display:flex;align-items:center;gap:var(--ib-2);width:100%;min-height:var(--ib-control-h);padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.people-block__head h3 svg{flex:none;color:var(--ib-dim)}
+.people-block__head h3 button[aria-expanded="true"] .people-block__arrow{transform:rotate(90deg)}
+.people-block__signs{display:flex;gap:var(--ib-1)}
+.people-block__body{display:flex;flex-direction:column;gap:var(--ib-2);min-width:0;padding-bottom:var(--ib-2)}
+.people-block__body p{margin:0}
+.people-row{display:flex;align-items:center;gap:var(--ib-2);min-height:48px;margin:0 calc(-1 * var(--ib-2));padding:0 var(--ib-2);border-radius:var(--ib-r)}
+.people-row:is(:hover,:focus-within){background:var(--ib-soft)}
+.people-row__who{display:flex;flex:1;flex-direction:column;min-width:0}
+/* A long name or address takes the next line: nothing of it stays unseen. */
+.people-row__who b,.people-row__who .people-name{font-weight:var(--ib-w-medium);white-space:normal;overflow-wrap:anywhere}
+.people-row__line{display:flex;align-items:center;gap:var(--ib-2);min-width:0}
+.people-row__who small{overflow-wrap:anywhere;color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.people-cap{display:inline-flex;flex:none;align-items:center;gap:var(--ib-1);color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.people-row__acts{display:flex;flex:none;gap:2px}
+/* The actions of a row come with the pointer or the focus (an open menu holds them); a touch screen has «⋯» alone, always. */
+.people-row__quick{display:none}
+@media (hover:hover){
+  .people-row:is(:hover,:focus-within,:has([data-state="open"])) .people-row__quick{display:inline-flex}
+  .people-row:not(:hover,:focus-within,:has([data-state="open"])) .people-row__acts>button{opacity:0}
+}
+.people-teams{max-height:min(18rem,var(--radix-dropdown-menu-content-available-height));overflow-y:auto}
+.people-rows{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);column-gap:var(--ib-4);margin:0}
+.people-rows__pair{display:contents}
+.people-rows dt,.people-rows dd{display:flex;align-items:center;gap:var(--ib-1);min-height:28px;min-width:0;margin:0;overflow-wrap:anywhere}
+.people-rows dt{color:var(--ib-dim)}
+.people-lock{display:inline-flex;color:var(--ib-dim)}
+.people-links{display:flex;flex-wrap:wrap;gap:var(--ib-4)}

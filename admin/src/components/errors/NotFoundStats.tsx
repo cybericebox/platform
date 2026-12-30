@@ -6,7 +6,7 @@ import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
 import { AnalyticsChart } from "@/components/analytics/AnalyticsChart"
 import { DataTable, type Column } from "@/components/analytics/DataTable"
 import { lineOption } from "@/components/analytics/chartOptions"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 import { formatNumber } from "@/lib/locale"
 import { notFoundPerDay } from "@/lib/errorJournal"
 

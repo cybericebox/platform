@@ -203,7 +203,7 @@ export function SecondFactorRequiredScreen() {
               onRestart={restart}
             />
           ) : enrolment ? (
-            <form className="flex flex-col gap-4" noValidate onSubmit={(event) => { event.preventDefault(); if (!scanBusy) void finishScan() }}>
+            <form method="post" className="flex flex-col gap-4" noValidate onSubmit={(event) => { event.preventDefault(); if (!scanBusy) void finishScan() }}>
               <div>
                 <h2 className="text-base font-semibold">{t("totp.scanTitle")}</h2>
                 <p className="mt-1 text-sm text-dim">{t("totp.scanBody")}</p>
@@ -260,7 +260,7 @@ export function SecondFactorRequiredScreen() {
               </div>
               <AuthDivider label={t("secondFactorRequired.or")} />
               {supported ? (
-                <form className="space-y-1" noValidate onSubmit={(event) => { event.preventDefault(); if (!busy) void addPasskey() }}>
+                <form method="post" className="space-y-1" noValidate onSubmit={(event) => { event.preventDefault(); if (!busy) void addPasskey() }}>
                   <Label htmlFor="second-factor-passkey-name">{t("profile.passkeys.name")}</Label>
                   <Input
                     id="second-factor-passkey-name"

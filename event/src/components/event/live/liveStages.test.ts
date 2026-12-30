@@ -16,29 +16,29 @@ const auto = (now: number, list = stages, finish: number | null = 8) => liveTime
 
 describe("live timer by stages", () => {
     it("counts to the start before the event", () => {
-        expect(auto(at(-1))).toEqual({mode: "countdown", target: at(0), label: "До початку"});
+        expect(auto(at(-1))).toEqual({mode: "countdown", target: at(0), label: "Захід почнеться через"});
     });
 
     it("counts to the end of the current stage and names it", () => {
-        expect(auto(at(1))).toEqual({mode: "countdown", target: at(2), label: "До кінця: Частина 1"});
-        expect(auto(at(4))).toEqual({mode: "countdown", target: at(6), label: "До кінця: Частина 2"});
+        expect(auto(at(1))).toEqual({mode: "countdown", target: at(2), name: "Частина 1", label: "Частина 1 закінчиться через"});
+        expect(auto(at(4))).toEqual({mode: "countdown", target: at(6), name: "Частина 2", label: "Частина 2 закінчиться через"});
     });
 
     it("counts to the next stage during a break", () => {
-        expect(auto(at(2.5))).toEqual({mode: "countdown", target: at(3), label: "До початку: Частина 2"});
+        expect(auto(at(2.5))).toEqual({mode: "countdown", target: at(3), name: "Частина 2", label: "Частина 2 почнеться через"});
     });
 
     it("counts to the finish after the last stage, then shows a word instead of zeros", () => {
-        expect(auto(at(7))).toEqual({mode: "countdown", target: at(8), label: "До завершення"});
+        expect(auto(at(7))).toEqual({mode: "countdown", target: at(8), label: "Захід закінчиться через"});
         expect(auto(at(9))).toEqual({mode: "word", word: "Завершено", label: "", reason: "passed"});
     });
 
     it("follows a moved finish: the target is read from the event every time", () => {
-        expect(auto(at(7), stages, 10)).toEqual({mode: "countdown", target: at(10), label: "До завершення"});
+        expect(auto(at(7), stages, 10)).toEqual({mode: "countdown", target: at(10), label: "Захід закінчиться через"});
     });
 
     it("without stages counts start → finish, and shows the elapsed time without a finish", () => {
-        expect(auto(at(1), [])).toEqual({mode: "countdown", target: at(8), label: "До завершення"});
+        expect(auto(at(1), [])).toEqual({mode: "countdown", target: at(8), label: "Захід закінчиться через"});
         expect(auto(at(1), [], null)).toEqual({mode: "elapsed", since: at(0), label: "Триває"});
         expect(liveTimerDigits(auto(at(1.5), [], null), at(1.5), true)).toBe("01:30:00");
     });
@@ -47,9 +47,9 @@ describe("live timer by stages", () => {
         const end = (now: number) => liveTimerState({source: "stage-end"}, event(), stages, now, null);
         const next = (now: number) => liveTimerState({source: "stage-next"}, event(), stages, now, null);
         expect(end(at(1)).mode === "countdown" && end(at(1))).toMatchObject({target: at(2)});
-        expect(end(at(2.5))).toMatchObject({target: at(3), label: "До початку: Частина 2"});
+        expect(end(at(2.5))).toMatchObject({target: at(3), label: "Частина 2 почнеться через"});
         expect(end(at(7))).toEqual({mode: "word", word: "Частини завершено", label: "", reason: "passed"});
-        expect(next(at(1))).toMatchObject({target: at(3), label: "До початку: Частина 2"});
+        expect(next(at(1))).toMatchObject({target: at(3), label: "Частина 2 почнеться через"});
         expect(next(at(4))).toEqual({mode: "word", word: "Частини завершено", label: "", reason: "passed"});
     });
 

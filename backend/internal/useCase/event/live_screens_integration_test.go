@@ -52,10 +52,11 @@ func TestLiveScreensLifecycle(t *testing.T) {
 	ctx := context.Background()
 
 	screens, err := uc.ListLiveScreens(ctx, eventID, true)
-	if err != nil || len(screens) != 1 || screens[0].Name != "Екран 1" || screens[0].Version != 1 || screens[0].HasDraft || screens[0].Link != nil {
+	if err != nil || len(screens) != 2 || screens[0].Name != "Екран 1" || screens[0].Version != 1 || screens[0].HasDraft || screens[0].Link != nil || screens[0].Standard || screens[0].Shown ||
+		!screens[1].Standard || !screens[1].Shown || !screens[1].Published {
 		t.Fatalf("a new event has the default first screen: %+v, %v", screens, err)
 	}
-	first := screens[0].ID
+	first, standard := screens[0].ID, screens[1].ID
 
 	// Old single-screen calls (uuid.Nil) are the first screen.
 	draft := eventContentModel.DefaultLiveLayout()
@@ -69,7 +70,7 @@ func TestLiveScreensLifecycle(t *testing.T) {
 
 	// A second screen without a name gets the default second name; a copy carries layout and draft.
 	second, err := uc.CreateLiveScreen(ctx, eventID, event.CreateLiveScreenInput{})
-	if err != nil || second.Name != "Екран 2" || second.Position != 1 {
+	if err != nil || second.Name != "Екран 2" || second.Position != 2 || second.Published || second.Format != eventContentModel.LiveScreenRating {
 		t.Fatalf("second = %+v, %v", second, err)
 	}
 	copied, err := uc.CreateLiveScreen(ctx, eventID, event.CreateLiveScreenInput{Name: "  Lobby ", CopyFrom: &first})
@@ -113,12 +114,12 @@ func TestLiveScreensLifecycle(t *testing.T) {
 	if _, err = uc.RenameLiveScreen(ctx, eventID, second.ID, "  "); !errors.Is(err, eventContentModel.ErrLiveScreenNameInvalid.Err()) {
 		t.Fatalf("an empty name = %v", err)
 	}
-	order := []uuid.UUID{second.ID, first, copied.ID, fromTemplate.ID}
+	order := []uuid.UUID{second.ID, first, copied.ID, fromTemplate.ID, standard}
 	reordered, err := uc.ReorderLiveScreens(ctx, eventID, order)
 	if err != nil || reordered[0].ID != second.ID || reordered[1].ID != first {
 		t.Fatalf("reorder = %+v, %v", reordered, err)
 	}
-	for _, wrong := range [][]uuid.UUID{order[:3], {second.ID, second.ID, copied.ID, fromTemplate.ID}, {second.ID, first, copied.ID, uuid.Must(uuid.NewV7())}} {
+	for _, wrong := range [][]uuid.UUID{order[:4], {second.ID, second.ID, copied.ID, fromTemplate.ID, standard}, {second.ID, first, copied.ID, uuid.Must(uuid.NewV7()), standard}} {
 		if _, err = uc.ReorderLiveScreens(ctx, eventID, wrong); !errors.Is(err, eventContentModel.ErrLiveScreenOrderInvalid.Err()) {
 			t.Fatalf("reorder %v = %v", wrong, err)
 		}
@@ -183,17 +184,40 @@ func TestLiveScreensLifecycle(t *testing.T) {
 		t.Fatalf("a draft of the deleted screen = %v", err)
 	}
 
-	// Never the last screen.
+	// The standard screen stays, and so does the one participants see.
 	for _, id := range []uuid.UUID{copied.ID, fromTemplate.ID} {
 		if err = uc.DeleteLiveScreen(ctx, eventID, id); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err = uc.DeleteLiveScreen(ctx, eventID, first); !errors.Is(err, eventContentModel.ErrLiveScreenLast.Err()) {
-		t.Fatalf("deleting the last screen = %v", err)
+	if err = uc.DeleteLiveScreen(ctx, eventID, standard); !errors.Is(err, eventContentModel.ErrLiveScreenStandard.Err()) {
+		t.Fatalf("deleting the standard screen = %v", err)
+	}
+	// A draft is not shown to participants; a published screen takes the mark, and only it has it.
+	draftOnly, err := uc.CreateLiveScreen(ctx, eventID, event.CreateLiveScreenInput{Name: "Draft", Format: "koth"})
+	if err != nil || draftOnly.Format != eventContentModel.LiveScreenKoTH {
+		t.Fatalf("a koth screen = %+v, %v", draftOnly, err)
+	}
+	if _, err = uc.CreateLiveScreen(ctx, eventID, event.CreateLiveScreenInput{Format: "chess"}); !errors.Is(err, eventContentModel.ErrLiveScreenFormatInvalid.Err()) {
+		t.Fatalf("an unknown kind = %v", err)
+	}
+	if _, err = uc.ShowLiveScreenToParticipants(ctx, eventID, draftOnly.ID); !errors.Is(err, eventContentModel.ErrLiveScreenUnpublished.Err()) {
+		t.Fatalf("showing a draft = %v", err)
+	}
+	marked, err := uc.ShowLiveScreenToParticipants(ctx, eventID, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, screen := range marked {
+		if screen.Shown != (screen.ID == first) {
+			t.Fatalf("exactly the chosen screen is marked: %+v", marked)
+		}
+	}
+	if err = uc.DeleteLiveScreen(ctx, eventID, first); !errors.Is(err, eventContentModel.ErrLiveScreenShown.Err()) {
+		t.Fatalf("deleting the marked screen = %v", err)
 	}
 	if _, err = uc.GetLiveScreen(ctx, eventID, linkA.Token); err != nil {
-		t.Fatalf("the last screen keeps its link: %v", err)
+		t.Fatalf("the marked screen keeps its link: %v", err)
 	}
 }
 
@@ -225,13 +249,13 @@ func TestLiveScreensLimitHoldsUnderConcurrency(t *testing.T) {
 		}
 	}
 	screens, err := uc.ListLiveScreens(ctx, eventID, false)
-	if err != nil || created != 9 || limited != 5 || len(screens) != eventContentModel.LiveDisplaysMax {
+	if err != nil || created != 9 || limited != 5 || len(screens) != eventContentModel.LiveDisplaysMax+1 {
 		t.Fatalf("created=%d limited=%d screens=%d err=%v", created, limited, len(screens), err)
 	}
 	if _, err = uc.DuplicateLiveScreen(ctx, eventID, screens[0].ID, ""); !errors.Is(err, eventContentModel.ErrLiveScreenLimit.Err()) {
 		t.Fatalf("duplicate past the limit = %v", err)
 	}
-	// Deleting concurrently never leaves the event without a screen.
+	// Deleting concurrently never leaves the event without its standard screen.
 	errs = make(chan error, len(screens))
 	for _, screen := range screens {
 		wg.Add(1)
@@ -242,16 +266,16 @@ func TestLiveScreensLimitHoldsUnderConcurrency(t *testing.T) {
 	}
 	wg.Wait()
 	close(errs)
-	last := 0
+	refused := 0
 	for err := range errs {
-		if errors.Is(err, eventContentModel.ErrLiveScreenLast.Err()) {
-			last++
+		if errors.Is(err, eventContentModel.ErrLiveScreenStandard.Err()) {
+			refused++
 		} else if err != nil {
 			t.Fatalf("delete: %v", err)
 		}
 	}
-	if left, err := uc.ListLiveScreens(ctx, eventID, false); err != nil || len(left) != 1 || last != 1 {
-		t.Fatalf("left=%d last=%d err=%v", len(left), last, err)
+	if left, err := uc.ListLiveScreens(ctx, eventID, false); err != nil || len(left) != 1 || refused != 1 || !left[0].Standard {
+		t.Fatalf("left=%d refused=%d err=%v", len(left), refused, err)
 	}
 }
 

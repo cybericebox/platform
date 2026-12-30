@@ -1,5 +1,6 @@
 "use client"
 
+import { PageMenu } from "@/components/ui/page-menu"
 import { useT } from "@/i18n/useT"
 import { getLocale } from "@/lib/language"
 import Link from "next/link"
@@ -10,7 +11,7 @@ import {
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@ui/controls/dropdown-menu"
 import { formatBookingRange } from "@/lib/bookingFormat"
 import { Spinner } from "@/components/ui/spinner"
 import type { AutosaveStatus } from "@/lib/autosaveQueue"
@@ -59,6 +60,8 @@ export type ExerciseHeaderProps = {
   onHistory: () => void
   onEdit: () => void
   onDone: () => void
+  /** A new module that cannot be saved yet: why. */
+  saveBlockedReason?: string
   onPublish: () => void
   onSnapshot: () => void
   onRevert: () => void
@@ -125,7 +128,8 @@ function SaveIndicator({ status, onRetry, stored }: { status: AutosaveStatus; on
     )
   }
   // Nothing waiting counts as saved: the indicator is always there beside the status. A module that was never saved says nothing.
-  if (status === "idle" && !stored) return null
+  // A module never saved has nothing to say while a change only waits (the page settling its own values included).
+  if ((status === "idle" || status === "pending") && !stored) return null
   const saved = status === "saved" || status === "idle"
   return (
     <span role="status" className="inline-flex items-baseline gap-1.5 text-[13px] leading-[18px] text-muted-foreground">
@@ -228,9 +232,7 @@ export function ExerciseHeader(props: ExerciseHeaderProps) {
       </HoverTooltip>}
       {created && mode !== "readonly" && mode !== "version" && <MoreMenu {...props} />}
       {/* A module that is only read may still be exported by whoever holds that on it. */}
-      {mode === "readonly" && permissions.export && <HoverTooltip text={t("admin.exPage.action.export")} describe>
-        <Button type="button" variant="outline" size="icon" className="general-utility" aria-label={t("admin.exPage.action.export")} onClick={props.onExport}><Download aria-hidden="true" className={ICON} /></Button>
-      </HoverTooltip>}
+      {mode === "readonly" && permissions.export && <PageMenu items={[{ label: t("admin.exPage.action.export"), icon: Download, onSelect: props.onExport }]} />}
     </div>
     {mode !== "readonly" && mode !== "version" && <div className="general-primary-actions">
       {created && testAvailable && <span className="general-direct-test">{(() => {
@@ -240,11 +242,15 @@ export function ExerciseHeader(props: ExerciseHeaderProps) {
         return props.testBlockedReason ? <HoverTooltip text={props.testBlockedReason} describe>{button}</HoverTooltip> : button
       })()}</span>}
       {mode === "new" && <Button asChild variant="outline"><Link href="/" data-allow-leave onClick={props.onCancelNew}>{t("admin.ex.create.cancel")}</Link></Button>}
-      {mode === "view" && permissions.write && !archived && <Button type="button" variant="outline" disabled={busy} onClick={props.onEdit}><Pencil aria-hidden="true" className={cn(ICON, "mr-1.5")} />{t("admin.exPage.action.edit")}</Button>}
-      {mode === "edit" && <Button type="button" variant="outline" disabled={busy} onClick={props.onDone}><Check aria-hidden="true" className={cn(ICON, "mr-1.5")} />{t("admin.exPage.action.done")}</Button>}
-      {permissions.publish && (mode === "new" || publishable || props.running === "publish") && (() => {
+      {mode === "view" && permissions.write && !archived && <Button type="button" disabled={busy} onClick={props.onEdit}><Pencil aria-hidden="true" className={cn(ICON, "mr-1.5")} />{t("admin.exPage.action.edit")}</Button>}
+      {(mode === "edit" || mode === "new") && (() => {
+        // «Save» stands there from the start; until there is something to save it says what is missing.
+        const button = <Button type="button" disabled={busy || Boolean(props.saveBlockedReason)} onClick={props.onDone}><Check aria-hidden="true" className={cn(ICON, "mr-1.5")} />{t("admin.exPage.action.save")}</Button>
+        return props.saveBlockedReason ? <HoverTooltip text={props.saveBlockedReason} describe="always">{button}</HoverTooltip> : button
+      })()}
+      {permissions.publish && mode !== "new" && (publishable || props.running === "publish") && (() => {
         const publishing = props.running === "publish"
-        const button = <Button type="button" className="general-publish" busy={publishing} busyLabel={t("admin.exPage.action.publishing")} disabled={!created || !publishable || busy || Boolean(props.publishBlockedReason)} onClick={props.onPublish}>{t("admin.exPage.action.publish")}</Button>
+        const button = <Button type="button" variant="outline" className="general-publish" busy={publishing} busyLabel={t("admin.exPage.action.publishing")} disabled={!publishable || busy || Boolean(props.publishBlockedReason)} onClick={props.onPublish}>{t("admin.exPage.action.publish")}</Button>
         return props.publishBlockedReason ? <HoverTooltip text={props.publishBlockedReason} describe>{button}</HoverTooltip> : button
       })()}
     </div>}

@@ -40,7 +40,7 @@ function byVectorKey(values: string[]): Record<string, string> {
 function viaShell(domain: string): Result {
   const prefixes = ["", "api", "id", "admin", "exercises", "", ""]
   const print = prefixes.map((p) => `base_domain_host '${p}'`).join("; ")
-  const r = spawnSync("sh", ["-c", `. ./deploy/base-domain.sh && base_domain_check && { ${print}; }`], {
+  const r = spawnSync("sh", ["-c", `. ../deploy/base-domain.sh && base_domain_check && { ${print}; }`], {
     cwd: root, encoding: "utf8", env: childEnv(domain ? { NEXT_PUBLIC_DOMAIN: domain } : {}),
   })
   return { ok: r.status === 0, stderr: r.stderr, hosts: byVectorKey(r.stdout.split("\n").filter(Boolean)) }

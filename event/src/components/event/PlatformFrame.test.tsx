@@ -6,8 +6,8 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 vi.mock("@/utils/origins", () => ({idOrigin: "https://id.example.test", mainOrigin: "https://example.test", apiOrigin: "", eventOrigin: () => "", adminOrigin: "", exercisesOrigin: ""}));
 const getCurrentUser = vi.fn();
 vi.mock("@/api/clientAuth", () => ({getCurrentUser: () => getCurrentUser(), getCatalogAccess: () => Promise.resolve(false), profilePictureUrl: () => ""}));
-vi.mock("@/components/user-menus/InboxButton", () => ({InboxButton: () => <button type="button">bell</button>}));
-vi.mock("@/components/user-menus/AccountMenu", () => ({AccountMenu: () => <button type="button">account</button>}));
+vi.mock("@ui/user-menus/InboxButton", () => ({InboxButton: () => <button type="button">bell</button>}));
+vi.mock("@ui/user-menus/AccountMenu", () => ({AccountMenu: () => <button type="button">account</button>}));
 
 import {PlatformFrame} from "./PlatformFrame";
 

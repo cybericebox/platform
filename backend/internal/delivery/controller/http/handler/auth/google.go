@@ -6,6 +6,7 @@ import (
 
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/rs/zerolog/log"
@@ -14,6 +15,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
 	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 	authUseCase "github.com/cybericebox/platform/backend/internal/useCase/auth"
 )
 
@@ -23,6 +25,7 @@ import (
 const (
 	oauthIntentCookie      = "__Host-cib_oauth_intent"
 	oauthSetupTokenCookie  = "__Host-cib_oauth_setup_token"
+	oauthSetupAcceptCookie = "__Host-cib_oauth_setup_accept"
 	oauthStateCookie       = "__Host-cib_oauth_state"
 	oauthLinkSessionCookie = "__Host-cib_oauth_link_sid"
 	// googleLinkTicketCookie holds the opaque ticket of a Google link waiting for the owner's confirmation.
@@ -101,28 +104,46 @@ func (h *Handler) googleRegisterRedirect(ctx *gin.Context) {
 	response.TemporaryRedirect(ctx, url)
 }
 
-// googleSetupRedirect godoc
-// @Summary  Link Google to an incomplete (setup) account
+type googleSetupRequest struct {
+	Token string `json:"Token" binding:"required"`
+	// AcceptedDocuments are the documents accepted before the button: the registration is finished on the return.
+	AcceptedDocuments []string `json:"AcceptedDocuments"`
+	Redirect          string   `json:"Redirect"`
+}
+
+// googleSetup godoc
+// @Summary  Finish the registration with Google (returns the consent URL to navigate to)
 // @Tags     auth
-// @Param    token      query     string  true   "setup token"
-// @Param    return_to  query     string  false  "post-registration landing URL (kept on /setup)"
-// @Success  307
-// @Failure  400  {object}  response.Response
-// @Failure  500  {object}  response.Response
-// @Router   /auth/google/setup [get]
-// googleSetupRedirect starts linking Google to an incomplete account during setup; the chooser is hinted with
-// the account's own address (the only identity the link accepts), never with one from the query.
-func (h *Handler) googleSetupRedirect(ctx *gin.Context) {
-	setupToken := ctx.Query("token")
-	if setupToken == "" {
-		response.AbortWithBadRequest(ctx, nil)
+// @Accept   json
+// @Produce  json
+// @Param    body  body      googleSetupRequest  true  "setup token and accepted documents"
+// @Success  200   {object}  response.Response{data=googleLinkResponse}
+// @Failure  400   {object}  response.Response
+// @Failure  500   {object}  response.Response
+// @Router   /auth/setup/google [post]
+// googleSetup is a POST of the setup page, not a link: the acceptance of the documents must come from the person on
+// that page. The chooser is hinted with the account's own address, the only identity accepted.
+func (h *Handler) googleSetup(ctx *gin.Context) {
+	var req googleSetupRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	url, state, err := h.useCase.GetGoogleSetupURL(
-		ctx.Request.Context(),
-		setupToken,
-		h.redirectFromQuery(ctx),
-	)
+	for _, name := range req.AcceptedDocuments {
+		if !userModel.ValidLegalDocument(name) {
+			response.AbortWithBadRequest(ctx, errors.New("AcceptedDocuments: unknown document"))
+			return
+		}
+	}
+	if err := h.useCase.DocumentsAccepted(req.AcceptedDocuments); err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	returnTo := ""
+	if req.Redirect != "" && h.useCase.IsTrustedRedirect(req.Redirect) {
+		returnTo = req.Redirect
+	}
+	url, state, err := h.useCase.GetGoogleSetupURL(ctx.Request.Context(), req.Token, returnTo)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -130,8 +151,9 @@ func (h *Handler) googleSetupRedirect(ctx *gin.Context) {
 	ctx.SetSameSite(http.SameSiteLaxMode)
 	ctx.SetCookie(oauthStateCookie, state, h.oauthCookieMaxAge, oauthCookiePath, "", true, true)
 	ctx.SetCookie(oauthIntentCookie, "setup", h.oauthCookieMaxAge, oauthCookiePath, "", true, true)
-	ctx.SetCookie(oauthSetupTokenCookie, setupToken, h.oauthCookieMaxAge, oauthCookiePath, "", true, true)
-	response.TemporaryRedirect(ctx, url)
+	ctx.SetCookie(oauthSetupTokenCookie, req.Token, h.oauthCookieMaxAge, oauthCookiePath, "", true, true)
+	ctx.SetCookie(oauthSetupAcceptCookie, strings.Join(req.AcceptedDocuments, "."), h.oauthCookieMaxAge, oauthCookiePath, "", true, true)
+	response.AbortWithData(ctx, googleLinkResponse{URL: url})
 }
 
 // googleCallback godoc
@@ -184,6 +206,8 @@ func (h *Handler) googleCallback(ctx *gin.Context) {
 			switch {
 			case errors.Is(err, authModel.ErrAuthAccountBlocked.Err()):
 				h.googleErrorRedirect(ctx, "/sign-in/", "blocked", "")
+			case errors.Is(err, authModel.ErrAuthGoogleOtherLinked.Err()):
+				h.googleErrorRedirect(ctx, "/sign-in/", "other_google", "")
 			case errors.Is(err, authModel.ErrAuthAccountExistsSignIn.Err()):
 				// Email owned by an active account without Google: sign in there
 				// (Google can then be linked from the profile). Never auto-link.
@@ -212,26 +236,40 @@ func (h *Handler) googleCallback(ctx *gin.Context) {
 			h.googleErrorRedirect(ctx, "/sign-in/", "failed", "")
 			return
 		}
-		returnTo, err := h.useCase.LinkGoogleToSetupFromOAuth(
-			ctx.Request.Context(),
-			setupToken,
-			code,
-			state,
-		)
+		var accepted []string
+		if raw, _ := ctx.Cookie(oauthSetupAcceptCookie); raw != "" {
+			accepted = strings.Split(raw, ".")
+		}
+		ctx.SetSameSite(http.SameSiteLaxMode)
+		ctx.SetCookie(oauthSetupAcceptCookie, "", -1, oauthCookiePath, "", true, true)
+		cookie, redirect, returnTo, err := h.useCase.FinishSetupWithGoogle(ctx.Request.Context(), setupToken, code, state, accepted, meta)
+		if awaitingSecondStep(ctx, err) {
+			response.TemporaryRedirect(ctx, h.hosts.IDURL(secondStepPage))
+			return
+		}
+		// Linked, but the profile gave no full name: the page asks for it.
+		if errors.Is(err, userModel.ErrUserNameRequired.Err()) || errors.Is(err, userModel.ErrUserNameInvalid.Err()) || errors.Is(err, authModel.ErrTosNotAccepted.Err()) {
+			response.TemporaryRedirect(ctx, h.setupURL(setupToken, returnTo, ""))
+			return
+		}
 		if err != nil {
 			// The setup token is still ours: back to setup with a link error
 			// rather than a generic sign-in failure. A Google account with another
 			// address gets its own code, so the page can name the address to pick.
 			errCode := "link_failed"
-			if errors.Is(err, authModel.ErrAuthGoogleEmailMismatch.Err()) {
+			switch {
+			case errors.Is(err, authModel.ErrAuthGoogleEmailMismatch.Err()):
 				errCode = "email_mismatch"
-			} else {
+			case errors.Is(err, authModel.ErrAuthGoogleOtherLinked.Err()):
+				errCode = "other_google"
+			default:
 				logGoogleFailure(intent, err)
 			}
 			response.TemporaryRedirect(ctx, h.setupURL(setupToken, returnTo, errCode))
 			return
 		}
-		response.TemporaryRedirect(ctx, h.setupURL(setupToken, returnTo, ""))
+		h.startSession(ctx, cookie)
+		response.TemporaryRedirect(ctx, redirect)
 
 	case "link":
 		// Read and immediately clear the Lax link-session cookie (single-use).
@@ -274,6 +312,11 @@ func (h *Handler) googleCallback(ctx *gin.Context) {
 			return
 		}
 		if err != nil {
+			var unfinished *authUseCase.SetupRequiredError
+			if errors.As(err, &unfinished) {
+				response.TemporaryRedirect(ctx, h.setupURL(unfinished.Token, unfinished.ReturnTo, ""))
+				return
+			}
 			var confirm *authUseCase.GoogleLinkConfirmError
 			if errors.As(err, &confirm) {
 				// The owner confirms first: the ticket goes to the browser in a cookie, never in the URL.
@@ -289,6 +332,8 @@ func (h *Handler) googleCallback(ctx *gin.Context) {
 			switch {
 			case errors.Is(err, authModel.ErrAuthGoogleNotRegistered.Err()):
 				h.googleErrorRedirect(ctx, "/sign-up/", "not_registered", redirect)
+			case errors.Is(err, authModel.ErrAuthGoogleOtherLinked.Err()):
+				h.googleErrorRedirect(ctx, "/sign-in/", "other_google", redirect)
 			case errors.Is(err, authModel.ErrAuthAccountBlocked.Err()):
 				h.googleErrorRedirect(ctx, "/sign-in/", "blocked", redirect)
 			default:

@@ -5,6 +5,7 @@ import {useId} from "react";
 import type {ContentBlock} from "@/types/eventContent";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {EventSwitch} from "@/components/ui/EventSwitch";
+import {PanelGroup} from "./SidePanel";
 import {blockLayoutProblems} from "./blockLayoutValidation";
 
 type Props = {block: ContentBlock; disabled: boolean; errors?: Record<string, string>; onUpdate: (block: ContentBlock) => void};
@@ -13,7 +14,6 @@ export function BlockLayoutControls({block, disabled, errors, onUpdate}: Props) 
     const t = useT()
     const id = useId();
     const problems = {...Object.fromEntries(blockLayoutProblems(block).map(issue => [issue.field, issue.message])), ...errors};
-    const hasErrors = Object.keys(problems).some(field => field.startsWith("spacing.") || ["maxWidth", "contentAlign", "textColumns", "mobileFullWidth"].includes(field));
     function numeric(field: string, label: string, value: number | undefined, onChange: (value: number | undefined) => void, width = false) {
         const error = problems[field];
         const errorId = `${id}-${field}-error`;
@@ -33,8 +33,7 @@ export function BlockLayoutControls({block, disabled, errors, onUpdate}: Props) 
         const spacing = {...block.spacing, [device]: Object.values(nextDevice).some(v => v !== undefined) ? nextDevice : undefined};
         onUpdate({...block, spacing: Object.values(spacing).some(v => v !== undefined) ? spacing : undefined});
     }
-    return <details className="event-block-layout" open={hasErrors || undefined}>
-        <summary>{t("manage.blocks.layoutSettings.title")}</summary>
+    return <PanelGroup id="block-layout" title={t("manage.blocks.layoutSettings.title")} defaultOpen={false} className="event-block-layout">
         <p className="event-content-editor__hint">{t("manage.blocks.layoutSettings.help")}</p>
         {(["desktop", "mobile"] as const).map(device => <fieldset key={device} disabled={disabled} className="event-block-layout__device">
             <legend>{t(`manage.blocks.layoutSettings.${device}`)}</legend>
@@ -46,5 +45,5 @@ export function BlockLayoutControls({block, disabled, errors, onUpdate}: Props) 
         </div>
         {block.type === "text" && <div className="event-manage-field" {...fieldProps("textColumns")} aria-label={t("manage.blocks.layoutSettings.columns")}><span>{t("manage.blocks.layoutSettings.columns")}</span><EventSelect ariaLabel={t("manage.blocks.layoutSettings.columns")} disabled={disabled} value={String(block.textColumns ?? 1)} options={[{value: "1", label: t("manage.blocks.layoutSettings.oneColumn")}, {value: "2", label: t("manage.blocks.layoutSettings.twoColumns")}]} onValueChange={value => onUpdate({...block, textColumns: value === "2" ? 2 : undefined})} /><small className="event-content-editor__hint">{t("manage.blocks.layoutSettings.columnsHelp")}</small>{fieldError("textColumns")}</div>}
         {block.type === "banner" && <div className="event-manage-field"><EventSwitch disabled={disabled} checked={block.mobileFullWidth ?? false} onCheckedChange={value => onUpdate({...block, mobileFullWidth: value || undefined})} label={t("manage.blocks.layoutSettings.mobileFullWidth")} /><small className="event-content-editor__hint">{t("manage.blocks.layoutSettings.bannerHelp")}</small></div>}
-    </details>;
+    </PanelGroup>;
 }

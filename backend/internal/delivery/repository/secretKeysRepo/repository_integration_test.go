@@ -23,7 +23,6 @@ func TestRepositoryReadsEverySealedColumn(t *testing.T) {
 	require.NoError(t, r.SMTPPasswords(ctx, func(uuid.UUID, string) error { require.Fail(t, "visited"); return nil }))
 	require.NoError(t, r.AgentKeys(ctx, func(uuid.UUID, string, string) error { require.Fail(t, "visited"); return nil }))
 	require.NoError(t, r.RegistrySettings(ctx, func(string, string) error { require.Fail(t, "visited"); return nil }))
-	require.NoError(t, r.EventRegistryTokens(ctx, func(uuid.UUID, string) error { require.Fail(t, "visited"); return nil }))
 	require.NoError(t, r.VPNConfigs(ctx, func(uuid.UUID, string, uuid.NullUUID, string) error { require.Fail(t, "visited"); return nil }))
 	require.NoError(t, r.ExerciseVersions(ctx, func(uuid.UUID, []byte) error { require.Fail(t, "visited"); return nil }))
 
@@ -39,8 +38,8 @@ func TestRepositoryReadsEverySealedColumn(t *testing.T) {
 	exec(`SET session_replication_role = replica`)
 	now := time.Now().UTC()
 
-	smtpID, agentID, eventSecretID, userID, refID, exerciseID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()),
-		uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	smtpID, agentID, userID, refID, exerciseID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()),
+		uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 
 	exec(`INSERT INTO mail_smtp_configs (id, host, port, tls_mode, password_ciphertext) VALUES ($1, 'smtp.example', 587, 'starttls', 'sealed-smtp')`, smtpID)
 	exec(`INSERT INTO mail_smtp_configs (id, host, port, tls_mode, password_ciphertext, scope_event_id) VALUES ($1, 'smtp2.example', 587, 'starttls', '', $2)`, uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()))
@@ -48,8 +47,6 @@ func TestRepositoryReadsEverySealedColumn(t *testing.T) {
 VALUES ($1, 'a', 'a', true, $2, $2, 'sealed-client', '')`, agentID, now)
 	exec(`INSERT INTO image_registry_settings (id, provider, account, repository, push_token_ciphertext, pull_token_ciphertext, updated_at)
 VALUES (true, 'ghcr', 'acme', 'repo', 'sealed-push', '', $1)`, now)
-	exec(`INSERT INTO event_registry_secrets (id, event_id, host, username, token_ciphertext, created_at, updated_at)
-VALUES ($1, $2, 'ghcr.io', 'u', 'sealed-event', $3, $3)`, eventSecretID, uuid.Must(uuid.NewV7()), now)
 	exec(`INSERT INTO user_vpn_configs (id, user_id, scope, scope_ref, config, created_at, updated_at) VALUES ($1, $2, 'event', $3, 'sealed-vpn', $4, $4)`,
 		uuid.Must(uuid.NewV7()), userID, refID, now)
 	exec(`INSERT INTO user_vpn_configs (id, user_id, scope, scope_ref, config, created_at, updated_at) VALUES ($1, $2, 'test', NULL, 'sealed-test', $3, $3)`,
@@ -77,11 +74,6 @@ VALUES ($1, $2, 'ghcr.io', 'u', 'sealed-event', $3, $3)`, eventSecretID, uuid.Mu
 	require.NoError(t, r.RegistrySettings(ctx, func(push, pull string) error {
 		require.Equal(t, "sealed-push", push)
 		require.Empty(t, pull)
-		return nil
-	}))
-	require.NoError(t, r.EventRegistryTokens(ctx, func(id uuid.UUID, ct string) error {
-		require.Equal(t, eventSecretID, id)
-		require.Equal(t, "sealed-event", ct)
 		return nil
 	}))
 	refs := map[string]uuid.NullUUID{}

@@ -5,6 +5,8 @@ import { useState } from "react"
 import { getCapacity, getSettings, putSettings, type Conflict } from "@/api/resourceCalendar"
 import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
 import { DataTable, type Column } from "@/components/analytics/DataTable"
+import Link from "next/link"
+import { Button } from "@/components/ui/button"
 import { SaveButton } from "@/components/ui/save-button"
 import { useSavedDraft } from "@/lib/useSavedDraft"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -67,7 +69,7 @@ export function SettingsTab({ canWrite, onSaved }: { canWrite: boolean; onSaved:
     <AnalyticsBlock title={t("admin.resources.settings.testPool")} hint={t("admin.resources.settings.testPoolHelp")}>
         {settings.error && settings.data === null ? <LoadError className={BLOCK} message={t("admin.resources.settings.loadError")} error={settings.error} onRetry={() => void settings.refresh(true)} />
           : settings.data === null ? <LoadingArea className={BLOCK} label={t("admin.loading")} />
-          : <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void save(false) }}>
+          : <form method="post" className="space-y-3" onSubmit={(event) => { event.preventDefault(); void save(false) }}>
             <div className="grid max-w-md grid-cols-2 gap-3">
               <div className="space-y-1"><FieldLabel htmlFor="pool-cpu" required help={t("admin.resources.settings.cpuHelp")}>{t("admin.resources.editor.cpuMillicores")}</FieldLabel><NumberInput id="pool-cpu" value={text.cpu} onChange={(cpu) => setText({ ...text, cpu })} disabled={!canWrite} /></div>
               <div className="space-y-1"><FieldLabel htmlFor="pool-memory" required help={t("admin.resources.settings.memoryHelp")}>{t("admin.resources.editor.memoryMiB")}</FieldLabel><NumberInput id="pool-memory" value={text.memoryMiB} onChange={(memoryMiB) => setText({ ...text, memoryMiB })} disabled={!canWrite} /></div>
@@ -80,7 +82,8 @@ export function SettingsTab({ canWrite, onSaved }: { canWrite: boolean; onSaved:
     <AnalyticsBlock title={t("admin.resources.settings.capacity")} hint={capacity.data && (capacity.data.CPUUnlimited || capacity.data.MemoryUnlimited) ? t("admin.resources.settings.unlimited") : undefined}
       subtitle={capacity.data ? t("admin.resources.settings.totalLine", { amount: formatAmount(capacity.data.Total) }) : undefined}>
       <DataTable columns={columns} rows={capacity.data ? agents : undefined} loading={capacity.data === null && !capacity.error} error={capacity.data === null ? capacity.error : undefined} onRetry={() => void capacity.refresh(true)}
-        errorMessage={t("admin.resources.settings.capacityError")} emptyMessage={t("admin.resources.settings.noAgents")} rowKey={(agent) => agent.ID} ariaLabel={t("admin.resources.settings.capacity")}
+        errorMessage={t("admin.resources.settings.capacityError")} emptyMessage={t("admin.resources.settings.noAgents")}
+        emptyAction={canWrite && <Button asChild><Link href="/agents?add=1">{t("admin.agents.add")}</Link></Button>} rowKey={(agent) => agent.ID} ariaLabel={t("admin.resources.settings.capacity")}
         defaultSort={{ field: "name", direction: "asc" }} search={{ label: t("admin.resources.settings.agentSearch"), text: (agent) => agent.Name }} />
     </AnalyticsBlock>
     <AllowConflictsDialog open={confirm} busy={busy} error={error} onCancel={() => { setConfirm(false); setError("") }} onConfirm={() => void save(true)} />

@@ -193,6 +193,27 @@ func TestGetAccessSummary_ImportExportPerRole(t *testing.T) {
 	}
 }
 
+// An event asked for by its id is listed for who may create modules there, so a platform administrator who came from
+// it makes a module of that event; somebody else gets nothing by asking.
+func TestGetAccessSummary_AskedEvent(t *testing.T) {
+	for _, tc := range rightsCases() {
+		if tc.name != "full access" && tc.name != "no role" {
+			continue
+		}
+		t.Run(tc.name, func(t *testing.T) {
+			uc, _ := rightsUseCase(t, tc)
+			summary, err := uc.GetAccessSummary(context.Background(), exercise.Actor{UserID: uuid.Must(uuid.NewV7())}, rightsEvent)
+			if err != nil {
+				t.Fatal(err)
+			}
+			listed := len(summary.Events) == 1 && summary.Events[0].ID == rightsEvent && summary.Events[0].CanWrite
+			if listed != (tc.name == "full access") {
+				t.Fatalf("events = %+v", summary.Events)
+			}
+		})
+	}
+}
+
 // TestListPermissions_ExportPerRow: in the table a moderator may select for export only the tasks of their event.
 func TestListPermissions_ExportPerRow(t *testing.T) {
 	userID := uuid.Must(uuid.NewV7())

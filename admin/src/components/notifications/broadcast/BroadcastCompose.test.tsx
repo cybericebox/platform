@@ -20,13 +20,13 @@ vi.mock("@/lib/access", async (importOriginal) => ({
 }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: api.push }) }))
 // The editors and previews are covered by their own tests; here they are plain stand-ins.
-vi.mock("@/components/notifications/editor/VariableRichText", () => ({
+vi.mock("@ui/templates/editor/VariableRichText", () => ({
   VariableRichText: ({ value, onChange, placeholder, error }: { value: string; onChange: (v: string) => void; placeholder?: string; error?: string }) => <><input aria-label={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />{error && <p>{error}</p>}</>,
 }))
-vi.mock("@/components/notifications/editor/BlockEditor", () => ({
-  BlockEditor: ({ onChange, hiddenBlockTypes }: { onChange: (b: unknown[]) => void; hiddenBlockTypes?: string[] }) => <button type="button" data-hidden={(hiddenBlockTypes ?? []).join(",")} onClick={() => onChange([{ type: "rich_text", content: {} }])}>add-block</button>,
+vi.mock("@ui/templates/editor/BlockEditor", () => ({
+  BlockEditor: ({ onChange, hiddenBlocks }: { onChange: (b: unknown[]) => void; hiddenBlocks?: string[] }) => <button type="button" data-hidden={(hiddenBlocks ?? []).join(",")} onClick={() => onChange([{ type: "rich_text", content: {} }])}>add-block</button>,
 }))
-vi.mock("@/components/notifications/editor/InAppBodyEditor", () => ({ InAppBodyEditor: () => null }))
+vi.mock("@ui/templates/editor/InAppBodyEditor", () => ({ InAppBodyEditor: () => null }))
 vi.mock("@/components/notifications/editor/EmailPreview", () => ({ EmailPreview: ({ notificationType, subject, body }: { notificationType: string; subject?: string; body?: unknown }) => <div data-testid="email-preview" data-subject={subject} data-body={JSON.stringify(body)}>{notificationType}</div> }))
 vi.mock("@/components/notifications/editor/InAppPreview", () => ({ InAppPreview: () => <div data-testid="inapp-preview" /> }))
 vi.mock("./UserPicker", () => ({ UserPicker: () => null }))

@@ -62,9 +62,10 @@ describe("manage table pagination", () => {
         expect(onPrevious).toHaveBeenCalledOnce();
     });
 
-    it("disables both directions on a single empty page", () => {
+    it("is complete on a single empty page, with nothing to page to", () => {
         render(<ManageTablePagination event={event} page={1} pageSize={25} total={0} hasNext={false} onPrevious={vi.fn()} onNext={vi.fn()} onPageSize={vi.fn()} />);
-        expect(screen.getByText("Сторінка 1 з 1")).toBeTruthy();
+        expect(screen.getByText(/^Усього/)).toBeTruthy();
+        expect(screen.getByRole("button", {name: "На сторінці"})).toBeTruthy();
         expect((screen.getByRole("button", {name: "Далі"}) as HTMLButtonElement).disabled).toBe(true);
         expect((screen.getByRole("button", {name: "Назад"}) as HTMLButtonElement).disabled).toBe(true);
     });

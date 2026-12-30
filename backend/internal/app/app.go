@@ -5,6 +5,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/authz/guard"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/rightsRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/secondFactorRepo"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
 	"github.com/cybericebox/platform/backend/internal/useCase/keyrotation"
 	"github.com/cybericebox/platform/backend/internal/useCase/notification/startupdefaults"
 	"os"
@@ -55,6 +56,9 @@ import (
 )
 
 func Run(cfg *config.Config) {
+	// The installation may reserve more names for teams and participants than the built-in list.
+	usertext.ReserveNames(cfg.Platform.ReservedNames)
+
 	ctx := context.Background()
 	runtimeCtx, stopRuntime := context.WithCancel(context.Background())
 	defer stopRuntime()

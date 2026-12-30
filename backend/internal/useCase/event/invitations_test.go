@@ -14,6 +14,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
+	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
 	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
 	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/platform/backend/internal/model/notification/types"
@@ -51,11 +52,11 @@ func TestInviteParticipantCreatesPendingAccountAndSendsSetupLink(t *testing.T) {
 	allowNonStaff(q)
 	unit := &testUoW{}
 	notifier := &invitationNotifier{}
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}, EventDomain: "example.test", IDHost: "id.example.test", SetupTokens: invitationTokens{}})
+	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}, EventDomain: "example.test", IDHost: "id.example.test", SetupTokens: invitationTokens{}, SignalPublishers: addingPublisher})
 	uc.SetInvitationNotifier(notifier)
 	eventID, managerID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	email := "new@example.test"
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, Tag: "ctf", Name: "CTF", LifecycleConfigured: true}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(registrationOpenEventRow(eventID), nil)
 	q.EXPECT().GetUserByEmail(gomock.Any(), email).Return(postgres.User{}, pgx.ErrNoRows)
 	q.EXPECT().CreateUser(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.CreateUserParams) (postgres.User, error) {
 		require.Equal(t, email, p.Email)
@@ -69,6 +70,7 @@ func TestInviteParticipantCreatesPendingAccountAndSendsSetupLink(t *testing.T) {
 		require.Equal(t, managerID, p.InvitedBy.UUID)
 		return postgres.EventParticipant{EventID: p.EventID, UserID: p.UserID, Status: 1, InvitedBy: p.InvitedBy, Invited: true, CreatedAt: p.CreatedAt}, nil
 	})
+	allowSeating(q)
 	results, err := uc.InviteParticipants(context.Background(), eventID, managerID, []event.ParticipantInvitationInput{{Email: email}}, false)
 	require.NoError(t, err)
 	require.Len(t, results, 1)
@@ -76,10 +78,10 @@ func TestInviteParticipantCreatesPendingAccountAndSendsSetupLink(t *testing.T) {
 	require.True(t, unit.saved)
 	require.Equal(t, userID, notifier.userID)
 	require.Equal(t, eventID, *notifier.opts.ScopeEventID)
-	require.Equal(t, []notificationTypes.NotificationChannel{notificationTypes.NotificationChannelEmail}, notifier.opts.OverrideChannels)
+	require.Equal(t, []notificationTypes.NotificationChannel{notificationTypes.NotificationChannelInApp, notificationTypes.NotificationChannelEmail}, notifier.opts.OverrideChannels)
 	link := notifier.vars["invite_url"].(string)
 	require.Contains(t, link, "https://id.example.test/setup/?token=setup-secret")
-	require.Contains(t, link, "return_to=https%3A%2F%2Fctf.example.test%2Finvite")
+	require.Contains(t, link, "return_to=https%3A%2F%2Fctf.example.test%2F")
 }
 
 func TestInviteParticipantResendsExistingPendingInvitation(t *testing.T) {
@@ -87,20 +89,59 @@ func TestInviteParticipantResendsExistingPendingInvitation(t *testing.T) {
 	allowNonStaff(q)
 	unit := &testUoW{}
 	notifier := &invitationNotifier{}
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}, EventDomain: "example.test", IDHost: "id.example.test", SetupTokens: invitationTokens{}})
+	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}, EventDomain: "example.test", IDHost: "id.example.test", SetupTokens: invitationTokens{}, SignalPublishers: addingPublisher})
 	uc.SetInvitationNotifier(notifier)
 	eventID, managerID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, Tag: "ctf", Name: "CTF", LifecycleConfigured: true}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(registrationOpenEventRow(eventID), nil)
 	q.EXPECT().GetUserByEmail(gomock.Any(), "old@example.test").Return(postgres.User{ID: userID, Email: "old@example.test", Status: "active"}, nil)
 	q.EXPECT().InviteEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows)
 	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).Return(postgres.EventParticipant{
 		EventID: eventID, UserID: userID, Status: 1, InvitedBy: uuid.NullUUID{UUID: managerID, Valid: true}, Invited: true, CreatedAt: time.Now(),
 	}, nil)
+	allowSeating(q)
 	results, err := uc.InviteParticipants(context.Background(), eventID, managerID, []event.ParticipantInvitationInput{{Email: "old@example.test"}}, false)
 	require.NoError(t, err)
 	require.Empty(t, results[0].Error)
+	require.True(t, results[0].Skipped, "an address on a reserved domain takes no letter, and the answer says so")
 	require.True(t, unit.saved)
-	require.Equal(t, "https://ctf.example.test/invite", notifier.vars["invite_url"])
+	require.Equal(t, "https://ctf.example.test/", notifier.vars["invite_url"])
+}
+
+// A removed, refused or gone person is added again by the ordinary addition and gets the usual message; a person the jury
+// excluded is not.
+func TestInviteParticipantBringsBackARemovedPerson(t *testing.T) {
+	for _, excluded := range []bool{false, true} {
+		q := newFormGateMock(gomock.NewController(t))
+		allowNonStaff(q)
+		unit := &testUoW{}
+		notifier := &invitationNotifier{}
+		uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}, EventDomain: "example.test", IDHost: "id.example.test", SetupTokens: invitationTokens{}, SignalPublishers: addingPublisher})
+		uc.SetInvitationNotifier(notifier)
+		eventID, managerID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+		q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(registrationOpenEventRow(eventID), nil)
+		q.EXPECT().GetUserByEmail(gomock.Any(), "back@example.test").Return(postgres.User{ID: userID, Email: "back@example.test", Status: "active"}, nil)
+		q.EXPECT().InviteEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows)
+		q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 3}, nil)
+		back := q.EXPECT().ReaddEventParticipant(gomock.Any(), postgres.ReaddEventParticipantParams{EventID: eventID, UserID: userID, InvitedBy: uuid.NullUUID{UUID: managerID, Valid: true}})
+		if excluded {
+			back.Return(postgres.EventParticipant{}, pgx.ErrNoRows)
+		} else {
+			back.Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 1, Invited: true}, nil)
+			allowSeating(q)
+		}
+		results, err := uc.InviteParticipants(context.Background(), eventID, managerID, []event.ParticipantInvitationInput{{Email: "back@example.test"}}, false)
+		require.NoError(t, err)
+		if excluded {
+			require.Equal(t, event.InvitationCodeExcluded, results[0].Code)
+			require.False(t, results[0].Returning)
+			require.False(t, unit.saved)
+			continue
+		}
+		require.Empty(t, results[0].Error)
+		require.True(t, results[0].Returning)
+		require.True(t, unit.saved)
+		require.Equal(t, "https://ctf.example.test/", notifier.vars["invite_url"])
+	}
 }
 
 func TestInviteTeamMemberStoresTargetBeforeSending(t *testing.T) {
@@ -108,23 +149,24 @@ func TestInviteTeamMemberStoresTargetBeforeSending(t *testing.T) {
 	allowNonStaff(q)
 	unit := &testUoW{}
 	notifier := &invitationNotifier{}
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}, EventDomain: "example.test", IDHost: "id.example.test", SetupTokens: invitationTokens{}})
+	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}, EventDomain: "example.test", IDHost: "id.example.test", SetupTokens: invitationTokens{}, SignalPublishers: addingPublisher})
 	uc.SetInvitationNotifier(notifier)
 	eventID, teamID, managerID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{EventID: eventID, Participation: pgtype.Int2{Int16: int16(eventConfigModel.ParticipationTeam), Valid: true}, MaxTeamSize: 5}, nil).AnyTimes()
 	q.EXPECT().GetEventTeamByID(gomock.Any(), postgres.GetEventTeamByIDParams{ID: teamID, EventID: eventID}).Return(postgres.EventTeam{ID: teamID, EventID: eventID, Name: "Blue Team"}, nil).AnyTimes()
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, Tag: "ctf", Name: "CTF", LifecycleConfigured: true}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(registrationOpenEventRow(eventID), nil)
 	q.EXPECT().GetUserByEmail(gomock.Any(), "member@example.test").Return(postgres.User{ID: userID, Email: "member@example.test", Status: "active"}, nil)
 	q.EXPECT().InviteEventParticipant(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.InviteEventParticipantParams) (postgres.EventParticipant, error) {
 		require.Equal(t, teamID, p.InvitedTeamID.UUID)
 		require.True(t, p.InvitedTeamID.Valid)
 		return postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 1, Invited: true, InvitedTeamID: p.InvitedTeamID, InvitedToTeam: true}, nil
 	})
+	allowSeating(q)
 	results, err := uc.InviteTeamMembers(context.Background(), eventID, teamID, managerID, []event.ParticipantInvitationInput{{Email: "member@example.test"}}, false)
 	require.NoError(t, err)
 	require.Empty(t, results[0].Error)
 	require.True(t, unit.saved)
-	require.Equal(t, "https://ctf.example.test/invite", notifier.vars["invite_url"])
+	require.Equal(t, "https://ctf.example.test/", notifier.vars["invite_url"])
 	require.Equal(t, notificationTypes.NotificationType(signalModel.TypeParticipantTeamInvitationSent), notifier.typ)
 	require.Equal(t, "Blue Team", notifier.vars["team_name"])
 }
@@ -232,7 +274,6 @@ func TestDeclineParticipantInvitationRequiresPendingInvitation(t *testing.T) {
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}, SignalPublishers: func(event.IRepository) event.SignalPublisher { return &recordingSignalPublisher{} }})
 	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows)
-	q.EXPECT().DeleteEventParticipantInvitation(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	require.ErrorIs(t, uc.DeclineParticipantInvitation(context.Background(), eventID, userID), participantModel.ErrInvitationRequired.Err())
 	require.False(t, unit.saved)
 }
@@ -250,7 +291,7 @@ func TestResendParticipantInvitationSendsAgain(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "member@example.test", result.Email)
 	require.NotNil(t, result.SentAt)
-	require.Equal(t, "https://ctf.example.test/invite", notifier.vars["invite_url"])
+	require.Equal(t, "https://ctf.example.test/", notifier.vars["invite_url"])
 }
 
 // M6: a blocked/deleted account is answered like any other failure: the
@@ -259,12 +300,13 @@ func TestInviteParticipantDoesNotRevealAccountState(t *testing.T) {
 	q := newFormGateMock(gomock.NewController(t))
 	allowNonStaff(q)
 	unit := &testUoW{}
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}, EventDomain: "example.test", IDHost: "id.example.test", SetupTokens: invitationTokens{}})
+	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}, EventDomain: "example.test", IDHost: "id.example.test", SetupTokens: invitationTokens{}, SignalPublishers: addingPublisher})
 	uc.SetInvitationNotifier(&invitationNotifier{})
 	eventID, managerID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, Tag: "ctf", Name: "CTF", LifecycleConfigured: true}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(registrationOpenEventRow(eventID), nil)
 	q.EXPECT().GetUserByEmail(gomock.Any(), "blocked@example.test").Return(postgres.User{ID: userID, Email: "blocked@example.test", Status: "blocked"}, nil)
 
+	allowSeating(q)
 	results, err := uc.InviteParticipants(context.Background(), eventID, managerID, []event.ParticipantInvitationInput{{Email: "blocked@example.test"}}, false)
 	require.NoError(t, err)
 	require.Equal(t, event.InvitationCodeFailed, results[0].Code, "blocked must look like a plain failure, not account_unavailable")
@@ -274,7 +316,7 @@ func TestInviteParticipantDoesNotRevealAccountState(t *testing.T) {
 func TestInviteParticipantsAreNotRateLimited(t *testing.T) {
 	q := newFormGateMock(gomock.NewController(t))
 	allowNonStaff(q)
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: &testUoW{}}, EventDomain: "example.test", IDHost: "id.example.test", SetupTokens: invitationTokens{}})
+	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: &testUoW{}}, EventDomain: "example.test", IDHost: "id.example.test", SetupTokens: invitationTokens{}, SignalPublishers: addingPublisher})
 	uc.SetInvitationNotifier(&invitationNotifier{})
 	eventID, managerID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	// Every address is invalid: no repository is touched.
@@ -296,10 +338,10 @@ func TestInviteParticipantMailToOneAddressIsNotThrottled(t *testing.T) {
 	allowNonStaff(q)
 	unit := &testUoW{}
 	notifier := &invitationNotifier{}
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}, EventDomain: "example.test", IDHost: "id.example.test", SetupTokens: invitationTokens{}})
+	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}, EventDomain: "example.test", IDHost: "id.example.test", SetupTokens: invitationTokens{}, SignalPublishers: addingPublisher})
 	uc.SetInvitationNotifier(notifier)
 	eventID, managerID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, Tag: "ctf", Name: "CTF", LifecycleConfigured: true}, nil).Times(5)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(registrationOpenEventRow(eventID), nil).Times(5)
 	q.EXPECT().GetUserByEmail(gomock.Any(), "old@example.test").Return(postgres.User{ID: userID, Email: "old@example.test", Status: "active"}, nil).Times(5)
 	q.EXPECT().InviteEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).Times(5)
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{
@@ -307,6 +349,7 @@ func TestInviteParticipantMailToOneAddressIsNotThrottled(t *testing.T) {
 	}, nil).Times(5)
 	in := []event.ParticipantInvitationInput{{Email: "old@example.test"}}
 	for i := 0; i < 5; i++ {
+		allowSeating(q)
 		res, err := uc.InviteParticipants(context.Background(), eventID, managerID, in, false)
 		require.NoError(t, err)
 		require.Empty(t, res[0].Code, "invitation %d", i)
@@ -321,10 +364,11 @@ func TestInviteParticipantWithoutEmailCreatesPendingInvitationOnly(t *testing.T)
 	allowNonStaff(q)
 	unit := &testUoW{}
 	// No notifier, setup tokens or hosts: a silent invitation must not need them.
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})
+	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}, EventDomain: "example.test", IDHost: "id.example.test", SetupTokens: invitationTokens{}, SignalPublishers: addingPublisher})
+	uc.SetInvitationNotifier(&invitationNotifier{})
 	eventID, managerID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	email := "quiet@example.test"
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, Tag: "ctf", Name: "CTF", LifecycleConfigured: true}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(registrationOpenEventRow(eventID), nil)
 	q.EXPECT().GetUserByEmail(gomock.Any(), email).Return(postgres.User{}, pgx.ErrNoRows)
 	q.EXPECT().CreateUser(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.CreateUserParams) (postgres.User, error) {
 		require.Equal(t, "incomplete", p.Status)
@@ -337,6 +381,7 @@ func TestInviteParticipantWithoutEmailCreatesPendingInvitationOnly(t *testing.T)
 		require.Equal(t, userID, p.UserID)
 		return postgres.EventParticipant{EventID: p.EventID, UserID: p.UserID, Status: 1, InvitedBy: p.InvitedBy, Invited: true, CreatedAt: p.CreatedAt}, nil
 	})
+	allowSeating(q)
 	results, err := uc.InviteParticipants(context.Background(), eventID, managerID, []event.ParticipantInvitationInput{{Email: email}}, true)
 	require.NoError(t, err)
 	require.Empty(t, results[0].Error)
@@ -350,11 +395,12 @@ func TestInviteTeamMemberWithoutEmailSetsTeamInviteOnly(t *testing.T) {
 	allowNonStaff(q)
 	unit := &testUoW{}
 	// No notifier, setup tokens or hosts: a silent invitation must not need them.
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})
+	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}, EventDomain: "example.test", IDHost: "id.example.test", SetupTokens: invitationTokens{}, SignalPublishers: addingPublisher})
+	uc.SetInvitationNotifier(&invitationNotifier{})
 	eventID, teamID, managerID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{EventID: eventID, Participation: pgtype.Int2{Int16: int16(eventConfigModel.ParticipationTeam), Valid: true}, MaxTeamSize: 5}, nil).AnyTimes()
 	q.EXPECT().GetEventTeamByID(gomock.Any(), postgres.GetEventTeamByIDParams{ID: teamID, EventID: eventID}).Return(postgres.EventTeam{ID: teamID, EventID: eventID, Name: "Blue Team"}, nil).AnyTimes()
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, Tag: "ctf", Name: "CTF", LifecycleConfigured: true}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(registrationOpenEventRow(eventID), nil)
 	q.EXPECT().GetUserByEmail(gomock.Any(), "member@example.test").Return(postgres.User{}, pgx.ErrNoRows)
 	q.EXPECT().CreateUser(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.CreateUserParams) (postgres.User, error) {
 		userID = p.ID
@@ -364,6 +410,7 @@ func TestInviteTeamMemberWithoutEmailSetsTeamInviteOnly(t *testing.T) {
 		require.Equal(t, teamID, p.InvitedTeamID.UUID)
 		return postgres.EventParticipant{EventID: eventID, UserID: p.UserID, Status: 1, Invited: true, InvitedTeamID: p.InvitedTeamID, InvitedToTeam: true}, nil
 	})
+	allowSeating(q)
 	results, err := uc.InviteTeamMembers(context.Background(), eventID, teamID, managerID, []event.ParticipantInvitationInput{{Email: "member@example.test"}}, true)
 	require.NoError(t, err)
 	require.Empty(t, results[0].Error)
@@ -377,11 +424,13 @@ func TestInviteExistingIncompleteAccountWithoutEmailRestartsClock(t *testing.T) 
 	q := newFormGateMock(gomock.NewController(t))
 	allowNonStaff(q)
 	unit := &testUoW{}
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})
+	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}, EventDomain: "example.test", IDHost: "id.example.test", SetupTokens: invitationTokens{}, SignalPublishers: addingPublisher})
+	uc.SetInvitationNotifier(&invitationNotifier{})
 	eventID, managerID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, Tag: "ctf", Name: "CTF", LifecycleConfigured: true}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(registrationOpenEventRow(eventID), nil)
 	q.EXPECT().GetUserByEmail(gomock.Any(), "again@example.test").Return(postgres.User{ID: userID, Email: "again@example.test", Status: "incomplete"}, nil)
 	q.EXPECT().InviteEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 1, Invited: true}, nil)
+	allowSeating(q)
 	results, err := uc.InviteParticipants(context.Background(), eventID, managerID, []event.ParticipantInvitationInput{{Email: "again@example.test"}}, true)
 	require.NoError(t, err)
 	require.Empty(t, results[0].Error)
@@ -395,12 +444,14 @@ func TestInviteExistingActiveUserWithoutEmailMarksNothing(t *testing.T) {
 	q := newFormGateMock(gomock.NewController(t))
 	allowNonStaff(q)
 	unit := &testUoW{}
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})
+	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}, EventDomain: "example.test", IDHost: "id.example.test", SetupTokens: invitationTokens{}, SignalPublishers: addingPublisher})
+	uc.SetInvitationNotifier(&invitationNotifier{})
 	eventID, managerID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	userClockNoop.Store(userID, true)
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, Tag: "ctf", Name: "CTF", LifecycleConfigured: true}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(registrationOpenEventRow(eventID), nil)
 	q.EXPECT().GetUserByEmail(gomock.Any(), "active@example.test").Return(postgres.User{ID: userID, Email: "active@example.test", Status: "active"}, nil)
 	q.EXPECT().InviteEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 1, Invited: true}, nil)
+	allowSeating(q)
 	results, err := uc.InviteParticipants(context.Background(), eventID, managerID, []event.ParticipantInvitationInput{{Email: "active@example.test"}}, true)
 	require.NoError(t, err)
 	require.Empty(t, results[0].Error)
@@ -425,4 +476,16 @@ func TestAcceptParticipantInvitationRejectsBeforePublication(t *testing.T) {
 	_, err := uc.AcceptParticipantInvitation(context.Background(), eventID, userID)
 	require.ErrorIs(t, err, participantModel.ErrRegistrationNotOpen.Err())
 	require.False(t, unit.saved)
+}
+
+func addingPublisher(event.IRepository) event.SignalPublisher { return &recordingSignalPublisher{} }
+
+// allowSeating lets an added person be approved and seated at once, after the expectations a test states itself.
+func allowSeating(q *postgresMocks.MockQuerier) {
+	q.EXPECT().LockEventForTeamChange(gomock.Any(), gomock.Any()).Return(uuid.Nil, nil).AnyTimes()
+	q.EXPECT().UpdateEventParticipant(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
+	q.EXPECT().GetEventConfig(gomock.Any(), gomock.Any()).Return(postgres.EventConfig{}, nil).AnyTimes()
+	q.EXPECT().TryAddEventTeamMember(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
+	q.EXPECT().AssignEventParticipantTeam(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
+	q.EXPECT().ListUnconfirmedEventPageGates(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	"github.com/cybericebox/platform/backend/internal/model/usertext"
 	"github.com/cybericebox/platform/backend/pkg/tools"
 )
 
@@ -48,6 +49,14 @@ type Participant struct {
 	// queued successfully.
 	Pseudonym        *string
 	InvitationSentAt *time.Time
+	// ConfirmedAt is when the person agreed with the rules of the event, or first came in when there are none.
+	ConfirmedAt *time.Time
+}
+
+// Unanswered: added by an organiser and not answered yet. It is an old pending invitation, or a place nobody has
+// come to: the person can still give it up, and the organiser can still take it back or correct the address.
+func (p Participant) Unanswered() bool {
+	return p.Invited && (p.Status == StatusPending || (p.Status == StatusApproved && p.ConfirmedAt == nil))
 }
 
 const (
@@ -82,6 +91,10 @@ func (p *Participant) SetPseudonym(raw *string, allowed, started bool) error {
 	value, err := NormalizePseudonym(raw)
 	if err != nil {
 		return err
+	}
+	// Nobody takes a reserved name (an individual is shown by their pseudonym); one had already stays.
+	if value != nil && (p.Pseudonym == nil || *p.Pseudonym != *value) && usertext.IsReservedName(*value) {
+		return ErrPseudonymTaken.Err()
 	}
 	if value != nil && !allowed {
 		return ErrPseudonymsDisabled.Err()

@@ -8,7 +8,7 @@ import {confirmWindowURL, useConfirmWindow} from "@/lib/confirmWindow";
 import {registerIdentityConfirm} from "@/lib/identityConfirm";
 import {idOrigin} from "@/utils/origins";
 import {EventLoading} from "./EventLoading";
-import {ConfirmPicture} from "@/components/state-pictures/StatePicture";
+import {ConfirmPicture} from "@ui/state-pictures/StatePicture";
 
 /** How long the confirmed picture stays before the dialog closes; the held request goes on at once. */
 export const CONFIRMED_MS = 700;

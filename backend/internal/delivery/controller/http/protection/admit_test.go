@@ -37,6 +37,32 @@ type journalSink struct{ events []errorJournal.Event }
 func (s *journalSink) Report(e errorJournal.Event) { s.events = append(s.events, e) }
 func (s *journalSink) CountNotFound(string)        {}
 
+// A stream that carries a part of another read asks the rule of that read.
+func TestAllowsIsTheRuleOfTheRead(t *testing.T) {
+	event := uuid.Must(uuid.NewV7())
+	p := protection.New(protection.Dependencies{
+		UseCase: &fakeUseCase{}, Config: config.AuthConfig{}, Factors: rights.FactorsOff,
+		Rights: eventStore{event: event, role: rights.Grant{Rights: []rights.Right{rights.EventSee, rights.EventOpen, rights.EventTasksView, rights.EventTasksShow}}},
+	})
+	allows := func(path string, key authz.Key, id uuid.UUID) bool {
+		got, err := p.Allows(context.Background(), uuid.Must(uuid.NewV7()), path,
+			authz.AnyOf(authz.SourceEventParam("id"), key), func(string) string { return id.String() })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if !allows("/api/events/:id/manage/showing", authz.EventTasksRead, event) {
+		t.Fatal("the right of the read opens the part")
+	}
+	if allows("/api/events/:id/manage/fairplay/reports", authz.EventStatsSensitiveRead, event) {
+		t.Fatal("a part whose read is not held stays closed")
+	}
+	if allows("/api/events/:id/manage/showing", authz.EventTasksRead, uuid.Must(uuid.NewV7())) {
+		t.Fatal("another event stays closed")
+	}
+}
+
 // A route with a line in the table of rights opens by the rights at its event, and a right that needs a second factor
 // waits for one.
 func TestARouteOpensByTheRightsOfItsObject(t *testing.T) {

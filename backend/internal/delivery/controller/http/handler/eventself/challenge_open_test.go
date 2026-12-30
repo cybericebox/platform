@@ -5,12 +5,18 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
+	eventUseCase "github.com/cybericebox/platform/backend/internal/useCase/event"
 )
+
+func (fakeUseCase) GetEventOpening(context.Context, string, uuid.UUID, time.Time) (eventUseCase.EventOpeningView, error) {
+	return eventUseCase.EventOpeningView{}, nil
+}
 
 func (fakeUseCase) MarkTheoryRead(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error { return nil }
 

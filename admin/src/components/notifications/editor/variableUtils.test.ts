@@ -5,7 +5,7 @@ import {
   htmlToRaw,
   htmlToRawSingleLine,
   insertVariablePill,
-} from './variableUtils'
+} from '@ui/templates/editor/variableUtils'
 
 // ── rawToHtml ─────────────────────────────────────────────────────────────────
 

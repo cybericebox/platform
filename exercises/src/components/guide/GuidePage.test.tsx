@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 
 const push = vi.fn()
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }))
+let path = "/guide/"
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: () => path }))
 vi.mock("@/api/exercises/archive", () => ({ getImportExampleDocument: vi.fn(() => Promise.resolve({ Yaml: "schema: y", Json: "{}" })) }))
 const getFormatGuide = vi.fn()
 vi.mock("@/api/exercises/formatGuide", () => ({ getFormatGuide: (lang: string) => getFormatGuide(lang) }))
@@ -11,11 +12,13 @@ import { GUIDE_LOADERS, GUIDE_ORDER, guideHref, type GuidePageSlug } from "@/con
 import { switchLanguage } from "@/i18n/switchLanguage"
 import { t } from "@/i18n/t"
 import { GuidePage } from "./GuidePage"
+import { GuideShell } from "./GuideShell"
 
 async function renderPage(slug: GuidePageSlug) {
   const { html, lead } = await GUIDE_LOADERS.uk[slug]()
-  render(<GuidePage slug={slug} html={html} lead={lead} />)
-  return { html, lead }
+  path = guideHref(slug)
+  const view = render(<GuideShell><GuidePage slug={slug} html={html} lead={lead} /></GuideShell>)
+  return { html, lead, view }
 }
 
 describe("guide pages", () => {
@@ -24,7 +27,10 @@ describe("guide pages", () => {
 
   it.each(GUIDE_ORDER)("renders %s with title, lead, content, nav and pager", async (slug) => {
     const { html, lead } = await renderPage(slug)
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(t(`exercises.guide.title.${slug}`))
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(t("exercises.nav.guide"))
+    if (slug !== "index") expect(document.querySelector(".g-title")).toHaveTextContent(t(`exercises.guide.title.${slug}`))
+    // the text is a region of its own that the keyboard can scroll
+    expect(screen.getByRole("region", { name: t("exercises.guide.textLabel") })).toHaveAttribute("tabindex", "0")
     if (lead) expect(screen.getByText(lead.replace(/<[^>]+>/g, ""))).toBeInTheDocument()
     // a prose marker: the first heading or paragraph of the content is on the page
     const marker = />([^<>]{20,})</.exec(html)![1].slice(0, 30)
@@ -41,7 +47,7 @@ describe("guide pages", () => {
     const pager = screen.queryByRole("navigation", { name: t("exercises.guide.pagerLabel") })
     if (slug === "index") expect(pager).toBeNull()
     else expect(pager).not.toBeNull()
-    expect(screen.queryByRole("button", { name: t("exercises.guide.copyLlm") }) !== null).toBe(slug === "index")
+    expect(screen.getByRole("button", { name: t("exercises.guide.copyLlm") })).toBeInTheDocument()
   })
 
   it("shows the English text after a language switch, in place", async () => {
@@ -66,8 +72,27 @@ describe("guide pages", () => {
     expect(within(screen.getByRole("navigation", { name: t("exercises.guide.pagerLabel") })).getAllByRole("link")).toHaveLength(1)
   })
 
+  it("shows a chapter where it was left, and leaves a link to a section alone", async () => {
+    const show = async (slug: GuidePageSlug) => (await renderPage(slug)).view
+    const region = () => screen.getByRole("region", { name: t("exercises.guide.textLabel") })
+    let view = await show("merezha")
+    region().scrollTop = 240
+    fireEvent.scroll(region())
+    view.unmount()
+    view = await show("obrazy")
+    expect(region().scrollTop).toBe(0)
+    view.unmount()
+    view = await show("merezha")
+    expect(region().scrollTop).toBe(240)
+    view.unmount()
+    window.location.hash = "#internet"
+    await show("merezha")
+    expect(region().scrollTop).toBe(0)
+    window.location.hash = ""
+  })
+
   // by its place: for two seconds after a copy the button is named by the outcome
-  const copyForLlm = () => fireEvent.click(document.querySelector<HTMLButtonElement>(".g-head .g-copy")!)
+  const copyForLlm = () => fireEvent.click(document.querySelector<HTMLButtonElement>(".ib-page-header .g-copy")!)
   const shown = (key: "exercises.guide.copied" | "exercises.guide.copyFailed" | "exercises.guide.copying") => screen.findByText(t(key), { selector: ".g-copy__now" })
 
   it("asks the server for the format text in the page's language and copies it", async () => {

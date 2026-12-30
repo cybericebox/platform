@@ -24,7 +24,9 @@ export function LiveMiniature({layout, event, results, sample, box, crop, showGr
     return <span className={`live-mini live-mini--${layout.theme}`} style={{width: box.width, height: box.height} as CSSProperties} aria-hidden="true">
         <span className={`live-mini__view live-mini__view--${layout.theme}`} style={{width: viewW * scale, height: viewH * scale}}>
             <span className="live-mini__native" style={{width, height, transform: `scale(${scale})`}} inert>
-                <LiveCanvas layout={layout} event={event} results={results} sample={sample} showGrid={showGrid} stages={stages} nowOffset={nowOffset} />
+                {/* A picture does not move: when the sample gives way to the event's results it is drawn anew, */}
+                {/* so no number counts up and no row fades in. */}
+                <LiveCanvas key={sample ? "sample" : "results"} layout={layout} event={event} results={results} sample={sample} showGrid={showGrid} stages={stages} nowOffset={nowOffset} />
             </span>
         </span>
     </span>;

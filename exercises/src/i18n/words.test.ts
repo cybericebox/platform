@@ -18,10 +18,10 @@ const offenders = (paths: string[], old: RegExp) => paths.flatMap((path) =>
 
 describe("the words of modules and tasks", () => {
   it("keeps the old Ukrainian words out of the messages", () => {
-    expect(offenders(["messages/uk.json", "messages/errors.uk.json", ...files("messages/editor", ".uk.json")], OLD_UK)).toEqual([])
+    expect(offenders(["messages/uk.json", "../ui/errors/uk.json", "../ui/errors/module.uk.json", "messages/errors.override.uk.json", ...files("messages/editor", ".uk.json")], OLD_UK)).toEqual([])
   })
 
-  // messages/errors.en.json comes from the backend's error catalog: its words are the backend's.
+  // The error catalog (ui/errors/en.json) comes from the backend's error catalog: its words are the backend's.
   it("keeps the old English words out of the messages", () => {
     expect(offenders(["messages/en.json", ...files("messages/editor", ".en.json")], OLD_EN)).toEqual([])
   })

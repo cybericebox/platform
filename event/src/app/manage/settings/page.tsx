@@ -1,69 +1,73 @@
 "use client";
 
-import { useT } from "@/i18n/useT"
-import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
-
-import {useState, type FormEvent} from "react";
-import {useQuery, useQueryClient} from "@tanstack/react-query";
-import type {PublicEventInfo} from "@/types/publicEventInfo";
-import {toast} from "react-hot-toast";
-import {isVersionConflict} from "@/api/versionConflict";
-import {toastConflict, toastFailure} from "@/components/ui/toastApiError";
-import {getManageConfig, getManageName, ManageApiError, putManageGeneral} from "@/api/manage";
-import {BrandDraftField, useBrandDraft} from "@/components/event/manage/BrandDraftField";
+import {CancelChanges} from "@ui/page/CancelChanges";
+import {useState} from "react";
+import {Image as ImageIcon} from "lucide-react";
+import {FormCard} from "@ui/page/FormPage";
+import {PageMenu} from "@ui/page/PageMenu";
+import {useT} from "@/i18n/useT";
 import {useManager} from "@/components/event/manage/ManagerShell";
-import {EventLoading} from "@/components/event/EventLoading";
-import {EventLoadError} from "@/components/event/EventLoadError";
-import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
+import {PageAction, PageName} from "@/components/event/manage/PageLine";
+import {Seg} from "@/components/event/manage/Seg";
+import {useDescriptionCard} from "@/components/event/manage/general/useDescriptionCard";
+import {useAppearanceCard} from "@/components/event/manage/general/useAppearanceCard";
+import {SitePreview} from "@/components/event/manage/general/SitePreview";
 import {EventButton} from "@/components/ui/EventButton";
+import {EventLoading} from "@/components/event/EventLoading";
+import "@/components/event/manage/splitPage.css";
+import "@/components/event/manage/general/general.css";
 
+// «Загальне»: what the event is called, how it looks, and both on an example. One «Зберегти» saves what changed.
 export default function ManageGeneralPage() {
     const t = useT()
     const {event, canManage} = useManager();
-    const eventID = event.EventID;
-    const queryClient = useQueryClient();
-    const nameQuery = useQuery({queryKey: ["event-management-name", eventID], queryFn: () => getManageName(eventID), refetchOnWindowFocus: false});
-    const configQuery = useQuery({queryKey: ["event-management-config", eventID], queryFn: () => getManageConfig(eventID), refetchOnWindowFocus: false});
-    const [nameEdit, setNameEdit] = useSessionDraftState<{eventID: string; value: string} | null>("general-name", null);
-    const [descriptionEdit, setDescriptionEdit] = useSessionDraftState<{eventID: string; value: string} | null>("general-description", null);
-    const [saving, setSaving] = useState(false);
-    const name = nameEdit?.eventID === eventID ? nameEdit.value : nameQuery.data?.Name ?? "";
-    const description = descriptionEdit?.eventID === eventID ? descriptionEdit.value : configQuery.data?.PreviewDescription ?? "";
-    const preview = useBrandDraft(eventID, "preview", configQuery.data?.PreviewPicture ?? "", 5 << 20);
-    const dirty = !!nameQuery.data && !!configQuery.data && (name.trim() !== nameQuery.data.Name || description !== configQuery.data.PreviewDescription || preview.dirty);
-    useDraftDirty("general-name", nameQuery.data ? name.trim() !== nameQuery.data.Name : undefined, {preserveInput: true});
-    useDraftDirty("general-description", configQuery.data ? description !== configQuery.data.PreviewDescription : undefined);
-    const disabled = !canManage;
+    const appearance = useAppearanceCard();
+    const description = useDescriptionCard();
+    const [theme, setTheme] = useState<"light" | "dark">("light");
+    const {name, description: text, picture} = description.preview;
+    const {style, logo, icon, footer} = appearance.preview;
+    const dirty = description.dirty || appearance.dirty;
+    const busy = description.busy || appearance.busy;
+    const blocked = description.dirty && description.blocked || appearance.dirty && appearance.blocked;
+    const title = name || event.Name;
 
-    async function save(submitEvent: FormEvent<HTMLFormElement>) {
-        submitEvent.preventDefault();
-        if (!dirty || !name.trim() || preview.uploading || preview.expired || saving || !canManage) return;
-        setSaving(true);
-        try {
-            const result = await putManageGeneral(eventID, {Name: name.trim(), Description: description, Preview: preview.change});
-            queryClient.setQueryData(["event-management-name", eventID], {Name: result.Name});
-            queryClient.setQueryData(["event-management-config", eventID], result.Config);
-            queryClient.setQueryData<PublicEventInfo>(["event-manager-public-info"], current =>
-                current?.EventID === eventID ? {...current, Name: result.Name, PreviewDescription: result.Config.PreviewDescription, PreviewPicture: result.Config.PreviewPicture} : current
-            );
-            setNameEdit(current => current?.value === name ? null : current); setDescriptionEdit(current => current?.value === description ? null : current); preview.saved(result.Config.PreviewPicture);
-            toast.success(t("manage.settings.saved"));
-        } catch (error) {
-            if (isVersionConflict(error)) toastConflict(t("manage.settings.conflict"), () => {setNameEdit(null); setDescriptionEdit(null); void nameQuery.refetch(); void configQuery.refetch();});
-            else toastFailure(error, error instanceof ManageApiError && error.status === 409 ? t("manage.settings.conflict") : t("manage.settings.saveError"));
-        } finally {setSaving(false);}
+    // One after the other: both write the settings of the event.
+    async function save() {
+        if (description.dirty) await description.save();
+        if (appearance.dirty) await appearance.save();
     }
 
-    if (nameQuery.isPending || configQuery.isPending) return <EventLoading event={event} />;
-    if (nameQuery.isError || configQuery.isError) return <EventLoadError message={t("manage.settings.loadError")} error={nameQuery.error ?? configQuery.error} onRetry={() => {void nameQuery.refetch(); void configQuery.refetch();}} />;
-    return <form className="event-manage-settings event-manage-general" onSubmit={save}>
-        <header className="event-manage-heading"><div><h1>{t("manage.settings.title")}</h1><p>{t("manage.settings.intro")}</p></div></header>
-        {!canManage && <p className="event-manage-notice">{t("common.viewOnly")}</p>}
-        <section className="event-manage-section">
-            <div className="event-manage-field"><ManageFieldLabel htmlFor="event-name" title={t("manage.settings.name")} help={t("manage.settings.nameHelp")} required /><input id="event-name" aria-invalid={nameEdit !== null && !name.trim() || undefined} aria-describedby={nameEdit !== null && !name.trim() ? "event-name-error" : undefined} className="event-manage-input" value={name} onChange={change => setNameEdit({eventID, value: change.target.value})} maxLength={255} required disabled={disabled} />{nameEdit !== null && !name.trim() && <p id="event-name-error" className="event-manage-validation" role="alert">{t("manage.field.required")}</p>}</div>
-            <div className="event-manage-field"><ManageFieldLabel htmlFor="event-description" title={t("manage.settings.description")} help={t("manage.settings.descriptionHelp")} /><textarea id="event-description" className="event-manage-input" value={description} onChange={change => setDescriptionEdit({eventID, value: change.target.value})} maxLength={1000} rows={3} disabled={disabled} /></div>
-            <BrandDraftField id="event-preview-picture" title={t("manage.settings.preview")} help={t("manage.settings.previewHelp")} hint={t("manage.settings.previewHint")} kind="preview" draft={preview} disabled={disabled} />
-        </section>
-        <div className="event-manage-savebar"><EventButton saveDirty={dirty} className="ib-btn ib-btn--primary" type="submit" disabled={disabled || saving || !name.trim() || preview.uploading || preview.expired} busy={saving} busyLabel={t("common.busy.saving")}>{t("common.save")}</EventButton></div>
-    </form>;
+    return <div className="event-general">
+        <PageName>{t("manage.settings.title")}</PageName>
+        {canManage && <PageAction>
+            {appearance.reset && <PageMenu label={t("manage.shell.pageActions")} items={[{key: "reset", label: t("manage.appearance.resetAll"), onSelect: appearance.reset}]} />}
+            <CancelChanges dirty={dirty} disabled={busy} onCancel={() => {description.discard(); appearance.discard();}} />
+            <EventButton saveDirty={dirty} className="ib-btn ib-btn--primary" type="button" disabled={busy || blocked} onClick={() => void save()} busy={busy} busyLabel={t("common.busy.saving")}>{t("common.save")}</EventButton>
+        </PageAction>}
+        {/* The page comes whole: cards that fill one by one would push each other and the example down. */}
+        {description.loading || appearance.loading ? <EventLoading event={event} /> : <>
+        {description.card}
+        {appearance.card}
+        <FormCard title={t("manage.settings.example")} actions={<Seg<"light" | "dark"> label={t("manage.settings.exampleTheme")} value={theme} onChange={setTheme} options={[{value: "light", label: t("manage.settings.exampleLight")}, {value: "dark", label: t("manage.settings.exampleDark")}]} />}>
+            <div className="event-general__examples">
+                <figure>
+                    <figcaption>{t("manage.settings.linkPreview")}</figcaption>
+                    <div className="event-general__link" data-theme={theme}>
+                        <div className="event-general__picture">
+                            {picture
+                                // eslint-disable-next-line @next/next/no-img-element -- Local blob and event media proxy need immediate draft preview.
+                                ? <img src={picture} alt="" />
+                                : <span className="event-general__nopicture"><ImageIcon size={16} aria-hidden="true" /></span>}
+                        </div>
+                        <div><small>{typeof window === "undefined" ? "" : window.location.host}</small><b>{title}</b>{text && <p>{text}</p>}</div>
+                    </div>
+                </figure>
+                <figure>
+                    <figcaption>{t("manage.preview.participant")}</figcaption>
+                    <SitePreview theme={theme} style={style} title={title} logo={logo} icon={icon} footer={footer} />
+                </figure>
+            </div>
+        </FormCard>
+        </>}
+    </div>;
 }

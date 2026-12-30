@@ -1,0 +1,29 @@
+/* The organiser's window: over the page, never a part of it. Under menus and dialogs. */
+.event-tool-window{position:fixed;right:var(--ib-4);bottom:var(--ib-4);z-index:60;width:min(300px,calc(100vw - 2 * var(--ib-4)));background:var(--ib-paper);color:var(--ib-ink);border:1px solid var(--ib-action);border-radius:var(--ib-r);font-size:var(--ib-fs-13)}
+.event-tool-window.is-folded{width:auto;max-width:calc(100vw - 2 * var(--ib-4));border-radius:999px}
+.event-tool-window__pill{display:flex;align-items:center;gap:var(--ib-2);min-height:var(--ib-control-h);padding:0 var(--ib-3);border:0;border-radius:999px;background:none;color:inherit;font:var(--ib-w-semibold) var(--ib-fs-13)/1.2 var(--ib-font);cursor:pointer}
+.event-tool-window__pill span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.event-tool-window__pill svg{flex:none}
+.event-tool-window__head{display:flex;align-items:center;justify-content:space-between;gap:var(--ib-2);padding:var(--ib-2) var(--ib-2) var(--ib-2) var(--ib-3);border-bottom:1px solid var(--ib-line);cursor:move;user-select:none;touch-action:none}
+.event-tool-window__body{display:flex;flex-direction:column;gap:var(--ib-2);padding:var(--ib-3)}
+.event-tool-window__body>.ib-btn{justify-content:center}
+.event-tool-window__pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:var(--ib-2)}
+.event-tool-window__pair>.ib-btn{justify-content:center}
+/* A phone: the folded pill stands in the corner, so the end of a page scrolls clear of it. */
+@media(max-width:767px){body:has(.event-tool-window) .event-participant-shell .event-page-content{padding-bottom:64px}}
+.event-tool-window.is-sheet{right:0;bottom:0;width:100%;max-height:70dvh;overflow:auto;border-width:1px 0 0;border-radius:var(--ib-r) var(--ib-r) 0 0}
+.event-tool-window.is-sheet .event-tool-window__head{cursor:default;touch-action:auto}
+/* What stands at the very end of a page can be scrolled clear of the pill. */
+body:has(.event-tool-window,.event-private-pill) .ib-footer{padding-bottom:64px}
+body:has(.event-tool-window) .event-participant-frame main{scroll-padding-bottom:64px}
+/* The open window is taller than its pill: the footer's links stay above it. */
+@media(min-width:768px){body:has(.event-tool-window:not(.is-folded)) .ib-footer{padding-bottom:144px}}
+.event-tool-window__row{display:grid;grid-template-columns:5.5rem minmax(0,1fr);align-items:center;gap:var(--ib-2)}
+.event-tool-window__row>span{color:var(--ib-dim)}
+.event-tool-window__note{margin:0;color:var(--ib-muted);font-size:var(--ib-fs-13)}
+.event-tool-window__row .event-view-as__choice{justify-content:space-between;border:1px solid var(--ib-line)}
+/* A site not open yet, on a page without the menu: the same words in the corner. */
+.event-private-pill{position:fixed;right:var(--ib-4);bottom:var(--ib-4);z-index:60;display:inline-flex;align-items:center;min-height:var(--ib-control-h);padding:0 var(--ib-3);border:1px solid var(--ib-line);border-radius:999px;background:var(--ib-paper);color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-regular);text-decoration:none}
+.event-private-pill:hover{color:var(--ib-ink)}
+.event-private-pill a{color:inherit;font-weight:inherit;text-decoration:none}
+body:has(.event-private-pill) .ib-footer{padding-bottom:64px}

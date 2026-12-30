@@ -103,6 +103,11 @@ func collectEmailNodeVariables(value any, values *[]string) {
 				}
 			}
 		}
+		if typ == "button" {
+			if label, ok := node["label"].(string); ok {
+				*values = append(*values, label)
+			}
+		}
 		if typ == "button" || typ == "link" {
 			if url, ok := node["url"].(string); ok {
 				*values = append(*values, url)

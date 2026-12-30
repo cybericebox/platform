@@ -1,9 +1,10 @@
 "use client"
+import { LoadErrorPicture } from "@ui/state-pictures/StatePicture"
 
 import { appPath } from "@/lib/language"
 import React, { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { CircleCheck, LinkIcon } from "lucide-react"
+import { CircleCheck } from "lucide-react"
 
 import { ApiError, apiGet } from "@/api/client"
 import {
@@ -123,7 +124,7 @@ export function ConfirmSecondFactorScreen() {
             )}
             {view.kind === "error" && (
               <>
-                <LinkIcon size={32} className="text-danger" aria-hidden />
+                <LoadErrorPicture />
                 <h1 className="text-lg font-semibold">{t("confirmSecondFactor.failedTitle")}</h1>
                 <p className="text-sm text-dim">{view.message()}</p>
                 {view.restart ? (

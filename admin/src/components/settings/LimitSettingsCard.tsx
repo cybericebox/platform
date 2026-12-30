@@ -14,13 +14,12 @@ import { bestUnit, fromBase, toBase, type Unit } from "@/lib/limitUnits"
 import { useRole } from "@/lib/useRole"
 import { cn } from "@/utils/cn"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { FormCard, FormRow } from "@ui/page/FormPage"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { LoadError } from "@/components/ui/load-error"
 import { NumberInput, parseNumberInput } from "@/components/ui/number-input"
 import { CardActions } from "@/components/settings/CardActions"
-import { FieldHelp } from "@/components/ui/field-help"
 import { Select } from "@/components/ui/select"
 import { LoadingArea, Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
@@ -317,11 +316,7 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-1.5 text-base">{title}{description && <FieldHelp text={description} />}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-6">
+    <FormCard title={title} help={description} actions={canWrite && settings?.Custom && !loadError && <Button type="button" variant="outline" onClick={() => { setResetError(""); setResetting(true) }}>{t("admin.limits.reset")}</Button>}>
         {loadError ? (
           <div data-testid="limit-reserve" className="flex flex-col" style={{ minHeight: reservedHeight(groups, canWrite) }}>
             <LoadError className="flex-1" message={t("admin.limits.loadError")} error={loadError.cause} onRetry={() => void load()} />
@@ -340,20 +335,15 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
               return (
                 <section key={group.titleKey ?? index} className="space-y-3">
                   {group.titleKey && <h3 className="text-sm font-semibold">{t(group.titleKey)}</h3>}
-                  <div className="grid gap-4 md:grid-cols-2">{groupFields.map(renderField)}</div>
+                  <FormRow>{groupFields.map(renderField)}</FormRow>
                 </section>
               )
             })}
             {canWrite && (
-              <CardActions dirty={dirty} busy={saveBusy} saveLabel={t("admin.limits.save")} onSave={() => void save()} onCancel={cancel}>
-                {settings.Custom && (
-                  <Button type="button" variant="outline" onClick={() => { setResetError(""); setResetting(true) }}>{t("admin.limits.reset")}</Button>
-                )}
-              </CardActions>
+              <CardActions dirty={dirty} busy={saveBusy} saveLabel={t("admin.limits.save")} onSave={() => void save()} onCancel={cancel} />
             )}
           </>
         )}
-      </CardContent>
 
       <ConfirmDialog
         open={resetting}
@@ -367,6 +357,6 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
         error={resetError}
         onConfirm={() => void reset()}
       />
-    </Card>
+    </FormCard>
   )
 }

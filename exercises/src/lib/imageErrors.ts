@@ -12,7 +12,7 @@ import { exerciseErrorMessage } from "@/lib/exerciseErrors"
 import { t } from "@/i18n/t"
 
 const REASONS = new Set([
-  "needs_event_secret", "credential_conflict", "not_configured", "unreachable", "unauthorized", "not_found", "invalid_reference", "rate_limited",
+  "needs_key", "not_configured", "unreachable", "unauthorized", "not_found", "invalid_reference", "rate_limited",
 ])
 
 const ERR_REGISTRY_NOT_CONFIGURED = 72801

@@ -2,6 +2,7 @@
 
 import { useT } from "@/i18n/useT"
 import {useState} from "react";
+import {useUnsavedGuard} from "./manualDraft";
 import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
 import {MAX_FLAG_ATTEMPTS} from "@/api/attemptLimit";
 import {parseAttemptLimit} from "./attemptLimitModel";
@@ -16,6 +17,8 @@ export function AttemptLimitField({id, title, help, value, placeholder, disabled
     const [draft, setDraft] = useState<string | null>(null);
     const text = draft ?? (value === null ? "" : String(value));
     const parsed = parseAttemptLimit(text);
+
+    useUnsavedGuard(`number-${id}`, draft !== null && draft !== (value === null ? "" : String(value)));
 
     function commit() {
         if (draft === null) return;

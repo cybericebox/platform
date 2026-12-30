@@ -11,7 +11,16 @@
 
 .event-stands__lab-block .event-resources__facts{grid-template-columns:repeat(2,minmax(0,1fr));margin:var(--ib-3) 0}
 .event-resources__facts dd{overflow-wrap:anywhere}
-.event-resources{display:grid;gap:var(--ib-4);--event-manage-flow:var(--ib-4)}
+/* The numbers and the notices are as wide as the table under them, whatever it holds. */
+.event-resources>:is(.event-manage-notice,.event-resources__facts){flex:none;align-self:stretch;width:100%;margin:0}
+/* One request beside the table: name over value. */
+.event-resources__request{display:grid;gap:var(--ib-3);margin:0;font-size:var(--ib-fs-13);overflow-wrap:anywhere}
+.event-resources__request dt{color:var(--ib-dim)}
+.event-resources__request dd{margin:var(--ib-1) 0 0}
+/* The bar of a phone has no room for the sentence: the button still says it to whoever reads it by ear. */
+@media(max-width:767px){.event-resources__pending{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+/* A phone: the page is as tall as what is in it, so the foot of the table scrolls clear of the bar of actions. */
+@media(max-width:767px){.event-manage-shell .ib-admin-shell__scroll>.event-resources.event-table-bleed{flex:1 0 auto}}
 /* The decision time and its note: each on its own line under the status. */
 .event-resources__decision{display:block;margin-top:var(--ib-1)}
 .event-resources__pending{color:var(--ib-dim);font-size:var(--ib-fs-13)}

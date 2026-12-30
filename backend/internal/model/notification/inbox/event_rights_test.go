@@ -13,7 +13,7 @@ import (
 
 // aboutAnEvent reports whether the type is a notification about one event.
 func aboutAnEvent(typ string) bool {
-	for _, prefix := range []string{"event.", "participant.", "registry.event_secret.", "resources.reservation.ending"} {
+	for _, prefix := range []string{"event.", "participant.", "resources.reservation.ending"} {
 		if strings.HasPrefix(typ, prefix) {
 			return true
 		}
@@ -37,7 +37,7 @@ func TestEveryEventNotificationSaysWhoIsTold(t *testing.T) {
 		seen[template.Type] = true
 	}
 	for _, typ := range []string{inboxModel.TypeApplicationSubmitted, inboxModel.TypeLabRevealTimedOut, inboxModel.TypeReservationEnding,
-		inboxModel.TypeRegistrySecretBroken, inboxModel.TypeRegistrySecretRestored, inboxModel.TypeQuestionCorrected} {
+		inboxModel.TypeQuestionCorrected} {
 		seen[typ] = true
 	}
 	found := 0

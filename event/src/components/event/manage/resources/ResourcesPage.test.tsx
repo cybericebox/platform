@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import {afterEach, describe, expect, it, vi} from "vitest";
-import {act, cleanup, render, screen, waitFor} from "@testing-library/react";
+import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {ResourcesPage} from "./ResourcesPage";
 
@@ -21,15 +21,17 @@ function renderPage() {
 }
 
 describe("ResourcesPage", () => {
-    it("puts the request button in the page header and shows the reserve in GB with 'Valid until'", async () => {
+    it("gives the request button to the page line and shows the reserve in GB with 'Valid until'", async () => {
         renderPage();
         const button = await screen.findByRole("button", {name: "Попросити більше ресурсів"});
-        expect(button.closest(".event-manage-heading__actions")?.parentElement?.tagName).toBe("HEADER");
-        const facts = document.querySelector(".event-resources__facts")!.textContent!;
+        expect(button.closest(".event-manage-savebar")).not.toBeNull();
+        // The live sign stands left of the button: only «⋯» may stand right of it.
+        const head = button.closest(".event-manage-savebar")!;
+        expect(head.querySelector(".ib-live")!.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();        const facts = document.querySelector(".event-resources__facts")!.textContent!;
         expect(facts).toContain("Діє до");
-        expect(facts).toContain("Зарезервовано8\u00A0ГБ");
-        expect(facts).toContain("Зайнято3\u00A0ГБ");
-        expect(facts).toContain("Вільно5\u00A0ГБ");
+        expect(facts).toContain("Зарезервовано8\u00A0ГБ памʼяті");
+        expect(facts).toContain("Зайнято3\u00A0ГБ памʼяті");
+        expect(facts).toContain("Вільно5\u00A0ГБ памʼяті");
         expect(facts).not.toMatch(/мілі|vCPU|ГіБ|МіБ/);
     });
 
@@ -49,11 +51,13 @@ describe("ResourcesPage", () => {
         mocks.get.mockResolvedValue({...data, Changes: [{ID: "c1", RequestedAt: "2026-10-17T10:00:00Z", Size: amount(0, 8 * GB), Dynamic: null, WindowStart: null, WindowEnd: null,
             Reason: "Більше команд", Status: "rejected", DecidedAt: "2026-10-18T01:42:00Z", DecisionNote: "Забагато пам'яті"}]});
         render(<QueryClientProvider client={new QueryClient()}><ResourcesPage /></QueryClientProvider>);
+        // The row opens the request beside the table: the decision time and its note are facts of their own.
+        await waitFor(() => expect(document.querySelector("tbody button")).not.toBeNull());
+        fireEvent.click(document.querySelector("tbody button")!);
         const note = await screen.findByText("Забагато пам'яті");
-        const time = note.parentElement!.querySelector("time")!;
-        expect(time).toBeTruthy();
         expect(note.className).toContain("event-resources__decision");
-        expect(time.closest(".event-resources__decision")).not.toBe(note);
+        expect(screen.getByText("Вирішено").parentElement!.querySelector("time")).toBeTruthy();
+        expect(screen.getByText("Вирішено").parentElement!.textContent).not.toContain("Забагато");
     });
 
     it("disables 'Ask for more resources' while a request is still being reviewed", async () => {
@@ -73,17 +77,14 @@ describe("ResourcesPage", () => {
     });
 });
 
-import {observation} from "@/test/labObservations";
-it("retains existing facts and their DOM through a failed background refresh", async () => {
+it("keeps the numbers and the button through a failed background refresh", async () => {
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
-    mocks.get.mockResolvedValue({...data, Observation: {...observation, PhysicalStorageBytesAvailable: true, PhysicalStorageBytes: "512"}});
+    mocks.get.mockResolvedValue(data);
     render(<QueryClientProvider client={client}><ResourcesPage /></QueryClientProvider>);
-    const held = await screen.findByTestId("observation-held");
-    const button = screen.getByRole("button", {name: "Попросити більше ресурсів"});
+    const button = await screen.findByRole("button", {name: "Попросити більше ресурсів"});
+    const facts = document.querySelector(".event-resources__facts");
     mocks.get.mockRejectedValue(new Error("offline"));
     await act(async () => {await client.refetchQueries({queryKey: ["event-management-resources", "e"]});});
-    await waitFor(() => expect(screen.getByText("Фізичне сховище").parentElement?.textContent).toContain("Невідомо"));
-    expect(screen.queryByText("Спостереження актуальні")).toBeNull();
-    expect(screen.getByTestId("observation-held")).toBe(held);
+    expect(document.querySelector(".event-resources__facts")).toBe(facts);
     expect(screen.getByRole("button", {name: "Попросити більше ресурсів"})).toBe(button);
 });

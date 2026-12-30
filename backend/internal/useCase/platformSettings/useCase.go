@@ -11,7 +11,6 @@ import (
 	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/platform/backend/internal/model"
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
-	preview "github.com/cybericebox/platform/backend/internal/model/participantPreview"
 	platformSettingsModel "github.com/cybericebox/platform/backend/internal/model/platformSettings"
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	retentionModel "github.com/cybericebox/platform/backend/internal/model/retention"
@@ -128,9 +127,6 @@ func (u *PlatformSettingsUseCase) UpsertPlatformSetting(
 	ctx context.Context,
 	in UpsertInput,
 ) (*platformSettingsModel.PlatformSetting, error) {
-	if in.Key == preview.SettingKey {
-		return nil, preview.ErrTypedSettingsRequired.Err()
-	}
 	if platformSettingsModel.IsTypedKey(in.Key) {
 		return nil, platformSettingsModel.ErrTypedSettingNotGeneric.WithPublicContext("key", in.Key).Err()
 	}

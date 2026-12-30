@@ -51,7 +51,7 @@ function board(count: number, freeze?: string): ManageResultsSnapshot {
 describe("live canvas widgets", () => {
     it("shows the timer with its caption and seconds by default", async () => {
         const {container} = await mount(only({type: "timer"}));
-        expect(container.querySelector(".live-timer small")?.textContent).toBe("До завершення");
+        expect(container.querySelector(".live-timer small")?.textContent).toBe("Захід закінчиться через");
         expect(container.querySelector(".live-timer strong")?.textContent).toMatch(/^01:23:4\d$/);
     });
 
@@ -135,7 +135,7 @@ describe("live canvas widgets", () => {
     it("names the current stage and counts to its end", async () => {
         const stages = [{Name: "Частина 1", OpensAt: new Date(now - 600_000).toISOString(), ClosesAt: new Date(now + 1800_000).toISOString()}];
         const {container} = await mount(only({type: "timer"}), false, {stages});
-        expect(container.querySelector(".live-timer small")?.textContent).toBe("До кінця: Частина 1");
+        expect(container.querySelector(".live-timer small")?.textContent).toBe("Частина 1 закінчиться через");
         expect(container.querySelector(".live-timer strong")?.textContent).toMatch(/^29:5\d$/);
     });
 
@@ -376,7 +376,7 @@ describe("live canvas blocks of step 2", () => {
         const view = render(<LiveCanvas layout={only({type: "timer"})} event={event} nowOffset={-2 * 3600_000} />);
         await act(async () => {vi.advanceTimersByTime(1000);});
         // Two hours back is before the start: the timer counts to it.
-        expect(view.container.querySelector(".live-timer small")?.textContent).toBe("До початку");
+        expect(view.container.querySelector(".live-timer small")?.textContent).toBe("Захід почнеться через");
     });
 
     it("keeps the stage time line at the caption floor with many stages", async () => {
@@ -497,26 +497,24 @@ describe("chart time labels", () => {
     });
 });
 
-describe("a table on a page (the reader finds their team)", () => {
+describe("a table on a page", () => {
     const tableLayout = (props: Record<string, unknown> = {}) => only({type: "table", w: 12, h: 8, props: {rowsPerPage: 10, ...props}});
     const rowIDs = (container: HTMLElement) => [...container.querySelectorAll("tbody tr")].map(row => row.getAttribute("data-row"));
 
-    async function mountReader(layout: LiveLayout, results: ManageResultsSnapshot, ownTeamID: string | null, stack = false) {
+    async function mountReader(layout: LiveLayout, results: ManageResultsSnapshot, stack = false) {
         stubBoxes(1600, 700);
         vi.useFakeTimers({now});
-        const view = render(<LiveCanvas layout={layout} event={event} results={results} stack={stack} reader={{ownTeamID}} />);
+        const view = render(<LiveCanvas layout={layout} event={event} results={results} stack={stack} reader />);
         await act(async () => {vi.advanceTimersByTime(1000);});
         return view;
     }
 
-    it("turns pages by hand, never by itself, and keeps the own team below a page it is not on", async () => {
-        const {container} = await mountReader(tableLayout(), board(32), teamID(25));
+    it("turns pages by hand, never by itself", async () => {
+        const {container} = await mountReader(tableLayout(), board(32));
         const first = rowIDs(container);
-        expect(first.slice(0, 10)).toEqual(Array.from({length: 10}, (_, index) => teamID(index + 1)));
-        expect(first.at(-1)).toBe(teamID(25));
-        expect(container.querySelector("tr.is-own-below")).not.toBeNull();
+        expect(first).toEqual(Array.from({length: 10}, (_, index) => teamID(index + 1)));
         await act(async () => {vi.advanceTimersByTime(60_000);});
-        expect(rowIDs(container).slice(0, 10)).toEqual(first.slice(0, 10));
+        expect(rowIDs(container)).toEqual(first);
         expect(container.querySelector(".live-list__range")?.textContent).toBe("1–10 з 32");
         expect((container.querySelector("button[aria-label='Попередні місця']") as HTMLButtonElement).disabled).toBe(true);
         await act(async () => {fireEvent.click(container.querySelector("button[aria-label='Наступні місця']")!);});
@@ -525,27 +523,10 @@ describe("a table on a page (the reader finds their team)", () => {
         expect(rowIDs(container).slice(3, 10)).toEqual(Array.from({length: 7}, (_, index) => teamID(index + 11)));
     });
 
-    it("marks the own team on its page and adds no second row", async () => {
-        const {container} = await mountReader(tableLayout(), board(32), teamID(3));
-        expect(rowIDs(container)).toHaveLength(10);
-        expect(container.querySelectorAll("tr.is-own")).toHaveLength(1);
-        expect(container.querySelector("tr.is-own-below")).toBeNull();
-    });
-
     it("gives a phone the whole list within the limit, with no pager", async () => {
-        const {container} = await mountReader(tableLayout({limit: 20}), board(32), teamID(25), true);
-        expect(rowIDs(container).slice(0, 20)).toEqual(Array.from({length: 20}, (_, index) => teamID(index + 1)));
-        expect(rowIDs(container).at(-1)).toBe(teamID(25));
+        const {container} = await mountReader(tableLayout({limit: 20}), board(32), true);
+        expect(rowIDs(container)).toEqual(Array.from({length: 20}, (_, index) => teamID(index + 1)));
         expect(container.querySelector(".live-list__pager")).toBeNull();
-    });
-
-    it("withholds the own points: no row below, a dash in the row", async () => {
-        const results = {...board(32), Display: {ChartEnabled: true, ChartTeams: 10, RowsLimit: null, OwnPointsHidden: true}};
-        results.Scoreboard = results.Scoreboard.map(team => team.TeamID === teamID(25) ? {...team, Rank: 0, Points: 0} : team);
-        const {container} = await mountReader(tableLayout({rowsPerPage: 30}), results, teamID(25));
-        expect(container.querySelector("tr.is-own-below")).toBeNull();
-        const own = container.querySelector("tr.is-own")!;
-        expect([...own.querySelectorAll("td")].filter(cell => cell.textContent === "–")).toHaveLength(2);
     });
 
     it("a hall screen still turns the pages by itself", async () => {
@@ -593,7 +574,7 @@ describe("the overall rating in a table", () => {
     it("lets a page reader pick the part, and opens the parts of a team", async () => {
         stubBoxes(1600, 700);
         vi.useFakeTimers({now});
-        const view = render(<LiveCanvas layout={layout()} event={event} results={withRating()} reader={{ownTeamID: null}} />);
+        const view = render(<LiveCanvas layout={layout()} event={event} results={withRating()} reader />);
         await act(async () => {vi.advanceTimersByTime(1000);});
         const select = view.container.querySelector("select.live-list__scope") as HTMLSelectElement;
         expect([...select.options].map(option => option.textContent)).toEqual(["Увесь захід", "Перша частина", "Друга частина"]);
@@ -617,7 +598,7 @@ describe("the overall rating in a table", () => {
     it("on a phone opens the standing of a team right under its row and pushes the rows below down", async () => {
         stubBoxes(360, 900);
         vi.useFakeTimers({now});
-        const view = render(<LiveCanvas layout={layout()} event={event} results={withRating()} stack reader={{ownTeamID: null}} />);
+        const view = render(<LiveCanvas layout={layout()} event={event} results={withRating()} stack reader />);
         await act(async () => {vi.advanceTimersByTime(1000);});
         const buttons = [...view.container.querySelectorAll("button.live-table__pick")];
         await act(async () => {fireEvent.click(buttons[1]);});

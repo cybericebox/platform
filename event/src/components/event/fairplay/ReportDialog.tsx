@@ -8,6 +8,7 @@ import {ManageApiError} from "@/api/manage";
 import {MAX_REPORT_BODY, reportError, sendReport, TEAM_STANDING_CODES} from "@/api/participantFairplay";
 import {DialogModal} from "@/components/event/DialogModal";
 import {EventButton} from "@/components/ui/EventButton";
+import {useParticipantPreview} from "@/components/event/ParticipantPreview";
 
 export const reportsKey = (eventID: string) => ["event-fairplay-own-reports", eventID];
 
@@ -16,6 +17,7 @@ export const reportsKey = (eventID: string) => ["event-fairplay-own-reports", ev
 export function ReportDialog({eventID, kind, challengeID, challengeName, onClose}: {eventID: string; kind: "problem" | "appeal"; challengeID?: string; challengeName?: string; onClose: () => void}) {
     const t = useT()
     const queryClient = useQueryClient();
+    const demo = useParticipantPreview(eventID);
     const [body, setBody] = useState("");
     const [fieldError, setFieldError] = useState("");
     const [error, setError] = useState("");
@@ -25,6 +27,12 @@ export function ReportDialog({eventID, kind, challengeID, challengeName, onClose
         event.preventDefault();
         if (busy) return;
         if (!body.trim()) { setFieldError(t("fairplay.report.required")); return; }
+        if (demo.active) {
+            demo.update({reports: [...demo.state?.reports ?? [], {Kind: kind, Body: body.trim(), CreatedAt: new Date().toISOString()}]});
+            toast.success(t("fairplay.report.sent"));
+            onClose();
+            return;
+        }
         setFieldError(""); setError(""); setBusy(true);
         try {
             await sendReport(eventID, {Kind: kind, ...(challengeID ? {ChallengeID: challengeID} : {}), Body: body.trim()});
@@ -43,7 +51,7 @@ export function ReportDialog({eventID, kind, challengeID, challengeName, onClose
 
     return <DialogModal open onClose={onClose} size="md" title={t(kind === "appeal" ? "fairplay.report.appealTitle" : "fairplay.report.problemTitle")} description={challengeName || undefined}
         footer={<EventButton type="submit" form="fp-report-form" className="ib-btn ib-btn--primary" busy={busy} busyLabel={t("common.busy.sending")}>{t("fairplay.report.send")}</EventButton>}>
-        <form id="fp-report-form" className="event-fairplay-report" onSubmit={event => void submit(event)} noValidate>
+        <form method="post" id="fp-report-form" className="event-fairplay-report" onSubmit={event => void submit(event)} noValidate>
             {error && <p className="ib-form__error" role="alert">{error}</p>}
             <div className={`ib-field${fieldError ? " is-invalid" : ""}`}>
                 <label className="ib-field__label" htmlFor="fp-report-body">{t(kind === "appeal" ? "fairplay.report.appealLabel" : "fairplay.report.problemLabel")}</label>

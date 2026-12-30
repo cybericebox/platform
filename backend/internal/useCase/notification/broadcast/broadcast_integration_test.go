@@ -252,6 +252,13 @@ func TestBroadcast_EndToEnd_EventScope(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, platform, "an event broadcast is not in the platform history")
 	require.Equal(t, b.ID, history[0].ID)
+
+	// The event's log tells who sent it and to how many, without naming them.
+	var action string
+	var object uuid.UUID
+	require.NoError(t, db.Pool.QueryRow(ctx, `SELECT action, object_id FROM event_journal WHERE event_id = $1 AND actor_id = $2`, event.ID, owner).Scan(&action, &object))
+	require.Equal(t, "broadcast.sent", action)
+	require.Equal(t, b.ID, object)
 }
 
 type broadcastIntegrationQueue struct {

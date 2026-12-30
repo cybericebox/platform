@@ -2,6 +2,8 @@
 
 import type {ButtonHTMLAttributes} from "react";
 import {EventBrandLogo} from "@/components/event/EventBrandLogo";
+import {BusyFaces} from "@ui/button/busy-faces";
+import {useHydrated} from "@ui/security/useHydrated";
 
 // Small pulsing event logo (crest fallback) for busy controls; never a spinner.
 export function BusyMark() {
@@ -16,10 +18,9 @@ type BusyProps = {busy?: false; busyLabel?: string} | {busy: boolean; busyLabel:
 // Both faces share one grid cell, so the button keeps the width of the wider one and never jumps; the hidden face
 // stays out of the accessible name.
 export function EventButton({busy = false, busyLabel, saveDirty, disabled, className = "", children, type = "button", ...props}: ButtonHTMLAttributes<HTMLButtonElement> & BusyProps & {saveDirty?: boolean}) {
-    return <button {...props} type={type} className={busy ? `${className} is-busy` : className} disabled={disabled || busy || saveDirty === false} data-busy={busy || undefined}>
-        {busyLabel === undefined ? children : <span className="event-btn__faces">
-            <span className="event-btn__face" aria-hidden={busy || undefined}>{children}</span>
-            <span className="event-btn__face event-btn__face--busy" aria-hidden={!busy || undefined}>{busy ? <BusyMark /> : <span className="ib-busy-mark" />}{busyLabel}</span>
-        </span>}
+    // The submit button of a page not yet ready does not send its form.
+    const preparing = !useHydrated() && type === "submit";
+    return <button {...props} type={type} className={busy ? `${className} is-busy` : className} disabled={disabled || busy || saveDirty === false || preparing} data-preparing={preparing && !disabled && !busy && saveDirty !== false ? "" : undefined} data-busy={busy || undefined}>
+        {busyLabel === undefined ? children : <BusyFaces busy={busy} label={busyLabel} mark={busy ? <BusyMark /> : <span className="ib-busy-mark" />}>{children}</BusyFaces>}
     </button>;
 }

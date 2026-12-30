@@ -2,7 +2,6 @@ package event
 
 import (
 	"encoding/csv"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -13,8 +12,6 @@ import (
 
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/download"
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
-	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/sse"
-	"github.com/cybericebox/platform/backend/internal/limits"
 	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	siteBannerModel "github.com/cybericebox/platform/backend/internal/model/siteBanner"
@@ -83,54 +80,58 @@ type resultsSettingsRequest struct {
 	ScoreboardVisibility eventConfigModel.Visibility `json:"ScoreboardVisibility"`
 	FreezeEnabled        bool                        `json:"FreezeEnabled"`
 	FreezeMinutes        int32                       `json:"FreezeMinutes"`
+	// FreezeStartMode: before_finish (FreezeMinutes before the end) | at_time (at FreezeAt, the only way for an event
+	// without an end). Optional, as is FreezeAt: omitted keeps the current value.
+	FreezeStartMode *eventConfigModel.FreezeStartMode `json:"FreezeStartMode" binding:"omitempty,oneof=before_finish at_time" swaggertype:"string" enums:"before_finish,at_time" default:"before_finish"`
+	FreezeAt        *time.Time                        `json:"FreezeAt"`
 	// New fields are optional so a legacy client cannot reset saved freeze behavior or authored content.
 	FreezeEndMode     *eventConfigModel.FreezeEndMode `json:"FreezeEndMode" binding:"omitempty,oneof=at_finish manual" swaggertype:"string" enums:"at_finish,manual" default:"at_finish"`
 	FreezeBannerText  *string                         `json:"FreezeBannerText" maxLength:"280"`
 	FreezeBannerLevel *siteBannerModel.Level          `json:"FreezeBannerLevel" binding:"omitempty,oneof=info warning critical" swaggertype:"string" enums:"info,warning,critical" default:"warning"`
 	// LiveFreeze is optional: omitted keeps the current value (W9 owns its UI).
-	LiveFreeze   *bool  `json:"LiveFreeze"`
-	ChartEnabled bool   `json:"ChartEnabled"`
-	ChartTeams   int32  `json:"ChartTeams"`
-	RowsLimit    *int32 `json:"RowsLimit"`
+	LiveFreeze *bool `json:"LiveFreeze"`
 	// What participants see; each is optional (omitted keeps the current value) and takes effect at once.
 	// SolvesVisibility: names (who solved a task, when, and the number) | count (the number of teams only) | hidden.
 	SolvesVisibility *eventConfigModel.SolvesVisibility `json:"SolvesVisibility" binding:"omitempty,oneof=names count hidden" swaggertype:"string" enums:"names,count,hidden" default:"names"`
-	// ShowOwnPoints false: participants' answers carry neither the own team's total nor its place.
-	ShowOwnPoints *bool `json:"ShowOwnPoints"`
-	// ResultsDetail: full | totals (place, team and sum only: no solves per team, no chart history, no last-solve time).
-	ResultsDetail *eventConfigModel.ResultsDetail `json:"ResultsDetail" binding:"omitempty,oneof=full totals" swaggertype:"string" enums:"full,totals" default:"full"`
-	// TeamDetail: what a team sees of its own work. minimal: solved or not and the attempts left | normal: plus the last answer, the attempts used and who solved it | full: plus the history of its answers.
-	TeamDetail *eventConfigModel.TeamDetail `json:"TeamDetail" binding:"omitempty,oneof=minimal normal full" swaggertype:"string" enums:"minimal,normal,full" default:"normal"`
+	// ShowLastAnswer: a team is shown its last answer to a task, the attempts used and who solved it.
+	ShowLastAnswer *bool `json:"ShowLastAnswer"`
+	// TeamDetail is the earlier form of ShowLastAnswer (minimal: hidden), read only without it.
+	TeamDetail *eventConfigModel.TeamDetail `json:"TeamDetail" binding:"omitempty,oneof=minimal normal full" swaggertype:"string" enums:"minimal,normal,full"`
 }
 
 type resultsSettingsResponse struct {
-	ScoreboardVisibility eventConfigModel.Visibility    `json:"ScoreboardVisibility"`
-	FreezeEnabled        bool                           `json:"FreezeEnabled"`
-	FreezeMinutes        int32                          `json:"FreezeMinutes"`
-	FreezeEndMode        eventConfigModel.FreezeEndMode `json:"FreezeEndMode" swaggertype:"string" enums:"at_finish,manual" default:"at_finish"`
-	FreezeBannerText     string                         `json:"FreezeBannerText" maxLength:"280"`
-	FreezeBannerLevel    siteBannerModel.Level          `json:"FreezeBannerLevel" swaggertype:"string" enums:"info,warning,critical" default:"warning"`
-	LiveFreeze           bool                           `json:"LiveFreeze"`
-	ChartEnabled         bool                           `json:"ChartEnabled"`
-	ChartTeams           int32                          `json:"ChartTeams"`
-	RowsLimit            *int32                         `json:"RowsLimit"`
-	OpenedAt             *time.Time                     `json:"OpenedAt"`
+	ScoreboardVisibility eventConfigModel.Visibility      `json:"ScoreboardVisibility"`
+	FreezeEnabled        bool                             `json:"FreezeEnabled"`
+	FreezeMinutes        int32                            `json:"FreezeMinutes"`
+	FreezeStartMode      eventConfigModel.FreezeStartMode `json:"FreezeStartMode" swaggertype:"string" enums:"before_finish,at_time"`
+	FreezeAt             *time.Time                       `json:"FreezeAt"`
+	FreezeEndMode        eventConfigModel.FreezeEndMode   `json:"FreezeEndMode" swaggertype:"string" enums:"at_finish,manual" default:"at_finish"`
+	FreezeBannerText     string                           `json:"FreezeBannerText" maxLength:"280"`
+	FreezeBannerLevel    siteBannerModel.Level            `json:"FreezeBannerLevel" swaggertype:"string" enums:"info,warning,critical" default:"warning"`
+	LiveFreeze           bool                             `json:"LiveFreeze"`
+	ChartEnabled         bool                             `json:"ChartEnabled"`
+	ChartTeams           int32                            `json:"ChartTeams"`
+	RowsLimit            *int32                           `json:"RowsLimit"`
+	OpenedAt             *time.Time                       `json:"OpenedAt"`
 	// NoticeSentAt: when the notice "the results are published" was sent; null: not sent. NoticeRecipients: how many
 	// people it reaches.
 	NoticeSentAt     *time.Time                        `json:"NoticeSentAt"`
 	NoticeRecipients int                               `json:"NoticeRecipients"`
 	Freeze           resultsFreezeStateResponse        `json:"Freeze"`
 	SolvesVisibility eventConfigModel.SolvesVisibility `json:"SolvesVisibility" swaggertype:"string" enums:"names,count,hidden" default:"names"`
-	ShowOwnPoints    bool                              `json:"ShowOwnPoints"`
-	ResultsDetail    eventConfigModel.ResultsDetail    `json:"ResultsDetail" swaggertype:"string" enums:"full,totals" default:"full"`
-	TeamDetail       eventConfigModel.TeamDetail       `json:"TeamDetail" swaggertype:"string" enums:"minimal,normal,full" default:"normal"`
+	ShowLastAnswer   bool                              `json:"ShowLastAnswer"`
+	// The settings below are gone and answer fixed values, for screens that still read them.
+	ShowOwnPoints bool                        `json:"ShowOwnPoints"`
+	ResultsDetail string                      `json:"ResultsDetail" enums:"full"`
+	TeamDetail    eventConfigModel.TeamDetail `json:"TeamDetail" swaggertype:"string" enums:"minimal,normal"`
 }
 
 func toResultsSettingsResponse(v eventUseCase.ResultsSettingsView) resultsSettingsResponse {
-	return resultsSettingsResponse{ScoreboardVisibility: v.ScoreboardVisibility, FreezeEnabled: v.FreezeEnabled, FreezeMinutes: v.FreezeMinutes, FreezeEndMode: v.FreezeEndMode.OrDefault(), LiveFreeze: v.LiveFreeze,
+	return resultsSettingsResponse{ScoreboardVisibility: v.ScoreboardVisibility, FreezeEnabled: v.FreezeEnabled, FreezeStartMode: v.FreezeStartMode.OrDefault(), FreezeAt: v.FreezeAt, FreezeMinutes: v.FreezeMinutes, FreezeEndMode: v.FreezeEndMode.OrDefault(), LiveFreeze: v.LiveFreeze,
 		FreezeBannerText: v.FreezeBannerText, FreezeBannerLevel: eventConfigModel.FreezeBannerLevelOrDefault(v.FreezeBannerLevel),
-		ChartEnabled: v.ChartEnabled, ChartTeams: v.ChartTeams, RowsLimit: v.RowsLimit, OpenedAt: v.OpenedAt, NoticeSentAt: v.NoticeSentAt, NoticeRecipients: v.NoticeRecipients, Freeze: toResultsFreezeStateResponse(v.Freeze),
-		SolvesVisibility: v.SolvesVisibility.OrDefault(), ShowOwnPoints: v.ShowOwnPoints, ResultsDetail: v.ResultsDetail.OrDefault(), TeamDetail: v.TeamDetail.OrDefault()}
+		ChartEnabled: true, ChartTeams: eventConfigModel.ResultsChartTeams, OpenedAt: v.OpenedAt, NoticeSentAt: v.NoticeSentAt, NoticeRecipients: v.NoticeRecipients, Freeze: toResultsFreezeStateResponse(v.Freeze),
+		SolvesVisibility: v.SolvesVisibility.OrDefault(), ShowLastAnswer: v.ShowLastAnswer,
+		ShowOwnPoints: true, ResultsDetail: "full", TeamDetail: eventConfigModel.TeamDetailFor(v.ShowLastAnswer)}
 }
 
 type resultsOpenedRequest struct {
@@ -266,10 +267,9 @@ func (h *Handler) updateResultsSettings(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	in := eventConfigModel.ResultsSettings{FreezeEnabled: req.FreezeEnabled, FreezeMinutes: req.FreezeMinutes,
-		ChartEnabled: req.ChartEnabled, ChartTeams: req.ChartTeams, RowsLimit: req.RowsLimit}
+	in := eventConfigModel.ResultsSettings{FreezeEnabled: req.FreezeEnabled, FreezeMinutes: req.FreezeMinutes}
 	if req.LiveFreeze == nil || req.FreezeEndMode == nil || req.FreezeBannerText == nil || req.FreezeBannerLevel == nil ||
-		req.SolvesVisibility == nil || req.ShowOwnPoints == nil || req.ResultsDetail == nil || req.TeamDetail == nil {
+		req.SolvesVisibility == nil || req.ShowLastAnswer == nil || req.FreezeStartMode == nil {
 		current, err := h.useCase.GetResultsSettings(ctx, eventID)
 		if err != nil {
 			response.AbortWithError(ctx, err)
@@ -279,19 +279,21 @@ func (h *Handler) updateResultsSettings(ctx *gin.Context) {
 		in.FreezeEndMode = current.FreezeEndMode
 		in.FreezeBannerText = current.FreezeBannerText
 		in.FreezeBannerLevel = current.FreezeBannerLevel
-		in.SolvesVisibility, in.ShowOwnPoints, in.ResultsDetail, in.TeamDetail = current.SolvesVisibility, current.ShowOwnPoints, current.ResultsDetail, current.TeamDetail
+		in.FreezeStartMode, in.FreezeAt = current.FreezeStartMode, current.FreezeAt
+		in.SolvesVisibility, in.TeamDetail = current.SolvesVisibility, eventConfigModel.TeamDetailFor(current.ShowLastAnswer)
 	}
 	if req.SolvesVisibility != nil {
 		in.SolvesVisibility = *req.SolvesVisibility
 	}
-	if req.ShowOwnPoints != nil {
-		in.ShowOwnPoints = *req.ShowOwnPoints
-	}
-	if req.ResultsDetail != nil {
-		in.ResultsDetail = *req.ResultsDetail
-	}
 	if req.TeamDetail != nil {
-		in.TeamDetail = *req.TeamDetail
+		in.TeamDetail = eventConfigModel.TeamDetailFor(req.TeamDetail.ShowsLastAnswer())
+	}
+	if req.ShowLastAnswer != nil {
+		in.TeamDetail = eventConfigModel.TeamDetailFor(*req.ShowLastAnswer)
+	}
+	// A client that sends the start mode sends the time with it (null: none).
+	if req.FreezeStartMode != nil {
+		in.FreezeStartMode, in.FreezeAt = *req.FreezeStartMode, req.FreezeAt
 	}
 	if req.LiveFreeze != nil {
 		in.LiveFreeze = *req.LiveFreeze
@@ -432,6 +434,8 @@ func (h *Handler) exportSolutionAttempts(ctx *gin.Context) {
 		return
 	}
 	filter.PageSize = pagination.MaxPageSize
+	// The file holds the answers, so its rows may be searched by them.
+	filter.Search, filter.SearchAnswers = solutionAttemptsSearch(ctx), true
 	// The first page is read before the header so an error is still JSON.
 	page, err := h.useCase.ListSolutionAttempts(ctx, filter)
 	if err != nil {
@@ -460,99 +464,6 @@ func (h *Handler) exportSolutionAttempts(ctx *gin.Context) {
 		}
 	}
 	w.Flush()
-}
-
-// liveSolutionAttempts godoc
-// @Summary Stream attempts journal changes (new attempts or decisions)
-// @Tags events
-// @Produce text/event-stream
-// @Param id path string true "event ID"
-// @Param pollInterval query integer false "Database polling interval in seconds (2-30, default 3)"
-// @Success 200 {string} string "SSE attempts-changed events"
-// @Router /events/{id}/manage/solution-attempts/live [get]
-func (h *Handler) liveSolutionAttempts(ctx *gin.Context) {
-	eventID, ok := parseEventID(ctx)
-	if !ok {
-		return
-	}
-	interval := 3 * time.Second
-	if value := ctx.Query("pollInterval"); value != "" {
-		seconds, err := strconv.ParseInt(value, 10, 64)
-		if err != nil || seconds < 2 || seconds > 30 {
-			response.AbortWithBadRequest(ctx, fmt.Errorf("pollInterval must be between 2 and 30 seconds"))
-			return
-		}
-		interval = time.Duration(seconds) * time.Second
-	}
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok {
-		response.AbortWithUnauthenticated(ctx)
-		return
-	}
-	// One account keeps only a few journal streams open, and the stream ends when the reader
-	// loses the right to read the event (the gate ran once, at the start).
-	release, ok := sse.Streams.Acquire("attempts:"+claims.UserID.String(), limits.Get().AttemptStreamsPerUser)
-	if !ok {
-		response.AbortWithTooManyRequests(ctx, response.StreamRetryAfter)
-		return
-	}
-	defer release()
-	flusher, streamCtx, cancel, err := sse.Open(ctx)
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	defer cancel()
-	stamp, err := h.useCase.GetSolutionAttemptsStamp(streamCtx, eventID)
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	sse.WriteHeaders(ctx)
-	// attempts-changed covers attempts and decisions; hints-changed covers
-	// opened hints (the Opened hints view).
-	write := func(value eventUseCase.SolutionAttemptsStampView) {
-		payload, _ := json.Marshal(struct{ Attempts, Decisions int64 }{value.Attempts, value.Decisions})
-		_, _ = fmt.Fprintf(ctx.Writer, "event: attempts-changed\ndata: %s\n\n", payload)
-		flusher.Flush()
-	}
-	writeHints := func(value eventUseCase.SolutionAttemptsStampView) {
-		payload, _ := json.Marshal(struct{ HintUnlocks int64 }{value.HintUnlocks})
-		_, _ = fmt.Fprintf(ctx.Writer, "event: hints-changed\ndata: %s\n\n", payload)
-		flusher.Flush()
-	}
-	write(stamp)
-	writeHints(stamp)
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
-	heartbeat := time.NewTicker(sse.HeartbeatInterval)
-	defer heartbeat.Stop()
-	revalidate := time.NewTicker(sse.RevalidateInterval)
-	defer revalidate.Stop()
-	for {
-		select {
-		case <-streamCtx.Done():
-			return
-		case <-revalidate.C:
-			if h.useCase.RequireReadEvent(streamCtx, eventID, claims.UserID) != nil {
-				return // removed from the event (or blocked) while the stream was open
-			}
-		case <-ticker.C:
-			next, stampErr := h.useCase.GetSolutionAttemptsStamp(streamCtx, eventID)
-			if stampErr != nil {
-				return
-			}
-			if next.Attempts != stamp.Attempts || next.Decisions != stamp.Decisions {
-				write(next)
-			}
-			if next.HintUnlocks != stamp.HintUnlocks {
-				writeHints(next)
-			}
-			stamp = next
-		case <-heartbeat.C:
-			sse.Heartbeat(ctx.Writer, flusher)
-		}
-	}
 }
 
 // startCSV sends the CSV download headers and the UTF-8 BOM (Excel reads

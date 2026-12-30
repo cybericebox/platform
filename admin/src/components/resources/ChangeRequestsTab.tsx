@@ -6,9 +6,9 @@ import { decideChangeRequest, listChangeRequests, type Amount, type ChangeReques
 import { ApiError } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { DataTable, type Column } from "@/components/analytics/DataTable"
-import { TimeText } from "@/components/common/DsTable"
+import { TimeText } from "@ui/table/DsTable"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { Textarea } from "@/components/ui/textarea"
+import { Textarea } from "@ui/controls/textarea"
 import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
@@ -79,7 +79,8 @@ export function ChangeRequestsTab({ canWrite, version, onDecided }: { canWrite: 
     { key: "reason", header: t("admin.resources.requests.reason"), className: "ib-table__dim max-w-xs !whitespace-normal break-words", cell: (request) => request.Reason },
     // Those that wait for a decision come first.
     { key: "status", header: t("admin.resources.col.state"), className: "!whitespace-normal py-1", sortValue: (request) => STATUSES.indexOf(request.Status), filterValues: (request) => [statusOf(request)],
-      cell: (request) => <><Badge tone={STATUS_TONE[request.Status]}>{statusOf(request).label}</Badge>{request.DecisionNote && <span className="mt-1 block text-xs text-muted-foreground">{request.DecisionNote}</span>}</> },
+      cell: (request) => <Badge tone={STATUS_TONE[request.Status]}>{statusOf(request).label}</Badge> },
+    { key: "note", header: t("admin.resources.requests.note"), className: "ib-table__dim max-w-xs !whitespace-normal break-words", cell: (request) => request.DecisionNote || "—" },
     ...(canWrite ? [{ key: "actions", header: t("admin.resources.col.actions"), cell: (request) => request.Status === "pending" && <span className="inline-flex gap-2">
       <Button type="button" onClick={() => open({ request, approve: true })}>{t("admin.resources.requests.approve")}</Button>
       <Button type="button" variant="outline" onClick={() => open({ request, approve: false })}>{t("admin.resources.requests.reject")}</Button>

@@ -37,7 +37,7 @@ func getVersionBody(t *testing.T, access exerciseUseCase.Access) string {
 }
 
 func TestOpponentsReachTheAuthorsOfTheExerciseOnly(t *testing.T) {
-	author := getVersionBody(t, exerciseUseCase.Access{Full: true, Flags: true})
+	author := getVersionBody(t, exerciseUseCase.Access{Full: true, Flags: true, Stand: true})
 	for _, want := range []string{`"Opponents"`, secretBrief, `"Role":"attack-defense"`, `"Band":4`, `"StartAfter":"root"`, `"Operates":["web"]`} {
 		if !strings.Contains(author, want) {
 			t.Errorf("the author's view lacks %s: %s", want, author)

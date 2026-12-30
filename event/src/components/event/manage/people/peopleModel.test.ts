@@ -1,7 +1,7 @@
 import {describe, expect, it} from "vitest";
 import type {ManageParticipant} from "@/api/manageParticipants";
 import type {ManageTeam} from "@/api/manageTeams";
-import {admissionReasons, attention, buildPeople, buildTeams, matchPerson, matchTeam, missingPeople, sortAndFilter, teamAdmission} from "./peopleModel";
+import {admissionReasons, buildPeople, buildTeams, missingPeople, personHasAttention, teamAdmission} from "./peopleModel";
 
 const now = Date.parse("2026-12-22T12:00:00Z");
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -55,12 +55,11 @@ describe("people of the event", () => {
         expect(built.pending.map(person => person.id)).toEqual([uid(3)]);
     });
 
-    it("lists what needs attention: a failed letter, a stale invitation, a small team", () => {
+    it("marks the people who need a look: a failed letter, a stale invitation, a member of a short team", () => {
         const small = team(2, {MemberCount: 1});
-        const items = attention(people, buildTeams([t1, small], people));
-        expect(items.map(item => item.kind).sort()).toEqual(["mailFailed", "stale", "teamSmall"]);
-        expect(items.find(item => item.kind === "teamSmall")).toMatchObject({teamID: small.ID, need: 1});
-        expect(attention(people, buildTeams([team(3, {MemberCount: 1, AdmittedManually: true})], people)).filter(item => item.kind === "teamSmall")).toHaveLength(0);
+        const extra = buildPeople([...participants, participant(8, {TeamID: small.ID, TeamName: small.Name})], [t1, small], now);
+        const teams = new Map(buildTeams([t1, small], extra).map(item => [item.id, item]));
+        expect(extra.filter(person => personHasAttention(person, teams)).map(person => person.id)).toEqual([uid(3), uid(4), uid(8)]);
     });
 
     it("counts the missing people only when the team has a minimum", () => {
@@ -69,34 +68,20 @@ describe("people of the event", () => {
         expect(missingPeople({seats: 0, min: null})).toBe(0);
     });
 
+    it("tells a team open again apart: it was confirmed before and no longer is", () => {
+        const [reopened, fresh, formed] = buildTeams([team(1, {Formed: false, FormedAt: "2026-12-20T10:00:00Z"}), team(2, {Formed: false}), team(3, {Formed: true, FormedAt: "2026-12-20T10:00:00Z"})], []);
+        expect([reopened.reopened, fresh.reopened, formed.reopened]).toEqual([true, false, false]);
+    });
+
     it("names the admission", () => {
         const [a, b, c] = buildTeams([team(1), team(2, {Admitted: false}), team(3, {Admitted: true, AdmittedManually: true})], people);
         expect([teamAdmission(a), teamAdmission(b), teamAdmission(c)]).toEqual(["admitted", "not", "manual"]);
     });
 
-    it("finds a person by name, address or team, and a team by its people", () => {
-        const [built] = buildTeams([t1], people);
-        const by = (n: number) => people.find(person => person.id === uid(n))!;
-        expect(matchPerson(by(2), "person 2")).toBe(true);
-        expect(matchPerson(by(2), "P2@EXAMPLE")).toBe(true);
-        expect(matchPerson(by(2), "team 1")).toBe(true);
-        expect(matchPerson(by(7), "team 1")).toBe(false);
-        expect(matchTeam(built, "p2@example")).toBe(true);
-        expect(matchTeam(built, "nobody")).toBe(false);
-        expect(matchPerson(by(7), "  ")).toBe(true);
-    });
-
-    it("lists by team, then by name, and filters", () => {
-        const teams = buildTeams([t1, team(2, {Admitted: false, MemberCount: 1})], people);
-        const sorted = sortAndFilter(people, teams, "all");
-        expect(sorted.map(person => person.id)).toEqual([uid(3), uid(1), uid(2), uid(4), uid(5), uid(7)]);
-        expect(sortAndFilter(people, teams, "noTeam").map(person => person.id)).toEqual([uid(4), uid(5), uid(7)]);
-        expect(sortAndFilter(people, teams, "attention").map(person => person.id)).toEqual(expect.arrayContaining([uid(3), uid(4)]));
-    });
-
     it("gives the one reason the server has for a team that is not admitted: too few people", () => {
         const [short, none, ok, manual] = buildTeams([team(1, {Admitted: false, MemberCount: 1}), team(2, {Admitted: false}), team(3), team(4, {Admitted: false, MemberCount: 1, AdmittedManually: true})], []);
-        expect(admissionReasons(short)).toEqual([{kind: "size", count: 1}]);
+        expect(admissionReasons(short)).toEqual([{kind: "under", count: short.seats, limit: short.min}]);
+        expect(admissionReasons({...ok, admitted: false, seats: 5}, 4)).toEqual([{kind: "over", count: 5, limit: 4}]);
         expect(admissionReasons(none)).toEqual([]);
         expect(admissionReasons(ok)).toEqual([]);
         expect(admissionReasons(manual)).toEqual([]);

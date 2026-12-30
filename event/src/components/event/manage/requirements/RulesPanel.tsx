@@ -1,5 +1,6 @@
 "use client";
 
+import {savedToast} from "@/components/ui/feedback";
 import { useT } from "@/i18n/useT"
 import {getLocale} from "@/utils/language";
 import {useState} from "react";
@@ -62,7 +63,7 @@ export function RulesPanel({eventID, formID, canManage, running, teamEvent, regi
     // The automatic reminders: optimistic, put back when the server refuses.
     async function switchRemind(assignment: FormAssignment, enabled: boolean) {
         replace({...assignment, Rule: {...assignment.Rule, Remind: enabled}});
-        try {await setAssignmentRemind(eventID, formID, assignment.ID, enabled);}
+        try {await setAssignmentRemind(eventID, formID, assignment.ID, enabled); savedToast(t, "saved.remind");}
         catch (failure) {
             replace(assignment);
             toastFailure(failure, apiErrorText(failure, t("manage.requirements.remind.switchFailed")));
@@ -100,6 +101,7 @@ export function RulesPanel({eventID, formID, canManage, running, teamEvent, regi
         replace({...assignment, BlocksEnabled: false, BlocksNow: false});
         try {
             replace(await setAssignmentBlocks(eventID, formID, assignment.ID, false, 0));
+            savedToast(t, "saved.blocking");
             onChanged();
         } catch (failure) {
             replace(before);
@@ -112,6 +114,7 @@ export function RulesPanel({eventID, formID, canManage, running, teamEvent, regi
         setBusy(true); setError("");
         try {
             replace(await setAssignmentBlocks(eventID, formID, confirm.assignment.ID, true, confirm.impact.People));
+            savedToast(t, "saved.blocking");
             setConfirm(null);
             onChanged();
         } catch (failure) {

@@ -1,7 +1,6 @@
-import {redirect} from "next/navigation";
+import {PeopleGate} from "@/components/event/manage/people/PeopleGate";
+import {PeopleManager} from "@/components/event/manage/people/PeopleManager";
 
-// The page of participants moved into the page of people; a link to one person keeps pointing at that person.
-export default async function ParticipantsPage({searchParams}: {searchParams: Promise<{participant?: string}>}) {
-    const {participant} = await searchParams;
-    redirect(participant ? `/manage/people?person=${encodeURIComponent(participant)}` : "/manage/people");
+export default function PeoplePage() {
+    return <PeopleGate need="event.participants.list"><PeopleManager /></PeopleGate>;
 }

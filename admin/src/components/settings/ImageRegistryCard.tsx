@@ -9,15 +9,14 @@ import { localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
 import { Alert } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { FormCard } from "@ui/page/FormPage"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { FieldHelp } from "@/components/ui/field-help"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
 import { PasswordInput } from "@/components/ui/password-input"
 import { CardActions } from "@/components/settings/CardActions"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 import { toast } from "@/components/ui/toast"
 import { RegistryCheckLine } from "@/components/settings/RegistryCheckLine"
 
@@ -167,11 +166,7 @@ export function ImageRegistryCard({ settings, canWrite, onChange }: {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-1.5 text-base">{t("admin.imageRegistry.title")}<FieldHelp text={t("admin.imageRegistry.note")} /></CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-5">
+    <FormCard title={t("admin.imageRegistry.title")} help={t("admin.imageRegistry.note")} actions={canWrite && settings.Configured && <Button type="button" variant="outline" onClick={() => { setDisconnectError(""); setDisconnecting(true) }}>{t("admin.imageRegistry.disconnect")}</Button>}>
         {settings.SecretsKeyMissing && <Alert variant="warning">{t("admin.imageRegistry.secretsKeyMissing")}</Alert>}
         {settings.Configured && pullToken === "" && !(settings.PullTokenSet && sameAccount && !clearPull) && (
           <Alert variant="warning">{t("admin.imageRegistry.noPullTokenWarning")}</Alert>
@@ -241,13 +236,8 @@ export function ImageRegistryCard({ settings, canWrite, onChange }: {
         {info && <Alert variant="info">{info}</Alert>}
 
         {canWrite && (
-          <CardActions dirty={dirty} canSave={canSave} busy={saveBusy} saveLabel={t("admin.imageRegistry.save")} onSave={() => void save()} onCancel={cancel}>
-            {settings.Configured && (
-              <Button type="button" variant="outline" onClick={() => { setDisconnectError(""); setDisconnecting(true) }}>{t("admin.imageRegistry.disconnect")}</Button>
-            )}
-          </CardActions>
+          <CardActions dirty={dirty} canSave={canSave} busy={saveBusy} saveLabel={t("admin.imageRegistry.save")} onSave={() => void save()} onCancel={cancel} />
         )}
-      </CardContent>
 
       <ConfirmDialog
         open={disconnecting}
@@ -261,6 +251,6 @@ export function ImageRegistryCard({ settings, canWrite, onChange }: {
         error={disconnectError}
         onConfirm={() => void disconnect()}
       />
-    </Card>
+    </FormCard>
   )
 }

@@ -32,13 +32,19 @@ function view(moderators = false) {
 }
 
 describe("ChallengeSolvesTab", () => {
+    it("marks for an organiser what participants are not shown", async () => {
+        load.mockResolvedValue({Total: 1, Items: [solve("Альфа")], NextCursor: null, HiddenFromParticipants: true});
+        view();
+        expect((await screen.findByRole("link", {name: "Видимість"})).getAttribute("href")).toBe("/manage/results/visibility");
+        expect(screen.getByText(/Учасники цього не бачать/)).toBeTruthy();
+    });
     it.each([{Items: []}, {Items: [solve("Альфа")]}])("shows a warning notice for frozen solutions, including an empty list (%j)", async ({Items}) => {
         load.mockResolvedValue({Total: Items.length, Items, NextCursor: null, Frozen: true});
         const {container} = view();
         expect(await screen.findByText("Розвʼязання заморожено")).toBeTruthy();
         expect(screen.getByText("Список і кількість розвʼязань показано на момент заморожування. Підсумки — після фіналу.")).toBeTruthy();
         expect(container.querySelector(".ib-banner--warning")).toBeTruthy();
-        if (!Items.length) expect(container.querySelector("[data-empty-state]")).toBeTruthy();
+        if (!Items.length) expect(container.querySelector('.event-scene[data-kind="unsolved"]')).toBeTruthy();
     });
     it("lists the first page in delivered order with first blood, own row and the exact time", async () => {
         load.mockResolvedValue({Total: 3, Items: [solve("Альфа", {FirstBlood: true}), solve("Бета", {Own: true}), solve("Гамма")], NextCursor: null});
@@ -48,12 +54,12 @@ describe("ChallengeSolvesTab", () => {
         expect(rows.map(row => row.querySelector(".ib-solvers__name span")?.textContent)).toEqual(["Альфа", "Бета", "Гамма"]);
         expect(rows[0].textContent).toContain("Криголам");
         const badge = rows[0].querySelector(".ib-tag--info")!;
-        expect(badge.querySelector("svg.lucide-droplet")).toBeTruthy();
+        expect(badge.querySelector("svg.lucide-ice-breaker")).toBeTruthy();
         expect(rows[0].querySelector(".ib-tag--warn, .lucide-trophy")).toBeNull();
         expect(rows[1].className).toContain("is-own");
         expect(rows[1].textContent).toContain("Ви");
         expect(rows[0].querySelector("time")?.getAttribute("datetime")).toBe("2026-01-01T10:00:00Z");
-        expect(rows[0].querySelector('[role="tooltip"]')?.textContent).toMatch(/2026/);
+        expect(document.getElementById(rows[0].querySelector("[aria-describedby]")!.getAttribute("aria-describedby")!)?.textContent).toMatch(/2026/);
         expect(load).toHaveBeenCalledWith("e1", "c1", null, false);
     });
 
@@ -91,15 +97,22 @@ describe("ChallengeSolvesTab", () => {
     it("shows the empty state when nobody solved it", async () => {
         load.mockResolvedValue({Total: 0, Items: [], NextCursor: null});
         view();
-        expect(await screen.findByText("Ще ніхто не розвʼязав. Станьте першими.")).toBeTruthy();
-        expect(document.querySelector("[data-empty-state]")).toBeTruthy();
+        expect(await screen.findByText("Ще ніхто не розвʼязав")).toBeTruthy();
+        expect(document.querySelector('.event-scene[data-kind="unsolved"]')).toBeTruthy();
+    });
+
+    it("tells the number only where the event does not name who solved it", async () => {
+        load.mockResolvedValue({Total: 3, Items: [], NextCursor: null});
+        view();
+        expect(await screen.findByText("Розвʼязали 3")).toBeTruthy();
+        expect(screen.queryByText("Ще ніхто не розвʼязав")).toBeNull();
     });
 
     it("shows the load error with a retry", async () => {
         load.mockRejectedValueOnce(new ParticipantChallengeError(500));
         load.mockResolvedValueOnce({Total: 1, Items: [solve("Альфа")], NextCursor: null});
         view();
-        expect(await screen.findByText("Список рішень недоступний")).toBeTruthy();
+        expect(await screen.findByText("Розвʼязання недоступні")).toBeTruthy();
         fireEvent.click(screen.getByRole("button", {name: "Спробувати ще раз"}));
         expect(await screen.findByText("Альфа")).toBeTruthy();
     });

@@ -1,6 +1,7 @@
 import {getLocale} from "@/utils/language";
 import type {BoardStage, OwnChallenge} from "@/api/participantChallenges";
 import {t, tPlural} from "@/i18n/t";
+import {taskDifficultyKey} from "@ui/difficulty/difficulty";
 
 // "" is “All” and the default, so a task that was just solved stays on the board; “Open” narrows it. Tasks of closed stages are reached through “Closed”.
 export type BoardStatus = "" | "open" | "solved" | "closed";
@@ -34,7 +35,7 @@ export function formatClock(iso: string, seconds = false): string {
 }
 
 export function difficultyLabel(difficulty: OwnChallenge["Snapshot"]["difficulty"]): string {
-    return t(`challenges.difficulty.${difficulty}`);
+    return t(taskDifficultyKey(difficulty));
 }
 
 export function solvesLabel(n: number): string {
@@ -121,6 +122,11 @@ export function missingMembers(memberCount: number, minTeamSize: number | null |
     return Math.max(0, (minTeamSize ?? 0) - memberCount);
 }
 
+// The maximum a team is over, when it has more people than the event allows.
+export function exceededMaximum(memberCount: number, maxTeamSize: number | null | undefined): number | null {
+    return maxTeamSize && memberCount > maxTeamSize ? maxTeamSize : null;
+}
+
 // Wrong answers sent in this modal that the board data does not include yet: keyed by the task and the server's
 // count they were made against, so a refetch (which already counts them) discards them.
 export type AttemptSpend = {key: string; count: number};
@@ -138,4 +144,21 @@ export function spendAttempt(challenge: Pick<OwnChallenge, "EventChallengeID" | 
     if (challenge.AttemptsLeft === null) return spend;
     const key = spendKey(challenge);
     return {key, count: all ? challenge.AttemptsLeft : (spend.key === key ? spend.count : 0) + 1};
+}
+
+// Ukrainian «о» becomes «об» before a vowel: «об 11:00», «о 12:00».
+export const startPreposition = (hours: number) => t(hours === 11 ? "challenges.waiting.atVowel" : "challenges.waiting.at");
+
+// A moment in words: the hour, and the date when it is not today.
+export function momentWords(at: string, now: number) {
+    const moment = new Date(at);
+    const today = new Date(now).toDateString() === moment.toDateString();
+    return {date: today ? "" : `${moment.toLocaleDateString(getLocale(), {day: "numeric", month: "long"})} `, at: startPreposition(moment.getHours()), time: formatClock(at)};
+}
+
+
+// An event whose tasks give nothing (all without points): the pages count tasks, never points.
+export function noPoints(challenges: Pick<OwnChallenge, "Snapshot" | "Points">[]): boolean {
+    const tasks = challenges.filter(item => !isTheory(item));
+    return tasks.length > 0 && tasks.every(item => isUnscored(item) || item.Points === 0);
 }

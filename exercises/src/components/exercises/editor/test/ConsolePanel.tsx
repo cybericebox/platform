@@ -143,7 +143,7 @@ export function ConsolePanel({ deployId, device, port = 0, access = "terminal", 
 
   const retry = () => setAttempt((n) => n + 1)
   const newTab = <Button type="button" variant="outline" busy={tab.busy} busyLabel={text("opening")} onClick={() => tab.open(device)}>
-    <ExternalLink aria-hidden="true" size={16} className="mr-1.5" />{text("newTab")}
+    <ExternalLink aria-hidden="true" size={16} />{text("newTab")}
   </Button>
   const failedFrame = link.kind === "ready" && timedOut && !loaded
 

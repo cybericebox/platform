@@ -3,6 +3,7 @@ package event
 import (
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -19,7 +20,7 @@ import (
 )
 
 // listSolutionAttempts godoc
-// @Summary List privileged event solution attempts, including submitted and expected answers
+// @Summary List privileged event solution attempts
 // @Tags events
 // @Produce json
 // @Param id path string true "event ID"
@@ -39,7 +40,7 @@ func (h *Handler) listSolutionAttempts(ctx *gin.Context) {
 
 // listManageSolutionAttempts godoc
 // @Summary List event solution attempts for the event's managers
-// @Description Viewers get the journal without submitted answers and expected flags (both null).
+// @Description The sent answers are not in the list: AnswerAvailable says whether the caller may ask for one. A search looks through the answers only for who may read them.
 // @Tags events
 // @Produce json
 // @Param id path string true "event ID"
@@ -49,6 +50,7 @@ func (h *Handler) listSolutionAttempts(ctx *gin.Context) {
 // @Param correct query bool false "correctness"
 // @Param from query string false "RFC3339 inclusive lower time bound"
 // @Param to query string false "RFC3339 exclusive upper time bound"
+// @Param search query string false "part of a team, participant or task name, or of an answer for who may read answers"
 // @Param cursor query string false "last solution attempt ID; with sortBy the NextCursor of the previous page; an unknown one is 400"
 // @Param pageSize query int false "page size"
 // @Param sortBy query string false "time | team | participant | challenge | result | points; anything else is 400"
@@ -73,8 +75,92 @@ func (h *Handler) listManageSolutionAttempts(ctx *gin.Context) {
 	h.writeSolutionAttempts(ctx, err == nil)
 }
 
-// writeSolutionAttempts answers one journal page; answers and expected flags
-// only when the caller may see them.
+type solutionAttemptAnswerResponse struct {
+	Answer string `json:"Answer"`
+}
+
+// getSolutionAttemptAnswer godoc
+// @Summary The answer sent with one attempt
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param attemptID path string true "attempt ID"
+// @Success 200 {object} response.Response{data=solutionAttemptAnswerResponse}
+// @Failure 403 {object} response.Response
+// @Failure 404 {object} response.Response
+// @Router /events/{id}/manage/solution-attempts/{attemptID}/answer [get]
+func (h *Handler) getSolutionAttemptAnswer(ctx *gin.Context) {
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	attemptID, err := uuid.FromString(ctx.Param("attemptID"))
+	if err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	if err = h.requireRight(ctx, eventID, claims.UserID, rights.EventAnswersView); err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	answer, err := h.useCase.SolutionAttemptAnswer(ctx, eventID, attemptID, nil)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	ctx.Header("Cache-Control", "private, no-store")
+	response.AbortWithData(ctx, solutionAttemptAnswerResponse{Answer: answer})
+}
+
+type solutionAttemptRightAnswerResponse struct {
+	Answers []string `json:"Answers"`
+}
+
+// getSolutionAttemptRightAnswer godoc
+// @Summary What was right for the team of one attempt
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param attemptID path string true "attempt ID"
+// @Success 200 {object} response.Response{data=solutionAttemptRightAnswerResponse}
+// @Failure 403 {object} response.Response
+// @Failure 404 {object} response.Response
+// @Router /events/{id}/manage/solution-attempts/{attemptID}/right-answer [get]
+func (h *Handler) getSolutionAttemptRightAnswer(ctx *gin.Context) {
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	attemptID, err := uuid.FromString(ctx.Param("attemptID"))
+	if err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	if err = h.requireRight(ctx, eventID, claims.UserID, rights.EventAnswersView); err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	answers, err := h.useCase.SolutionAttemptRightAnswers(ctx, eventID, attemptID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	ctx.Header("Cache-Control", "private, no-store")
+	response.AbortWithData(ctx, solutionAttemptRightAnswerResponse{Answers: answers})
+}
+
+// writeSolutionAttempts answers one journal page; AnswerAvailable only
+// when the caller may see the answers.
 func (h *Handler) writeSolutionAttempts(ctx *gin.Context, withAnswers bool) {
 	eventID, ok := parseEventID(ctx)
 	if !ok {
@@ -85,6 +171,8 @@ func (h *Handler) writeSolutionAttempts(ctx *gin.Context, withAnswers bool) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
+	// Only who may read answers searches them: a match would tell what was typed.
+	filter.Search, filter.SearchAnswers = solutionAttemptsSearch(ctx), withAnswers
 	if err = solutionAttemptsPaging(ctx, &filter); err != nil {
 		response.AbortWithBadRequest(ctx, err)
 		return
@@ -230,6 +318,12 @@ func solutionAttemptsFilter(
 	}
 	filter.ToAt, err = optionalTimeQuery(ctx, "to")
 	return filter, err
+}
+
+// solutionAttemptsSearch is the text of the journal's search field, cut to a sane length.
+func solutionAttemptsSearch(ctx *gin.Context) string {
+	value := []rune(strings.TrimSpace(ctx.Query("search")))
+	return string(value[:min(len(value), 100)])
 }
 
 func optionalUUIDQuery(ctx *gin.Context, key string) (*uuid.UUID, error) {

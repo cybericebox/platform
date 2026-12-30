@@ -2,8 +2,13 @@ import { describe, it, expect } from "vitest"
 import { ApiError } from "@/api/client"
 import { localizedError, waitText } from "./apiError"
 import { t } from "./t"
-import uk from "../../messages/uk.json"
-import en from "../../messages/en.json"
+import own_uk from "../../messages/uk.json"
+import common_uk from "../../../ui/messages/common.uk.json"
+import own_en from "../../messages/en.json"
+import common_en from "../../../ui/messages/common.en.json"
+
+const uk = { ...common_uk, ...own_uk }
+const en = { ...common_en, ...own_en }
 
 const apiErr = (status: number, code: number | undefined, retryAfter?: number) =>
   new ApiError(status, undefined, undefined, undefined, code, retryAfter)

@@ -4,10 +4,10 @@
 // expectations. If one side drifts, its copy of this test fails.
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { cleanup, render, screen, waitFor } from "@testing-library/react"
-import { InAppBodyEditor } from "./InAppBodyEditor"
-import { RichTextEditor } from "./RichTextEditor"
-import { VariableRichText } from "./VariableRichText"
-import { htmlToRawSingleLine, rawToHtml } from "./variableUtils"
+import { InAppBodyEditor } from "@ui/templates/editor/InAppBodyEditor"
+import { RichTextEditor } from "@ui/templates/editor/RichTextEditor"
+import { VariableRichText } from "@ui/templates/editor/VariableRichText"
+import { htmlToRawSingleLine, rawToHtml } from "@ui/templates/editor/variableUtils"
 
 afterEach(cleanup)
 

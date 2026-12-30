@@ -1,0 +1,3 @@
+/* One look of every one-line field, list and date on every site: its corner and its text size; and one corner for
+   every popup. The controls name these, never a size of their own. */
+:root { --ib-control-r: var(--ib-r); --ib-control-fs: var(--ib-fs-13); --ib-popup-r: var(--ib-r-lg); }

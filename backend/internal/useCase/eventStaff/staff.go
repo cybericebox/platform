@@ -103,6 +103,10 @@ type Repository interface {
 	// The event journal and the signal outbox are written in the transaction of the change.
 	CreateEventJournalEntry(context.Context, postgres.CreateEventJournalEntryParams) error
 	ListEventJournal(context.Context, postgres.ListEventJournalParams) ([]postgres.ListEventJournalRow, error)
+	ListEventJournalOldestFirst(context.Context, postgres.ListEventJournalOldestFirstParams) ([]postgres.ListEventJournalOldestFirstRow, error)
+	CountEventJournal(context.Context, postgres.CountEventJournalParams) (int64, error)
+	ListEventJournalActors(context.Context, uuid.UUID) ([]postgres.ListEventJournalActorsRow, error)
+	SearchEventJournalNames(context.Context, postgres.SearchEventJournalNamesParams) ([]uuid.UUID, error)
 	ListEventJournalLabels(context.Context, postgres.ListEventJournalLabelsParams) ([]postgres.ListEventJournalLabelsRow, error)
 	CreateSignalOutbox(ctx context.Context, arg postgres.CreateSignalOutboxParams) (postgres.SignalOutbox, error)
 }
@@ -248,8 +252,10 @@ type List struct {
 	CanChange bool
 	// CanTransferHead: the caller may pass the role of the head on.
 	CanTransferHead bool
-	Roles           []OfferedRole
-	Items           []Item
+	// NeedsSecondFactor: the caller holds the right to give roles, and it waits for a second factor.
+	NeedsSecondFactor bool
+	Roles             []OfferedRole
+	Items             []Item
 }
 
 // subject is the person who acts.
@@ -451,10 +457,11 @@ func (u *Staff) ListStaff(ctx context.Context, eventID uuid.UUID) (List, error) 
 	if err != nil {
 		return List{}, platformErr(err, "Failed to read the jury")
 	}
-	canChange, err := u.holds(ctx, s.UserID, eventID, rights.EventStaffGrant)
+	access, err := u.rights.Access(ctx, s.UserID, rights.Event(eventID))
 	if err != nil {
-		return List{}, err
+		return List{}, platformErr(err, "Failed to check the access")
 	}
+	canChange := access.Active.Has(rights.EventStaffGrant)
 	canAppoint, err := u.mayAppoint(ctx, s, eventID)
 	if err != nil {
 		return List{}, err
@@ -465,7 +472,7 @@ func (u *Staff) ListStaff(ctx context.Context, eventID uuid.UUID) (List, error) 
 	if !canChange {
 		invitations = nil
 	}
-	out := List{Mode: "keys", JuryDecides: jury, CanChange: canChange, CanTransferHead: canAppoint, Items: make([]Item, 0, len(grants)+len(invitations))}
+	out := List{Mode: "keys", JuryDecides: jury, CanChange: canChange, CanTransferHead: canAppoint, NeedsSecondFactor: access.Inactive.Has(rights.EventStaffGrant), Items: make([]Item, 0, len(grants)+len(invitations))}
 	for _, g := range grants {
 		role := g.RoleKey
 		through := g.SubjectType == "group"

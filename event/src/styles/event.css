@@ -9,10 +9,10 @@
 html{background:var(--ib-paper)!important;scroll-padding-top:calc(var(--event-navbar-h) + var(--ib-4))}
 .event-page-content .ib-block-doc .ib-toc{--ib-toc-top:calc(var(--event-navbar-h) + var(--ib-4))}
 .event-page-content .ib-block-prose h2,.event-page-content .ib-block-prose h3{scroll-margin-top:calc(var(--event-navbar-h) + var(--ib-4))}
-body.event-root{display:block;min-height:100dvh;background:var(--ib-paper)!important;color:var(--ib-body);font:var(--ib-w-regular) var(--ib-fs-14)/var(--ib-lh-body) var(--ib-font)}
+body.event-root{display:block;min-height:100dvh;background:var(--ib-paper)!important;color:var(--ib-body)}
 /* Fullscreen Live owns its overflow, including the tiny burn-in shift. */
 body.event-root main:not(.live-fullscreen){overflow-x:visible}
-.event-guest-shell{display:flex;min-height:100dvh;flex-direction:column;background:var(--ib-paper)}
+.event-guest-shell{display:flex;min-height:100dvh;flex-direction:column;background:var(--ib-surface)}
 .event-guest-main{flex:1;min-width:0}
 .event-navbar .ib-navbar__bar{max-width:1280px;gap:var(--ib-3);padding-inline:var(--ib-6)}
 /* A long event name gives way to the sections: it is cut with an ellipsis, the sections stay in the bar. */
@@ -75,7 +75,7 @@ body.event-root main:not(.live-fullscreen){overflow-x:visible}
 .event-landing,.event-page-content>.ib-blocks{gap:0;padding:0 0 var(--ib-12)}
 .event-landing>.ib-blocks{gap:0;padding:0}
 .event-guest-main .ib-blocks>.ib-block,.event-landing>.ib-block{border:0;border-radius:0;overflow:hidden}
-.event-guest-main .ib-blocks>.ib-block:not(.ib-mass){background:var(--ib-paper)}
+.event-guest-main .ib-blocks>.ib-block:not(.ib-mass){background:var(--ib-surface)}
 .event-landing>.ib-blocks{container:ib-blocks/inline-size}
 .event-content-empty{color:var(--ib-dim)}
 .event-landing .ib-block-hero__by{margin:0}
@@ -93,7 +93,6 @@ body.event-root main:not(.live-fullscreen){overflow-x:visible}
 .event-guest-main{display:flex;flex-direction:column}
 .event-page-content{display:flex;flex:1 0 auto;flex-direction:column}
 .event-page-content>:last-child{flex:1 0 auto}
-.event-page-content>.event-private-preview-banner:last-child{flex:none}
 .event-page-content .ib-board__empty{display:flex;flex:1 0 auto;flex-direction:column;align-items:center;justify-content:center}
 /* The event footer is the platform credit alone. */
 .ib-footer--event .ib-footer__org>span:first-child{margin:0}
@@ -125,14 +124,14 @@ fieldset.event-join-question>legend{margin-bottom:6px;padding:0}
 .event-forms-page{display:grid;gap:var(--ib-5);align-content:start}
 .event-forms-page header{display:grid;gap:var(--ib-2)}
 .event-forms-page h1,.event-forms-page h2,.event-forms-page p{margin:0}
-.event-forms-page h1{font-size:var(--ib-fs-24)}
+.event-forms-page h1{font-size:var(--ib-fs-20);line-height:32px}
 .event-forms-page__layout{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);align-items:start;gap:var(--ib-5)}
 .event-forms-page__detail{min-width:0;padding:var(--ib-5);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-surface)}
 .event-forms-page__list{display:grid;gap:var(--ib-2);min-width:0}
 .event-forms-page__item{display:grid;gap:var(--ib-2);width:100%;padding:var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r-sm);background:var(--ib-paper);color:var(--ib-body);font:inherit;text-align:left;cursor:pointer}
 .event-forms-page__item:hover{border-color:var(--ib-dim)}
-.event-forms-page__item.is-selected{border-color:var(--ib-action);background:var(--ib-soft)}
-.event-forms-page__item.is-selected strong{color:var(--ib-action)}
+.event-forms-page__item.is-selected{border-color:var(--ib-mark);background:var(--ib-soft)}
+.event-forms-page__item.is-selected strong{color:var(--ib-link)}
 .event-forms-page__item span{color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .event-forms-page__detail{display:grid;gap:var(--ib-5)}
 .event-forms-page__detail-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--ib-3)}
@@ -152,20 +151,21 @@ fieldset.event-join-question>legend{margin-bottom:6px;padding:0}
 .event-block-state--compact .event-loading-logo{width:40px;height:40px}
 .event-loading-logo{width:64px;height:64px;object-fit:contain;animation:event-loading-pulse 1.8s ease-in-out infinite}
 .event-loading-label{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+/* «Still loading»: under the logo, out of the flow, so the logo stays where it is. */
+:is(.event-shell-state,.event-block-state):has(>.event-loading-slow){position:relative}
+.event-loading-slow{position:absolute;top:calc(50% + 44px);right:0;left:0;text-align:center}
 .event-loading-note{max-width:44ch}
 @keyframes event-loading-pulse{50%{opacity:.45;transform:scale(.94)}}
 @media(prefers-reduced-motion:reduce){.event-loading-logo{animation:none}}
-.event-private-preview-banner{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.75rem max(var(--ib-6),calc((100% - 1280px) / 2 + var(--ib-6)));background:var(--ib-paper);border-bottom:1px solid var(--ib-line);font-size:.875rem}
-.event-private-preview-banner a{color:var(--ib-ink);font-weight:650;text-decoration:underline;text-underline-offset:3px}
 .event-theme-toggle{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--ib-line);border-radius:6px}
 .event-theme-toggle button{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--ib-dim);cursor:pointer}
 @media (hover:hover) and (pointer:fine){.event-theme-toggle button:hover{background:var(--ib-soft);color:var(--ib-ink)}}
 .event-theme-toggle button[aria-checked="true"]{border-color:var(--ib-dim);background:var(--ib-raised);color:var(--ib-ink)}
 .event-theme-toggle button:focus-visible{outline:2px solid var(--ib-action);outline-offset:1px}
 .ib-event-shell__backdrop{border:0;padding:0;cursor:pointer}
-@media(max-width:760px){.event-page-content{padding:var(--ib-6) var(--ib-4) var(--ib-10)}.event-private-preview-banner{padding-inline:var(--ib-4)}}
+@media(max-width:760px){.event-page-content{padding:var(--ib-6) var(--ib-4) var(--ib-10)}}
 @media(max-width:600px){.event-join-banner{align-items:flex-start;flex-direction:column;padding:var(--ib-4)}.event-join-card{padding:var(--ib-5)}}
-@media(max-width:760px){.event-landing,.event-page-content>.ib-blocks{padding:var(--ib-4) 0 var(--ib-8);gap:0}.event-landing>.ib-blocks{padding:0}}
+@media(max-width:760px){.event-landing,.event-page-content>.ib-blocks{padding:0 0 var(--ib-8);gap:0}.event-landing>.ib-blocks{padding:0}}
 .ib-footer--event .ib-footer__inner{max-width:1280px;padding-inline:var(--ib-6)}
 @media(max-width:760px){.ib-footer--event .ib-footer__inner{padding-inline:var(--ib-4)}}
 /* The DS modal entrance keeps its last frame (fill-mode both), and the interpolated «transform:none» stays an identity
@@ -175,13 +175,26 @@ html .ib-modal,html .ib-cmodal[open]{animation-fill-mode:backwards}
 .event-forms-page__returned{margin:0 0 var(--ib-4);padding:var(--ib-3) var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-paper);overflow-wrap:anywhere}
 .event-forms-page .event-forms-page__item .event-forms-page__stateline{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--ib-2)}
 .event-forms-page .event-forms-page__lock{flex:none;width:14px;height:14px}
-/* The next page is on the way (RouteWait): above the page, under nothing that moves it. */
-.event-route-wait{position:fixed;top:calc(var(--ib-navbar-h, 56px) + var(--ib-3));left:50%;z-index:45;transform:translateX(-50%);pointer-events:none;border:1px solid var(--ib-line);border-radius:999px;background:var(--ib-surface)}
-.event-route-wait .event-block-state{--event-block-state-h:0;padding:var(--ib-2)}
-.event-route-wait .event-loading-logo{width:28px;height:28px}
 /* The participant frame before the person is known (ParticipantFramePending): a folded tower stays folded. */
-@container ib-event-shell (min-width: 768px){
-  html[data-tower-collapsed] .event-frame-pending .ib-event-shell__layout{grid-template-columns:var(--ib-tower-rail-w) minmax(0,1fr)}
-  html[data-tower-collapsed] .event-frame-pending .ib-tower__head{justify-content:center;padding:var(--ib-3) 0}
-  html[data-tower-collapsed] .event-frame-pending .ib-tower__title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@container ib-admin-shell (min-width: 768px){
+  .event-frame-pending__bar{display:none}
+  html[data-tower-collapsed] .event-frame-pending .ib-admin-side{width:56px}
+  html[data-tower-collapsed] .event-frame-pending .ib-admin-side__title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
+/* A tablet starts with the icons, so the frame before the person is known does too. */
+@media (min-width: 768px) and (max-width: 1100px){
+  .event-frame-pending .ib-admin-side{width:56px!important}
+  .event-frame-pending .ib-admin-side__title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+/* The default main page: a few centred lines and one button. */
+.event-no-main{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ib-4);min-height:60vh;padding:var(--ib-6) var(--ib-4);text-align:center}
+.event-no-main__facts{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--ib-2) var(--ib-5);margin:0;color:var(--ib-ink-2)}
+/* The page with the event's name holds the one way in: the top bar does not repeat it. */
+.event-guest-shell:has(.event-no-main) .event-navbar__enter{display:none}
+.event-guest-shell:has(.event-landing .ib-block-cta) .event-navbar__enter{display:none}
+/* A quiet line, centred when it is all the row has. */
+.event-cta-note{color:var(--ib-dim);font-size:var(--ib-fs-14);text-align:center}
+.ib-mass .event-cta-note{color:inherit;opacity:.75}
+.ib-block-cta__acts:has(>.event-cta-note:only-child){width:100%;justify-content:center}
+.ib-block-cta--buttons-only .ib-block__in:has(.event-cta-note:only-child){display:flex;justify-content:center}
+.event-no-main h1{margin:0;font-size:clamp(28px,4vw,40px);line-height:1.15;overflow-wrap:anywhere}

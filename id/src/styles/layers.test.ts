@@ -47,10 +47,10 @@ describe("layer scale", () => {
   })
 
   it("puts each floating layer on its step", () => {
-    expect(read("components/ui/dialog.tsx").match(/z-\[var\(--z-dialog\)\]/g)).toHaveLength(2)
+    expect(read("../../ui/src/id/dialog.tsx").match(/z-\[var\(--z-dialog\)\]/g)).toHaveLength(2)
     expect(read("styles/consent.css")).toMatch(/\.cb-consent\{[^}]*z-index:var\(--z-consent\)/)
     expect(read("styles/site-banner.css")).toMatch(/\.ib-site-banner-panel\{[^}]*z-index:var\(--z-popover\)/)
-    expect(read("components/user-menus/user-menus.css")).toContain("z-index:var(--z-popin,56)")
-    expect(read("components/ui/toast.tsx")).toContain("z-[var(--z-toast)]")
+    expect(read("../../ui/src/user-menus/user-menus.css")).toContain("z-index:var(--z-popin,56)")
+    expect(read("../../ui/src/id/toast.tsx")).toContain("z-[var(--z-toast)]")
   })
 })

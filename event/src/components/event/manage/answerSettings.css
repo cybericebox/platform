@@ -1,0 +1,10 @@
+/* The settings of the answer in an open question card: options, look and check. */
+.event-form-answer{display:grid;gap:var(--ib-2);min-width:0}
+.event-form-answer__row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));align-items:end;gap:var(--ib-3);min-width:0}
+.event-form-answer__row:empty{display:none}
+.event-form-answer .event-manage-field,.event-form-answer__row .event-manage-field{gap:var(--ib-1);margin:0}
+.event-form-options .event-form-options__row{grid-template-columns:auto minmax(0,1fr) auto}
+.event-form-options__row:has(>input:first-child){grid-template-columns:minmax(0,1fr)}
+.event-form-options__drag{cursor:grab;touch-action:none}
+.event-form-options__row[data-sortable-source]{opacity:.4}
+@media (max-width:560px){.event-form-options .event-content-editor__block-actions>*:not(:last-child){display:none}}

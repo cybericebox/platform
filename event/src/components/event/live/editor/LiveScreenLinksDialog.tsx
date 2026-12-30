@@ -12,7 +12,7 @@ import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {DialogModal} from "@/components/event/DialogModal";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
-import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
+import {ManageFieldHelp, ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventSelect} from "@/components/ui/EventSelect";
@@ -64,7 +64,7 @@ export function LiveScreenLinksDialog({open, event, screenID, onClose}: {open: b
     const freshURL = fresh?.Token ? liveScreenURL(window.location.origin, fresh.Token) : "";
     const current = link.data;
     const expires = (value: string | null) => value ? dateFormat().format(new Date(value)) : t("manage.live.links.noExpiry");
-    return <DialogModal open={open} onClose={close} size="md" title={t("manage.live.links.title")} description={t("manage.live.links.description")}
+    return <DialogModal open={open} onClose={close} size="md" title={t("manage.live.links.title")} headerActions={<ManageFieldHelp title={t("manage.live.links.title")} help={t("manage.live.links.description")} placement="bottom" />}
         footer={<button className="ib-btn" type="button" onClick={close}>{t("common.close")}</button>}>
         <div className="event-live-links">
             {link.isError ? <EventLoadError message={t("manage.live.links.loadError")} error={link.error} onRetry={() => void link.refetch()} />

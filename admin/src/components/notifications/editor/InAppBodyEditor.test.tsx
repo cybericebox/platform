@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { t } from '@/i18n/t'
-import { InAppBodyEditor, normalizeInAppBody } from './InAppBodyEditor'
+import { InAppBodyEditor, normalizeInAppBody } from '@ui/templates/editor/InAppBodyEditor'
 
 // Menu items render label + <code>name</code>; locate an item by its key.
 const variableItem = (name: string) => screen.getByText(name, { selector: 'code' }).closest('button')!
@@ -116,7 +116,7 @@ describe('InAppBodyEditor', () => {
     valid.forEach((pill) => expect(pill).not.toHaveAttribute('data-invalid'))
     const invalid = editor.querySelector('[data-var="ghost"]')
     expect(invalid).toHaveAttribute('data-invalid', 'true')
-    expect(invalid).toHaveClass('text-destructive')
+    expect(invalid).toHaveClass('text-(--ib-danger)')
     expect(invalid).not.toHaveAttribute('title')
     expect(invalid).toHaveAttribute('tabindex', '0')
   })

@@ -5,10 +5,10 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { listRoles, type AccessRole } from "@/api/access"
 import { RoleWizard } from "@/components/access/RoleWizard"
-import type { FilterDef } from "@/components/table/filters"
-import { IndexTable } from "@/components/table/IndexTable"
-import { localFacets, localPage, matchChoice, matchNumber, type LocalSpec } from "@/components/table/localList"
-import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
+import type { FilterDef } from "@ui/table/filters"
+import { IndexTable } from "@ui/table/IndexTable"
+import { localFacets, localPage, matchChoice, matchNumber, type LocalSpec } from "@ui/table/localList"
+import { useIndexList, type ColumnDef } from "@ui/table/useIndexList"
 import { Button } from "@/components/ui/button"
 import { LoadingArea } from "@/components/ui/spinner"
 import { useAccess } from "@/lib/access"
@@ -53,9 +53,10 @@ function Roles() {
     <div className="ib-index">
       <IndexTable list={list} columns={columns} identity="name" title={t("admin.nav.roles")} rowId={(role) => role.Key} rowLabel={nameOf} defs={defs}
         facets={async (def, others) => localFacets(await listRoles(), def, others, spec)}
-        searchLabel={t("admin.access.roles.search")} emptyLabel={t("admin.table.nothingFound")} emptyInitialLabel={t(has("roles.manage") ? "admin.access.roles.empty" : "admin.access.roles.emptyReadonly")} errorLabel={t("admin.access.roles.loadError")}
+        searchLabel={t("admin.access.roles.search")} emptyLabel={t("ui.table.nothingFound")} emptyInitialLabel={t(has("roles.manage") ? "admin.access.roles.empty" : "admin.access.roles.emptyReadonly")} errorLabel={t("admin.access.roles.loadError")}
         actionsLabel={t("admin.users.col.actions")} exportName="roles"
-        actions={has("roles.manage") ? <Button className="shrink-0" onClick={() => act("roles.manage", () => setCreating(true))}>{t("admin.access.roles.create")}</Button> : undefined} />
+        actions={has("roles.manage") ? <Button className="shrink-0" onClick={() => act("roles.manage", () => setCreating(true))}>{t("admin.access.roles.create")}</Button> : undefined}
+        emptyAction={has("roles.manage") ? <Button type="button" onClick={() => act("roles.manage", () => setCreating(true))}>{t("admin.access.roles.create")}</Button> : undefined} />
       {creating && <RoleWizard onClose={() => setCreating(false)} onCreated={(key) => { reload(); router.push(`/access/role?key=${encodeURIComponent(key)}`) }} />}
     </div>
   )

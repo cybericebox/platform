@@ -35,7 +35,7 @@ func eventPreviewValues(e eventModel.Event, eventDomain string) map[string]strin
 		"event_name":      e.Name,
 		"event_url":       site + "/",
 		"invite_url":      site + "/invite",
-		"team_url":        site + "/participation?tab=team",
+		"team_url":        site + "/team",
 		"start_at":        kyivTime(e.Lifecycle.StartAt),
 		"user_first_name": usertext.PreviewFirstName,
 		"user_last_name":  usertext.PreviewLastName,

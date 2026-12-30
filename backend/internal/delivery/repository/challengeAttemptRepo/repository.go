@@ -25,9 +25,7 @@ type Queries interface {
 	DeleteTeamChallengeSolve(context.Context, uuid.UUID) error
 	ListEventSolutionAttemptSortKeys(context.Context, postgres.ListEventSolutionAttemptSortKeysParams) ([]postgres.ListEventSolutionAttemptSortKeysRow, error)
 	ListEventSolutionAttempts(context.Context, postgres.ListEventSolutionAttemptsParams) ([]postgres.ListEventSolutionAttemptsRow, error)
-	ListTeamResultAttempts(context.Context, postgres.ListTeamResultAttemptsParams) ([]postgres.ListTeamResultAttemptsRow, error)
 	ListTeamLastAnswers(context.Context, postgres.ListTeamLastAnswersParams) ([]postgres.ListTeamLastAnswersRow, error)
-	ListTeamChallengeAttempts(context.Context, postgres.ListTeamChallengeAttemptsParams) ([]postgres.ListTeamChallengeAttemptsRow, error)
 	CountEventSolutionAttempts(context.Context, postgres.CountEventSolutionAttemptsParams) (int64, error)
 	GetAttemptCurrentDecision(context.Context, uuid.UUID) (postgres.GetAttemptCurrentDecisionRow, error)
 	GetEventSolutionAttemptCursor(context.Context, postgres.GetEventSolutionAttemptCursorParams) (postgres.GetEventSolutionAttemptCursorRow, error)
@@ -165,53 +163,12 @@ func (r *Repository) GetScoringContext(ctx context.Context, teamChallengeID uuid
 	return value, nil
 }
 
-type TeamResultAttempt struct {
-	ID, EventTeamID, UserID, TeamChallengeID, EventChallengeID uuid.UUID
-	ParticipantName, Answer                                    string
-	AutomaticCorrect, Correct                                  bool
-	Decision                                                   challengeAttempt.Decision
-	ReceivedAt                                                 time.Time
-}
-
-func (r *Repository) ListTeamResults(ctx context.Context, eventID, teamID uuid.UUID) ([]TeamResultAttempt, error) {
-	rows, err := r.q.ListTeamResultAttempts(ctx, postgres.ListTeamResultAttemptsParams{EventID: eventID, EventTeamID: teamID})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]TeamResultAttempt, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, TeamResultAttempt{ID: row.ID, EventTeamID: row.EventTeamID, UserID: row.UserID, ParticipantName: row.ParticipantName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, Answer: row.Answer, AutomaticCorrect: row.AutomaticCorrect, Correct: row.Correct, Decision: challengeAttempt.Decision(row.Decision), ReceivedAt: row.ReceivedAt})
-	}
-	return out, nil
-}
-
 // LastAnswer is a team's newest answer to one task.
 type LastAnswer struct {
 	Answer          string
 	Correct         bool
 	ReceivedAt      time.Time
 	ParticipantName string
-}
-
-// TeamChallengeAnswer is one answer of a team to a task.
-type TeamChallengeAnswer struct {
-	Answer          string
-	Correct         bool
-	ReceivedAt      time.Time
-	ParticipantName string
-}
-
-// ListTeamChallengeAttempts returns at most limit answers of the team to one task, newest first.
-func (r *Repository) ListTeamChallengeAttempts(ctx context.Context, eventID, teamID, eventChallengeID uuid.UUID, limit int32) ([]TeamChallengeAnswer, error) {
-	rows, err := r.q.ListTeamChallengeAttempts(ctx, postgres.ListTeamChallengeAttemptsParams{EventID: eventID, EventTeamID: teamID, EventChallengeID: eventChallengeID, RowLimit: limit})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]TeamChallengeAnswer, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, TeamChallengeAnswer{Answer: row.Answer, Correct: row.Correct, ReceivedAt: row.ReceivedAt, ParticipantName: row.ParticipantName})
-	}
-	return out, nil
 }
 
 // ListTeamLastAnswers returns the newest answer of the team to each task it answered, keyed by event challenge.
@@ -240,12 +197,15 @@ func (r *Repository) Create(ctx context.Context, value challengeAttempt.Attempt)
 }
 
 type ListFilter struct {
-	EventID          uuid.UUID
-	TeamID           *uuid.UUID
-	ParticipantID    *uuid.UUID
-	ChallengeID      *uuid.UUID
-	Correct          *bool
-	FromAt, ToAt     *time.Time
+	EventID       uuid.UUID
+	TeamID        *uuid.UUID
+	ParticipantID *uuid.UUID
+	ChallengeID   *uuid.UUID
+	Correct       *bool
+	FromAt, ToAt  *time.Time
+	// Search is a part of a name (team, person, task) or, with SearchAnswers, of the answer.
+	Search           string
+	SearchAnswers    bool
 	CursorReceivedAt time.Time
 	CursorID         uuid.UUID
 	Limit            int32
@@ -264,7 +224,7 @@ func (r *Repository) SortKeys(ctx context.Context, f ListFilter, by string, desc
 	params := postgres.ListEventSolutionAttemptSortKeysParams{
 		SortBy: by, EventID: f.EventID, TeamID: optionalUUID(f.TeamID), ParticipantID: optionalUUID(f.ParticipantID), ChallengeID: optionalUUID(f.ChallengeID),
 		Correct: optionalBool(f.Correct), FromAt: optionalTime(f.FromAt), ToAt: optionalTime(f.ToAt),
-		Descending: desc, FirstPage: after == nil, LimitVal: limit,
+		Descending: desc, FirstPage: after == nil, LimitVal: limit, Search: f.Search, SearchAnswers: f.SearchAnswers,
 	}
 	if after != nil {
 		params.AfterKey, params.AfterID = after.Key, after.ID
@@ -306,7 +266,7 @@ func (r *Repository) List(ctx context.Context, f ListFilter) ([]SolutionAttempt,
 	rows, err := r.q.ListEventSolutionAttempts(ctx, postgres.ListEventSolutionAttemptsParams{
 		EventID: f.EventID, TeamID: optionalUUID(f.TeamID), ParticipantID: optionalUUID(f.ParticipantID), ChallengeID: optionalUUID(f.ChallengeID),
 		Correct: optionalBool(f.Correct), FromAt: optionalTime(f.FromAt), ToAt: optionalTime(f.ToAt),
-		CursorReceivedAt: f.CursorReceivedAt, CursorID: f.CursorID, LimitVal: f.Limit, Ids: f.IDs,
+		CursorReceivedAt: f.CursorReceivedAt, CursorID: f.CursorID, LimitVal: f.Limit, Ids: f.IDs, Search: f.Search, SearchAnswers: f.SearchAnswers,
 	})
 	if err != nil {
 		return nil, err
@@ -334,7 +294,7 @@ func (r *Repository) List(ctx context.Context, f ListFilter) ([]SolutionAttempt,
 }
 
 func (r *Repository) Count(ctx context.Context, f ListFilter) (int64, error) {
-	return r.q.CountEventSolutionAttempts(ctx, postgres.CountEventSolutionAttemptsParams{EventID: f.EventID, TeamID: optionalUUID(f.TeamID), ParticipantID: optionalUUID(f.ParticipantID), ChallengeID: optionalUUID(f.ChallengeID), Correct: optionalBool(f.Correct), FromAt: optionalTime(f.FromAt), ToAt: optionalTime(f.ToAt)})
+	return r.q.CountEventSolutionAttempts(ctx, postgres.CountEventSolutionAttemptsParams{EventID: f.EventID, TeamID: optionalUUID(f.TeamID), ParticipantID: optionalUUID(f.ParticipantID), ChallengeID: optionalUUID(f.ChallengeID), Correct: optionalBool(f.Correct), FromAt: optionalTime(f.FromAt), ToAt: optionalTime(f.ToAt), Search: f.Search, SearchAnswers: f.SearchAnswers})
 }
 
 func (r *Repository) Cursor(ctx context.Context, eventID, id uuid.UUID) (time.Time, uuid.UUID, error) {

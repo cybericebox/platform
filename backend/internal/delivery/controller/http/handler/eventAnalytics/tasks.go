@@ -29,14 +29,14 @@ type TasksUseCase interface {
 }
 
 // initTasks registers the Tasks routes on the analytics group. The wrong
-// answer texts and the choices (they mark what is right) are behind requireSensitive; nothing else is.
+// answer texts and the choices (they mark what is right) need the right to read answers; nothing else does.
 func (h *Handler) initTasks(router *gin.RouterGroup) {
 	analytics := router.Group("events/:id/manage/analytics", h.prot.RequirePermission(rbac.PermSelf))
 	analytics.GET("tasks", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsRead), nil), h.tasks)
 	analytics.GET("tasks/export.csv", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventExport).WithData(authz.EventStatsPeopleRead), nil), h.exportTasks)
 	analytics.GET("tasks/:challengeID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsRead), nil), h.taskDetail)
-	analytics.GET("tasks/:challengeID/wrong-answers", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.taskWrongAnswers)
-	analytics.GET("tasks/:challengeID/choices", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.taskChoices)
+	analytics.GET("tasks/:challengeID/wrong-answers", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsRead).WithData(authz.EventAttemptsAnswersRead), nil), h.taskWrongAnswers)
+	analytics.GET("tasks/:challengeID/choices", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsRead).WithData(authz.EventAttemptsAnswersRead), nil), h.taskChoices)
 }
 
 type (
@@ -104,6 +104,9 @@ type (
 		Attempts      int64     `json:"Attempts"`
 		LastAttemptAt time.Time `json:"LastAttemptAt"`
 		HintsOpened   int64     `json:"HintsOpened"`
+		// Hidden: a hidden team, listed and marked; Moderators: it is the organisers' one.
+		Hidden     bool `json:"Hidden"`
+		Moderators bool `json:"Moderators"`
 	}
 
 	// hintEffectResponse compares the teams that unlocked a hint before
@@ -218,7 +221,7 @@ func (h *Handler) exportTasks(ctx *gin.Context) {
 	_ = w.Write([]string{usertext.ColTask, usertext.ColModule, usertext.ColDifficulty, usertext.ColPoints, usertext.ColAttempts, usertext.ColCorrectAttempts, usertext.ColTeamsTried, usertext.ColTeamsOpened, usertext.ColSolveCount,
 		usertext.ColSolveShare, usertext.ColMedianFromStartSeconds, usertext.ColMedianFromOpenSeconds, usertext.ColFirstBlood, usertext.ColFirstBloodTimeUTC, usertext.ColHints, usertext.ColPointsSpent, usertext.ColCalibration})
 	for _, t := range v.Tasks {
-		_ = w.Write([]string{csvCellText(t.Name), csvCellText(t.ModuleName), t.Difficulty, strconv.Itoa(int(t.Points)),
+		_ = w.Write([]string{csvCellText(t.Name), csvCellText(t.ModuleName), usertext.ReportLevels[t.Difficulty], strconv.Itoa(int(t.Points)),
 			strconv.FormatInt(t.Attempts, 10), strconv.FormatInt(t.Correct, 10), strconv.FormatInt(t.TeamsTried, 10), strconv.FormatInt(t.TeamsOpened, 10),
 			strconv.FormatInt(t.Solves, 10), csvRate(t.SolveRate), csvSeconds(t.MedianSinceStart), csvSeconds(t.MedianSinceOpen),
 			csvCellText(t.FirstBloodTeam), csvTimePtr(t.FirstBloodAt), strconv.FormatInt(t.HintsOpened, 10), strconv.FormatInt(t.HintPoints, 10),
@@ -254,7 +257,7 @@ func (h *Handler) taskDetail(ctx *gin.Context) {
 	}
 	failed := make([]failedTeamResponse, 0, len(v.FailedTeams))
 	for _, f := range v.FailedTeams {
-		failed = append(failed, failedTeamResponse{TeamID: f.TeamID, TeamName: f.TeamName, Attempts: f.Attempts, LastAttemptAt: f.LastAttemptAt, HintsOpened: f.HintsOpened})
+		failed = append(failed, failedTeamResponse{TeamID: f.TeamID, TeamName: f.TeamName, Attempts: f.Attempts, LastAttemptAt: f.LastAttemptAt, HintsOpened: f.HintsOpened, Hidden: f.Hidden, Moderators: usertext.IsOrganisersTeam(f.TeamName)})
 	}
 	response.AbortWithData(ctx, taskDetailResponse{
 		Task: toTaskRowResponse(v.Task), Series: series, FailedTeams: failed,

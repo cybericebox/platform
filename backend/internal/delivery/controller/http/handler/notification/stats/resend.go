@@ -12,6 +12,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	adminAuditUseCase "github.com/cybericebox/platform/backend/internal/useCase/adminAudit"
+	mailUseCase "github.com/cybericebox/platform/backend/internal/useCase/mail"
 	statsUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/stats"
 	"github.com/cybericebox/platform/backend/pkg/err"
 )
@@ -76,6 +77,19 @@ func (h *Handler) resendDispatches(ctx *gin.Context) {
 			ResponseStatus: status,
 			Target:         "dispatch:" + r.DispatchID.String(),
 		})
+	}
+	response.AbortWithData(ctx, out)
+}
+
+// WriteResendResults answers a resend of an Event's messages: one result per dispatch, in request order.
+func WriteResendResults(ctx *gin.Context, results []mailUseCase.EventResendResult) {
+	out := resendResponse{Results: make([]resendResultResponse, 0, len(results))}
+	for _, r := range results {
+		item := resendResultResponse{DispatchID: r.DispatchID, Ok: r.Err == nil}
+		if r.Err != nil {
+			item.Code, item.Error, _ = describeBulkError(r.Err)
+		}
+		out.Results = append(out.Results, item)
 	}
 	response.AbortWithData(ctx, out)
 }

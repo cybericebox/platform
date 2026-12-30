@@ -93,8 +93,8 @@ describe("exercise editor — W4 rights", () => {
     expect(await screen.findByRole("heading", { name:"Selected authored name", level:1 })).toBeInTheDocument()
     expect(screen.queryByText("Public description")).not.toBeInTheDocument()
     expect(screen.queryByText("public")).not.toBeInTheDocument()
-    expect(screen.getByText("ed.a.general.description.empty")).toBeInTheDocument()
-    // Nothing filled in: the one line above stands for the description, the tags and the notes.
+    // Nothing filled in: the part of the description, tags and notes is not there.
+    expect(screen.queryByText("ed.a.general.description.label")).not.toBeInTheDocument()
     expect(screen.queryByText("ed.a.general.tags.label")).not.toBeInTheDocument()
     if (!versionId) {
       fireEvent.click(screen.getByRole("button", { name:"admin.exPage.action.edit" }))
@@ -262,14 +262,15 @@ describe("exercise editor — W4 rights", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
   })
 
-  it("lets full access open the access list of a catalog module it did not write", async () => {
+  // Access is given by the author alone (the server refuses the list to everybody else, full access too).
+  it("does not offer the access list to full access for a catalog module it did not write", async () => {
     h.access = adminAccess
     vi.mocked(getExercise).mockResolvedValue({ ...base, Permissions: { ...all, CanManageAccess: false } })
     render(<ExercisePage exerciseId="ex-1" versionId={null} />)
     await screen.findByRole("heading", { level: 1 })
     fireEvent.keyDown(screen.getByRole("button", { name: "admin.exPage.action.more" }), { key: "ArrowDown" })
-    fireEvent.click(await screen.findByRole("menuitem", { name: "exercises.grants.menu" }))
-    expect(await screen.findByRole("dialog", { name: "exercises.grants.title" })).toBeInTheDocument()
+    await screen.findByRole("menu")
+    expect(screen.queryByRole("menuitem", { name: "exercises.grants.menu" })).not.toBeInTheDocument()
   })
 })
 
@@ -290,7 +291,7 @@ describe("new exercise — W4 owner", () => {
 
   it("makes a manager with several events pick one before editing", () => {
     render(<ExercisePage exerciseId={null} versionId={null} />)
-    expect(screen.getByText("exercises.owner.required")).toBeInTheDocument()
+    expect(screen.getAllByText("exercises.owner.required").length).toBeGreaterThan(0)
     expect(screen.getByLabelText(/ed.a.general.name.label/)).toBeDisabled()
   })
 })

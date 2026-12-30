@@ -11,7 +11,10 @@ import (
 )
 
 // journalPage is how many entries of the journal of the grants one answer holds.
-const journalPage = 50
+const (
+	journalPage    = 50
+	journalMaxPage = 100
+)
 
 // PersonGrant is one role in force a person holds: their own, or through a group.
 type PersonGrant struct {
@@ -62,6 +65,8 @@ type JournalFilter struct {
 	EventIDs, ModuleIDs, PersonIDs []uuid.UUID
 	Before                         int64
 	Roles                          []string
+	// PageSize is how many entries a page holds: 1 to 100, journalPage without one.
+	PageSize int
 }
 
 // JournalEntry is one change of a grant. Names of people and the reason, a free text, are empty for who holds no right
@@ -112,14 +117,18 @@ func (u *Roles) AccessJournal(ctx context.Context, f JournalFilter) (Journal, er
 	if err != nil {
 		return Journal{}, platformErr(err, "Failed to read your rights")
 	}
+	size := f.PageSize
+	if size <= 0 || size > journalMaxPage {
+		size = journalPage
+	}
 	rows, err := u.repo.ListAccessJournal(ctx, postgres.ListAccessJournalParams{BeforeID: f.Before, RoleKeys: f.Roles, EventIds: f.EventIDs,
-		ModuleIds: f.ModuleIDs, PersonIds: f.PersonIDs, LimitVal: journalPage + 1})
+		ModuleIds: f.ModuleIDs, PersonIds: f.PersonIDs, LimitVal: int32(size + 1)}) //nolint:gosec // at most journalMaxPage+1
 	if err != nil {
 		return Journal{}, platformErr(err, "Failed to read the journal of the roles")
 	}
-	out := Journal{Entries: []JournalEntry{}, More: len(rows) > journalPage}
+	out := Journal{Entries: []JournalEntry{}, More: len(rows) > size}
 	for i, r := range rows {
-		if i == journalPage {
+		if i == size {
 			break
 		}
 		e := JournalEntry{ID: r.ID, At: r.At, ActorID: ptr(r.ActorID), Action: r.Action, Scope: r.ScopeType, EventID: ptr(r.EventID),

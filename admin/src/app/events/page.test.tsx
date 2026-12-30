@@ -51,10 +51,12 @@ describe("events index", () => {
   })
 
   it("shows the found count, the counts of each event and a link to its panel", async () => {
+    // «Stands» is off by default: the person who turned it on keeps it.
+    window.localStorage.setItem("ib.view.admin.events", JSON.stringify({ cols: ["name", "tag", "status", "start", "participants", "stands", "updated"] }))
     render(<Page />)
     expect(await screen.findByRole("link", { name: "Spring CTF" })).toHaveAttribute("href", "/events/detail?id=e1")
     // The found count stands under the table.
-    expect(screen.getByText('admin.table.totalCount:{"total":2}')).toBeInTheDocument()
+    expect(screen.getByText('ui.table.totalCount:{"total":2}')).toBeInTheDocument()
     expect(screen.getByText("40")).toBeInTheDocument()
     expect(screen.getByText("8 / 10")).toBeInTheDocument()
     expect(screen.getAllByText("—").length).toBeGreaterThan(0)
@@ -71,19 +73,19 @@ describe("events index", () => {
   it("sends a chosen status filter, keeps it in the address and resets it", async () => {
     render(<Page />)
     await screen.findByText("Spring CTF")
-    fireEvent.click(screen.getByRole("button", { name: /admin.table.addFilter/ }))
+    fireEvent.click(screen.getByRole("button", { name: /ui.table.addFilter/ }))
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /admin.events.col.status/ }))
     fireEvent.click(await screen.findByRole("checkbox", { name: /admin\.events\.lifecycle\.started/ }))
     await waitFor(() => expect(mockList.mock.calls.at(-1)![0].bag.status?.v).toEqual(["started"]))
     expect(window.location.search).toContain("f.status=in%3Astarted")
-    fireEvent.click(screen.getByRole("button", { name: "admin.table.resetFilters" }))
+    fireEvent.click(screen.getByRole("button", { name: "ui.table.resetFilters" }))
     await waitFor(() => expect(mockList.mock.calls.at(-1)![0].bag).toEqual({}))
   })
 
   it("offers the organizers as a filter field", async () => {
     render(<Page />)
     await screen.findByText("Spring CTF")
-    fireEvent.click(screen.getByRole("button", { name: /admin.table.addFilter/ }))
+    fireEvent.click(screen.getByRole("button", { name: /ui.table.addFilter/ }))
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /admin.events.filterOrganizer/ }))
     expect(await screen.findByRole("checkbox", { name: /Олена/ })).toBeInTheDocument()
   })
@@ -94,7 +96,7 @@ describe("events index", () => {
     await screen.findByText("Spring CTF")
     expect(screen.queryByText("admin.events.create.button")).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /admin.events.action.more/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole("checkbox", { name: "admin.table.selectAll" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("checkbox", { name: "ui.table.selectAll" })).not.toBeInTheDocument()
   })
 
   it("puts archive, restore and delete in the menu of the row, not beside each other as buttons", async () => {
@@ -213,7 +215,7 @@ describe("events index", () => {
     render(<Page />)
     await screen.findByText("Spring CTF")
     expect(screen.getByRole("checkbox", { name: /selectRow.*Autumn CTF/ })).toBeDisabled()
-    fireEvent.click(screen.getByRole("checkbox", { name: "admin.table.selectAll" }))
+    fireEvent.click(screen.getByRole("checkbox", { name: "ui.table.selectAll" }))
     fireEvent.click(screen.getByRole("button", { name: "admin.events.bulk.archive" }))
     expect(bulkArchiveEvents).not.toHaveBeenCalled()
     const dialog = await screen.findByRole("dialog")

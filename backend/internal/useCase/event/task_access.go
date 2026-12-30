@@ -2,7 +2,6 @@ package event
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -17,6 +16,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/model"
 	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
 	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
 	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
 	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
@@ -35,6 +35,14 @@ type BlockingKind string
 const (
 	BlockingPage BlockingKind = "page"
 	BlockingForm BlockingKind = "form"
+	// BlockingFields: new required fields of the person or of their team are not filled; Slug says whose.
+	BlockingFields BlockingKind = "fields"
+)
+
+// The Slug of a BlockingFields item.
+const (
+	fieldsOfProfile = "profile"
+	fieldsOfTeam    = "team"
 )
 
 // BlockingItem is one page or form the person has to confirm before something opens, with what it blocks.
@@ -115,26 +123,24 @@ func (u *EventUseCase) loadTeamAccess(ctx context.Context, r taskAccessRepos, ev
 		return teamAccess{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get the standing of the event team").Err()
 	}
 	access := teamAccess{EventID: eventID, Participant: p, TeamID: *p.TeamID, Event: event, Status: event.Lifecycle.Status(at), Started: event.Lifecycle.HasStarted(at), repos: r, at: at, Standing: standingOf(team)}
-	if access.Gates, access.Blocking, err = loadGates(ctx, r, eventID, userID, *p.TeamID); err != nil {
-		return teamAccess{}, err
+	// Forms and pages to confirm do not hold the organisers back when they play for their hidden team.
+	if _, organiser := participantModel.HiddenTeamOf(ctx, eventID, userID); !organiser {
+		if access.Gates, access.Blocking, err = loadGates(ctx, r, eventID, userID, *p.TeamID); err != nil {
+			return teamAccess{}, err
+		}
 	}
 	return access, nil
 }
 
-// loadGates collects what the person has not confirmed: required forms and gated pages, each with what it blocks,
-// and the required fields of the participant and the team (which block answering and hints).
+// loadGates collects what the person has not done: required forms and gated pages to confirm, and required fields of
+// their own or of their team (teamID Nil: no team) still to fill. Each closes the tasks, or the team, as it says.
 func loadGates(ctx context.Context, r taskAccessRepos, eventID, userID, teamID uuid.UUID) (taskAccessModel.Gates, []BlockingItem, error) {
 	var gates taskAccessModel.Gates
 	var items []BlockingItem
 	mark := func(blocks []string) {
 		for _, block := range blocks {
-			switch taskAccessModel.Capability(block) {
-			case taskAccessModel.CapabilityView:
+			if block == string(eventContentModel.BlockTasks) {
 				gates.View = true
-			case taskAccessModel.CapabilitySubmit:
-				gates.Submit = true
-			case taskAccessModel.CapabilityLab:
-				gates.Lab = true
 			}
 		}
 	}
@@ -162,17 +168,14 @@ func loadGates(ctx context.Context, r taskAccessRepos, eventID, userID, teamID u
 		mark(blocks)
 		items = append(items, BlockingItem{Kind: BlockingPage, ID: page.PageID, Slug: page.Slug, Title: page.Title, Blocks: blocks})
 	}
-	if requireErr := requireFieldsFilled(ctx, r.forms, r.teams, eventID, userID, teamID); requireErr != nil {
-		if !isFormRequired(requireErr) {
-			return gates, nil, requireErr
-		}
-		gates.Submit = true
+	fields, err := fieldsBlocking(ctx, r.forms, r.teams, eventID, userID, teamID)
+	if err != nil {
+		return gates, nil, err
 	}
-	return gates, items, nil
-}
-
-func isFormRequired(err error) bool {
-	return errors.Is(err, participantModel.ErrEventFormRequired.Err())
+	for _, item := range fields {
+		mark(item.Blocks)
+	}
+	return gates, append(items, fields...), nil
 }
 
 // task decides one task of the team at the moment of the access, reading the facts after the caller took its locks.
@@ -237,6 +240,8 @@ func taskPlacement(place teamChallengeRepo.Place, now time.Time) taskAccessModel
 		ByButton:      place.OpenMode == eventExerciseModel.OpenByButton,
 		WaitsForAfter: !place.AfterDone,
 		Closed:        place.CloseAt != nil && !place.CloseAt.After(now),
+
+		HiddenBeforeOpen: place.HiddenBeforeOpen, HiddenAfterClose: place.HiddenAfterClose,
 	}
 }
 
@@ -267,15 +272,9 @@ func refusal(d taskAccessModel.Decision, action taskAction) error {
 		return eventTeamModel.ErrEventTeamStanding.Err()
 	}
 	switch d.Cause {
-	case taskAccessModel.CauseNotReady, taskAccessModel.CauseNotPublished, taskAccessModel.CauseDetached, taskAccessModel.CauseNeverOpened:
-		if action == actionHint {
-			return eventChallengeModel.ErrEventChallengeNotFound.Err()
-		}
-		return teamChallengeModel.ErrTeamChallengeTransition.Err()
-	case taskAccessModel.CauseStageUpcoming:
-		if action == actionMachine {
-			return teamChallengeModel.ErrTeamChallengeTransition.Err()
-		}
+	case taskAccessModel.CauseNotReady, taskAccessModel.CauseNotPublished, taskAccessModel.CauseDetached, taskAccessModel.CauseNeverOpened,
+		taskAccessModel.CauseStageUpcoming:
+		// A task that is not shown answers every action as one that does not exist.
 		return eventChallengeModel.ErrEventChallengeNotFound.Err()
 	case taskAccessModel.CauseEventNotStarted, taskAccessModel.CauseEventWithdrawn, taskAccessModel.CauseEventFinished:
 		return eventModel.ErrEventRuntimeNotOpen.Err()

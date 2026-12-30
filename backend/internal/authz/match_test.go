@@ -15,7 +15,7 @@ func TestCovers(t *testing.T) {
 		{"event.*", EventStatsSensitiveRead, true},
 		{"event.stats.*", EventStatsSensitiveRead, true},
 		{"event.stats.*", EventStatsRead, true},
-		{"event.stats.sensitive.*", EventStatsSensitiveUpdate, true},
+		{"event.stats.sensitive.*", EventStatsSensitiveRead, true},
 		{"event.stats.*", EventScoreboardRead, false},
 		{"event.*", EventsList, false}, // "event." is not a prefix of "events."
 		{"events.*", EventRead, false},
@@ -69,8 +69,8 @@ func TestValidPattern(t *testing.T) {
 }
 
 func TestExpand(t *testing.T) {
-	if got := Expand("event.stats.*"); len(got) != 4 {
-		t.Errorf("event.stats.* expands to %v, want the four event.stats keys", got)
+	if got := Expand("event.stats.*"); len(got) != 3 {
+		t.Errorf("event.stats.* expands to %v, want the three event.stats keys", got)
 	}
 	if got := Expand(All); len(got) != len(Catalogue()) {
 		t.Errorf("* expands to %d keys, want every key", len(got))

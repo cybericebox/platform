@@ -4,6 +4,8 @@ import type { ReactNode } from "react"
 import { TriangleAlert } from "lucide-react"
 import { useT } from "@/i18n/useT"
 import { failure } from "@/lib/assistant/failure"
+import { adminOrigin } from "@/lib/origins"
+import { useRole } from "@/lib/useRole"
 
 function Note({ children }: { children: ReactNode }) {
   return <div role="alert" className="flex items-start gap-2 rounded-md bg-[var(--ib-danger-bg)] px-3 py-2 text-sm text-[var(--ib-danger)]">
@@ -16,7 +18,10 @@ function Note({ children }: { children: ReactNode }) {
 export function FailureNote({ text }: { text: string }) {
   const t = useT()
   const { key, detail } = failure(text)
-  return <Note><span className="block">{t(key)}</span>{detail && <span className="mt-1 block break-words font-mono text-xs">{detail}</span>}</Note>
+  const { role } = useRole()
+  // Only full access may say where the models come from: they get the way there.
+  const fix = key === "exercises.assistant.failure.inferenceNotSet" && role === "super_admin"
+  return <Note><span className="block">{t(key)}</span>{fix && <a className="mt-1 block font-medium underline" href={`${adminOrigin}/brain`}>{t("exercises.assistant.failure.inferenceSettings")}</a>}{detail && <span className="mt-1 block break-words font-mono text-xs">{detail}</span>}</Note>
 }
 
 /** The module could not be saved to the catalog. */

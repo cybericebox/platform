@@ -46,10 +46,10 @@ async function send(answer: string) {
 describe("a task of a closed stage", () => {
     it("keeps the text but takes no answers and opens no new hints", () => {
         renderModal({...base, Closed: true, Hints: [{ID: "h1", Level: "nudge", Cost: 10, Unlocked: false, Content: null, UnlockedAt: null, UnlockedByName: ""}]}, stage);
-        expect(screen.getByText(/Частину закрито: відповіді та підказки більше не приймаються/)).toBeTruthy();
+        expect(screen.getByText("Частину закрито")).toBeTruthy();
+        expect(screen.getByRole("button", {name: "Що означає «частину закрито»"})).toBeTruthy();
         expect(screen.queryByLabelText("Відповідь")).toBeNull();
         expect(screen.queryByRole("button", {name: "Відкрити"})).toBeNull();
-        expect(screen.getAllByText("Закрито").length).toBeGreaterThan(0);
     });
 
     it("keeps an already unlocked hint text readable", () => {
@@ -90,14 +90,14 @@ it("retains a closed stage task's description while withdrawing legacy cached ru
     client.setQueryData(["event-challenge-lab", "participant", "e", challenge.EventChallengeID], {...runtimeFixture, Access: [{Device: "web", Port: 80, Protocol: "http", URL: "https://runtime.test"}]});
     render(<QueryClientProvider client={client}><ChallengeModal challenge={challenge} stage={stage} eventID="e" mode="participant" teamMode finished={false} showDifficulty showHints onClose={() => {}} onAccepted={() => {}} /></QueryClientProvider>);
     expect(screen.getByText("Retained task description")).toBeTruthy();
-    expect(screen.getByText("Середовище закрито.")).toBeTruthy();
+    expect(screen.getByText("Стенд закрито.")).toBeTruthy();
     expect(screen.queryByText("https://runtime.test")).toBeNull();
     expect(screen.queryByRole("button", {name: "Відкрити сервіс"})).toBeNull();
     expect(api.runtime).not.toHaveBeenCalled(); expect(api.stop).not.toHaveBeenCalled(); expect(api.restart).not.toHaveBeenCalled();
 });
 it("next-stage preparation does not reopen a solved shared Lab even when a malformed capability permits restart", () => {
     renderModal({...base, Infrastructure: true, Lab: {...completedLab, CanRestart: true}, SolvedAt: "2026-10-01T09:00:00Z"}, {...stage, State: "open"});
-    expect(screen.getByText("Середовище закрито.")).toBeTruthy();
+    expect(screen.getByText("Стенд закрито.")).toBeTruthy();
     expect(screen.queryByRole("button", {name: "Запустити знову"})).toBeNull();
     expect(api.runtime).not.toHaveBeenCalled(); expect(api.restart).not.toHaveBeenCalled();
 });

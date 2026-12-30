@@ -2,6 +2,7 @@ package token
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -77,6 +78,24 @@ func (c *Client) IssueSetupToken(userID uuid.UUID, ttl time.Duration) (signed, i
 func (c *Client) ParseSetupToken(tokenStr string) (uuid.UUID, error) {
 	userID, _, err := c.ParseSetupTokenID(tokenStr)
 	return userID, err
+}
+
+// ParseSignedSetupTokenID is ParseSetupTokenID for a link that may have run out: the signature, the issuer and the
+// audience hold, the expiry is not looked at. It says whom the link was issued for, never that it may still be used.
+func (c *Client) ParseSignedSetupTokenID(tokenStr string) (uuid.UUID, string, error) {
+	claims := &setupClaims{}
+	// Claims validation is off for the expiry alone, so what else it would check is checked here.
+	if _, err := secret.ParseHS256(tokenStr, claims, c.keys, jwt.WithoutClaimsValidation()); err != nil {
+		return uuid.Nil, "", ErrInvalidToken
+	}
+	if claims.Issuer != issuer || !slices.Contains(claims.Audience, setupAudience) {
+		return uuid.Nil, "", ErrInvalidToken
+	}
+	id, err := uuid.FromString(claims.Subject)
+	if err != nil {
+		return uuid.Nil, "", ErrInvalidToken
+	}
+	return id, claims.ID, nil
 }
 
 // ParseSetupTokenID is ParseSetupToken that also returns the token id (jti).

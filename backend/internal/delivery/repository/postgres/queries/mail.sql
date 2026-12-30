@@ -204,6 +204,7 @@ CROSS JOIN LATERAL (
 ) t
 WHERE e.lifecycle_configured
   AND e.publish_at <= sqlc.arg(now_at)
+  AND e.publish_held_at IS NULL
   AND (e.withdraw_at IS NULL OR e.withdraw_at > sqlc.arg(now_at))
   AND e.start_at > sqlc.arg(now_at)
   AND e.start_at - make_interval(days => t.days_before_start) <= sqlc.arg(now_at)

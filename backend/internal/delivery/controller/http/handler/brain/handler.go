@@ -4,6 +4,7 @@ package brain
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -14,6 +15,8 @@ import (
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	assistantUseCase "github.com/cybericebox/platform/backend/internal/useCase/assistant"
 )
+
+var errInferenceBody = errors.New("invalid request body")
 
 type (
 	Handler struct {
@@ -26,6 +29,7 @@ type (
 		BrainConnection(ctx context.Context, force bool) (assistantUseCase.ConnectionView, error)
 		ConnectBrain(ctx context.Context, in assistantUseCase.ConnectInput) (assistantUseCase.ConnectionView, error)
 		DisconnectBrain(ctx context.Context) error
+		inferenceUseCase
 	}
 
 	// IProtection is the subset of the protection middleware this handler needs.
@@ -66,6 +70,12 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 	api.POST("", write, h.connect)
 	api.POST("check", write, h.check)
 	api.DELETE("", write, h.disconnect)
+	// The key in a request is never repeated: a body that does not parse is answered without its words.
+	inference := router.Group("brain/inference")
+	inference.GET("", read, h.getInference)
+	inference.PUT("", write, h.setInference)
+	inference.POST("check", write, h.checkInference)
+	inference.DELETE("", write, h.resetInference)
 }
 
 func (h *Handler) answer(ctx *gin.Context, v assistantUseCase.ConnectionView, err error) {

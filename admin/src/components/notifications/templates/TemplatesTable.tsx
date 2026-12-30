@@ -10,10 +10,11 @@ import { latestInAppTemplates } from "@/api/notifications/inAppTemplates"
 import { StatusPill } from "@/components/notifications/StatusPill"
 import { NoAccess } from "@/components/rbac/NoAccess"
 import { RequirePermission } from "@/components/rbac/RequirePermission"
-import type { FilterDef } from "@/components/table/filters"
-import { IndexTable } from "@/components/table/IndexTable"
-import { localFacets, localPage, matchChoice, type LocalSpec } from "@/components/table/localList"
-import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
+import type { FilterDef } from "@ui/table/filters"
+import { IndexTable } from "@ui/table/IndexTable"
+import { templateColumns } from "@ui/templates/list/columns"
+import { localFacets, localPage, matchChoice, type LocalSpec } from "@ui/table/localList"
+import { useIndexList, type ColumnDef } from "@ui/table/useIndexList"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
@@ -102,22 +103,25 @@ function Templates({ channel }: { channel: TemplateChannel }) {
     rowId: (row) => row.id, fetch: async (query) => localPage(await load(), query, SPEC),
   })
   const columns: ColumnDef<Row>[] = [
-    { key: "name", label: t("admin.notif.customTpl.col.template"), sort: "name", width: 360, cell: (row) => row.href ? <Link href={row.href} data-overflow-tip={row.name} className="block truncate font-medium text-foreground hover:underline">{row.name}</Link> : row.name },
-    { key: "kind", label: t("admin.notif.customTpl.col.kind"), sort: "kind", width: 150, cell: (row) => <Badge size="sm" tone={row.kind === "custom" ? "ok" : undefined}>{t(`admin.notif.customTpl.kind.${row.kind}`)}</Badge> },
-    { key: "status", label: t("admin.notif.list.colStatus"), sort: "status", width: 240, cell: (row) => <span className="flex flex-wrap items-center gap-2">
-      {row.status === "manual" || row.status === "none" ? <span className="text-sm text-muted-foreground">{statusLabel(row.status)}</span> : <StatusPill status={row.status} label={statusLabel(row.status)} />}
-      {row.draftPending && <Badge tone="warn" size="sm">{t("admin.notif.list.draftPending")}</Badge>}
-    </span> },
-    { key: "updated", label: t("admin.notif.list.colUpdated"), sort: "updated", firstDesc: true, dim: true, width: 180, cell: (row) => (row.updatedAt ? formatListDateTime(row.updatedAt) : "—") },
+    ...templateColumns<Row>({
+      labels: { template: t("admin.notif.customTpl.col.template"), kind: t("admin.notif.customTpl.col.kind"), status: t("admin.notif.list.colStatus"), updated: t("admin.notif.list.colUpdated") },
+      kindLabel: (kind) => t(`admin.notif.customTpl.kind.${kind}`),
+      date: formatListDateTime,
+      status: (row) => <span className="flex flex-wrap items-center gap-2">
+        {row.status === "manual" || row.status === "none" ? <span className="text-sm text-muted-foreground">{statusLabel(row.status)}</span> : <StatusPill status={row.status} label={statusLabel(row.status)} />}
+        {row.draftPending && <Badge tone="warn" size="sm">{t("admin.notif.list.draftPending")}</Badge>}
+      </span>,
+    }),
     { key: "updatedBy", label: t("admin.notif.list.colUpdatedBy"), sort: "updatedBy", width: 220, cell: (row) => !row.editor ? "—" : row.editor.id ? <Link href={`/users/detail?id=${row.editor.id}`} className="hover:underline">{row.editor.name}</Link> : row.editor.name },
   ]
   const create = canCustom ? { href: customTemplateHref(channel), label: t("admin.notif.customTpl.create") } : canWrite ? { href: pathOf(channel), label: t(`${texts}.new`) } : null
   return <div className="ib-index">
-    <PageHeader title={t("admin.nav.notif.templates")} onTitleLine="always" actions={create && <Button asChild><Link href={create.href}><Plus aria-hidden className="mr-1.5 h-4 w-4" />{create.label}</Link></Button>} />
+    <PageHeader title={t("ui.notif.menu.templates")} onTitleLine="always" actions={create && <Button asChild><Link href={create.href}><Plus aria-hidden className="h-4 w-4" />{create.label}</Link></Button>} />
     <TemplateChannelTabs />
     <IndexTable<Row> bare list={list} columns={columns} identity="name" title={t(`${texts}.title`)} rowId={(row) => row.id} rowLabel={nameOf} defs={defs}
       facets={async (def, others) => localFacets(await load(), def, others, SPEC)}
-      searchLabel={t("admin.notif.list.search")} emptyLabel={t("admin.table.nothingFound")} emptyInitialLabel={t(canCustom || canWrite ? `${texts}.empty` : `${texts}.emptyReadonly`)} errorLabel={t(`${texts}.loadError`)} actionsLabel={t("admin.notif.logs.actions")} />
+      searchLabel={t("admin.notif.list.search")} emptyLabel={t("ui.table.nothingFound")} emptyInitialLabel={t(canCustom || canWrite ? `${texts}.empty` : `${texts}.emptyReadonly`)} errorLabel={t(`${texts}.loadError`)} actionsLabel={t("admin.notif.logs.actions")}
+      emptyAction={create && <Button asChild><Link href={create.href}><Plus aria-hidden className="h-4 w-4" />{create.label}</Link></Button>} />
   </div>
 }
 

@@ -103,7 +103,7 @@ func NewController(deps Dependencies) *Controller {
 
 	// add global middleware for error handling
 	router.Use(response.WithErrorHandler, routerights.NameConfirmation)
-	router.Use(middleware.CaptureRequestReceivedAt())
+	router.Use(middleware.CaptureRequestReceivedAt(), middleware.CaptureLanguage())
 
 	// build protection middleware and wire it into the handler aggregator
 	limiter := middleware.NewRateLimiter(deps.RateLimit)

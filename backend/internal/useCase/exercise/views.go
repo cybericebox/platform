@@ -104,10 +104,10 @@ type ExerciseScopeView struct {
 	// ResourceHeavy: an approved elevation holds a device of the published version above the platform frame.
 	Resources     ResourceRange
 	ResourceHeavy bool
-	// Fit is what the published version fits (competition | mixed | not_for_events, "" without one); WithoutFlag: the
-	// tasks of a mixed one that are not answered by a flag.
-	Fit               string
-	WithoutFlag       int
+	// Fit is the mark of the module (competition | not_for_events, "" without one).
+	Fit string
+	// StateTask: the first task of the published version checked by the state of the lab, "" without one.
+	StateTask         string
 	PendingProposalID *uuid.UUID
 	Permissions       ExercisePermissions
 }

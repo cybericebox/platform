@@ -6,8 +6,8 @@ describe("the team's resource reservation (staff)", () => {
     it("staff line shows the ending time", () => {
         const endsAt = "2026-10-19T15:05:00Z";
         const time = new Date(endsAt).toLocaleTimeString("uk-UA", {hour: "2-digit", minute: "2-digit", hour12: false});
-        expect(reservationLine({ReservationEndsAt: endsAt, ReservationEnded: false})).toBe(`Резерв ресурсів закінчується о ${time}: лабораторії буде видалено.`);
-        expect(reservationLine({ReservationEndsAt: null, ReservationEnded: true})).toBe("Резерв ресурсів закінчився, лабораторії видалено.");
+        expect(reservationLine({ReservationEndsAt: endsAt, ReservationEnded: false})).toBe(`Резерв ресурсів закінчується о ${time}: стенди буде видалено.`);
+        expect(reservationLine({ReservationEndsAt: null, ReservationEnded: true})).toBe("Резерв ресурсів закінчився, стенди видалено.");
         expect(reservationLine({ReservationEndsAt: null, ReservationEnded: false})).toBeNull();
     });
 

@@ -1,3 +1,4 @@
+import {versionOfTime} from "@/api/versioned";
 import {z} from "zod";
 import {manageApiError} from "@/api/manage";
 import {requireApiOrigin} from "@/utils/origins";
@@ -23,6 +24,8 @@ export const signalLabels = (): Record<string, {title: string; description: stri
     "participant.event.start_reminder": signal("participant.event.start_reminder", "event"),
     "participant.event.finished": signal("participant.event.finished", "event"),
     "participant.event.results_published": signal("participant.event.results_published", "event"),
+    "participant.question.corrected": signal("participant.question.corrected", "event"),
+    "participant.team.size_changed": signal("participant.team.size_changed", "event"),
     "participant.fair_play.decision": signal("participant.fair_play.decision", "fairplay"),
     "participant.fair_play.answer": signal("participant.fair_play.answer", "fairplay"),
     "participant.requirement.reminder": signal("participant.requirement.reminder", "requirements"),
@@ -101,11 +104,11 @@ export function validReminderDays(days: number): boolean {
 export type ManageInAppTemplate = z.infer<typeof inAppTemplateSchema>;
 export type ManageInAppTemplateInput = Pick<ManageInAppTemplate, "NotificationType" | "Title" | "Body" | "TitleEn" | "BodyEn" | "Link" | "Icon" | "Tone" | "AccentColor" | "Surface" | "AutoDismissMs" | "Actions" | "Dismissible">;
 
-async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, method = "GET", body?: unknown): Promise<T> {
+async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, method = "GET", body?: unknown, version?: string): Promise<T> {
     const api = requireApiOrigin();
     const response = await fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/${path}`, {
         method, credentials: "include", cache: "no-store",
-        headers: {Accept: "application/json", ...(body === undefined ? {} : {"Content-Type": "application/json"})},
+        headers: {Accept: "application/json", ...(body === undefined ? {} : {"Content-Type": "application/json"}), ...(version ? {"If-Match": version} : {})},
         ...(body === undefined ? {} : {body: JSON.stringify(body)}),
     });
     if (!response.ok) throw await manageApiError(response);
@@ -146,12 +149,17 @@ export async function rollbackManageInAppTemplate(eventID: string, template: Man
     return request(eventID, `notification-templates/in-app/${template.ID}/rollback`, inAppTemplateSchema, "POST");
 }
 
-export async function updateManageInAppTemplate(eventID: string, templateID: string, input: ManageInAppTemplateInput): Promise<ManageInAppTemplate> {
-    return request(eventID, `notification-templates/in-app/${templateID}`, inAppTemplateSchema, "PUT", input);
+export async function updateManageInAppTemplate(eventID: string, templateID: string, input: ManageInAppTemplateInput, base?: string): Promise<ManageInAppTemplate> {
+    return request(eventID, `notification-templates/in-app/${templateID}`, inAppTemplateSchema, "PUT", input, base ? versionOfTime(base) : undefined);
 }
 
 export async function publishManageInAppTemplate(eventID: string, template: ManageInAppTemplate): Promise<ManageInAppTemplate> {
-    return request(eventID, `notification-templates/in-app/${template.ID}/publish`, inAppTemplateSchema, "POST");
+    return request(eventID, `notification-templates/in-app/${template.ID}/publish`, inAppTemplateSchema, "POST", undefined, versionOfTime(template.UpdatedAt));
+}
+
+// Sends the saved template to the person themselves, to their inbox.
+export async function sendManageInAppTemplateTest(eventID: string, templateID: string, variables: Record<string, string> = {}): Promise<{Recipient: string}> {
+    return request(eventID, `notification-templates/in-app/${encodeURIComponent(templateID)}/test`, z.object({Recipient: z.string()}), "POST", Object.keys(variables).length ? {Variables: variables} : undefined);
 }
 
 export async function deleteManageInAppTemplate(eventID: string, templateID: string): Promise<void> {

@@ -12,7 +12,7 @@ import { useEditorPosition } from "../EditorPosition"
 import { ExerciseIdContext } from "../ExerciseIdContext"
 import { useLinkedVariantSync } from "../useLinkedVariantSync"
 import { IssuesDialog } from "./IssuesDialog"
-import { VariantMenu } from "./VariantMenu"
+import { VariantSwitch } from "./VariantMenu"
 import { useEditor } from "./context"
 import { AddVariantWizard, AllVariantsView, DocumentDialog, GeneralView, InfraView, TasksView } from "./slots"
 
@@ -31,7 +31,7 @@ function moveFocus(event: KeyboardEvent<HTMLElement>) {
 
 /** The width of the edge fade of the tab row (exercise-general.css); a tab brought into view clears it. */
 const TAB_FADE = 24
-const SELECTED_TAB = '[role="tab"][aria-selected="true"], #editor-variant-trigger[data-on]'
+const SELECTED_TAB = '[role="tab"][aria-selected="true"]'
 
 /** data-overflow names the edges of the row where tabs are hidden (end / start / both); none when every tab fits. */
 function markOverflow(row: HTMLElement) {
@@ -56,7 +56,7 @@ function reveal(row: HTMLElement, tab: HTMLElement | null) {
 
 /**
  * The tab row scrolls sideways with its scrollbar hidden (a phone shows about 358 of its 449 px). It says so: the
- * stylesheet fades the edges data-overflow names. The selected tab (or the variant dropdown of the all-variants view)
+ * stylesheet fades the edges data-overflow names. The selected tab
  * is kept fully in view when it changes and when the row or a tab changes size; a focused tab is brought into view too.
  */
 function useTabRowOverflow(row: RefObject<HTMLDivElement | null>, selected: string) {
@@ -70,7 +70,7 @@ function useTabRowOverflow(row: RefObject<HTMLDivElement | null>, selected: stri
     window.addEventListener("resize", resized)
     // The row itself and every tab: a tab's label (the variant kind, a late web font) changes the scroll range alone.
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resized)
-    if (observer) [element, ...element.querySelectorAll<HTMLElement>(":scope > *, .editor-tab-group > *")].forEach((node) => observer.observe(node))
+    if (observer) [element, ...element.querySelectorAll<HTMLElement>(":scope > *")].forEach((node) => observer.observe(node))
     return () => {
       element.removeEventListener("scroll", update)
       window.removeEventListener("resize", resized)
@@ -81,7 +81,7 @@ function useTabRowOverflow(row: RefObject<HTMLDivElement | null>, selected: stri
     if (row.current) reveal(row.current, row.current.querySelector<HTMLElement>(SELECTED_TAB))
   }, [row, selected])
   return (event: FocusEvent<HTMLElement>) => {
-    const tab = (event.target as HTMLElement).closest<HTMLElement>('[role="tab"], #editor-variant-trigger')
+    const tab = (event.target as HTMLElement).closest<HTMLElement>('[role="tab"]')
     if (row.current && tab) reveal(row.current, tab)
   }
 }
@@ -110,13 +110,11 @@ export function EditorShell() {
     <div className="editor-tabs">
       <div ref={tabRow} role="tablist" aria-label={t("ed.shell.tabs.aria")} className="editor-tablist" onKeyDown={moveFocus} onFocus={revealFocused}>
         {tabButton("general", t("ed.shell.tab.general"))}
-        <span className="editor-tabs-divider" aria-hidden="true" />
-        <div role="group" className="editor-tab-group" aria-label={t("ed.shell.variant.group", { n: variantIndex + 1 })}>
-          <VariantMenu />
-          {tabButton("tasks", t("ed.shell.tab.tasks"))}
-          {tabButton("infrastructure", t("ed.shell.tab.infrastructure"))}
-        </div>
+        {tabButton("tasks", t("ed.shell.tab.tasks"))}
+        {tabButton("infrastructure", t("ed.shell.tab.infrastructure"))}
       </div>
+      {/* The variant belongs to the tasks and the laboratory: it stands beside their tabs, only while one of them is open. */}
+      {tab !== "general" && <VariantSwitch />}
     </div>
     {(tab === "tasks" || tab === "infrastructure") && <LinkedBar />}
     {/* “General” stays mounted: its fields keep their state while another view is open. */}

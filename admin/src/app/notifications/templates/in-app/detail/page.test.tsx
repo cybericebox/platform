@@ -106,7 +106,7 @@ vi.mock('@/components/notifications/editor/InAppPreview', () => ({
 }))
 
 // ColorPicker — avoid EyeDropper / canvas
-vi.mock('@/components/notifications/editor/ColorPicker', () => ({
+vi.mock('@ui/templates/editor/ColorPicker', () => ({
   ColorPicker: ({ label, value }: { label?: string; value: string }) => (
     <div data-testid={`color-picker-${label ?? 'unknown'}`}>{value}</div>
   ),
@@ -238,7 +238,7 @@ describe('In-app template editor page', () => {
     render(<Page />)
     const english = await screen.findByRole('tab', { name: 'lang.en' })
     fireEvent.mouseDown(english, { button: 0, ctrlKey: false })
-    const title = within(screen.getByRole('tabpanel', { name: 'lang.en' })).getByRole('textbox', { name: 'admin.notif.tpl.title' })
+    const title = within(screen.getByRole('tabpanel', { name: 'lang.en' })).getByRole('textbox', { name: 'ui.tpl.inapp.title' })
     title.textContent = 'Welcome'
     fireEvent.input(title)
     fireEvent.click(screen.getByRole('button', { name: 'admin.notif.tpl.save' }))
@@ -248,16 +248,17 @@ describe('In-app template editor page', () => {
 
   it('renders a unified appearance picker after load', async () => {
     render(<Page />)
+    fireEvent.click(await screen.findByRole('button', { name: /ui.tpl.inapp.appearance/, expanded: false }))
     await waitFor(() => {
-      expect(screen.getByRole('radiogroup', { name: 'admin.notif.inapp.appearance' })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /admin.notif.inapp.appearanceMore/ })).toBeInTheDocument()
+      expect(screen.getByRole('radiogroup', { name: 'ui.tpl.inapp.appearance' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /ui.tpl.inapp.appearanceMore/ })).toBeInTheDocument()
     })
   })
 
   it('saves the configured pop-up duration in milliseconds', async () => {
     vi.mocked(updateInAppTemplate).mockResolvedValue(makeDraftTemplate({ AutoDismissMs: 7500 }))
     render(<Page />)
-    const duration = await screen.findByLabelText('admin.notif.inapp.autoDismissMs')
+    const duration = await screen.findByLabelText('ui.tpl.inapp.popIn')
     fireEvent.change(duration, { target: { value: '7.5' } })
     fireEvent.click(screen.getByRole('button', { name: 'admin.notif.tpl.save' }))
     await waitFor(() => expect(updateInAppTemplate).toHaveBeenCalledWith('tpl-001', expect.objectContaining({ AutoDismissMs: 7500 })))
@@ -266,14 +267,14 @@ describe('In-app template editor page', () => {
   it('highlights Save for local edits and offers Publish only after they are saved', async () => {
     vi.mocked(updateInAppTemplate).mockResolvedValue(makeDraftTemplate({ AutoDismissMs: 7500 }))
     render(<Page />)
-    const duration = await screen.findByLabelText('admin.notif.inapp.autoDismissMs')
+    const duration = await screen.findByLabelText('ui.tpl.inapp.popIn')
     const save = screen.getByText('admin.notif.tpl.save').closest('button')!
     expect(save).toBeDisabled()
     expect(screen.getByRole('button', { name: 'admin.notif.tpl.publish' })).toBeInTheDocument()
 
     fireEvent.change(duration, { target: { value: '7.5' } })
     expect(save).toBeEnabled()
-    expect(save).toHaveClass('bg-primary')
+    expect(save).toHaveClass("ib-btn--primary")
     expect(screen.queryByRole('button', { name: 'admin.notif.tpl.publish' })).not.toBeInTheDocument()
 
     fireEvent.click(save)
@@ -283,12 +284,12 @@ describe('In-app template editor page', () => {
 
   it('shows field descriptions only through the question icon', async () => {
     render(<Page />)
-    await screen.findByLabelText('admin.notif.inapp.autoDismissMs')
+    await screen.findByLabelText('ui.tpl.inapp.popIn')
     // The text reaches screen readers through aria-describedby, the bubble itself stays hidden until the icon is used.
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
-    const help = screen.getByRole('button', { description: 'admin.notif.inapp.linkHelp' })
+    const help = screen.getByRole('button', { description: 'ui.tpl.inapp.linkHelp' })
     fireEvent.click(help)
-    expect(screen.getByRole('tooltip')).toHaveTextContent('admin.notif.inapp.linkHelp')
+    expect(screen.getByRole('tooltip')).toHaveTextContent('ui.tpl.inapp.linkHelp')
   })
 
   // ── InAppPreview receives loaded values ───────────────────────────────────
@@ -316,7 +317,7 @@ describe('In-app template editor page', () => {
     let resolve!: (value: InAppTemplate) => void
     vi.mocked(updateInAppTemplate).mockReturnValue(new Promise<InAppTemplate>((done) => { resolve = done }))
     render(<Page />)
-    const duration = await screen.findByLabelText('admin.notif.inapp.autoDismissMs')
+    const duration = await screen.findByLabelText('ui.tpl.inapp.popIn')
     fireEvent.change(duration, { target: { value: '7.5' } })
     fireEvent.click(screen.getByRole('button', { name: 'admin.notif.tpl.save' }))
     fireEvent.change(duration, { target: { value: '8' } })
@@ -331,7 +332,7 @@ describe('In-app template editor page', () => {
     render(<Page />)
     await waitFor(() => {
       expect(
-        screen.queryByRole('button', { name: 'admin.notif.tpl.rollback' }),
+        screen.queryByRole('button', { name: 'ui.tpl.versions.restore' }),
       ).not.toBeInTheDocument()
     })
   })
@@ -345,7 +346,7 @@ describe('In-app template editor page', () => {
     render(<Page />)
     vi.mocked(listInAppTemplates).mockResolvedValue({ Templates: [makeDraftTemplate({ Status: 'unpublished' })], MissingActiveFor: [] })
     await choose('admin.notif.versions.title')
-    expect(await screen.findByRole('button', { name: 'admin.notif.tpl.rollback' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'ui.tpl.versions.restore' })).toBeInTheDocument()
   })
 
   it('does NOT show Save or Publish buttons for a published template', async () => {
@@ -430,7 +431,7 @@ describe('In-app template editor page', () => {
     // The button is renamed while busy; wait for the create request to settle.
     const save = screen.getByText('admin.notif.tpl.save').closest('button')!
     await waitFor(() => expect(save).toBeDisabled())
-    fireEvent.change(screen.getByLabelText('admin.notif.inapp.autoDismissMs'), { target: { value: '6.5' } })
+    fireEvent.change(screen.getByLabelText('ui.tpl.inapp.popIn'), { target: { value: '6.5' } })
     fireEvent.click(save)
 
     await waitFor(() => {
@@ -456,8 +457,8 @@ describe('In-app template editor page', () => {
       expect(screen.getByTestId('in-app-preview')).toHaveAttribute('data-title', 'Old Title')
     })
     await choose('admin.notif.versions.title')
-    fireEvent.click(await screen.findByRole('button', { name: 'admin.notif.tpl.rollback' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'admin.notif.tpl.rollback' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'ui.tpl.versions.restore' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'ui.tpl.versions.restore' }))
 
     // After rollback: preview reflects new title from rolled-back template
     await waitFor(() => {
@@ -473,9 +474,9 @@ describe('In-app template editor page', () => {
     render(<Page />)
     await choose('admin.notif.versions.title')
     expect(await screen.findByText('admin.notif.status.unpublished')).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: 'admin.notif.versions.open' })).toHaveLength(2)
-    fireEvent.click(screen.getAllByRole('button', { name: 'admin.notif.tpl.rollback' })[0])
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'admin.notif.tpl.rollback' }))
+    expect(screen.getAllByRole('link', { name: 'ui.tpl.versions.open' })).toHaveLength(2)
+    fireEvent.click(screen.getAllByRole('button', { name: 'ui.tpl.versions.restore' })[0])
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'ui.tpl.versions.restore' }))
     await waitFor(() => expect(rollbackInAppTemplate).toHaveBeenCalledWith('tpl-published'))
     await waitFor(() => expect(screen.getByTestId('in-app-preview')).toHaveAttribute('data-title', 'Live title'))
     expect(screen.getByRole('button', { name: 'admin.notif.tpl.publish' })).toBeInTheDocument()
@@ -512,19 +513,20 @@ describe('In-app template editor page', () => {
       makeDraftTemplate({ AccentColor: '#ff0000' }),
     )
     render(<Page />)
+    fireEvent.click(await screen.findByRole('button', { name: /ui.tpl.inapp.appearance/, expanded: false }))
 
     // Wait for template to load — ColorPicker should show the set color
     await waitFor(() => {
-      const picker = screen.getByTestId('color-picker-admin.notif.inapp.accentColor')
+      const picker = screen.getByTestId('color-picker-ui.tpl.inapp.accentColor')
       expect(picker).toHaveTextContent('#ff0000')
     })
 
     // Click the Clear / "Use tone color" button
-    fireEvent.click(screen.getByRole('button', { name: 'admin.notif.inapp.accentClear' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ui.tpl.inapp.accentClear' }))
 
     // After clear, the selected info tone determines the color.
     await waitFor(() => {
-      const picker = screen.getByTestId('color-picker-admin.notif.inapp.accentColor')
+      const picker = screen.getByTestId('color-picker-ui.tpl.inapp.accentColor')
       expect(picker).toHaveTextContent('#0091EA')
     })
   })

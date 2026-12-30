@@ -3,6 +3,7 @@ package event
 import (
 	"context"
 	"errors"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
 
 	"github.com/gofrs/uuid"
 
@@ -18,6 +19,9 @@ import (
 // against the finish. An event already finished by hand is left as it is, so a second press or two organizers at once
 // give one finish and one entry of the log. There is no way back: an extension is refused after it.
 func (u *EventUseCase) FinishRun(ctx context.Context, eventID uuid.UUID, by uuid.UUID) (RunStateView, error) {
+	if err := requireEventRight(ctx, eventID, rights.EventRun); err != nil {
+		return RunStateView{}, err
+	}
 	var err error
 	for range 6 {
 		var changed bool
@@ -78,7 +82,7 @@ func (u *EventUseCase) finishOnce(ctx context.Context, eventID, by uuid.UUID) (b
 		return u.journalEntry(context.WithValue(txCtx, unitRepoKey{}, txRepo), eventJournalModel.Entry{EventID: eventID, ActorID: by,
 			Action: eventJournalModel.ActionRunFinished, ObjectType: eventJournalModel.ObjectEvent, ObjectID: eventID, Before: b, After: a})
 	}
-	affected, err := u.saveLifecycleIn(txCtx, txRepo, e, expected, now, guardNone, record)
+	affected, err := u.saveLifecycleIn(txCtx, txRepo, e, expected, now, nil, record)
 	if err != nil {
 		return false, err
 	}

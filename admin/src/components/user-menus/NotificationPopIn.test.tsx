@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest"
 import { act, fireEvent, render, screen } from "@testing-library/react"
-import { NotificationPopIn } from "./NotificationPopIn"
+import { NotificationPopIn } from "@ui/user-menus/NotificationPopIn"
 
 afterEach(() => vi.useRealTimers())
 

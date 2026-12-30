@@ -27,20 +27,20 @@ describe("admin users table standard", () => {
   it("shows the found count under the table, avatar with the name and a sortable column for every data column", async () => {
     render(<Page />)
     await screen.findByText("anna Тест")
-    expect(screen.getByText('admin.table.totalCount:{"total":4}')).toBeInTheDocument()
+    expect(screen.getByText('ui.table.totalCount:{"total":4}')).toBeInTheDocument()
     for (const column of ["user", "email", "role", "status", "signIn", "lastSeen", "created"]) expect(screen.getByRole("button", { name: new RegExp(`admin.users.col.${column}`) })).toBeInTheDocument()
   })
 
   it("sends a chosen filter to the API, keeps it in the URL and resets it in one click", async () => {
     render(<Page />)
     await screen.findByText("anna Тест")
-    expect(screen.queryByRole("button", { name: "admin.table.resetFilters" })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: /admin.table.addFilter/ }))
+    expect(screen.queryByRole("button", { name: "ui.table.resetFilters" })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: /ui.table.addFilter/ }))
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /admin.users.filterConfirmed/ }))
-    fireEvent.click(await screen.findByRole("radio", { name: "admin.table.no" }))
+    fireEvent.click(await screen.findByRole("radio", { name: "ui.table.no" }))
     await waitFor(() => expect(mocks.get).toHaveBeenCalledWith(expect.stringContaining("emailConfirmed=false")))
     expect(window.location.search).toContain("f.confirmed=is%3Afalse")
-    fireEvent.click(screen.getByRole("button", { name: "admin.table.resetFilters" }))
+    fireEvent.click(screen.getByRole("button", { name: "ui.table.resetFilters" }))
     await waitFor(() => expect(mocks.get).toHaveBeenLastCalledWith("/api/users?page=1&pageSize=50&sortBy=created&sortDir=desc"))
     expect(window.location.search).toBe("")
   })
@@ -48,7 +48,7 @@ describe("admin users table standard", () => {
   it("keeps the view: hiding a column removes it and the choice is remembered", async () => {
     const { unmount } = render(<Page />)
     await screen.findByText("anna Тест")
-    fireEvent.click(screen.getByRole("button", { name: /admin.table.columns/ }))
+    fireEvent.click(screen.getByRole("button", { name: /ui.table.columns/ }))
     fireEvent.click(await screen.findByRole("checkbox", { name: "admin.users.col.email" }))
     await waitFor(() => expect(screen.queryByRole("columnheader", { name: /admin.users.col.email/ })).not.toBeInTheDocument())
     unmount()
@@ -68,15 +68,15 @@ describe("admin users table standard", () => {
   it("runs a bulk action only after a confirmation that names the count", async () => {
     render(<Page />)
     await screen.findByText("anna Тест")
-    fireEvent.click(screen.getByRole("checkbox", { name: "admin.table.selectAll" }))
-    expect(screen.getByRole("region", { name: "admin.table.selection.label" })).toHaveTextContent("\"count\":2")
+    fireEvent.click(screen.getByRole("checkbox", { name: "ui.table.selectAll" }))
+    expect(screen.getByRole("region", { name: "ui.table.selection.label" })).toHaveTextContent("\"count\":2")
     fireEvent.click(screen.getByRole("button", { name: "admin.users.bulk.block" }))
     expect(mocks.post).not.toHaveBeenCalled()
     expect(await screen.findByText(/admin.users.bulk.block.title.\w+:{"count":2}/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "admin.users.bulk.block.confirm" }))
     await waitFor(() => expect(mocks.post).toHaveBeenCalledWith("/api/users/bulk/block", { UserIDs: ["anna", "boris"] }))
     await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith(expect.stringContaining("admin.users.bulk.partial")))
-    expect(screen.queryByRole("region", { name: "admin.table.selection.label" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "ui.table.selection.label" })).not.toBeInTheDocument()
   })
 
   it("offers «send again» on an incomplete sign-up only", async () => {

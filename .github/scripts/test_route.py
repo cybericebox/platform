@@ -12,7 +12,7 @@ class RouteTest(unittest.TestCase):
         self.assertEqual(route(["event/src/a.ts", "backend/go.mod"]), ["backend", "event"])
 
     def test_everything(self):
-        for path in (".github/workflows/check.yml", "mise.toml", "scripts/dev.sh", "new-thing/x", "backend/error-catalog/errors.en.json"):
+        for path in (".github/workflows/check.yml", "mise.toml", "scripts/dev.sh", "new-thing/x", "ui/errors/en.json"):
             self.assertEqual(route([path]), PARTS, path)
 
     def test_docs(self):

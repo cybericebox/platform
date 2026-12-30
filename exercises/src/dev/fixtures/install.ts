@@ -23,7 +23,7 @@
  * An import archive named «new» or «blocked» (task-new.zip) previews as a new exercise / with blocked events;
  * uploads (chunks included) are answered, nothing is stored.
  */
-import errorsEn from "../../../messages/errors.en.json"
+import { errorsEn } from "@/i18n/errorTexts"
 import {
   FIXTURE_ACCESS, FIXTURE_EXERCISE_ID, FIXTURE_IMAGE_SERVICES, FIXTURE_ME,
   buildCapabilities, buildDeployStatus, fixtureConsoleCables, fixtureDossier, gatewaysOfTopology, withConsoleLines, withVirtualMachine, FIXTURE_VM_RESOURCES, type FixtureGateway, buildDraft, buildExercise, buildImportPreview, buildListItem, type DraftShape, type ImportKind, type LabsMode,
@@ -134,7 +134,7 @@ export function installFixtures(): void {
   const staleWrite = (sent: unknown): Response | null => {
     if (conflictArmed) { conflictArmed = false; stamp("u-other", "Olena Koval") }
     if (sent === draft.Revision) return null
-    return fail(409, 70922, (errorsEn as Record<string, string>)["70922"], { revision: draft.Revision ?? "", savedBy: draft.UpdatedByName ?? "", savedAt: draft.UpdatedAt ?? "" })
+    return fail(409, 70922, errorsEn["70922"], { revision: draft.Revision ?? "", savedBy: draft.UpdatedByName ?? "", savedAt: draft.UpdatedAt ?? "" })
   }
   const me = () => stamp(FIXTURE_ME.ID, `${FIXTURE_ME.FirstName} ${FIXTURE_ME.LastName}`)
   const deploys = new Map<string, Deploy>()
@@ -224,7 +224,7 @@ export function installFixtures(): void {
 
     if (sw.serverError && ((path === `${ex}/publish` && method === "POST" && sw.serverErrorAt === "publish") || (path === `${ex}/draft` && method === "PUT" && sw.serverErrorAt === "save"))) {
       const e = SERVER_ERRORS[sw.serverError]
-      return fail(400, e.code, (errorsEn as Record<string, string>)[String(e.code)] ?? "fixture document error", e.context)
+      return fail(400, e.code, errorsEn[String(e.code)] ?? "fixture document error", e.context)
     }
     if (path === ex) {
       if (method === "PATCH") {
@@ -242,7 +242,7 @@ export function installFixtures(): void {
       if (method === "PUT") {
         // Like the daemon: a draft with ':' in a node name or in a variable name of a node is refused (23202), the first one found.
         const colon = firstColonName(b.Variants)
-        if (colon) return fail(400, 23202, (errorsEn as Record<string, string>)["23202"], colon)
+        if (colon) return fail(400, 23202, errorsEn["23202"], colon)
         const stale = staleWrite(b.Revision)
         if (stale) return stale
         const sent = b as { AdminNote?: string; Variants?: unknown[] }

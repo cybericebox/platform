@@ -27,11 +27,14 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.npm
-          key: npm-admin-${{ runner.os }}-${{ hashFiles('admin/package-lock.json') }}
+          key: npm-admin-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Install dependencies
         run: mise run install
       - name: Lint
         run: mise run lint
+      - name: Lint the shared components (ui/)
+        working-directory: .
+        run: node_modules/.bin/eslint -c admin/eslint.config.mjs ui/src
       - name: Design system drift
         run: mise run check:ds
       - name: Typecheck

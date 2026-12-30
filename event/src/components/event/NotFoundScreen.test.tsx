@@ -1,10 +1,18 @@
 import {describe, expect, it} from "vitest";
 import {renderToStaticMarkup} from "react-dom/server";
 
-import uk from "../../../messages/uk.json";
-import en from "../../../messages/en.json";
+import own_uk from "../../../messages/uk.json"
+import common_uk from "../../../../ui/messages/common.uk.json"
+import shared_uk from "../../../../ui/messages/uk.json"
+import own_en from "../../../messages/en.json"
+import common_en from "../../../../ui/messages/common.en.json"
+import shared_en from "../../../../ui/messages/en.json"
 import {EventBrandProvider} from "./EventBrandLogo";
+import {InsideContext} from "./insideFrame";
 import {NotFoundScreen} from "./NotFoundScreen";
+
+const uk = { ...common_uk, ...shared_uk, ...own_uk }
+const en = { ...common_en, ...shared_en, ...own_en }
 
 describe("NotFoundScreen", () => {
     it("shows the event logo and name when the event is known", () => {
@@ -34,6 +42,19 @@ describe("NotFoundScreen", () => {
         expect(html).toContain("Такого шаблону немає.");
         expect(html).toContain("ib-error--block");
         expect(html).not.toContain("ib-error__footer");
+    });
+
+    it("inside the event the way on is the tasks, not the main page", () => {
+        const html = renderToStaticMarkup(<InsideContext.Provider value="site"><NotFoundScreen block /></InsideContext.Provider>);
+        expect(html).toContain('href="/challenges"');
+        expect(html).toContain(">Відкрити завдання<");
+        expect(html).not.toContain(">На головну<");
+    });
+
+    it("in the panel the way home is the panel's first page", () => {
+        const html = renderToStaticMarkup(<InsideContext.Provider value="panel"><NotFoundScreen block /></InsideContext.Provider>);
+        expect(html).toContain('href="/manage"');
+        expect(html).toContain(">На головну<");
     });
 
     it("has the texts in both catalogs", () => {

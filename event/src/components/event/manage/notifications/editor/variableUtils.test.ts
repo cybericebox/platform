@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest"
-import { convertTypedToken, htmlToRaw, htmlToRawSingleLine, rawToHtml } from "./variableUtils"
+import { convertTypedToken, htmlToRaw, htmlToRawSingleLine, rawToHtml } from "@ui/templates/editor/variableUtils"
 
 describe("single-line reading of pasted markup", () => {
   it("leaves no tag behind nested or unclosed markup", () => {

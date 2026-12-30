@@ -3,7 +3,7 @@
 import * as React from "react"
 import * as PopoverPrimitive from "@radix-ui/react-popover"
 import { cn } from "@/utils/cn"
-import { keepOwnScroll } from "./keep-own-scroll"
+import { keepOwnScroll } from "@ui/controls/keep-own-scroll"
 
 const Popover = PopoverPrimitive.Root
 const PopoverTrigger = PopoverPrimitive.Trigger

@@ -59,7 +59,7 @@ export function DocumentDialog({ onClose }: { onClose: () => void }) {
           : document === null ? <LoadingArea compact className={BLOCK} label={t("admin.loading")} />
             : <pre tabIndex={0} aria-label={t("ed.a.document.aria")} className={`${BLOCK} overflow-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-xs leading-relaxed`}>{document}</pre>}
       <DialogFooter>
-        <Button type="button" variant="outline" disabled={document === null} onClick={() => void copy()}><Copy aria-hidden="true" className="mr-1.5 h-4 w-4" />{t("ed.a.document.copy")}</Button>
+        <Button type="button" variant="outline" disabled={document === null} onClick={() => void copy()}><Copy aria-hidden="true" className="h-4 w-4" />{t("ed.a.document.copy")}</Button>
         <Button type="button" onClick={onClose}>{t("ed.a.document.close")}</Button>
       </DialogFooter>
     </DialogContent>

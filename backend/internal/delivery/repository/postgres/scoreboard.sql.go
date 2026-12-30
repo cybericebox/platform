@@ -19,6 +19,8 @@ SELECT ee.id AS event_exercise_id,
        ee.sort_order,
        ec.id AS event_challenge_id,
        ee.open_mode,
+       ee.shown_before_open,
+       COALESCE(ee.kept_after_close, stage.keep_readable, true)::boolean AS kept_after_close,
        COALESCE(event_exercise_opens_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds), 'epoch')::timestamptz AS open_at,
        COALESCE(event_exercise_closes_at(ee.close_at, ee.close_after_seconds,
            event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at)), 'epoch')::timestamptz AS close_at,
@@ -42,6 +44,8 @@ type ListEventBigTaskQuestionsRow struct {
 	SortOrder        int32              `json:"sort_order"`
 	EventChallengeID uuid.UUID          `json:"event_challenge_id"`
 	OpenMode         int16              `json:"open_mode"`
+	ShownBeforeOpen  bool               `json:"shown_before_open"`
+	KeptAfterClose   bool               `json:"kept_after_close"`
 	OpenAt           time.Time          `json:"open_at"`
 	CloseAt          time.Time          `json:"close_at"`
 	OpenedAt         pgtype.Timestamptz `json:"opened_at"`
@@ -68,12 +72,79 @@ func (q *Queries) ListEventBigTaskQuestions(ctx context.Context, eventID uuid.UU
 			&i.SortOrder,
 			&i.EventChallengeID,
 			&i.OpenMode,
+			&i.ShownBeforeOpen,
+			&i.KeptAfterClose,
 			&i.OpenAt,
 			&i.CloseAt,
 			&i.OpenedAt,
 			&i.StagePhase,
 			&i.StageChosen,
 			&i.At,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEventHidingModules = `-- name: ListEventHidingModules :many
+SELECT ee.id AS event_exercise_id,
+       ee.open_mode,
+       ee.shown_before_open,
+       COALESCE(ee.kept_after_close, stage.keep_readable, true)::boolean AS kept_after_close,
+       COALESCE(event_exercise_opens_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds), 'epoch')::timestamptz AS open_at,
+       COALESCE(event_exercise_closes_at(ee.close_at, ee.close_after_seconds,
+           event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at)), 'epoch')::timestamptz AS close_at,
+       ee.opened_at,
+       event_team_part_phase(stage.id, NULL::uuid, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, now()) AS stage_phase,
+       now()::timestamptz AS at,
+       COALESCE(ARRAY(SELECT ec.id FROM event_challenges ec WHERE ec.event_exercise_id = ee.id ORDER BY ec.id), '{}')::uuid[] AS challenge_ids
+FROM event_exercises ee
+         LEFT JOIN event_stages stage ON stage.id = ee.stage_id
+WHERE ee.event_id = $1
+  AND ee.status <> 2
+  AND (NOT ee.shown_before_open OR NOT COALESCE(ee.kept_after_close, stage.keep_readable, true))
+`
+
+type ListEventHidingModulesRow struct {
+	EventExerciseID uuid.UUID          `json:"event_exercise_id"`
+	OpenMode        int16              `json:"open_mode"`
+	ShownBeforeOpen bool               `json:"shown_before_open"`
+	KeptAfterClose  bool               `json:"kept_after_close"`
+	OpenAt          time.Time          `json:"open_at"`
+	CloseAt         time.Time          `json:"close_at"`
+	OpenedAt        pgtype.Timestamptz `json:"opened_at"`
+	StagePhase      int16              `json:"stage_phase"`
+	At              time.Time          `json:"at"`
+	ChallengeIds    []uuid.UUID        `json:"challenge_ids"`
+}
+
+// The modules whose settings may hide them from participants, with the facts of the one rule at the database clock and
+// their tasks: what is hidden now is not named in any list a participant reads.
+func (q *Queries) ListEventHidingModules(ctx context.Context, eventID uuid.UUID) ([]ListEventHidingModulesRow, error) {
+	rows, err := q.db.Query(ctx, listEventHidingModules, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEventHidingModulesRow{}
+	for rows.Next() {
+		var i ListEventHidingModulesRow
+		if err := rows.Scan(
+			&i.EventExerciseID,
+			&i.OpenMode,
+			&i.ShownBeforeOpen,
+			&i.KeptAfterClose,
+			&i.OpenAt,
+			&i.CloseAt,
+			&i.OpenedAt,
+			&i.StagePhase,
+			&i.At,
+			&i.ChallengeIds,
 		); err != nil {
 			return nil, err
 		}
@@ -316,7 +387,10 @@ SELECT t.id AS team_id,
        event_team_admitted(t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count) AS admitted,
        event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS public_name,
        (CASE WHEN t.individual
-                 THEN COALESCE(NULLIF(btrim(concat_ws(' ', person.first_name, person.last_name)), ''), t.name)
+                 THEN COALESCE(NULLIF(btrim(concat_ws(' ', event_shown_name(t.event_id, t.captain_id, person.first_name), event_shown_name(t.event_id, t.captain_id, person.last_name))), ''),
+                               CASE WHEN event_shown_name(t.event_id, t.captain_id, 'named') = ''
+                                    THEN event_participant_public_name(t.event_id, t.captain_id)
+                                ELSE t.name END)
              ELSE t.name END)::text AS real_name,
        (CASE WHEN t.individual THEN COALESCE(NULLIF(btrim(participant.pseudonym), ''), '') ELSE '' END)::text AS pseudonym,
        COALESCE(SUM(score.points), 0)::bigint AS points,

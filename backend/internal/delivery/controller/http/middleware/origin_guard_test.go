@@ -1,8 +1,6 @@
 package middleware_test
 
 import (
-	"context"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,17 +13,12 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/middleware"
 )
 
-// knownTags is the set of event tags that exist in these tests.
-type knownTags map[string]bool
-
-func (k knownTags) EventTagExists(_ context.Context, tag string) bool { return k[tag] }
-
 func guardRouter(after ...gin.HandlerFunc) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	hosts := config.HostsConfig{Root: "example.test", API: "api.example.test", ID: "id.example.test", Admin: "admin.example.test",
 		Exercises: "exercises.example.test", EventDomain: "events.example.test"}
 	r := gin.New()
-	r.Use(middleware.OriginGuardWith(middleware.OriginPolicy{Hosts: hosts, Tags: knownTags{"ctf": true}}))
+	r.Use(middleware.OriginGuardWith(middleware.OriginPolicy{Hosts: hosts}))
 	r.Use(after...)
 	ok := func(c *gin.Context) { c.Status(http.StatusOK) }
 	for _, m := range []string{"GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"} {
@@ -219,7 +212,6 @@ func TestOriginGuard_AuthenticatedReadFromALabPageIsRefused(t *testing.T) {
 		{"Origin": "https://web-x.labs.example.test"},
 		{"Referer": "https://web-x.labs.example.test/page"},
 		{"Origin": "null"},
-		{"Origin": "https://nosuch.events.example.test"},
 	} {
 		if got := send(r, "GET", "", h); got != http.StatusForbidden {
 			t.Errorf("%v: %d, want 403", h, got)
@@ -250,87 +242,6 @@ func TestOriginGuard_AuthenticatedNoCorsLoadIsRefused(t *testing.T) {
 	}
 }
 
-func TestEventTagCache_CachesAndRefusesWhenTheLookupFails(t *testing.T) {
-	calls := 0
-	exists := map[string]bool{"ctf": true}
-	failing := false
-	c := middleware.NewEventTagCache(func(_ context.Context, tag string) (bool, error) {
-		calls++
-		if failing {
-			return false, context.DeadlineExceeded
-		}
-		return exists[tag], nil
-	})
-	ctx := context.Background()
-	if !c.EventTagExists(ctx, "ctf") || !c.EventTagExists(ctx, "ctf") || calls != 1 {
-		t.Fatalf("a known tag is looked up once, calls=%d", calls)
-	}
-	if c.EventTagExists(ctx, "nosuch") || c.EventTagExists(ctx, "nosuch") || calls != 2 {
-		t.Fatalf("an unknown tag is remembered briefly, calls=%d", calls)
-	}
-	exists["nosuch"] = true // an event with that tag is created
-	c.Invalidate()
-	if !c.EventTagExists(ctx, "nosuch") {
-		t.Fatal("after an invalidation a new event is accepted")
-	}
-	failing = true
-	c.Invalidate()
-	if c.EventTagExists(ctx, "ctf") {
-		t.Fatal("a lookup error must refuse the origin")
-	}
-}
-
-func TestEventTagCache_HyphenatedTagsAreLookedUp(t *testing.T) {
-	looked := map[string]bool{}
-	c := middleware.NewEventTagCache(func(_ context.Context, tag string) (bool, error) {
-		looked[tag] = true
-		return true, nil
-	})
-	ctx := context.Background()
-	if !c.EventTagExists(ctx, "prep-khctf") {
-		t.Fatal("a hyphenated tag can be an event tag")
-	}
-	for _, tag := range []string{"-ctf", "ctf-", "ctf--x", "ctf_x", "ab", strings.Repeat("a", 64)} {
-		if c.EventTagExists(ctx, tag) || looked[tag] {
-			t.Fatalf("%q can never be an event tag and must not be looked up", tag)
-		}
-	}
-}
-
-// M7: a flood of unique subdomains does not become a flood of lookups.
-func TestEventTagCache_BoundsTheLookups(t *testing.T) {
-	calls := 0
-	c := middleware.NewEventTagCache(func(_ context.Context, tag string) (bool, error) {
-		calls++
-		return tag == "ctf", nil
-	})
-	ctx := context.Background()
-	for _, tag := range []string{"", "ab", "UPPER", "-dash", "a.b", strings.Repeat("a", 64)} {
-		if c.EventTagExists(ctx, tag) {
-			t.Fatalf("%q cannot be an event tag", tag)
-		}
-	}
-	if calls != 0 {
-		t.Fatalf("a label that cannot be a tag costs no lookup, calls=%d", calls)
-	}
-	if !c.EventTagExists(ctx, "ctf") {
-		t.Fatal("a known tag is accepted")
-	}
-	before := calls
-	for i := range 1000 {
-		c.EventTagExists(ctx, fmt.Sprintf("flood%d", i))
-	}
-	if calls-before > 40 {
-		t.Fatalf("1000 unique tags started %d lookups, the budget caps them", calls-before)
-	}
-	// With the budget spent a known tag still answers from its entry.
-	if !c.EventTagExists(ctx, "ctf") {
-		t.Fatal("a known tag must survive a flood")
-	}
-}
-
-// A raw upload chunk is application/octet-stream on the chunk route only: elsewhere it is still 415, and a
-// simple form type (text/plain) never passes on the chunk route either.
 func TestOriginGuard_OctetStreamOnlyOnBinaryBodyRoutes(t *testing.T) {
 	r := guardRouter()
 	chunk := "/api/exercises/uploads/:uploadID/chunks/:index"

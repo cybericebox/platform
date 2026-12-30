@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { InAppBodyEditor, normalizeInAppBody } from "./InAppBodyEditor"
+import { InAppBodyEditor, normalizeInAppBody } from "@ui/templates/editor/InAppBodyEditor"
 
 afterEach(cleanup)
 

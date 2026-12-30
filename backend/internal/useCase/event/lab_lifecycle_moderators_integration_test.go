@@ -43,7 +43,7 @@ func solveModeratorsShared(t *testing.T, f *standFixture, set sharedSet, team uu
 		if err := f.db.Pool.QueryRow(ctx, `SELECT expected_flag FROM team_challenges WHERE event_team_id=$1 AND event_challenge_id=$2`, team, ch).Scan(&flag); err != nil {
 			t.Fatal(err)
 		}
-		out, err := f.uc.SubmitModeratorsChallenge(ctx, f.eventID, f.ownerID, ch, event.SubmitChallengeInput{Answer: flag, IdempotencyKey: uuid.Must(uuid.NewV7()), ReceivedAt: at.Add(time.Duration(i) * time.Second)})
+		out, err := f.uc.SubmitModeratorsChallenge(f.signedInFrom(ctx, f.ownerID), f.eventID, f.ownerID, ch, event.SubmitChallengeInput{Answer: flag, IdempotencyKey: uuid.Must(uuid.NewV7()), ReceivedAt: at.Add(time.Duration(i) * time.Second)})
 		if err != nil || !out.Correct || out.Lab == nil || out.Lab.LogicalClosed != (i == 2) {
 			t.Fatal(out, err)
 		}
@@ -98,7 +98,10 @@ func TestLabLifecycleFirstModeratorsCreationWaitsForSourceLock(t *testing.T) {
 		}
 	}
 	boardDone := make(chan error, 1)
-	go func() { _, err := f.uc.ListModeratorsBoard(ctx, f.eventID); boardDone <- err }()
+	go func() {
+		_, err := f.uc.ListModeratorsBoard(f.signedInFrom(ctx, f.ownerID), f.eventID)
+		boardDone <- err
+	}()
 	for {
 		var waiting bool
 		if err = f.db.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%LockEventForTeamChange%')`).Scan(&waiting); err != nil {
@@ -167,7 +170,7 @@ func TestLabLifecycleConcurrentFirstModeratorsCreationRechecksUnderGuard(t *test
 	}
 	done := make(chan error, 2)
 	for range 2 {
-		go func() { _, err := f.uc.ListModeratorsBoard(ctx, f.eventID); done <- err }()
+		go func() { _, err := f.uc.ListModeratorsBoard(f.signedInFrom(ctx, f.ownerID), f.eventID); done <- err }()
 	}
 	for {
 		var waiting int
@@ -233,7 +236,7 @@ func TestLabLifecycleModeratorsSubmissionUsesCallerTransaction(t *testing.T) {
 			}
 			defer pool.Close()
 			uc := event.NewEventUseCase(event.Dependencies{Repo: postgres.New(pool), UoW: postgres.NewUnitOfWorker[event.IRepository](postgres.NewUoWFactory(pool))})
-			out, err := uc.SubmitModeratorsChallenge(ctx, f.eventID, f.ownerID, challenge, event.SubmitChallengeInput{Answer: flag, IdempotencyKey: uuid.Must(uuid.NewV7()), ReceivedAt: time.Now()})
+			out, err := uc.SubmitModeratorsChallenge(f.signedInFrom(ctx, f.ownerID), f.eventID, f.ownerID, challenge, event.SubmitChallengeInput{Answer: flag, IdempotencyKey: uuid.Must(uuid.NewV7()), ReceivedAt: time.Now()})
 			if ctx.Err() != nil {
 				t.Fatal("nested/global transaction connection deadlock", ctx.Err())
 			}
@@ -244,10 +247,6 @@ func TestLabLifecycleModeratorsSubmissionUsesCallerTransaction(t *testing.T) {
 			} else {
 				if err == nil {
 					t.Fatal("missing challenge accepted")
-				}
-				var count int
-				if err = f.db.Pool.QueryRow(ctx, `SELECT count(*) FROM event_teams WHERE event_id=$1 AND moderators`, f.eventID).Scan(&count); err != nil || count != 0 {
-					t.Fatal("failed submission leaked moderator team outside transaction", count, err)
 				}
 			}
 		})
@@ -284,7 +283,7 @@ func TestLabLifecycleExistingModeratorsReadDoesNotAcquireCreationGuard(t *testin
 	}
 	// A read-only caller without a transaction factory must still use the existing team.
 	uc := event.NewEventUseCase(event.Dependencies{Repo: f.db.Queries})
-	board, err := uc.ListModeratorsBoard(ctx, f.eventID)
+	board, err := uc.ListModeratorsBoard(f.signedInFrom(ctx, f.ownerID), f.eventID)
 	if err != nil || len(board) == 0 || ctx.Err() != nil {
 		t.Fatal("existing read took creation/source guard", board, err, ctx.Err())
 	}

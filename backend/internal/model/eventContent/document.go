@@ -101,6 +101,18 @@ func validBlockAction(action *BlockAction) bool {
 	}
 }
 
+// AnswerCheck is one rule on the answer of a question. Type selects the family and Op the rule in it; the other fields
+// are its settings. Message is the organiser's own error text (optional).
+type AnswerCheck struct {
+	Type    string   `json:"type"`
+	Op      string   `json:"op"`
+	Value   string   `json:"value,omitempty"` // the text to look for, or the regular expression
+	Min     *float64 `json:"min,omitempty"`
+	Max     *float64 `json:"max,omitempty"`
+	Integer bool     `json:"integer,omitempty"`
+	Message string   `json:"message,omitempty"`
+}
+
 type Condition struct {
 	FieldKey string `json:"fieldKey"`
 	Operator string `json:"operator"`
@@ -250,6 +262,14 @@ type Block struct {
 	DateDisplays      map[string]map[string]DateDisplay `json:"dateDisplays,omitempty"`
 	Visibility        []VisibilityCondition             `json:"visibility,omitempty"`
 	Condition         *Condition                        `json:"condition,omitempty"`
+	// Check narrows what a question accepts beyond its type (the answer check of the editor).
+	Check *AnswerCheck `json:"check,omitempty"`
+	// Look is another way to draw a question with the same answer: "radio" for a one-of-options question, "scale" for a
+	// number answered as 1..ScaleMax with a label at each end.
+	Look      string `json:"look,omitempty"`
+	ScaleMax  int    `json:"scaleMax,omitempty"`
+	LowLabel  string `json:"lowLabel,omitempty"`
+	HighLabel string `json:"highLabel,omitempty"`
 	// ScreenID is the result screen a results block shows.
 	ScreenID string `json:"screenId,omitempty"`
 	// ShowAt is set on a BlockPending only: when the block it holds the place of is sent.

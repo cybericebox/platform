@@ -5,6 +5,7 @@ import {validDatePattern} from "../content/dateDisplay";
 import {richTextHasContent, richTextVariableNames} from "../content/richTextState";
 import {anchorError, anchorPattern, maxAnchorLength} from "./blockAnchor";
 import {t, type MessageVars} from "@/i18n/t";
+import {getLocale} from "@/utils/language";
 
 const tokenPattern = /\{\{([a-z][a-zA-Z0-9.]*)\}\}/g;
 
@@ -54,6 +55,9 @@ function messageKey(message: string): keyof typeof validationFields | null {
 export function blockValidationIndex(error: string | null): number | null {
     return parseBlockError(error)?.index ?? null;
 }
+
+/** A message that stands alone, without the number of its block: a whole sentence. */
+export const ownSentence = (message: string | undefined) => message?.replace(/^[^:\d]+ \d+: /, "").replace(/^./, first => first.toLocaleUpperCase(getLocale()));
 
 export function blockValidationField(error: string | undefined, block: ContentBlock): string | null {
     const key = messageKey(parseBlockError(error)?.message ?? "");

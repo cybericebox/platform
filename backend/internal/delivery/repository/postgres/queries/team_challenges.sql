@@ -305,6 +305,56 @@ WHERE unlock.event_id = sqlc.arg(event_id)
 ORDER BY unlock.unlocked_at DESC, unlock.hint_id
 LIMIT 1000;
 
+-- name: ListEventHintUnlocksPage :many
+-- One page of the hint unlocks: filtered, sorted by a chosen column and continued after the (key, hint, team task) of
+-- the last row. The key is text for every column (a time and a number are padded so that text order is their order).
+-- total is how many unlocks the filters match, whatever the page.
+SELECT page.*
+FROM (
+    SELECT unlock.team_challenge_id, unlock.event_team_id, unlock.event_challenge_id, unlock.hint_id, unlock.unlocked_at,
+           unlock.cost, unlock.unlocked_by, named.team_name, named.challenge_name, named.unlocked_by_name, named.hint_index,
+           (CASE sqlc.arg(sort_by)::text
+                WHEN 'time' THEN to_char(unlock.unlocked_at AT TIME ZONE 'UTC', 'YYYYMMDDHH24MISSUS')
+                WHEN 'team' THEN lower(named.team_name)
+                WHEN 'task' THEN lower(named.challenge_name)
+                WHEN 'hint' THEN lpad((named.hint_index + 1)::text, 12, '0')
+                WHEN 'openedBy' THEN lower(named.unlocked_by_name)
+                WHEN 'cost' THEN lpad(unlock.cost::text, 12, '0')
+                ELSE '' END)::text AS sort_key,
+           count(*) OVER () AS total
+    FROM team_challenge_hint_unlocks unlock
+    JOIN event_teams team ON team.id = unlock.event_team_id
+    JOIN event_challenges ec ON ec.id = unlock.event_challenge_id
+    LEFT JOIN users person ON person.id = unlock.unlocked_by
+    CROSS JOIN LATERAL (
+        SELECT event_team_public_name(team.individual, team.event_id, team.captain_id, team.name)::text AS team_name,
+               COALESCE(ec.snapshot->>'name', '')::text AS challenge_name,
+               COALESCE(NULLIF(btrim(concat_ws(' ', person.first_name, person.last_name)), ''), person.email, '')::text AS unlocked_by_name,
+               COALESCE((SELECT h.n - 1 FROM jsonb_array_elements(ec.hints) WITH ORDINALITY h(v, n)
+                         WHERE h.v ->> 'id' = unlock.hint_id::text LIMIT 1), -1)::integer AS hint_index
+    ) named
+    WHERE unlock.event_id = sqlc.arg(event_id)::uuid
+      AND (sqlc.narg(team_id)::uuid IS NULL OR unlock.event_team_id = sqlc.narg(team_id)::uuid)
+      AND (sqlc.narg(participant_id)::uuid IS NULL OR unlock.unlocked_by = sqlc.narg(participant_id)::uuid)
+      AND (sqlc.narg(challenge_id)::uuid IS NULL OR unlock.event_challenge_id = sqlc.narg(challenge_id)::uuid)
+      AND (sqlc.narg(from_at)::timestamptz IS NULL OR unlock.unlocked_at >= sqlc.narg(from_at)::timestamptz)
+      AND (sqlc.narg(to_at)::timestamptz IS NULL OR unlock.unlocked_at < sqlc.narg(to_at)::timestamptz)
+      AND (sqlc.arg(search)::text = ''
+           OR strpos(lower(concat_ws(' ', named.team_name, named.challenge_name, named.unlocked_by_name)), lower(sqlc.arg(search)::text)) > 0)
+) page
+WHERE sqlc.arg(first_page)::bool
+   OR (sqlc.arg(descending)::bool AND (page.sort_key, page.hint_id, page.team_challenge_id)
+        < (sqlc.arg(after_key)::text, sqlc.arg(after_hint)::uuid, sqlc.arg(after_team_challenge)::uuid))
+   OR (NOT sqlc.arg(descending)::bool AND (page.sort_key, page.hint_id, page.team_challenge_id)
+        > (sqlc.arg(after_key)::text, sqlc.arg(after_hint)::uuid, sqlc.arg(after_team_challenge)::uuid))
+ORDER BY CASE WHEN sqlc.arg(descending)::bool THEN page.sort_key END DESC,
+         CASE WHEN NOT sqlc.arg(descending)::bool THEN page.sort_key END ASC,
+         CASE WHEN sqlc.arg(descending)::bool THEN page.hint_id END DESC,
+         CASE WHEN NOT sqlc.arg(descending)::bool THEN page.hint_id END ASC,
+         CASE WHEN sqlc.arg(descending)::bool THEN page.team_challenge_id END DESC,
+         CASE WHEN NOT sqlc.arg(descending)::bool THEN page.team_challenge_id END ASC
+LIMIT sqlc.arg(limit_val);
+
 -- name: ListTeamSolveAwards :many
 -- Per solved task of the team: the points the team holds for it now (the solve reward after hints, with
 -- balance-mode penalties), the hint cost charged to the solve and the member who submitted the first accepted answer.
@@ -396,6 +446,8 @@ SELECT tc.id,
                WHERE withdrawal.event_challenge_id = tc.event_challenge_id AND withdrawal.kind = 2)::boolean AS withdrawn,
        ee.id AS event_exercise_id,
        ee.open_mode,
+       ee.shown_before_open,
+       COALESCE(ee.kept_after_close, stage.keep_readable, true)::boolean AS kept_after_close,
        COALESCE(event_exercise_opens_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds), 'epoch')::timestamptz AS open_at,
        COALESCE(event_exercise_closes_at(ee.close_at, ee.close_after_seconds,
            event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at)), 'epoch')::timestamptz AS close_at,
@@ -427,6 +479,8 @@ WHERE tc.event_team_id = sqlc.arg(event_team_id)
 SELECT ee.id,
        ee.sort_order,
        ee.open_mode,
+       ee.shown_before_open,
+       COALESCE(ee.kept_after_close, stage.keep_readable, true)::boolean AS kept_after_close,
        COALESCE(event_exercise_opens_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds), 'epoch')::timestamptz AS open_at,
        COALESCE(event_exercise_closes_at(ee.close_at, ee.close_after_seconds,
            event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at)), 'epoch')::timestamptz AS close_at,

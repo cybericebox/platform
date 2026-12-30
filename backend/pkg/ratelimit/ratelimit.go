@@ -159,6 +159,11 @@ func (l *Lockout) Fail(key string) {
 	now := l.now()
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.fail(key, now)
+}
+
+// fail counts one failure; the caller holds l.mu.
+func (l *Lockout) fail(key string, now time.Time) {
 	l.sweep(now)
 
 	e, ok := l.entries[key]
@@ -186,6 +191,31 @@ func (l *Lockout) Fail(key string) {
 			lock = l.maxLock
 		}
 		e.lockedUntil = now.Add(lock)
+	}
+}
+
+// Take refuses a locked key and otherwise counts the attempt as a failure at once, so that attempts made together
+// cannot all pass the check before the first of them is counted. After a right answer the caller calls Reset; when the
+// attempt turns out not to have been a guess (the server failed, another step is needed) it calls refund.
+func (l *Lockout) Take(key string) (wait time.Duration, refund func()) {
+	now := l.now()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	before := lockoutEntry{}
+	if e, ok := l.entries[key]; ok {
+		if now.Before(e.lockedUntil) {
+			return e.lockedUntil.Sub(now), func() {}
+		}
+		before = *e
+	}
+	l.fail(key, now)
+	return 0, func() {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		if e, ok := l.entries[key]; ok && e.failures > 0 {
+			e.failures--
+			e.lockedUntil = before.lockedUntil
+		}
 	}
 }
 

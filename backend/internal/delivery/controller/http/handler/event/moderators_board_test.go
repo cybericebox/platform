@@ -30,10 +30,6 @@ func (u *moderatorsBoardUC) ListModeratorsBoard(context.Context, uuid.UUID) ([]e
 		Prerequisites: []eventUseCase.ChallengePrerequisiteView{}, Files: []eventUseCase.ChallengeFileView{}}}, nil
 }
 
-func (u *moderatorsBoardUC) GetModeratorsTeam(context.Context, uuid.UUID) (eventUseCase.ModeratorsTeamView, error) {
-	return eventUseCase.ModeratorsTeamView{Members: []eventUseCase.ModeratorsTeamMemberView{{Name: "Olena Koval", Role: 1}}}, nil
-}
-
 func (u *moderatorsBoardUC) SubmitModeratorsChallenge(_ context.Context, _, userID, _ uuid.UUID, in eventUseCase.SubmitChallengeInput) (eventUseCase.SubmitChallengeResult, error) {
 	u.answer, u.by, u.key = in.Answer, userID, in.IdempotencyKey
 	return eventUseCase.SubmitChallengeResult{Correct: true, FirstSolve: true}, nil
@@ -57,11 +53,6 @@ func TestModeratorsBoardRoutes(t *testing.T) {
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, base+"board", nil))
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"BoardPublished":false`) || !strings.Contains(w.Body.String(), `"EventExerciseID":"`+boardModule.String()+`"`) || !strings.Contains(w.Body.String(), `"Locked":false`) || !strings.Contains(w.Body.String(), `"SolveCount":null`) {
 		t.Fatalf("board: %d %s", w.Code, w.Body.String())
-	}
-	w = httptest.NewRecorder()
-	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, base+"team", nil))
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"Name":"Olena Koval"`) {
-		t.Fatalf("team: %d %s", w.Code, w.Body.String())
 	}
 	w = httptest.NewRecorder()
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodPost, base+"challenges/"+challengeID.String()+"/submit", strings.NewReader(`{"Answer":"ICE{x}"}`)))

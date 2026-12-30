@@ -1,3 +1,4 @@
+import {moderatorsFlag, organisersNamed} from "@/utils/teamName";
 import {z} from "zod";
 import {manageApiError} from "@/api/manage";
 import {requireApiOrigin} from "@/utils/origins";
@@ -20,12 +21,12 @@ export const correctionError = {
 export const MAX_CORRECTION_REASON = 1000;
 
 const teamRow = z.object({
-    TeamID: id, TeamName: z.string().nullish().transform(value => value ?? ""),
+    Moderators: moderatorsFlag, TeamID: id, TeamName: z.string().nullish().transform(value => value ?? ""),
     PlaceBefore: z.number().int().nullish().transform(value => value ?? null), PlaceAfter: z.number().int().nullish().transform(value => value ?? null),
     PointsBefore: z.number().nullish().transform(value => value ?? 0), PointsAfter: z.number().nullish().transform(value => value ?? 0),
     // How many questions the team has solved, before and after: more means this one counts now.
     SolvedBefore: z.number().int().nullish().transform(value => value ?? 0), SolvedAfter: z.number().int().nullish().transform(value => value ?? 0),
-});
+}).transform(organisersNamed("TeamName"));
 export const correctionPreviewSchema = z.object({
     Fingerprint: z.string(),
     AttemptsJudged: z.number().int().nullish().transform(value => value ?? 0), TeamsNewlySolved: z.number().int().nullish().transform(value => value ?? 0), TeamsSolvedEarlier: z.number().int().nullish().transform(value => value ?? 0),
@@ -60,7 +61,7 @@ export const correctionSchema = z.object({
 export type Correction = z.infer<typeof correctionSchema>;
 
 // Notify: tell the teams the correction touches (the server defaults to yes); sent with the confirmation only.
-export type CorrectionRequest = {ChallengeID: string; Kind: CorrectionKind; Answer?: string; Choice?: CorrectionChoice; VariantIndex?: number; Mode?: CorrectionMode; CorrectionID?: string; Notify?: boolean};
+export type CorrectionRequest = {ChallengeID: string; Kind: CorrectionKind; Answer?: string; /** Accept what that attempt sent, without sending the text. */ AttemptID?: string; Choice?: CorrectionChoice; VariantIndex?: number; Mode?: CorrectionMode; CorrectionID?: string; Notify?: boolean};
 
 async function call<T>(eventID: string, path: string, schema: z.ZodType<T>, method: "GET" | "POST", payload?: unknown): Promise<T> {
     const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/question-corrections${path}`, {

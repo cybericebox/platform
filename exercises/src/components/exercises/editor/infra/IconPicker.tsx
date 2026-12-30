@@ -35,7 +35,7 @@ export function IconPicker({ value, onChange, disabled, ariaLabel, id }: {
     <PopoverTrigger asChild>
       <Button type="button" id={id} variant="outline" disabled={disabled} aria-label={ariaLabel} aria-haspopup="dialog" className="h-8 w-full justify-between font-normal pointer-coarse:h-11">
         <span className="flex min-w-0 items-center gap-2"><TopologyGlyph kind={value} className="h-5 w-5 shrink-0" /><span className="truncate">{nameOf(value)}</span></span>
-        <ChevronDown aria-hidden="true" className="ml-2 h-4 w-4 shrink-0 opacity-60" />
+        <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 opacity-60" />
       </Button>
     </PopoverTrigger>
     <PopoverContent aria-label={ariaLabel} className="flex max-h-[min(26rem,var(--radix-popover-content-available-height))] w-[min(30rem,calc(100vw-1.5rem))] flex-col gap-2 overflow-hidden">

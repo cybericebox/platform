@@ -15,7 +15,7 @@ import type { PersonPick } from "@/api/people"
 import { PersonField } from "@/components/people/PersonField"
 import { LoadError } from "@/components/ui/load-error"
 import { Segmented } from "@/components/ui/segmented"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { toastApiError } from "@/components/ui/toastApiError"
@@ -238,7 +238,7 @@ function AddForm({ moduleId, onAdded }: { moduleId: string; onAdded: () => Promi
     }
   }
 
-  return <form onSubmit={(event) => void add(event)} className="grid gap-2">
+  return <form method="post" onSubmit={(event) => void add(event)} className="grid gap-2">
     {Boolean(groups?.length) && <Segmented ariaLabel={t("exercises.grants.kind")} className="justify-self-start" value={kind} onChange={(value) => { setKind(value as "user" | "group"); setError("") }}
       options={[{ value: "user", label: t("exercises.grants.person") }, { value: "group", label: t("exercises.grants.group") }]} />}
     {kind === "user"
@@ -278,7 +278,7 @@ function AuthorForm({ moduleId, label, onDone, onCancel }: { moduleId: string; l
   const send = <Button type="submit" disabled={!field.person} busy={busy} busyLabel={t("exercises.grants.saving")}>{label}</Button>
   const failure = error && <p role="alert" className="text-sm text-destructive">{error}</p>
   // In its own dialog the buttons sit in the footer; above the list the button stands beside the field.
-  if (onCancel) return <form onSubmit={(event) => void submit(event)} className="grid gap-3">
+  if (onCancel) return <form method="post" onSubmit={(event) => void submit(event)} className="grid gap-3">
     <div className="grid gap-1">{field.input(t("exercises.grants.email"), busy)}{field.message}</div>
     {failure}
     <DialogFooter>
@@ -287,7 +287,7 @@ function AuthorForm({ moduleId, label, onDone, onCancel }: { moduleId: string; l
     </DialogFooter>
   </form>
 
-  return <form onSubmit={(event) => void submit(event)} className="grid gap-2">
+  return <form method="post" onSubmit={(event) => void submit(event)} className="grid gap-2">
     <div className="flex flex-wrap items-center gap-2">
       <div className="min-w-0 flex-1 basis-56">{field.input(t("exercises.grants.email"), busy)}</div>
       {send}

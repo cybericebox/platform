@@ -2,7 +2,6 @@ package event
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/gofrs/uuid"
@@ -13,12 +12,10 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventTeamRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
 	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
-	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 )
 
-// The block is the existing form_required rejection, raised only when the
-// organizer chose both «required from everyone» and «block submissions».
-func TestRequireFieldsFilledBlocksOnlyUnderTheBlockingPolicy(t *testing.T) {
+// Unfilled fields close the tasks only when the organizer chose both «required from everyone» and to block.
+func TestFieldsBlockingBlocksOnlyUnderTheBlockingPolicy(t *testing.T) {
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	for _, tc := range []struct {
 		name                         string
@@ -41,21 +38,21 @@ func TestRequireFieldsFilledBlocksOnlyUnderTheBlockingPolicy(t *testing.T) {
 					EventID: eventID, Version: 2, Enabled: true, Required: true, RequireExisting: tc.requireExisting, BlockSubmissions: tc.blockPolicy, Document: []byte(`{"blocks":[]}`),
 				}, nil)
 			}
-			if !tc.wantBlocked {
+			{
 				q.EXPECT().GetEventTeamFieldsMissing(gomock.Any(), gomock.Any()).Return(int32(0), nil)
 			}
-			err := requireFieldsFilled(context.Background(), eventFormRepo.New(q), eventTeamRepo.New(q), eventID, userID, teamID)
-			if tc.wantBlocked != errors.Is(err, participantModel.ErrEventFormRequired.Err()) {
-				t.Fatalf("blocked = %v, err = %v", tc.wantBlocked, err)
+			items, err := fieldsBlocking(context.Background(), eventFormRepo.New(q), eventTeamRepo.New(q), eventID, userID, teamID)
+			if tc.wantBlocked != (len(items) > 0) {
+				t.Fatalf("blocked = %v, items = %v, err = %v", tc.wantBlocked, items, err)
 			}
-			if !tc.wantBlocked && err != nil {
+			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
 		})
 	}
 }
 
-func TestRequireFieldsFilledBlocksOnTeamFieldsToo(t *testing.T) {
+func TestFieldsBlockingBlocksOnTeamFieldsToo(t *testing.T) {
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
 	allowJournal(q)
@@ -64,19 +61,19 @@ func TestRequireFieldsFilledBlocksOnTeamFieldsToo(t *testing.T) {
 	q.EXPECT().GetEventTeamFieldConfig(gomock.Any(), eventID).Return(postgres.EventTeamFieldConfig{
 		EventID: eventID, Enabled: true, Required: true, RequireExisting: true, BlockSubmissions: true, Document: []byte(`{"blocks":[]}`),
 	}, nil)
-	err := requireFieldsFilled(context.Background(), eventFormRepo.New(q), eventTeamRepo.New(q), eventID, userID, teamID)
-	if !errors.Is(err, participantModel.ErrEventFormRequired.Err()) {
-		t.Fatalf("a team with unfilled required fields must block submissions: %v", err)
+	items, err := fieldsBlocking(context.Background(), eventFormRepo.New(q), eventTeamRepo.New(q), eventID, userID, teamID)
+	if err != nil || len(items) != 1 || items[0].Kind != BlockingFields || items[0].Slug != "team" {
+		t.Fatalf("a team with unfilled required fields must close the tasks: %v %v", items, err)
 	}
 }
 
-func TestRequireFieldsFilledIgnoresEventsWithoutFields(t *testing.T) {
+func TestFieldsBlockingIgnoresEventsWithoutFields(t *testing.T) {
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
 	allowJournal(q)
 	q.EXPECT().GetEventParticipantFieldsMissing(gomock.Any(), gomock.Any()).Return(int32(0), pgx.ErrNoRows)
 	q.EXPECT().GetEventTeamFieldsMissing(gomock.Any(), gomock.Any()).Return(int32(0), pgx.ErrNoRows)
-	if err := requireFieldsFilled(context.Background(), eventFormRepo.New(q), eventTeamRepo.New(q), eventID, userID, teamID); err != nil {
-		t.Fatalf("no rows must not block: %v", err)
+	if items, err := fieldsBlocking(context.Background(), eventFormRepo.New(q), eventTeamRepo.New(q), eventID, userID, teamID); err != nil || len(items) != 0 {
+		t.Fatalf("no rows must not block: %v %v", items, err)
 	}
 }

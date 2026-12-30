@@ -17,6 +17,8 @@ const countEventSolutionAttempts = `-- name: CountEventSolutionAttempts :one
 SELECT count(*)
 FROM effective_challenge_attempts ca
 JOIN challenge_attempts raw ON raw.id = ca.id
+JOIN event_teams t ON t.id = ca.event_team_id
+JOIN users u ON u.id = ca.user_id
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 WHERE ca.event_id = $1::uuid
@@ -26,6 +28,12 @@ WHERE ca.event_id = $1::uuid
   AND ($5::bool IS NULL OR ca.effective_correct = $5::bool)
   AND ($6::timestamptz IS NULL OR ca.received_at >= $6::timestamptz)
   AND ($7::timestamptz IS NULL OR ca.received_at < $7::timestamptz)
+  -- search: a part of the team's, the person's or the task's name, and of the answer for who may read answers
+  AND ($8::text = ''
+    OR strpos(lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)), lower($8::text)) > 0
+    OR strpos(lower(concat_ws(' ', u.first_name, u.last_name)), lower($8::text)) > 0
+    OR strpos(lower(COALESCE(ec.snapshot->>'name', '')), lower($8::text)) > 0
+    OR ($9::bool AND strpos(lower(ca.answer), lower($8::text)) > 0))
 `
 
 type CountEventSolutionAttemptsParams struct {
@@ -36,6 +44,8 @@ type CountEventSolutionAttemptsParams struct {
 	Correct       pgtype.Bool        `json:"correct"`
 	FromAt        pgtype.Timestamptz `json:"from_at"`
 	ToAt          pgtype.Timestamptz `json:"to_at"`
+	Search        string             `json:"search"`
+	SearchAnswers bool               `json:"search_answers"`
 }
 
 func (q *Queries) CountEventSolutionAttempts(ctx context.Context, arg CountEventSolutionAttemptsParams) (int64, error) {
@@ -47,6 +57,8 @@ func (q *Queries) CountEventSolutionAttempts(ctx context.Context, arg CountEvent
 		arg.Correct,
 		arg.FromAt,
 		arg.ToAt,
+		arg.Search,
+		arg.SearchAnswers,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -547,15 +559,21 @@ FROM (
       AND ($6::bool IS NULL OR ca.effective_correct = $6::bool)
           AND ($7::timestamptz IS NULL OR ca.received_at >= $7::timestamptz)
       AND ($8::timestamptz IS NULL OR ca.received_at < $8::timestamptz)
+      -- search: a part of the team's, the person's or the task's name, and of the answer for who may read answers
+      AND ($9::text = ''
+        OR strpos(lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)), lower($9::text)) > 0
+        OR strpos(lower(concat_ws(' ', u.first_name, u.last_name)), lower($9::text)) > 0
+        OR strpos(lower(COALESCE(ec.snapshot->>'name', '')), lower($9::text)) > 0
+        OR ($10::bool AND strpos(lower(ca.answer), lower($9::text)) > 0))
 ) page
-WHERE $9::bool
-   OR ($10::bool AND (page.sort_key, page.id) < ($11::text, $12::uuid))
-   OR (NOT $10::bool AND (page.sort_key, page.id) > ($11::text, $12::uuid))
-ORDER BY CASE WHEN $10::bool THEN page.sort_key END DESC,
-         CASE WHEN NOT $10::bool THEN page.sort_key END ASC,
-         CASE WHEN $10::bool THEN page.id END DESC,
-         CASE WHEN NOT $10::bool THEN page.id END ASC
-LIMIT $13
+WHERE $11::bool
+   OR ($12::bool AND (page.sort_key, page.id) < ($13::text, $14::uuid))
+   OR (NOT $12::bool AND (page.sort_key, page.id) > ($13::text, $14::uuid))
+ORDER BY CASE WHEN $12::bool THEN page.sort_key END DESC,
+         CASE WHEN NOT $12::bool THEN page.sort_key END ASC,
+         CASE WHEN $12::bool THEN page.id END DESC,
+         CASE WHEN NOT $12::bool THEN page.id END ASC
+LIMIT $15
 `
 
 type ListEventSolutionAttemptSortKeysParams struct {
@@ -567,6 +585,8 @@ type ListEventSolutionAttemptSortKeysParams struct {
 	Correct       pgtype.Bool        `json:"correct"`
 	FromAt        pgtype.Timestamptz `json:"from_at"`
 	ToAt          pgtype.Timestamptz `json:"to_at"`
+	Search        string             `json:"search"`
+	SearchAnswers bool               `json:"search_answers"`
 	FirstPage     bool               `json:"first_page"`
 	Descending    bool               `json:"descending"`
 	AfterKey      string             `json:"after_key"`
@@ -593,6 +613,8 @@ func (q *Queries) ListEventSolutionAttemptSortKeys(ctx context.Context, arg List
 		arg.Correct,
 		arg.FromAt,
 		arg.ToAt,
+		arg.Search,
+		arg.SearchAnswers,
 		arg.FirstPage,
 		arg.Descending,
 		arg.AfterKey,
@@ -669,11 +691,17 @@ WHERE ca.event_id = $1::uuid
   AND ($5::bool IS NULL OR ca.effective_correct = $5::bool)
   AND ($6::timestamptz IS NULL OR ca.received_at >= $6::timestamptz)
   AND ($7::timestamptz IS NULL OR ca.received_at < $7::timestamptz)
-  AND (ca.received_at, ca.id) < ($8::timestamptz, $9::uuid)
+  -- search: a part of the team's, the person's or the task's name, and of the answer for who may read answers
+  AND ($8::text = ''
+    OR strpos(lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)), lower($8::text)) > 0
+    OR strpos(lower(concat_ws(' ', u.first_name, u.last_name)), lower($8::text)) > 0
+    OR strpos(lower(COALESCE(ec.snapshot->>'name', '')), lower($8::text)) > 0
+    OR ($9::bool AND strpos(lower(ca.answer), lower($8::text)) > 0))
+  AND (ca.received_at, ca.id) < ($10::timestamptz, $11::uuid)
   -- the rows of one sorted page (ListEventSolutionAttemptSortKeys chose them)
-  AND ($10::uuid[] IS NULL OR ca.id = ANY($10::uuid[]))
+  AND ($12::uuid[] IS NULL OR ca.id = ANY($12::uuid[]))
 ORDER BY ca.received_at DESC, ca.id DESC
-LIMIT $11
+LIMIT $13
 `
 
 type ListEventSolutionAttemptsParams struct {
@@ -684,6 +712,8 @@ type ListEventSolutionAttemptsParams struct {
 	Correct          pgtype.Bool        `json:"correct"`
 	FromAt           pgtype.Timestamptz `json:"from_at"`
 	ToAt             pgtype.Timestamptz `json:"to_at"`
+	Search           string             `json:"search"`
+	SearchAnswers    bool               `json:"search_answers"`
 	CursorReceivedAt time.Time          `json:"cursor_received_at"`
 	CursorID         uuid.UUID          `json:"cursor_id"`
 	Ids              []uuid.UUID        `json:"ids"`
@@ -728,6 +758,8 @@ func (q *Queries) ListEventSolutionAttempts(ctx context.Context, arg ListEventSo
 		arg.Correct,
 		arg.FromAt,
 		arg.ToAt,
+		arg.Search,
+		arg.SearchAnswers,
 		arg.CursorReceivedAt,
 		arg.CursorID,
 		arg.Ids,
@@ -831,65 +863,6 @@ func (q *Queries) ListTeamChallengeAttemptLimits(ctx context.Context, eventTeamI
 	return items, nil
 }
 
-const listTeamChallengeAttempts = `-- name: ListTeamChallengeAttempts :many
-SELECT ca.answer,
-       ca.effective_correct AS correct,
-       ca.received_at,
-       event_participant_public_name(ca.event_id, ca.user_id)::text AS participant_name
-FROM effective_challenge_attempts ca
-JOIN team_challenges tc ON tc.id = ca.team_challenge_id
-WHERE ca.event_id = $1
-  AND ca.event_team_id = $2
-  AND tc.event_challenge_id = $3
-ORDER BY ca.received_at DESC, ca.id DESC
-LIMIT $4
-`
-
-type ListTeamChallengeAttemptsParams struct {
-	EventID          uuid.UUID `json:"event_id"`
-	EventTeamID      uuid.UUID `json:"event_team_id"`
-	EventChallengeID uuid.UUID `json:"event_challenge_id"`
-	RowLimit         int32     `json:"row_limit"`
-}
-
-type ListTeamChallengeAttemptsRow struct {
-	Answer          string    `json:"answer"`
-	Correct         bool      `json:"correct"`
-	ReceivedAt      time.Time `json:"received_at"`
-	ParticipantName string    `json:"participant_name"`
-}
-
-// The answers of one team to one task, newest first (the caller asks for one row more than it shows).
-func (q *Queries) ListTeamChallengeAttempts(ctx context.Context, arg ListTeamChallengeAttemptsParams) ([]ListTeamChallengeAttemptsRow, error) {
-	rows, err := q.db.Query(ctx, listTeamChallengeAttempts,
-		arg.EventID,
-		arg.EventTeamID,
-		arg.EventChallengeID,
-		arg.RowLimit,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListTeamChallengeAttemptsRow{}
-	for rows.Next() {
-		var i ListTeamChallengeAttemptsRow
-		if err := rows.Scan(
-			&i.Answer,
-			&i.Correct,
-			&i.ReceivedAt,
-			&i.ParticipantName,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listTeamLastAnswers = `-- name: ListTeamLastAnswers :many
 SELECT DISTINCT ON (tc.event_challenge_id)
        tc.event_challenge_id,
@@ -933,87 +906,6 @@ func (q *Queries) ListTeamLastAnswers(ctx context.Context, arg ListTeamLastAnswe
 			&i.Correct,
 			&i.ReceivedAt,
 			&i.ParticipantName,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listTeamResultAttempts = `-- name: ListTeamResultAttempts :many
-SELECT ca.id,
-       ca.event_team_id,
-       ca.user_id,
-       event_participant_public_name(ca.event_id, ca.user_id)::text AS participant_name,
-       ca.team_challenge_id,
-       ec.id AS event_challenge_id,
-       ca.answer,
-       ca.automatic_correct,
-       ca.effective_correct AS correct,
-       ca.decision,
-       ca.decision_reason,
-       ca.decided_by,
-       ca.decided_at,
-       ca.received_at
-FROM effective_challenge_attempts ca
-JOIN users u ON u.id = ca.user_id
-JOIN team_challenges tc ON tc.id = ca.team_challenge_id
-JOIN event_challenges ec ON ec.id = tc.event_challenge_id
-WHERE ca.event_id = $1
-  AND ca.event_team_id = $2
-ORDER BY ca.received_at DESC, ca.id DESC
-`
-
-type ListTeamResultAttemptsParams struct {
-	EventID     uuid.UUID `json:"event_id"`
-	EventTeamID uuid.UUID `json:"event_team_id"`
-}
-
-type ListTeamResultAttemptsRow struct {
-	ID               uuid.UUID `json:"id"`
-	EventTeamID      uuid.UUID `json:"event_team_id"`
-	UserID           uuid.UUID `json:"user_id"`
-	ParticipantName  string    `json:"participant_name"`
-	TeamChallengeID  uuid.UUID `json:"team_challenge_id"`
-	EventChallengeID uuid.UUID `json:"event_challenge_id"`
-	Answer           string    `json:"answer"`
-	AutomaticCorrect bool      `json:"automatic_correct"`
-	Correct          bool      `json:"correct"`
-	Decision         int16     `json:"decision"`
-	DecisionReason   string    `json:"decision_reason"`
-	DecidedBy        uuid.UUID `json:"decided_by"`
-	DecidedAt        time.Time `json:"decided_at"`
-	ReceivedAt       time.Time `json:"received_at"`
-}
-
-func (q *Queries) ListTeamResultAttempts(ctx context.Context, arg ListTeamResultAttemptsParams) ([]ListTeamResultAttemptsRow, error) {
-	rows, err := q.db.Query(ctx, listTeamResultAttempts, arg.EventID, arg.EventTeamID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListTeamResultAttemptsRow{}
-	for rows.Next() {
-		var i ListTeamResultAttemptsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.EventTeamID,
-			&i.UserID,
-			&i.ParticipantName,
-			&i.TeamChallengeID,
-			&i.EventChallengeID,
-			&i.Answer,
-			&i.AutomaticCorrect,
-			&i.Correct,
-			&i.Decision,
-			&i.DecisionReason,
-			&i.DecidedBy,
-			&i.DecidedAt,
-			&i.ReceivedAt,
 		); err != nil {
 			return nil, err
 		}

@@ -21,6 +21,7 @@ type Queries interface {
 	ListEventLabAccessClients(context.Context, uuid.UUID) ([]uuid.UUID, error)
 	ListEventLabAccessLabs(context.Context, uuid.UUID) ([]postgres.ListEventLabAccessLabsRow, error)
 	RequestModeratorsTeamLabAccessSync(context.Context, postgres.RequestModeratorsTeamLabAccessSyncParams) error
+	RequestLabAccessForPassedFormDeadlines(context.Context, time.Time) error
 }
 
 type Repository struct{ q Queries }
@@ -57,6 +58,12 @@ func (r *Repository) RequestEvent(ctx context.Context, eventID uuid.UUID, now ti
 // event managers); a no-op while the event has no moderators team.
 func (r *Repository) RequestModerators(ctx context.Context, eventID uuid.UUID, now time.Time) error {
 	return r.q.RequestModeratorsTeamLabAccessSync(ctx, postgres.RequestModeratorsTeamLabAccessSyncParams{EventID: eventID, UpdatedAt: now})
+}
+
+// RequestPassedDeadlines asks again for the teams of the events where a form has started to hold the tasks at its
+// deadline since their access was requested.
+func (r *Repository) RequestPassedDeadlines(ctx context.Context, now time.Time) error {
+	return r.q.RequestLabAccessForPassedFormDeadlines(ctx, now)
 }
 
 func (r *Repository) ListDirty(ctx context.Context, limit int32) ([]Sync, error) {

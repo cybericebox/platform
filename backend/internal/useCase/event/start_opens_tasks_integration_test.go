@@ -101,6 +101,7 @@ func TestStaticTasksOfAPartAreReadyBeforeItIsStarted(t *testing.T) {
 	exec(`INSERT INTO event_participants (event_id, user_id, status, team_id, created_at) VALUES ($1, $2, 2, $3, now())`, f.eventID, captain, f.blueID)
 	f.shiftLifecycle(t, -time.Hour, 10*time.Hour)
 	part := uuid.Must(uuid.NewV7())
+	f.openingPart(t)
 	exec(`INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, start_mode, created_at, updated_at)
 		VALUES ($1, $2, 'Final', now() + interval '5 hours', now() + interval '6 hours', 1, now(), now())`, part, f.eventID)
 	exec(`UPDATE event_exercises SET stage_id = $2 WHERE id = (SELECT event_exercise_id FROM event_challenges WHERE id = $1)`, f.staticChallenge, part)

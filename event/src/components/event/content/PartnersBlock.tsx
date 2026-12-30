@@ -20,7 +20,7 @@ export function PartnersBlock({layoutProps, id, selected, heading, text, groups}
     id: string;
     selected?: boolean;
     heading: ReactNode;
-    text: string;
+    text: ReactNode;
     groups: {title: string; items: Logo[]}[];
 }) {
     return <section className="ib-block ib-block-partners" id={id} {...layoutProps} data-preview-selected={selected || undefined}>

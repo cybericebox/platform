@@ -21,11 +21,8 @@ const (
 	pulseQuietMinutes = 30
 	// pulseManyWrongAttempts: a team that keeps trying without a solve is stuck although it is active.
 	pulseManyWrongAttempts = 10
-	// pulseSameAnswerTeams is how many teams must give the same wrong answer to one task to be listed.
-	pulseSameAnswerTeams = 3
-	pulseSameAnswerRows  = 5
-	pulseStuckRows       = 10
-	pulseFailedStandRows = 20
+	pulseStuckRows         = 10
+	pulseFailedStandRows   = 20
 )
 
 // Failed stand reason codes (a closed list; the texts are the frontend's).
@@ -42,7 +39,6 @@ const (
 type RunPulseStore interface {
 	PulseTeams(ctx context.Context, eventID uuid.UUID, asOf time.Time) ([]eventAnalyticsRepo.PulseTeam, error)
 	PulseSolves(ctx context.Context, eventID uuid.UUID, asOf time.Time) (eventAnalyticsRepo.PulseSolves, error)
-	PulseSameWrongAnswers(ctx context.Context, eventID uuid.UUID, asOf time.Time, minTeams int64, limit int32) ([]eventAnalyticsRepo.PulseWrongAnswer, error)
 	PulseUnopened(ctx context.Context, eventID uuid.UUID, asOf time.Time, minMinutes int32) ([]eventAnalyticsRepo.PulseUnopened, error)
 	PulseFailedStands(ctx context.Context, eventID uuid.UUID, asOf time.Time) ([]eventAnalyticsRepo.PulseFailedStand, error)
 	PulseWaitingChecks(ctx context.Context, eventID uuid.UUID) ([]eventAnalyticsRepo.PulseWaitingForm, error)
@@ -62,14 +58,6 @@ type (
 		ReasonCode    string
 		// Device is what failed when the reason names it (the image of an unavailable image); empty otherwise.
 		Device string
-	}
-
-	RunPulseWrongAnswer struct {
-		ChallengeID uuid.UUID
-		Name        string
-		Answer      string
-		Teams       int64
-		Attempts    int64
 	}
 
 	RunPulseStuck struct {
@@ -102,7 +90,7 @@ type (
 		Forms       []RunPulseWaitingForm
 	}
 
-	// RunPulseView is the whole pulse. SameWrongAnswers holds answer texts: the caller drops it without the right.
+	// RunPulseView is the whole pulse.
 	RunPulseView struct {
 		AsOf              time.Time
 		Teams             RunPulseTeams
@@ -110,7 +98,6 @@ type (
 		LastSolveAt       *time.Time
 		FailedStands      []RunPulseFailedStand
 		FailedStandsTotal int
-		SameWrongAnswers  []RunPulseWrongAnswer
 		Stuck             []RunPulseStuck
 		StuckTotal        int
 		Unopened          []RunPulseUnopened
@@ -141,10 +128,6 @@ func (u *EventAnalyticsUseCase) loadRunPulse(ctx context.Context, eventID uuid.U
 	if err != nil {
 		return fail(err, "Failed to read the run pulse solves")
 	}
-	wrong, err := store.PulseSameWrongAnswers(ctx, eventID, asOf, pulseSameAnswerTeams, pulseSameAnswerRows)
-	if err != nil {
-		return fail(err, "Failed to read the run pulse wrong answers")
-	}
 	unopened, err := store.PulseUnopened(ctx, eventID, asOf, pulseQuietMinutes)
 	if err != nil {
 		return fail(err, "Failed to read the run pulse unopened tasks")
@@ -169,7 +152,7 @@ func (u *EventAnalyticsUseCase) loadRunPulse(ctx context.Context, eventID uuid.U
 
 	view := RunPulseView{
 		AsOf: asOf, Teams: RunPulseTeams{Total: len(teams)}, Solves: solves.Solves, LastSolveAt: solves.LastSolveAt,
-		FailedStands: []RunPulseFailedStand{}, SameWrongAnswers: []RunPulseWrongAnswer{}, Stuck: []RunPulseStuck{}, Unopened: []RunPulseUnopened{},
+		FailedStands: []RunPulseFailedStand{}, Stuck: []RunPulseStuck{}, Unopened: []RunPulseUnopened{},
 		WaitingChecks: waiting,
 	}
 	quiet := time.Duration(pulseQuietMinutes) * time.Minute
@@ -223,9 +206,6 @@ func (u *EventAnalyticsUseCase) loadRunPulse(ctx context.Context, eventID uuid.U
 		}
 		code, device := pulseReason(stand.Reason)
 		view.FailedStands = append(view.FailedStands, RunPulseFailedStand{TeamID: stand.TeamID, TeamName: stand.TeamName, ChallengeID: stand.ChallengeID, ChallengeName: stand.ChallengeName, ReasonCode: code, Device: device})
-	}
-	for _, row := range wrong {
-		view.SameWrongAnswers = append(view.SameWrongAnswers, RunPulseWrongAnswer{ChallengeID: row.ChallengeID, Name: row.ChallengeName, Answer: row.Answer, Teams: row.Teams, Attempts: row.Attempts})
 	}
 	for _, row := range unopened {
 		view.Unopened = append(view.Unopened, RunPulseUnopened{ChallengeID: row.ChallengeID, Name: row.Name, OpenedForMinutes: row.OpenedForMinutes})

@@ -65,7 +65,8 @@ WHERE ($2::text = '' OR COALESCE(visible.name, exercises.name) ILIKE '%' || $2::
                                 AND ee.event_id = ANY ($6::uuid[]))))
   AND ($7::text = ''
     OR COALESCE(exercise_variants_have_infrastructure(visible.variants), false) = ($7::text = 'yes'))
-  AND (coalesce(cardinality($8::text[]), 0) = 0 OR exercise_version_fit(exercises.published_version_id) = ANY ($8::text[]))
+  AND (coalesce(cardinality($8::text[]), 0) = 0 OR exercise_version_fit(COALESCE(exercises.published_version_id,
+        CASE WHEN jsonb_path_exists(visible.variants, '$[0].tasks[*]') THEN visible.id END)) = ANY ($8::text[]))
   AND ($1::uuid IS NULL OR exercise_readable_by(exercises.id, $1::uuid))
 `
 
@@ -157,7 +158,8 @@ WITH listed AS (SELECT e.id,
                   AND ($12::int = 0 OR round(version.avg_difficulty) >= $12::int)
                   AND ($13::int = 0 OR round(version.avg_difficulty) <= $13::int)
                   AND (coalesce(cardinality($14::int[]), 0) = 0 OR round(version.avg_difficulty)::int = ANY ($14::int[]))
-                  AND (coalesce(cardinality($15::text[]), 0) = 0 OR exercise_version_fit(e.published_version_id) = ANY ($15::text[]))
+                  AND (coalesce(cardinality($15::text[]), 0) = 0 OR exercise_version_fit(COALESCE(e.published_version_id,
+                      CASE WHEN jsonb_path_exists(version.variants, '$[0].tasks[*]') THEN version.id END)) = ANY ($15::text[]))
                   AND ($2::uuid IS NULL OR exercise_readable_by(e.id, $2::uuid)))
 SELECT count(*)
 FROM listed
@@ -525,6 +527,30 @@ func (q *Queries) IsExerciseUsableBy(ctx context.Context, arg IsExerciseUsableBy
 	return column_1, err
 }
 
+const isFileInPublishedExerciseVersion = `-- name: IsFileInPublishedExerciseVersion :one
+SELECT EXISTS (SELECT 1
+               FROM file_references reference
+                        JOIN exercise_versions version ON version.id = reference.ref_id
+               WHERE reference.file_id = $1
+                 AND reference.ref_type = $2
+                 AND version.exercise_id = $3
+                 AND version.status = 'published')
+`
+
+type IsFileInPublishedExerciseVersionParams struct {
+	FileID     uuid.UUID `json:"file_id"`
+	RefType    string    `json:"ref_type"`
+	ExerciseID uuid.UUID `json:"exercise_id"`
+}
+
+// A reader of the published version only downloads the files that version names, not those of drafts and older copies.
+func (q *Queries) IsFileInPublishedExerciseVersion(ctx context.Context, arg IsFileInPublishedExerciseVersionParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isFileInPublishedExerciseVersion, arg.FileID, arg.RefType, arg.ExerciseID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listExerciseAuthors = `-- name: ListExerciseAuthors :many
 SELECT author.id,
        COALESCE(btrim(concat_ws(' ', author.first_name, author.last_name)), '')::text AS name,
@@ -592,8 +618,14 @@ SELECT e.id,
        COALESCE(NULLIF(owner.internal_name, ''), owner.name, '')::text AS owner_event_name,
        COALESCE(source_version.name, source.name, '')::text AS forked_from_name,
        exercise_has_infrastructure(e.id)::boolean AS infrastructure,
-       exercise_version_fit(e.published_version_id)::text AS fit,
-       exercise_version_without_flag(e.published_version_id)::integer AS without_flag,
+       -- The mark (competition, not_for_events or none) is of the published version; a module never published has that of its draft (none while the draft has
+       -- no task), which the caller shows only to whoever sees the draft.
+       COALESCE(NULLIF(exercise_version_fit(COALESCE(e.published_version_id,
+           CASE WHEN jsonb_path_exists(working.variants, '$[0].tasks[*]') THEN working.id END)), 'mixed'), '')::text AS fit,
+       (e.published_version_id IS NULL)::boolean AS of_draft,
+       -- The name of the first task checked by the state of the lab, which makes the module not for events.
+       COALESCE((SELECT jsonb_path_query_first(v.variants, '$[0].tasks[*] ? (exists(@.check.state ? (@.type() == "object"))).name') #>> '{}'
+                 FROM exercise_versions v WHERE v.id = COALESCE(e.published_version_id, e.draft_version_id)), '')::text AS state_task,
        proposal.id AS pending_proposal_id
 FROM exercises e
 LEFT JOIN events owner ON owner.id = e.owner_event_id
@@ -611,7 +643,8 @@ type ListExerciseCardExtrasRow struct {
 	ForkedFromName    string        `json:"forked_from_name"`
 	Infrastructure    bool          `json:"infrastructure"`
 	Fit               string        `json:"fit"`
-	WithoutFlag       int32         `json:"without_flag"`
+	OfDraft           bool          `json:"of_draft"`
+	StateTask         string        `json:"state_task"`
 	PendingProposalID uuid.NullUUID `json:"pending_proposal_id"`
 }
 
@@ -633,7 +666,8 @@ func (q *Queries) ListExerciseCardExtras(ctx context.Context, ids []uuid.UUID) (
 			&i.ForkedFromName,
 			&i.Infrastructure,
 			&i.Fit,
-			&i.WithoutFlag,
+			&i.OfDraft,
+			&i.StateTask,
 			&i.PendingProposalID,
 		); err != nil {
 			return nil, err
@@ -878,7 +912,8 @@ WHERE ($2::text = '' OR COALESCE(visible.name, exercises.name) ILIKE '%' || $2::
                                 AND ee.event_id = ANY ($6::uuid[]))))
   AND ($7::text = ''
     OR COALESCE(exercise_variants_have_infrastructure(visible.variants), false) = ($7::text = 'yes'))
-  AND (coalesce(cardinality($8::text[]), 0) = 0 OR exercise_version_fit(exercises.published_version_id) = ANY ($8::text[]))
+  AND (coalesce(cardinality($8::text[]), 0) = 0 OR exercise_version_fit(COALESCE(exercises.published_version_id,
+        CASE WHEN jsonb_path_exists(visible.variants, '$[0].tasks[*]') THEN visible.id END)) = ANY ($8::text[]))
   AND ($1::uuid IS NULL OR exercise_readable_by(exercises.id, $1::uuid))
   AND (exercises.created_at, exercises.id) < ($9::timestamptz, $10::uuid)
 ORDER BY exercises.created_at DESC, exercises.id DESC
@@ -1068,7 +1103,8 @@ WITH listed AS (SELECT e.id,
                   AND ($16::int = 0 OR round(version.avg_difficulty) >= $16::int)
                   AND ($17::int = 0 OR round(version.avg_difficulty) <= $17::int)
                   AND (coalesce(cardinality($18::int[]), 0) = 0 OR round(version.avg_difficulty)::int = ANY ($18::int[]))
-                  AND (coalesce(cardinality($19::text[]), 0) = 0 OR exercise_version_fit(e.published_version_id) = ANY ($19::text[]))
+                  AND (coalesce(cardinality($19::text[]), 0) = 0 OR exercise_version_fit(COALESCE(e.published_version_id,
+                      CASE WHEN jsonb_path_exists(version.variants, '$[0].tasks[*]') THEN version.id END)) = ANY ($19::text[]))
                   AND ($6::uuid IS NULL OR exercise_readable_by(e.id, $6::uuid)))
 SELECT exercises.id, exercises.name, exercises.description, exercises.tags, exercises.created_at, exercises.created_by, exercises.updated_at, exercises.updated_by, exercises.draft_version_id, exercises.published_version_id, exercises.archived_at, exercises.scope, exercises.owner_event_id, exercises.access_level, exercises.origin_event_id, exercises.forked_from_exercise_id, exercises.forked_from_version_id, listed.status, listed.author_name, listed.author_id,
        listed.visible_name, listed.visible_description, listed.visible_tags,

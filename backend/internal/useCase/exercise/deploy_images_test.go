@@ -29,20 +29,11 @@ var platformPull = infraModel.RegistryCredential{Registry: "ghcr.io", Username: 
 // fakeImageAccess stands in for the image registry: platform references are rewritten and the
 // platform pull credential handed out, or the deploy is refused.
 type fakeImageAccess struct {
-	ownerEvent  *uuid.UUID
-	scopeAsked  []uuid.UUID
-	scopes      []imageRegistryUseCase.Scope
 	topos       []exerciseModel.Topology
 	unavailable []imageRegistryModel.Availability
 }
 
-func (f *fakeImageAccess) ExerciseImageScope(_ context.Context, exerciseID uuid.UUID) (imageRegistryUseCase.Scope, error) {
-	f.scopeAsked = append(f.scopeAsked, exerciseID)
-	return imageRegistryUseCase.Scope{EventID: f.ownerEvent}, nil
-}
-
-func (f *fakeImageAccess) PrepareDeployImages(_ context.Context, scope imageRegistryUseCase.Scope, topo exerciseModel.Topology) (imageRegistryUseCase.DeployImages, error) {
-	f.scopes = append(f.scopes, scope)
+func (f *fakeImageAccess) PrepareDeployImages(_ context.Context, topo exerciseModel.Topology) (imageRegistryUseCase.DeployImages, error) {
 	f.topos = append(f.topos, topo)
 	if len(f.unavailable) > 0 {
 		return imageRegistryUseCase.DeployImages{Unavailable: f.unavailable}, imageRegistryModel.ErrImagesUnavailable.
@@ -140,35 +131,8 @@ func TestDeployVariantTest_SendsTheRewrittenTopologyAndThePlatformCredential(t *
 	require.Equal(t, []infraModel.RegistryCredential{platformPull}, infra.meta.PullCredentials)
 }
 
-// A test lab of an exercise pulls with the exercise's own scope: the owner event of an event-owned exercise,
-// none for a catalog one.
-func TestDeployVariantTest_UsesTheExerciseImageScope(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		owner *uuid.UUID
-	}{
-		{"catalog exercise", nil},
-		{"event-owned exercise", new(uuid.Must(uuid.NewV7()))},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			exerciseID := uuid.Must(uuid.NewV7())
-			q, variantID, versionID, ownerID := imageFixture(t, exerciseID, "nginx:1")
-			createdDeploy(q)
-			images := &fakeImageAccess{ownerEvent: tc.owner}
-			uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Infra: &fakeInfra{}})
-			uc.SetImageAccess(images)
-
-			_, err := uc.DeployVariantTest(context.Background(), ownerID, versionID, variantID, 0)
-			require.NoError(t, err)
-			require.Equal(t, []uuid.UUID{exerciseID}, images.scopeAsked)
-			require.Len(t, images.scopes, 1)
-			require.Equal(t, tc.owner, images.scopes[0].EventID)
-		})
-	}
-}
-
-// An event preview pulls with the event's scope, whatever owns the exercise.
-func TestEventPreviewDeploy_UsesTheEventScope(t *testing.T) {
+// An event preview gets the same images and credentials as a test lab.
+func TestEventPreviewDeploy_SendsTheRewrittenTopology(t *testing.T) {
 	exerciseID, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q, variantID, versionID, ownerID := imageFixture(t, exerciseID, "platform:web@sha256:"+strings.Repeat("1", 64))
 	createdDeploy(q)
@@ -180,10 +144,6 @@ func TestEventPreviewDeploy_UsesTheEventScope(t *testing.T) {
 
 	_, err := uc.DeployEventPreviewVariantTest(context.Background(), eventID, ownerID, versionID, variantID, 0)
 	require.NoError(t, err)
-	require.Empty(t, images.scopeAsked)
-	require.Len(t, images.scopes, 1)
-	require.NotNil(t, images.scopes[0].EventID)
-	require.Equal(t, eventID, *images.scopes[0].EventID)
 	require.Equal(t, rewrittenWeb, infra.deployedTopo.Devices[0].Image)
 	require.Equal(t, []infraModel.RegistryCredential{platformPull}, infra.meta.PullCredentials)
 }

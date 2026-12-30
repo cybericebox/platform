@@ -104,6 +104,11 @@ export const EventPageContentSchema = z.object({
     Variables: z.record(z.string(), ContentValueSchema),
     // Only for the person who reads it: the page blocks something until this person confirms it.
     AwaitsConfirmation: z.boolean().optional(),
+    AgreeText: z.string().nullish(),
+    // The words of the button once this person agreed, and when they did.
+    AgreedText: z.string().nullish(),
+    AgreedAt: z.string().nullish(),
+    AgreeAlign: z.string().nullish(),
     // The server's clock, and the next moment it has other blocks for this page.
     ServerNow: z.string().optional(),
     NextChangeAt: z.string().nullable().optional(),

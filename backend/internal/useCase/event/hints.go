@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -23,7 +24,10 @@ import (
 // fixed at unlock time — the effective event cost, or 0 once the team solved
 // the challenge or the event finished. In balance mode a paid unlock changes
 // the scoreboard at once.
-func (u *EventUseCase) UnlockHint(ctx context.Context, eventID, userID, challengeID, hintID uuid.UUID) (OwnHintView, error) {
+//
+// seenCost is the price the person was shown (nil: not sent). When the price of a hint the team has not opened yet
+// is another one, nothing is taken: the answer is the locked hint with the price it has now.
+func (u *EventUseCase) UnlockHint(ctx context.Context, eventID, userID, challengeID, hintID uuid.UUID, seenCost *int32) (OwnHintView, error) {
 	if u.uow == nil {
 		return OwnHintView{}, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
@@ -80,6 +84,17 @@ func (u *EventUseCase) UnlockHint(ctx context.Context, eventID, userID, challeng
 	if state.Solved || status == eventModel.LifecycleFinished {
 		cost = 0
 	}
+	if seenCost != nil && *seenCost != cost {
+		unlocks, listErr := teamChallenges.TeamUnlocks(txCtx, access.TeamID)
+		if listErr != nil {
+			return OwnHintView{}, model.ErrPlatform.WithError(listErr).WithMessage("Failed to list hint unlocks").Err()
+		}
+		if !slices.ContainsFunc(unlocks, func(row teamChallengeRepo.HintUnlock) bool {
+			return row.EventChallengeID == challengeID && row.HintID == hintID
+		}) {
+			return OwnHintView{ID: hintID, Cost: cost, Level: hintLevel(state.BoardHints, hintID)}, nil
+		}
+	}
 	unlock, err := teamChallenges.Unlock(txCtx, state, hintID, userID, now, cost)
 	if err != nil {
 		return OwnHintView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to unlock hint").Err()
@@ -93,13 +108,16 @@ func (u *EventUseCase) UnlockHint(ctx context.Context, eventID, userID, challeng
 		return OwnHintView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to unlock hint").Err()
 	}
 	at := unlock.UnlockedAt
-	view := OwnHintView{ID: hintID, Cost: unlock.Cost, Unlocked: true, Content: &text, UnlockedAt: &at}
-	for _, hint := range state.BoardHints {
+	return OwnHintView{ID: hintID, Cost: unlock.Cost, Unlocked: true, Content: &text, UnlockedAt: &at, Level: hintLevel(state.BoardHints, hintID)}, nil
+}
+
+func hintLevel(hints []eventChallengeModel.Hint, hintID uuid.UUID) string {
+	for _, hint := range hints {
 		if hint.ID == hintID {
-			view.Level = string(hint.Level)
+			return string(hint.Level)
 		}
 	}
-	return view, nil
+	return ""
 }
 
 type hintUnlockKey struct {

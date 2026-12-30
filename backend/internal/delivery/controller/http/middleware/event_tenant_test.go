@@ -28,7 +28,7 @@ type fakeEventResolver struct {
 	readUser uuid.UUID
 }
 
-func (f *fakeEventResolver) RequireReadEvent(_ context.Context, _, userID uuid.UUID) error {
+func (f *fakeEventResolver) RequireViewEvent(_ context.Context, _, userID uuid.UUID, _ bool) error {
 	f.readUser = userID
 	return f.readErr
 }

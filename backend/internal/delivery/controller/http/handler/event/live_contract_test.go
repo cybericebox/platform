@@ -119,7 +119,7 @@ func (u *liveContractUC) ReorderLiveScreens(ctx context.Context, eventID uuid.UU
 
 func (u *liveContractUC) DeleteLiveScreen(_ context.Context, _, screenID uuid.UUID) error {
 	if len(u.order) == 1 {
-		return eventContentModel.ErrLiveScreenLast.Err()
+		return eventContentModel.ErrLiveScreenStandard.Err()
 	}
 	delete(u.screens, screenID)
 	order := u.order[:0]
@@ -283,7 +283,7 @@ func TestLiveScreensHTTPContract(t *testing.T) {
 		Max          int
 		LinksVisible bool
 	}
-	if err := json.Unmarshal(list["Data"], &screens); err != nil || len(screens.Screens) != 3 || screens.Max != 10 || !screens.LinksVisible || !u.withLink ||
+	if err := json.Unmarshal(list["Data"], &screens); err != nil || len(screens.Screens) != 3 || screens.Max != 11 || !screens.LinksVisible || !u.withLink ||
 		screens.Screens[1].ID != second || screens.Screens[1].Name != "Foyer" || screens.Screens[1].Position != 1 {
 		t.Fatalf("list: %s error=%v", list["Data"], err)
 	}
@@ -331,7 +331,7 @@ func TestLiveScreensHTTPContract(t *testing.T) {
 	}
 	fourth := u.order[3]
 	order := eventRequest(t, router, http.MethodPut, base+"/screen-order", `{"ScreenIDs":["`+fourth.String()+`","`+first.String()+`","`+third.String()+`","`+second.String()+`"]}`)
-	if u.order[0] != fourth || !strings.Contains(string(order["Data"]), `"Max":10`) {
+	if u.order[0] != fourth || !strings.Contains(string(order["Data"]), `"Max":11`) {
 		t.Fatalf("reorder: %s order=%v", order["Data"], u.order)
 	}
 

@@ -38,18 +38,11 @@ export function changedEditableAnswers(form: ParticipantForm, before: Participan
     return changed;
 }
 
-export function rosterLine(memberCount: number, max: number | null | undefined, min: number | null | undefined): string {
-    const parts = [max ? t("participation.roster.ofMax", {count: memberCount, max}) : String(memberCount)];
-    if (min && min > 1) parts.push(t("participation.roster.min", {min}));
-    return parts.join(" · ");
-}
-
 const JOIN_PARAM = "join";
 
 // The invitation is a link to the event's team page with the code in the query.
 export function joinLink(origin: string, code: string): string {
-    // Straight to the team tab; /team?join= (links shared before) still redirects there.
-    return `${origin}/participation?tab=team&${JOIN_PARAM}=${encodeURIComponent(code)}`;
+    return `${origin}/team?${JOIN_PARAM}=${encodeURIComponent(code)}`;
 }
 
 // The code from a pasted join link or a bare code; empty when there is none.
@@ -92,29 +85,7 @@ export function joinLinkValidity(expiresAt: string | null, now: number): {text: 
     return {text: t("participation.team.link.validUntil", {date: expiresFormat().format(at)}), expired: false};
 }
 
-export type ParticipationTab = "profile" | "team";
-
-// “Team” exists only in team mode; an unknown or foreign tab opens the profile.
-export function participationTabFromParam(tab: string | null | undefined, teamMode: boolean): ParticipationTab | null {
-    if (tab === "profile") return "profile";
-    return tab === "team" && teamMode ? "team" : null;
-}
-
-// A captain whose team is not complete yet (below the minimum, or with unanswered invitations) lands on the team.
-export function defaultParticipationTab({teamMode, captain, memberCount, minSize, pending}: {teamMode: boolean; captain: boolean; memberCount: number; minSize: number; pending: number}): ParticipationTab {
-    return teamMode && captain && (memberCount < minSize || pending > 0) ? "team" : "profile";
-}
-
-export function participationTabHref(tab: ParticipationTab): string {
-    return tab === "profile" ? "/participation" : `/participation?tab=${tab}`;
-}
-
-// The old /team link (also the invitation link): the team tab, with the join code kept.
-export function teamRedirectHref(search: string): string {
-    const params = new URLSearchParams(search);
-    params.set("tab", "team");
-    return `/participation?${params.toString()}`;
-}
+export type ParticipationSection = "team" | "profile";
 
 // The roster line of the invite block: the roster closes with the registration, so both lines carry that one moment.
 export function rosterStatusLine(participation: Participation | null, rosterOpen: boolean): string {

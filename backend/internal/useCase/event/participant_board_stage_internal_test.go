@@ -15,7 +15,7 @@ var boardT0 = time.Date(2026, 10, 10, 9, 0, 0, 0, time.UTC)
 func boardAt(h float64) time.Time { return boardT0.Add(time.Duration(h * float64(time.Hour))) }
 
 func boardStage(name string, open, close float64) eventModel.Stage {
-	return eventModel.Stage{ID: uuid.Must(uuid.NewV7()), Name: name, OpensAt: boardAt(open), ClosesAt: boardAt(close)}
+	return eventModel.Stage{ID: uuid.Must(uuid.NewV7()), Name: name, OpensAt: boardAt(open), ClosesAt: partEnd(boardAt(close))}
 }
 
 func TestBuildOwnBoard_StageContext(t *testing.T) {
@@ -67,7 +67,7 @@ func TestBuildOwnBoard_StageContext(t *testing.T) {
 	})
 	t.Run("a break: the countdown to the next stage, closed stage listed", func(t *testing.T) {
 		v := buildOwnBoard(nil, stages, before, boardAt(3.5), nil)
-		if v.CurrentStage != nil || v.NextOpensAt == nil || !v.NextOpensAt.Equal(boardAt(4)) {
+		if v.CurrentStage != nil || v.NextOpensAt == nil || !v.NextOpensAt.Equal(boardAt(4)) || !v.NextPartPending {
 			t.Fatalf("%+v", v)
 		}
 		if len(v.Stages) != 1 || v.Stages[0].State != eventModel.StageClosed {

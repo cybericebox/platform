@@ -1,7 +1,7 @@
 "use client";
 
 import { useT } from "@/i18n/useT"
-import {useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode} from "react";
+import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode} from "react";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {Search} from "lucide-react";
 import type {PublicEventInfo} from "@/types/publicEventInfo";
@@ -9,7 +9,7 @@ import {EventBrandLogo} from "@/components/event/EventBrandLogo";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventSelect} from "@/components/ui/EventSelect";
-import type {EmptyKind} from "@/components/state-pictures/StatePicture";
+import type {EmptyKind} from "@ui/state-pictures/StatePicture";
 import "./manageTable.css";
 
 // The admin table pattern for manage lists: a toolbar, a fixed-height scroll
@@ -47,7 +47,7 @@ export type ManageTableState = "loading" | "error" | "empty" | "ready";
 
 // The table, its header row and the footer always render; loading, error and
 // empty states fill the body area under the header, centered.
-export function ManageTable({event, state, loadingLabel, emptyMessage, emptyPicture, onReset, errorMessage, onRetry, error, busy = false, cards = false, fit = false, label, toolbar, footer, head, children}: {
+export function ManageTable({event, state, loadingLabel, emptyMessage, emptyPicture, onReset, errorMessage, onRetry, error, busy = false, cards = false, fit = false, label, toolbar, footer, total, head, children}: {
     event: PublicEventInfo;
     state: ManageTableState;
     loadingLabel: string;
@@ -69,6 +69,8 @@ export function ManageTable({event, state, loadingLabel, emptyMessage, emptyPict
     label?: string;
     toolbar?: ReactNode;
     footer?: ReactNode;
+    // A table that is never paged: its foot says how many rows it holds.
+    total?: number;
     head: ReactNode;
     children?: ReactNode;
 }) {
@@ -142,11 +144,14 @@ export function ManageTable({event, state, loadingLabel, emptyMessage, emptyPict
                 </div></td></tr></tbody>}
             </table>
         </div>
-        {footer}
+        {footer ? <NoRows.Provider value={state === "loading" || state === "error"}>{footer}</NoRows.Provider> : (total !== undefined && state !== "loading" && <div className="event-manage-table__footer"><div className="event-manage-table__meta"><span>{t("manage.table.total", {count: total})}</span></div></div>)}
     </section>;
 }
 
-export function ManageTablePagination({event, page, pageSize, total, hasNext, busy = false, onPrevious, onNext, onPageSize}: {
+// The table has no rows to count while it loads or after a failed load: its foot claims no number.
+const NoRows = createContext(false);
+
+export function ManageTablePagination({event, page, pageSize, total, hasNext, busy = false, onPrevious, onNext, onPageSize, extra}: {
     event: PublicEventInfo;
     page: number;
     pageSize: number;
@@ -156,23 +161,44 @@ export function ManageTablePagination({event, page, pageSize, total, hasNext, bu
     onPrevious: () => void;
     onNext: () => void;
     onPageSize: (size: number) => void;
+    // What this list has besides its pages; it stands before the page buttons.
+    extra?: ReactNode;
 }) {
     const t = useT()
     const pages = Math.max(1, Math.ceil(total / pageSize));
+    const unknown = useContext(NoRows);
+    // Always the whole foot, also for one page: the total and the page on the left, the page buttons exactly in the
+    // middle, the size on the right.
     return <div className="event-manage-table__footer">
-        <div className="event-manage-table__meta">
-            <span>{t("manage.table.total", {count: total})}</span>
-            <span>{t("manage.table.page", {page, pages})}</span>
-            <span className="event-manage-table__busy">{busy && <span role="status" aria-label={t("manage.table.updating")}><EventBrandLogo event={event} className="event-loading-logo" size={16} /></span>}</span>
-        </div>
-        <div className="event-manage-table__pager">
-            <button className="ib-btn ib-btn--sm" type="button" disabled={busy || page <= 1} onClick={onPrevious}>{t("manage.table.previous")}</button>
-            <button className="ib-btn ib-btn--sm" type="button" disabled={busy || !hasNext} onClick={onNext}>{t("manage.table.next")}</button>
-        </div>
-        <div className="event-manage-table__size">
-            <span>{t("manage.table.perPage")}</span>
-            <EventSelect className="event-manage-table__size-select" ariaLabel={t("manage.table.perPage")} value={String(pageSize)} disabled={busy}
-                options={MANAGE_PAGE_SIZES.map(size => ({value: String(size), label: String(size)}))} onValueChange={value => onPageSize(Number(value))} />
+        <div className="event-manage-table__foot">
+            <div className="event-manage-table__meta">
+                <span>{t("manage.table.total", {count: unknown ? "—" : total})}</span>
+                {!unknown && <span>{t("manage.table.page", {page, pages})}</span>}
+                <span className="event-manage-table__busy">{busy && <span role="status" aria-label={t("manage.table.updating")}><EventBrandLogo event={event} className="event-loading-logo" size={16} /></span>}</span>
+            </div>
+            <div className="event-manage-table__pager">
+                <button className="ib-btn" type="button" disabled={busy || unknown || page <= 1} onClick={onPrevious}>{t("manage.table.previous")}</button>
+                <button className="ib-btn" type="button" disabled={busy || unknown || !hasNext} onClick={onNext}>{t("manage.table.next")}</button>
+            </div>
+            <div className="event-manage-table__size">
+                {extra}
+                <span>{t("manage.table.perPage")}</span>
+                <EventSelect className="event-manage-table__size-select" ariaLabel={t("manage.table.perPage")} value={String(pageSize)} disabled={busy}
+                    options={MANAGE_PAGE_SIZES.map(size => ({value: String(size), label: String(size)}))} onValueChange={value => onPageSize(Number(value))} />
+            </div>
         </div>
     </div>;
+}
+
+// A list the browser already holds, paged where it is shown: the rows of the page and the foot of the table.
+export function useLocalPages<T>(event: PublicEventInfo, rows: T[], extra?: ReactNode) {
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(MANAGE_PAGE_SIZES[0]);
+    const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+    const current = Math.min(page, pages);
+    return {
+        shown: rows.slice((current - 1) * pageSize, current * pageSize),
+        footer: <ManageTablePagination extra={extra} event={event} page={current} pageSize={pageSize} total={rows.length} hasNext={current < pages}
+            onPrevious={() => setPage(current - 1)} onNext={() => setPage(current + 1)} onPageSize={size => {setPageSize(size); setPage(1);}} />,
+    };
 }

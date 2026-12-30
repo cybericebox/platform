@@ -32,7 +32,8 @@ func TestRosterChangesTakeTheEventLockBeforeReadingAnything(t *testing.T) {
 			return uc.AssignParticipantToTeam(context.Background(), eventID, teamID, userID)
 		},
 		"form": func(uc *event.EventUseCase) error {
-			return uc.FormManagedTeam(context.Background(), eventID, teamID, actorID)
+			_, err := uc.FormManagedTeams(context.Background(), eventID, actorID, event.FormTeamsInput{TeamID: &teamID})
+			return err
 		},
 	}
 	for name, call := range calls {

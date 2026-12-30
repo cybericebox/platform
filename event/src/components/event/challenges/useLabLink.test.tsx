@@ -167,7 +167,7 @@ describe("useLabLink", () => {
 
 describe("labLinkErrorMessage", () => {
     it("maps the known server errors and a blocked popup", () => {
-        expect(labLinkErrorMessage(new ParticipantChallengeError(503, ApiErrorCode.InfrastructureUnavailable))).toContain("Інфраструктура");
+        expect(labLinkErrorMessage(new ParticipantChallengeError(503, ApiErrorCode.InfrastructureUnavailable))).toContain("Стенд");
         expect(labLinkErrorMessage(new ParticipantChallengeError(409, ApiErrorCode.StandLabClientMissing))).toContain("доступ");
         expect(labLinkErrorMessage(new PopupBlockedError())).toContain("вікно");
         expect(labLinkErrorMessage(new Error("x"))).toBe("Не вдалося відкрити доступ до сервісу.");

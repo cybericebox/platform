@@ -24,14 +24,12 @@ type fakeEventImages struct {
 	unavailable map[string]imageRegistryModel.Reason
 	rewrite     map[string]string
 	creds       map[string]infraModel.RegistryCredential
-	scopes      []imageRegistryUseCase.Scope
 	checked     map[string]int // calls per image (prewarm also checks the event's images)
 }
 
-func (f *fakeEventImages) PrepareDeployImages(_ context.Context, scope imageRegistryUseCase.Scope, topo exerciseModel.Topology) (imageRegistryUseCase.DeployImages, error) {
+func (f *fakeEventImages) PrepareDeployImages(_ context.Context, topo exerciseModel.Topology) (imageRegistryUseCase.DeployImages, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.scopes = append(f.scopes, scope)
 	if f.checked == nil {
 		f.checked = map[string]int{}
 	}
@@ -111,11 +109,6 @@ func TestStandEngine_UnavailableImageFailsTheLabWithoutADeploy(t *testing.T) {
 			t.Fatalf("stand %s reason %q, want %q", item.TeamName, item.Reason, want)
 		}
 	}
-	for _, scope := range images.scopes {
-		if scope.EventID == nil || *scope.EventID != f.eventID {
-			t.Fatalf("a stand pulls with its event's scope: %+v", scope)
-		}
-	}
 }
 
 // An available image: the Lab gets the rewritten topology and exactly the credentials it needs.
@@ -162,11 +155,6 @@ func TestStandEngine_PrewarmSkipsUnavailableImagesAndForwardsCredentials(t *test
 	}
 	if len(f.agent.prewarmCreds[0]) != 1 || f.agent.prewarmCreds[0][0] != hub {
 		t.Fatalf("prewarm credentials = %v", f.agent.prewarmCreds[0])
-	}
-	for _, scope := range images.scopes {
-		if scope.EventID == nil || *scope.EventID != f.eventID {
-			t.Fatalf("prewarm pulls with its event's scope: %+v", scope)
-		}
 	}
 	view, err := f.uc.GetEventStands(context.Background(), f.eventID)
 	if err != nil || view.Prewarm == nil || view.Prewarm.Total != 2 || view.Prewarm.Warming != 1 || view.Prewarm.Unavailable != 1 || view.Prewarm.Skipped != 0 {

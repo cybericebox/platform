@@ -2,7 +2,9 @@
 
 import { useT } from "@/i18n/useT"
 import {useId, useRef, useState, type ReactNode} from "react";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import {DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger} from "@ui/controls/dropdown-menu";
+import {SELECT_TRIGGER} from "@ui/controls/select-menu";
+import {cn} from "@/utils/cn";
 import {ChevronDown} from "lucide-react";
 
 // `hint` is shown beside the option in the list only (a count), never on the trigger.
@@ -33,11 +35,11 @@ export function EventMultiSelect({ariaLabel, label, emptyLabel, options, value, 
     // Chosen values the current search does not return stay listed, so they can be unchecked.
     const listed: MultiOption[] = [...options, ...value.filter(item => !options.some(option => option.value === item)).map(item => ({value: item, label: item}))];
     const toggle = (item: string) => onChange(value.includes(item) ? value.filter(entry => entry !== item) : [...value, item]);
-    return <DropdownMenu.Root onOpenChange={open => {if (open) setContainer(triggerRef.current?.closest("dialog") ?? null);}}>
-        <DropdownMenu.Trigger ref={triggerRef} className={`event-select ib-select__trigger event-manage-input event-multi-select${value.length ? " is-active" : ""} ${className}`} type="button" disabled={disabled} aria-label={`${ariaLabel}: ${value.length ? chosen.join(", ") : emptyLabel}`}>
-            <span>{summary}</span><ChevronDown size={16} aria-hidden="true" />
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal container={container ?? undefined}><DropdownMenu.Content className="ib-listbox event-select__menu event-multi-select__menu" sideOffset={4} align="start" collisionPadding={8}>
+    return <DropdownMenu onOpenChange={open => {if (open) setContainer(triggerRef.current?.closest("dialog") ?? null);}}>
+        <DropdownMenuTrigger ref={triggerRef} className={cn(SELECT_TRIGGER, "event-select event-multi-select", value.length > 0 && "is-active", className)} type="button" disabled={disabled} aria-label={`${ariaLabel}: ${value.length ? chosen.join(", ") : emptyLabel}`}>
+            <span className="truncate">{summary}</span><ChevronDown aria-hidden="true" className="ml-2 h-4 w-4 shrink-0 opacity-60" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent container={container} align="start" className="event-select__menu event-multi-select__menu">
             {onSearch && <div className="event-multi-select__search">
                 <input id={searchID} className="event-manage-input" type="search" value={query} placeholder={t("common.search")} aria-label={t("common.search")} autoFocus
                     onChange={change => {setQuery(change.target.value); onSearch(change.target.value);}}
@@ -46,13 +48,13 @@ export function EventMultiSelect({ariaLabel, label, emptyLabel, options, value, 
             </div>}
             {state ?? <>
                 {listed.length === 0 && <div className="event-select__empty" role="note">{t("common.noOptions")}</div>}
-                {listed.map(option => <DropdownMenu.CheckboxItem key={option.value} className="ib-listbox__opt event-multi-select__option" checked={value.includes(option.value)}
+                {listed.map(option => <DropdownMenuCheckboxItem key={option.value} className="event-multi-select__option" checked={value.includes(option.value)}
                     onCheckedChange={() => toggle(option.value)} onSelect={selectEvent => selectEvent.preventDefault()}>
                     <span>{option.label}</span>{option.hint ? <small className="event-multi-select__hint">{option.hint}</small> : null}
-                </DropdownMenu.CheckboxItem>)}
+                </DropdownMenuCheckboxItem>)}
             </>}
-            {value.length > 0 && <><DropdownMenu.Separator className="event-multi-select__separator" />
-                <DropdownMenu.Item className="ib-listbox__opt event-multi-select__clear" onSelect={selectEvent => {selectEvent.preventDefault(); onChange([]);}}>{t("common.clearSelection")}</DropdownMenu.Item></>}
-        </DropdownMenu.Content></DropdownMenu.Portal>
-    </DropdownMenu.Root>;
+            {value.length > 0 && <><DropdownMenuSeparator />
+                <DropdownMenuItem className="event-multi-select__clear" onSelect={selectEvent => {selectEvent.preventDefault(); onChange([]);}}>{t("common.clearSelection")}</DropdownMenuItem></>}
+        </DropdownMenuContent>
+    </DropdownMenu>;
 }

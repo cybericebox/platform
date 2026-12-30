@@ -57,7 +57,6 @@ type fakeStore struct {
 	smtp                  string
 	agentKey, agentAccess string
 	push, pull            string
-	eventToken            string
 	vpn                   string
 	variants              []exerciseModel.Variant
 	fileKeys              map[string]string    // content hash -> wrapped key
@@ -73,9 +72,6 @@ func (s *fakeStore) AgentKeys(_ context.Context, visit func(uuid.UUID, string, s
 }
 func (s *fakeStore) RegistrySettings(_ context.Context, visit func(string, string) error) error {
 	return visit(s.push, s.pull)
-}
-func (s *fakeStore) EventRegistryTokens(_ context.Context, visit func(uuid.UUID, string) error) error {
-	return visit(idEvent, s.eventToken)
 }
 func (s *fakeStore) VPNConfigs(_ context.Context, visit func(uuid.UUID, string, uuid.NullUUID, string) error) error {
 	return visit(idUser, string(vpnModel.ScopeEvent), uuid.NullUUID{UUID: idRef, Valid: true}, s.vpn)
@@ -151,7 +147,6 @@ func sealedBy(t *testing.T, platform, vpn, exercise *secret.Cipher) *fakeStore {
 		agentAccess: seal(t, platform, "access", infraModel.AgentSecretContext(idAgent, "access")),
 		push:        seal(t, platform, "push", []byte(imageRegistryUseCase.PushContext)),
 		pull:        "",
-		eventToken:  seal(t, platform, "event", []byte(imageRegistryUseCase.EventSecretContext(idEvent))),
 		vpn:         seal(t, vpn, "wg", vpnUseCase.ConfigContext(idUser, vpnModel.ScopeEvent, uuid.NullUUID{UUID: idRef, Valid: true})),
 		variants:    exerciseVariant(seal(t, exercise, "pw", exerciseUseCase.EnvSecretContext(idVar, "web", "DB_PASS"))),
 	}
@@ -202,15 +197,15 @@ func TestAMissingKeyIsFoundByIdWithoutOpeningAnything(t *testing.T) {
 	lost := ring(t, "k0:"+hexLst)
 	current := ring(t, "k2:"+hexNew)
 	store := sealedBy(t, current, current, current)
-	store.eventToken = seal(t, lost, "event", []byte(imageRegistryUseCase.EventSecretContext(idEvent)))
+	store.agentKey = seal(t, lost, "agent", infraModel.AgentSecretContext(idAgent, "key"))
 	uc := New(store, Ciphers{Platform: current, VPN: current, Exercise: current})
 
 	for _, open := range []bool{false, true} {
 		rep, err := uc.Check(context.Background(), open)
 		require.NoError(t, err)
 		require.Equal(t, 1, rep.Problems(), "open=%v", open)
-		col := column(t, rep, "event_registry_secrets.token_ciphertext")
-		require.Equal(t, []Problem{{Kind: KeyNotLoaded, KeyID: "k0", Ref: idEvent.String()}}, col.ProblemRefs)
+		col := column(t, rep, "infrastructure_agents.client_key_ciphertext")
+		require.Equal(t, []Problem{{Kind: KeyNotLoaded, KeyID: "k0", Ref: idAgent.String()}}, col.ProblemRefs)
 	}
 }
 

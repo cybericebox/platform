@@ -303,39 +303,3 @@ func (h *Handler) moderatorsChallengeFile(ctx *gin.Context) {
 	}
 	ctx.DataFromReader(http.StatusOK, file.SizeBytes, contentType, reader, nil)
 }
-
-type moderatorsTeamMemberResponse struct {
-	UserID uuid.UUID `json:"UserID"`
-	Name   string    `json:"Name"`
-	Role   int16     `json:"Role"`
-}
-
-type moderatorsTeamResponse struct {
-	TeamID  uuid.UUID                      `json:"TeamID"`
-	Members []moderatorsTeamMemberResponse `json:"Members"`
-}
-
-// moderatorsTeam godoc
-// @Summary The hidden moderators team for the organizers' team page (read-only)
-// @Tags events
-// @Produce json
-// @Param id path string true "event ID"
-// @Success 200 {object} response.Response{data=moderatorsTeamResponse}
-// @Failure 409 {object} response.Response "moderators team unavailable (no event owner)"
-// @Router /events/{id}/manage/labs/moderators/team [get]
-func (h *Handler) moderatorsTeam(ctx *gin.Context) {
-	eventID, ok := parseEventID(ctx)
-	if !ok {
-		return
-	}
-	view, err := h.useCase.GetModeratorsTeam(ctx, eventID)
-	if err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	out := moderatorsTeamResponse{TeamID: view.TeamID, Members: make([]moderatorsTeamMemberResponse, 0, len(view.Members))}
-	for _, member := range view.Members {
-		out.Members = append(out.Members, moderatorsTeamMemberResponse{UserID: member.UserID, Name: member.Name, Role: member.Role})
-	}
-	response.AbortWithData(ctx, out)
-}

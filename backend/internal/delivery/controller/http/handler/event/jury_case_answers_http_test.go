@@ -45,8 +45,8 @@ func (organiserCaseUC) RequireEventRight(context.Context, uuid.UUID, uuid.UUID, 
 	return nil
 }
 
-// The jury holds event.attempts.answers.read, so the card of a case shows it the wrong answers sent.
-func TestTheCardOfACaseShowsTheWrongAnswersToTheJury(t *testing.T) {
+// The jury reads the cards of the cases; the text a team sent is never on them, for the jury as for the organisers.
+func TestTheCardOfACaseNeverShowsTheSentText(t *testing.T) {
 	actor, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	base := "/api/events/" + eventID.String() + "/manage/fairplay/"
 	id := uuid.Must(uuid.NewV7()).String()
@@ -71,7 +71,7 @@ func TestTheCardOfACaseShowsTheWrongAnswersToTheJury(t *testing.T) {
 		} {
 			code, body := call(router)
 			require.Equal(t, http.StatusOK, code, "%s %s: %s", name, route.path, body)
-			require.Contains(t, body, "the wrong text", "%s %s", name, route.path)
+			require.NotContains(t, body, "the wrong text", "%s %s: the sent text is read in the attempts only", name, route.path)
 		}
 	}
 }

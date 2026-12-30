@@ -180,9 +180,9 @@ describe('Email templates grouped list page', () => {
     vi.mocked(latestEmailTemplates).mockReturnValue(new Promise(() => {}))
     render(<Page />)
     // Loading state renders immediately on mount (entries===null, loadError===false)
-    // t('admin.loading') → 'admin.loading'
+    // the table's loader is the shared one: t('ui.loading') → 'ui.loading'
     await waitFor(() => {
-      expect(screen.getByText('admin.loading')).toBeInTheDocument()
+      expect(screen.getByText('ui.loading')).toBeInTheDocument()
     })
   })
 
@@ -243,15 +243,15 @@ describe('custom templates beside the triggered ones', () => {
     render(<Page />)
     await screen.findByRole('link', { name: 'Технічні роботи' })
     const kind = (value: string) => screen.getByRole('checkbox', { name: new RegExp(`^admin.notif.customTpl.kind.${value}`) })
-    fireEvent.click(screen.getByRole('button', { name: 'admin.table.addFilter' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ui.table.addFilter' }))
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^admin.notif.customTpl.col.kind/ }))
     await screen.findByRole('checkbox', { name: /^admin.notif.customTpl.kind.custom/ })
     fireEvent.click(kind('custom'))
     await waitFor(() => expect(screen.queryByText('User Account Created')).not.toBeInTheDocument())
     expect(screen.getByRole('link', { name: 'Технічні роботи' })).toBeInTheDocument()
     // Back to every type, then only the triggered ones: the filter is edited from its chip.
-    fireEvent.click(screen.getByRole('button', { name: 'admin.table.filterRemove' }))
-    fireEvent.click(screen.getByRole('button', { name: 'admin.table.addFilter' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ui.table.filterRemove' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ui.table.addFilter' }))
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^admin.notif.customTpl.col.kind/ }))
     await screen.findByRole('checkbox', { name: /^admin.notif.customTpl.kind.triggered/ })
     fireEvent.click(kind('triggered'))

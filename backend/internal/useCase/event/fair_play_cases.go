@@ -43,8 +43,7 @@ const (
 )
 
 // ScanFairPlayCases is the periodic job body (every 10 minutes while an event runs, once more after its end): one pass over the
-// events whose attempts changed. The two rules read only matches: the per-team flag hits and the wrong values two or three teams
-// sent, so the memory of a pass is those rows, not the attempts of the event. An event that fails is logged and skipped; the
+// events whose attempts changed. Two rules: another team's flag, and a task solved without working on it. An event that fails is logged and skipped; the
 // next pass starts again from the data. The engine opens cases; it tells nobody and decides nothing.
 func (u *EventUseCase) ScanFairPlayCases(ctx context.Context) error {
 	now := time.Now().UTC()
@@ -70,41 +69,43 @@ func (u *EventUseCase) ScanFairPlayCases(ctx context.Context) error {
 }
 
 func (u *EventUseCase) scanFairPlayEvent(ctx context.Context, eventID uuid.UUID, finished bool, now time.Time) error {
-	found, err := u.fairPlayCasesOf(ctx, eventID)
+	found, keep, err := u.fairPlayCasesOf(ctx, eventID, now)
 	if err != nil {
 		return err
 	}
 	return u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
-		active := make([]string, 0, len(found))
 		for _, c := range found {
-			stored, err := tx.storeFairPlayCase(txCtx, eventID, c, now)
-			if err != nil {
+			if err := tx.storeFairPlayCase(txCtx, eventID, c, now); err != nil {
 				return err
 			}
-			if stored {
-				active = append(active, c.Key)
-			}
+			keep[c.Rule] = append(keep[c.Rule], c.Key)
 		}
 		// An open case whose facts are gone is closed by the pass: no decision, no message.
-		if _, err = tx.repo.WithdrawFairPlayCases(txCtx, postgres.WithdrawFairPlayCasesParams{EventID: eventID, Now: now,
-			Rules: []string{string(fairPlayCaseModel.RuleForeignFlag), string(fairPlayCaseModel.RuleRareWrong)}, Keys: active}); err != nil {
-			return err
+		for _, rule := range []fairPlayCaseModel.Rule{fairPlayCaseModel.RuleForeignFlag, fairPlayCaseModel.RuleNoWork} {
+			if rule == fairPlayCaseModel.RuleNoWork && u.noWork == nil {
+				continue
+			}
+			if _, err := tx.repo.WithdrawFairPlayCases(txCtx, postgres.WithdrawFairPlayCasesParams{EventID: eventID, Now: now,
+				Rules: []string{string(rule)}, Keys: append([]string{}, keep[rule]...)}); err != nil {
+				return err
+			}
 		}
 		return tx.repo.MarkFairPlayCaseScanned(txCtx, postgres.MarkFairPlayCaseScannedParams{EventID: eventID, ScannedAt: now, FinishedScanned: finished})
 	})
 }
 
-// fairPlayCasesOf runs the two rules over one event.
-func (u *EventUseCase) fairPlayCasesOf(ctx context.Context, eventID uuid.UUID) ([]fairPlayCaseModel.Case, error) {
+// fairPlayCasesOf runs the two rules over one event. keep holds the keys that must not be withdrawn although the pass found
+// nothing for them: stand solves that cannot be judged now.
+func (u *EventUseCase) fairPlayCasesOf(ctx context.Context, eventID uuid.UUID, now time.Time) ([]fairPlayCaseModel.Case, map[fairPlayCaseModel.Rule][]string, error) {
 	rows, err := u.repo.ListFairPlayForeignFlagHits(ctx, eventID)
 	if err != nil {
-		return nil, fmt.Errorf("foreign flag hits: %w", err)
+		return nil, nil, fmt.Errorf("foreign flag hits: %w", err)
 	}
 	hits := make([]fairPlayCaseModel.ForeignFlagHit, 0, len(rows))
 	if len(rows) > 0 {
 		spaces, spaceErr := u.flagSpaces(ctx, rows)
 		if spaceErr != nil {
-			return nil, spaceErr
+			return nil, nil, spaceErr
 		}
 		for _, r := range rows {
 			space, known := spaces[flagSpaceKey{r.OwnerVersionID, int(r.OwnerVariantIndex), r.OwnerTaskID}]
@@ -115,15 +116,23 @@ func (u *EventUseCase) fairPlayCasesOf(ctx context.Context, eventID uuid.UUID) (
 				OwnerTeamID: r.OwnerTeamID, OwnerChallengeID: r.OwnerChallengeID, FlagSpace: space})
 		}
 	}
-	wrongRows, err := u.repo.ListFairPlaySharedWrongAnswers(ctx, eventID)
+	found := fairPlayCaseModel.ForeignFlagCases(hits)
+	keep := map[fairPlayCaseModel.Rule][]string{}
+	if u.noWork == nil {
+		return found, keep, nil
+	}
+	solves, unjudged, err := u.noWork.SolvesWithoutWork(ctx, eventID, now)
 	if err != nil {
-		return nil, fmt.Errorf("shared wrong answers: %w", err)
+		return nil, nil, fmt.Errorf("solves without work: %w", err)
 	}
-	wrong := make([]fairPlayCaseModel.SharedWrong, 0, len(wrongRows))
-	for _, r := range wrongRows {
-		wrong = append(wrong, fairPlayCaseModel.SharedWrong{TeamID: r.TeamID, ChallengeID: r.ChallengeID, Value: r.Value, FirstAt: r.FirstAt})
+	noWork := make([]fairPlayCaseModel.NoWork, 0, len(solves))
+	for _, s := range solves {
+		noWork = append(noWork, fairPlayCaseModel.NoWork(s))
 	}
-	return append(fairPlayCaseModel.ForeignFlagCases(hits), fairPlayCaseModel.RareWrongCases(wrong)...), nil
+	for _, s := range unjudged {
+		keep[fairPlayCaseModel.RuleNoWork] = append(keep[fairPlayCaseModel.RuleNoWork], fairPlayCaseModel.TeamTaskKey(s.TeamID, s.ChallengeID))
+	}
+	return append(found, fairPlayCaseModel.NoWorkCases(noWork)...), keep, nil
 }
 
 type flagSpaceKey struct {
@@ -174,76 +183,56 @@ func (u *EventUseCase) flagSpaces(ctx context.Context, rows []postgres.ListFairP
 	return out, nil
 }
 
-// storeFairPlayCase opens the case, refreshes an open or withdrawn one (its teams and facts are rewritten whole), or, when a jury
-// decided the key before, opens the next case of the key with only the facts the decisions do not cover yet and a link to the
-// one before; an earlier decision is never touched. It reports whether the pass found anything to show for the key.
-func (u *EventUseCase) storeFairPlayCase(ctx context.Context, eventID uuid.UUID, c fairPlayCaseModel.Case, now time.Time) (bool, error) {
-	latest, err := u.repo.GetLatestFairPlayCaseByKey(ctx, postgres.GetLatestFairPlayCaseByKeyParams{EventID: eventID, Rule: string(c.Rule), CaseKey: c.Key})
+// storeFairPlayCase opens the case or refreshes an open or withdrawn one (its teams and facts are rewritten whole). A key is
+// opened once: a decided case is never reopened or touched.
+func (u *EventUseCase) storeFairPlayCase(ctx context.Context, eventID uuid.UUID, c fairPlayCaseModel.Case, now time.Time) error {
+	existing, err := u.repo.GetFairPlayCaseByKey(ctx, postgres.GetFairPlayCaseByKeyParams{EventID: eventID, Rule: string(c.Rule), CaseKey: c.Key})
 	exists := true
 	if err != nil {
 		if !repositoryTools.IsObjectNotFoundError(err) && !errors.Is(err, pgx.ErrNoRows) {
-			return false, fmt.Errorf("find the case: %w", err)
+			return fmt.Errorf("find the case: %w", err)
 		}
 		exists = false
 	}
-	known := map[string]bool{}
-	if exists {
-		for _, k := range latest.DecidedFactKeys {
-			known[k] = true
-		}
-	}
-	var facts []fairPlayCaseModel.Fact
-	for _, f := range c.Facts {
-		if !known[f.Key] {
-			facts = append(facts, f)
-		}
-	}
-	if len(facts) == 0 {
-		return false, nil
-	}
-	var caseID uuid.UUID
+	caseID := existing.ID
 	switch {
-	case exists && latest.Status != string(fairPlayCaseModel.StatusDecided):
-		caseID = latest.ID
+	case exists && existing.Status == string(fairPlayCaseModel.StatusDecided):
+		return nil
+	case exists:
 		if err = u.repo.RefreshFairPlayCase(ctx, postgres.RefreshFairPlayCaseParams{ID: caseID, Level: string(c.Level), Now: now}); err != nil {
-			return false, fmt.Errorf("refresh the case: %w", err)
+			return fmt.Errorf("refresh the case: %w", err)
 		}
 		if err = u.repo.DeleteFairPlayCaseFacts(ctx, caseID); err != nil {
-			return false, err
+			return err
 		}
 	default:
 		if caseID, err = uuid.NewV7(); err != nil {
-			return false, err
+			return err
 		}
-		params := postgres.CreateFairPlayCaseParams{ID: caseID, EventID: eventID, Rule: string(c.Rule), Level: string(c.Level), CaseKey: c.Key, Sequence: 1, Now: now}
-		if exists {
-			params.Sequence = latest.Sequence + 1
-			params.PreviousCaseID = uuid.NullUUID{UUID: latest.ID, Valid: true}
-		}
-		if err = u.repo.CreateFairPlayCase(ctx, params); err != nil {
-			return false, fmt.Errorf("open a case: %w", err)
+		if err = u.repo.CreateFairPlayCase(ctx, postgres.CreateFairPlayCaseParams{ID: caseID, EventID: eventID, Rule: string(c.Rule), Level: string(c.Level), CaseKey: c.Key, Now: now}); err != nil {
+			return fmt.Errorf("open a case: %w", err)
 		}
 	}
 	for _, t := range c.Teams {
 		if err = u.repo.AddFairPlayCaseTeam(ctx, postgres.AddFairPlayCaseTeamParams{CaseID: caseID, TeamID: t.TeamID, Role: string(t.Role)}); err != nil {
-			return false, err
+			return err
 		}
 	}
-	for _, f := range facts {
+	for _, f := range c.Facts {
 		payload, marshalErr := json.Marshal(f.Payload)
 		if marshalErr != nil {
-			return false, marshalErr
+			return marshalErr
 		}
 		factID, idErr := uuid.NewV7()
 		if idErr != nil {
-			return false, idErr
+			return idErr
 		}
 		if err = u.repo.CreateFairPlayCaseFact(ctx, postgres.CreateFairPlayCaseFactParams{ID: factID, CaseID: caseID, Kind: f.Kind, FactKey: f.Key,
 			ChallengeID: uuid.NullUUID{UUID: f.ChallengeID, Valid: f.ChallengeID != uuid.Nil}, At: f.At, Payload: payload}); err != nil {
-			return false, err
+			return err
 		}
 	}
-	return true, nil
+	return nil
 }
 
 // FairPlayCaseTeamView is a team of a case; the name is the public name of the team.
@@ -268,6 +257,24 @@ type FairPlayCaseView struct {
 	DecidedAt  *time.Time
 	Teams      []FairPlayCaseTeamView
 	FactCount  int
+	// The row of a table says these from the first fact of the case (the page read fills them): the task, when it happened,
+	// what of the work is missing (no_work), the kind of the report and the person who opened the case by hand.
+	ChallengeID   *uuid.UUID
+	ChallengeName string
+	HappenedAt    time.Time
+	NoAccess      bool
+	NoLab         bool
+	ReportKind    string
+	AuthorName    string
+}
+
+// FairPlayCaseEventView is a moment around the facts: a team of the case solved a task they name ("solved"), or the subject
+// first opened it ("first_open").
+type FairPlayCaseEventView struct {
+	Kind        string
+	TeamID      uuid.UUID
+	ChallengeID uuid.UUID
+	At          time.Time
 }
 
 // FairPlayCaseFactView is a fact of a case: a derived statement, never an address.
@@ -276,6 +283,8 @@ type FairPlayCaseFactView struct {
 	ChallengeID *uuid.UUID      `json:"challenge_id"`
 	At          time.Time       `json:"at"`
 	Payload     json.RawMessage `json:"payload"`
+	// Person is who sent the flag of another team, or who opened the case by hand.
+	Person string `json:"-"`
 }
 
 // FairPlayCaseDetailView is the page of a case.
@@ -288,6 +297,7 @@ type FairPlayCaseDetailView struct {
 	TextsErased    bool
 	TeamNotifiedAt *time.Time
 	Facts          []FairPlayCaseFactView
+	Events         []FairPlayCaseEventView
 	// Decisions is the history: the first decision and every revision, oldest first.
 	Decisions []FairPlayDecisionView
 }
@@ -333,21 +343,29 @@ func intPtr(v pgtype.Int2) *int {
 }
 
 // ListFairPlayCases lists the cases of an event, the open and the stronger first.
-// FairPlayTaskView is a task of the event as the page of the jury names it: the id a case carries and the name.
+// FairPlayTaskView is a task or a team of the event as the page of the jury names it: the id a case carries and the name.
 type FairPlayTaskView struct {
 	ID   uuid.UUID
 	Name string
 }
 
+// FairPlayCaseTaskView is a task with the module it stands in, so a new record can be narrowed by module.
+type FairPlayCaseTaskView struct {
+	ID         uuid.UUID
+	Name       string
+	ModuleID   uuid.UUID
+	ModuleName string
+}
+
 // FairPlayTasks names the tasks of the event, so the page of the jury needs no other part of the panel to show a case.
-func (u *EventUseCase) FairPlayTasks(ctx context.Context, eventID uuid.UUID) ([]FairPlayTaskView, error) {
+func (u *EventUseCase) FairPlayTasks(ctx context.Context, eventID uuid.UUID) ([]FairPlayCaseTaskView, error) {
 	rows, err := u.repo.ListFairPlayTasks(ctx, eventID)
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list the tasks for the fair play page").Err()
 	}
-	out := make([]FairPlayTaskView, len(rows))
+	out := make([]FairPlayCaseTaskView, len(rows))
 	for i, r := range rows {
-		out[i] = FairPlayTaskView{ID: r.ID, Name: r.Name}
+		out[i] = FairPlayCaseTaskView{ID: r.ID, Name: r.Name, ModuleID: r.ModuleID, ModuleName: r.ModuleName}
 	}
 	return out, nil
 }
@@ -385,7 +403,117 @@ func decodeCaseTeams(raw []byte) ([]FairPlayCaseTeamView, error) {
 	return teams, nil
 }
 
-// GetFairPlayCase is the page of a case.
+// fairPlayCaseContext reads the moments around the facts and writes into the facts the names they need.
+func (u *EventUseCase) fairPlayCaseContext(ctx context.Context, eventID, caseID uuid.UUID, facts []FairPlayCaseFactView) ([]FairPlayCaseEventView, error) {
+	rows, err := u.repo.ListFairPlayCaseEvents(ctx, postgres.ListFairPlayCaseEventsParams{EventID: eventID, CaseID: caseID})
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read what happened around a case").Err()
+	}
+	events := make([]FairPlayCaseEventView, 0, len(rows))
+	for _, r := range rows {
+		events = append(events, FairPlayCaseEventView{Kind: r.Kind, TeamID: r.TeamID, ChallengeID: r.ChallengeID, At: r.At})
+	}
+	people, err := u.repo.ListFairPlayCasePeople(ctx, postgres.ListFairPlayCasePeopleParams{EventID: eventID, CaseID: caseID})
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read the people of a case").Err()
+	}
+	names := map[string]string{}
+	for _, p := range people {
+		names[p.Ref] = p.Name
+	}
+	for i := range facts {
+		var about struct {
+			AttemptID string `json:"attempt_id"`
+			AuthorID  string `json:"author_id"`
+		}
+		if len(facts[i].Payload) > 0 {
+			if err = json.Unmarshal(facts[i].Payload, &about); err != nil {
+				return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read a fact of a case").Err()
+			}
+		}
+		if facts[i].Person = names[about.AttemptID]; about.AuthorID != "" {
+			facts[i].Person = names[about.AuthorID]
+		}
+	}
+	return events, nil
+}
+
+// FairPlayTeams are the teams a case can be written about.
+func (u *EventUseCase) FairPlayTeams(ctx context.Context, eventID uuid.UUID) ([]FairPlayTaskView, error) {
+	rows, err := u.repo.ListFairPlayTeams(ctx, eventID)
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list the teams").Err()
+	}
+	out := make([]FairPlayTaskView, len(rows))
+	for i, r := range rows {
+		out[i] = FairPlayTaskView{ID: r.ID, Name: r.Name}
+	}
+	return out, nil
+}
+
+// OpenFairPlayCaseInput is a case a person writes down: a team of the event, the task it is about (optional) and what happened.
+type OpenFairPlayCaseInput struct {
+	TeamID      uuid.UUID
+	ChallengeID uuid.UUID
+	Note        string
+}
+
+// OpenFairPlayCase opens a case by hand. The team and the task must be of this event; nobody is told.
+func (u *EventUseCase) OpenFairPlayCase(ctx context.Context, eventID uuid.UUID, in OpenFairPlayCaseInput, by uuid.UUID) (FairPlayCaseDetailView, error) {
+	note := strings.TrimSpace(in.Note)
+	if note == "" || utf8.RuneCountInString(note) > fairPlayCaseModel.MaxReasonLength {
+		return FairPlayCaseDetailView{}, fairPlayCaseModel.ErrFairPlayReasonInvalid.Err()
+	}
+	if u.uow == nil {
+		return FairPlayCaseDetailView{}, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
+	}
+	now := time.Now().UTC()
+	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
+	if err != nil {
+		return FairPlayCaseDetailView{}, err
+	}
+	defer unit.Restore()
+	tx := u.withTx(txRepo)
+	if _, err = eventTeamRepo.New(txRepo).GetByID(txCtx, eventID, in.TeamID); err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) {
+			return FairPlayCaseDetailView{}, fairPlayCaseModel.ErrFairPlayTargetInvalid.Err()
+		}
+		return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get team").Err()
+	}
+	if in.ChallengeID != uuid.Nil {
+		if _, err = txRepo.GetEventChallengeForEvent(txCtx, postgres.GetEventChallengeForEventParams{ID: in.ChallengeID, EventID: eventID}); err != nil {
+			if repositoryTools.IsObjectNotFoundError(err) || errors.Is(err, pgx.ErrNoRows) {
+				return FairPlayCaseDetailView{}, fairPlayCaseModel.ErrFairPlayTargetInvalid.Err()
+			}
+			return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get the task").Err()
+		}
+	}
+	key, err := uuid.NewV7()
+	if err != nil {
+		return FairPlayCaseDetailView{}, err
+	}
+	// The one fact of a case a person wrote down has the kind of a filed report; the rule of the case tells the two apart.
+	c := fairPlayCaseModel.Case{Rule: fairPlayCaseModel.RuleManual, Level: fairPlayCaseModel.LevelCheck, Key: "manual:" + key.String(),
+		Teams: []fairPlayCaseModel.CaseTeam{{TeamID: in.TeamID, Role: fairPlayCaseModel.RoleSubject}},
+		Facts: []fairPlayCaseModel.Fact{{Key: "manual:" + key.String(), Kind: fairPlayCaseModel.FactReportFiled, ChallengeID: in.ChallengeID, At: now,
+			Payload: map[string]any{"author_id": by.String(), "note": note}}}}
+	if err = tx.storeFairPlayCase(txCtx, eventID, c, now); err != nil {
+		return FairPlayCaseDetailView{}, err
+	}
+	opened, err := txRepo.GetFairPlayCaseByKey(txCtx, postgres.GetFairPlayCaseByKeyParams{EventID: eventID, Rule: string(c.Rule), CaseKey: c.Key})
+	if err != nil {
+		return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the case").Err()
+	}
+	if err = tx.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionCaseOpened, ObjectType: eventJournalModel.ObjectCase, ObjectID: opened.ID,
+		After: eventJournalModel.Facts{"rule": string(c.Rule), "team_id": in.TeamID.String()}}); err != nil {
+		return FairPlayCaseDetailView{}, err
+	}
+	if err = unit.Save(); err != nil {
+		return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to open the case").Err()
+	}
+	return u.GetFairPlayCase(ctx, eventID, opened.ID)
+}
+
 func (u *EventUseCase) GetFairPlayCase(ctx context.Context, eventID, caseID uuid.UUID) (FairPlayCaseDetailView, error) {
 	r, err := u.repo.GetFairPlayCase(ctx, postgres.GetFairPlayCaseParams{ID: caseID, EventID: eventID})
 	if err != nil {
@@ -402,6 +530,10 @@ func (u *EventUseCase) GetFairPlayCase(ctx context.Context, eventID, caseID uuid
 	if err = json.Unmarshal(r.Facts, &facts); err != nil {
 		return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the facts of a case").Err()
 	}
+	events, err := u.fairPlayCaseContext(ctx, eventID, caseID, facts)
+	if err != nil {
+		return FairPlayCaseDetailView{}, err
+	}
 	var decisions []FairPlayDecisionView
 	if err = json.Unmarshal(r.Decisions, &decisions); err != nil {
 		return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the decisions of a case").Err()
@@ -409,7 +541,7 @@ func (u *EventUseCase) GetFairPlayCase(ctx context.Context, eventID, caseID uuid
 	view := FairPlayCaseDetailView{
 		FairPlayCaseView: FairPlayCaseView{ID: r.ID, Rule: r.Rule, Level: r.Level, Status: r.Status, Sequence: int(r.Sequence), PreviousID: nullableUUID(r.PreviousCaseID), OpenedAt: r.OpenedAt, UpdatedAt: r.UpdatedAt,
 			Outcome: intPtr(r.Outcome), DecidedAt: timePtr(r.DecidedAt), Teams: teams, FactCount: len(facts)},
-		Reason: r.OutcomeReason, TeamMessage: r.TeamMessage, TextsErased: r.TextsErasedAt.Valid, TeamNotifiedAt: timePtr(r.TeamNotifiedAt), Facts: facts, Decisions: decisions,
+		Reason: r.OutcomeReason, TeamMessage: r.TeamMessage, TextsErased: r.TextsErasedAt.Valid, TeamNotifiedAt: timePtr(r.TeamNotifiedAt), Facts: facts, Events: events, Decisions: decisions,
 	}
 	if r.DecidedBy.Valid {
 		by := r.DecidedBy.UUID
@@ -643,73 +775,6 @@ func (u *EventUseCase) restoreSolveIn(txCtx context.Context, txRepo IRepository,
 	}
 	_, err = completeLabInTransaction(txCtx, txRepo, teamID, challengeID, now)
 	return err
-}
-
-// FairPlayTimelineRow is one task of the two teams side by side: when each solved it and how many wrong answers it sent.
-type FairPlayTimelineRow struct {
-	ChallengeID   uuid.UUID  `json:"challenge_id"`
-	ChallengeName string     `json:"challenge_name"`
-	SolvedA       *time.Time `json:"solved_a"`
-	SolvedB       *time.Time `json:"solved_b"`
-	WrongA        int        `json:"wrong_a"`
-	WrongB        int        `json:"wrong_b"`
-	// DifferenceSeconds is B minus A when both solved the task, else null.
-	DifferenceSeconds *int64 `json:"difference_seconds"`
-}
-
-// FairPlayTimeline puts two teams of the event side by side, task by task. Computed when the page opens, nothing is kept: it
-// is for the page of a case and for any two teams a person chose.
-//
-// juryView is a juror who is no organiser: they read the pair only when a case or a report they may read names both teams.
-// The answer is the one of a team that does not exist, so it does not tell which pairs have a case.
-func (u *EventUseCase) FairPlayTimeline(ctx context.Context, eventID, teamA, teamB uuid.UUID, juryView bool) ([]FairPlayTimelineRow, error) {
-	if juryView {
-		together, err := u.repo.FairPlayTeamsStandTogether(ctx, postgres.FairPlayTeamsStandTogetherParams{EventID: eventID, TeamA: teamA, TeamB: teamB})
-		if err != nil {
-			return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to check the teams of the timeline").Err()
-		}
-		if !together {
-			return nil, fairPlayCaseModel.ErrFairPlayCaseNotFound.Err()
-		}
-	}
-	for _, id := range []uuid.UUID{teamA, teamB} {
-		if _, err := eventTeamRepo.New(u.repo).GetByID(ctx, eventID, id); err != nil {
-			if repositoryTools.IsObjectNotFoundError(err) {
-				return nil, fairPlayCaseModel.ErrFairPlayCaseNotFound.Err()
-			}
-			return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get team").Err()
-		}
-	}
-	rows, err := u.repo.ListFairPlayTimeline(ctx, postgres.ListFairPlayTimelineParams{EventID: eventID, TeamIds: []uuid.UUID{teamA, teamB}})
-	if err != nil {
-		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read the timeline").Err()
-	}
-	byChallenge := map[uuid.UUID]*FairPlayTimelineRow{}
-	var order []uuid.UUID
-	for _, r := range rows {
-		row, ok := byChallenge[r.ChallengeID]
-		if !ok {
-			row = &FairPlayTimelineRow{ChallengeID: r.ChallengeID, ChallengeName: r.ChallengeName}
-			byChallenge[r.ChallengeID] = row
-			order = append(order, r.ChallengeID)
-		}
-		at := r.SolvedAt
-		if r.TeamID == teamA {
-			row.SolvedA, row.WrongA = &at, int(r.WrongAttempts)
-		} else {
-			row.SolvedB, row.WrongB = &at, int(r.WrongAttempts)
-		}
-	}
-	out := make([]FairPlayTimelineRow, 0, len(order))
-	for _, id := range order {
-		row := byChallenge[id]
-		if row.SolvedA != nil && row.SolvedB != nil {
-			d := int64(row.SolvedB.Sub(*row.SolvedA) / time.Second)
-			row.DifferenceSeconds = &d
-		}
-		out = append(out, *row)
-	}
-	return out, nil
 }
 
 // standingMessage is the neutral text a team gets when the jury suspends or excludes it, or excludes one of its members.

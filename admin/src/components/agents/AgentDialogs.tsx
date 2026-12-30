@@ -17,7 +17,7 @@ import { NumberInput } from "@/components/ui/number-input"
 import { PasswordInput } from "@/components/ui/password-input"
 import { FilePicker } from "@/components/ui/file-picker"
 import { CA_ACCEPT, certificateFromFile, certificateFromText, type CaError } from "@/lib/certificate"
-import { Textarea } from "@/components/ui/textarea"
+import { Textarea } from "@ui/controls/textarea"
 import { localizedError } from "@/i18n/apiError"
 import { formatDateTime } from "@/lib/locale"
 import { formatBytes, formatCpu } from "@/lib/infrastructureMonitoring"
@@ -141,7 +141,7 @@ export function EnrollDialog({ onClose, onDone }: { onClose: () => void; onDone:
   }
 
   // The errors of a step show only after its own button, not on a step just opened.
-  return <Wizard title={t("admin.agents.add.title")} submitLabel={t("admin.agents.add.submit")} busy={busy} busyLabel={t("busy.adding")} error={error} onSubmit={submit} onClose={onClose} steps={[
+  return <Wizard title={t("admin.agents.add.title")} submitLabel={t("admin.agents.add.submit")} busy={busy} busyLabel={t("busy.adding")} error={error} dirty={!!(name || endpoint || token || ca) || priority !== "100"} onSubmit={submit} onClose={onClose} steps={[
     { key: "agent", title: t("admin.agents.add.stepAgent"), check: () => { const ok = valid(["name", "endpoint", "priority"]); if (ok) setValidated(false); return ok }, content: <div className="grid gap-4">
       <Field error={fields.name || serverFields.name} id="agent-name" label={t("admin.agents.form.name")} required>
         <Input id="agent-name" value={name} maxLength={AGENT_NAME_MAX} autoComplete="off" onChange={(event) => { setServerFields((current) => ({ ...current, name: "" })); setName(event.target.value) }} />
@@ -191,7 +191,7 @@ export function ReconnectDialog({ agent, onClose, onDone }: { agent: Agent; onCl
 
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}>
     <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
-      <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void submit() }}>
+      <form method="post" className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void submit() }}>
         <DialogHeader>
           <DialogTitle>{t("admin.agents.reconnect.title", { name: agent.Name })}</DialogTitle>
           <DialogDescription>{t("admin.agents.reconnect.description")}</DialogDescription>
@@ -241,7 +241,7 @@ export function EditAgentDialog({ agent, onClose, onDone }: { agent: Agent; onCl
 
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}>
     <DialogContent className="max-w-md">
-      <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void submit() }}>
+      <form method="post" className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void submit() }}>
         <DialogHeader>
           <DialogTitle>{t("admin.agents.edit.title", { name: agent.Name })}</DialogTitle>
           <DialogDescription>{t("admin.agents.edit.description")}</DialogDescription>

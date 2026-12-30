@@ -11,6 +11,8 @@ type Access struct {
 	// Sensitive: individual-level views — the text of wrong answers and the
 	// integrity section.
 	Sensitive bool
+	// Answers: the answer texts and the right answers of the tasks (the right event.answers.view).
+	Answers bool
 	// Export: the CSV exports and the report download. Data leaves the system
 	// only with the owner, write moderators and platform admins; a read-only
 	// moderator (observer) and an admin viewer read it on the screen.

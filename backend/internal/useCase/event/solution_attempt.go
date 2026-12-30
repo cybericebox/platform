@@ -2,12 +2,15 @@ package event
 
 import (
 	"context"
+	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/gofrs/uuid"
 
 	challengeAttemptRepo "github.com/cybericebox/platform/backend/internal/delivery/repository/challengeAttemptRepo"
+	eventCorrectionRepo "github.com/cybericebox/platform/backend/internal/delivery/repository/eventCorrectionRepo"
 	teamChallengeRepo "github.com/cybericebox/platform/backend/internal/delivery/repository/teamChallengeRepo"
 	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
@@ -39,7 +42,7 @@ func (u *EventUseCase) ListSolutionAttempts(ctx context.Context, f ListSolutionA
 		}
 		cursorAt, cursorID = at, id
 	}
-	filter := challengeAttemptRepo.ListFilter{EventID: f.EventID, TeamID: f.TeamID, ParticipantID: f.ParticipantID, ChallengeID: f.ChallengeID, Correct: f.Correct, FromAt: f.FromAt, ToAt: f.ToAt, CursorReceivedAt: cursorAt, CursorID: cursorID, Limit: int32(limit + 1)}
+	filter := challengeAttemptRepo.ListFilter{EventID: f.EventID, TeamID: f.TeamID, ParticipantID: f.ParticipantID, ChallengeID: f.ChallengeID, Correct: f.Correct, FromAt: f.FromAt, ToAt: f.ToAt, Search: f.Search, SearchAnswers: f.SearchAnswers, CursorReceivedAt: cursorAt, CursorID: cursorID, Limit: int32(limit + 1)}
 	rows, err := u.attempts.List(ctx, filter)
 	if err != nil {
 		return SolutionAttemptsListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list solution attempts").Err()
@@ -63,6 +66,75 @@ func (u *EventUseCase) ListSolutionAttempts(ctx context.Context, f ListSolutionA
 	return result, nil
 }
 
+// SolutionAttemptAnswer is the sent answer of one attempt of the event, in words. With challengeID the attempt must be
+// of that task; an attempt of another task or another event is not found.
+func (u *EventUseCase) SolutionAttemptAnswer(ctx context.Context, eventID, attemptID uuid.UUID, challengeID *uuid.UUID) (string, error) {
+	rows, err := u.attempts.List(ctx, challengeAttemptRepo.ListFilter{EventID: eventID, ChallengeID: challengeID, IDs: []uuid.UUID{attemptID}, CursorReceivedAt: cursorSentinelTime, CursorID: maxUUID, Limit: 1})
+	if err != nil {
+		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to read a solution attempt").Err()
+	}
+	if len(rows) == 0 {
+		return "", challengeAttemptModel.ErrAttemptNotFound.Err()
+	}
+	return solutionAttemptView(rows[0]).Answer, nil
+}
+
+// SolutionAttemptRightAnswers is what was right for the team of one attempt, in words: the key of the variant it got
+// (its own flag where the task has no key) and the answers corrections accept too. For who may read answers only.
+func (u *EventUseCase) SolutionAttemptRightAnswers(ctx context.Context, eventID, attemptID uuid.UUID) ([]string, error) {
+	failed := func(err error) ([]string, error) {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read the right answer of a solution attempt").Err()
+	}
+	rows, err := u.attempts.List(ctx, challengeAttemptRepo.ListFilter{EventID: eventID, IDs: []uuid.UUID{attemptID}, CursorReceivedAt: cursorSentinelTime, CursorID: maxUUID, Limit: 1})
+	if err != nil {
+		return failed(err)
+	}
+	if len(rows) == 0 {
+		return nil, challengeAttemptModel.ErrAttemptNotFound.Err()
+	}
+	row := rows[0]
+	answer := eventChallengeModel.AnswerOfSnapshot(row.Snapshot)
+	right := []string{}
+	add := func(value string) {
+		if value != "" && !slices.Contains(right, value) {
+			right = append(right, value)
+		}
+	}
+	// The same rule the judge follows: a key when the copy has one, else the value expected from this team.
+	if len(row.AnswerKey) > 0 {
+		add(answer.DescribeKey(row.AnswerKey))
+	} else {
+		add(row.ExpectedFlag)
+	}
+	standing, err := eventCorrectionRepo.New(u.repo).StandingAnswers(ctx, row.EventChallengeID)
+	if err != nil {
+		return failed(err)
+	}
+	if !eventChallengeModel.IsChoice(answer.Type) {
+		for _, accepted := range standing {
+			add(accepted.Value)
+		}
+		return right, nil
+	}
+	// An accepted set belongs to one variant of the task.
+	copyOfTeam, err := teamChallengeRepo.New(u.repo).Get(ctx, row.EventTeamID, row.EventChallengeID)
+	if err != nil {
+		return failed(err)
+	}
+	for _, accepted := range standing {
+		set, ok := eventChallengeModel.ParseAcceptedChoice(accepted.Value)
+		if !ok || set.Variant != copyOfTeam.VariantIndex {
+			continue
+		}
+		raw, err := json.Marshal(set.Choice)
+		if err != nil {
+			return failed(err)
+		}
+		add(answer.Describe(string(raw)))
+	}
+	return right, nil
+}
+
 // listSortedSolutionAttempts answers a page of the log sorted by a chosen column (the handler accepts only the listed
 // ones): the database picks the ids of the
 // page after the (key, id) of the cursor, then their rows are read and put in that order.
@@ -71,7 +143,7 @@ func (u *EventUseCase) listSortedSolutionAttempts(ctx context.Context, f ListSol
 	if err != nil {
 		return SolutionAttemptsListResult{}, challengeAttemptModel.ErrAttemptCursorInvalid.Err()
 	}
-	filter := challengeAttemptRepo.ListFilter{EventID: f.EventID, TeamID: f.TeamID, ParticipantID: f.ParticipantID, ChallengeID: f.ChallengeID, Correct: f.Correct, FromAt: f.FromAt, ToAt: f.ToAt}
+	filter := challengeAttemptRepo.ListFilter{EventID: f.EventID, TeamID: f.TeamID, ParticipantID: f.ParticipantID, ChallengeID: f.ChallengeID, Correct: f.Correct, FromAt: f.FromAt, ToAt: f.ToAt, Search: f.Search, SearchAnswers: f.SearchAnswers}
 	keys, err := u.attempts.SortKeys(ctx, filter, f.SortBy, f.SortDesc, after, int32(limit+1)) //nolint:gosec // bounded page size
 	if err != nil {
 		return SolutionAttemptsListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to sort solution attempts").Err()
@@ -110,13 +182,10 @@ func (u *EventUseCase) listSortedSolutionAttempts(ctx context.Context, f ListSol
 }
 
 func solutionAttemptView(row challengeAttemptRepo.SolutionAttempt) SolutionAttemptView {
-	// A choice is stored by item ids; the organizers read the words, and what is right where no value is pinned.
+	// A choice is stored by item ids; the organizers read the words.
 	answer := eventChallengeModel.AnswerOfSnapshot(row.Snapshot)
 	row.Answer = answer.Describe(row.Answer)
-	if key := answer.DescribeKey(row.AnswerKey); key != "" {
-		row.ExpectedFlag = key
-	}
-	return SolutionAttemptView{ID: row.ID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Decision: row.Decision, DecisionReason: row.DecisionReason, DecidedBy: row.DecidedBy, DecidedAt: row.DecidedAt, DecisionID: row.DecisionID, Correct: row.Correct, ReceivedAt: row.ReceivedAt, Points: row.Points, AttemptsAllowed: row.AttemptsAllowed, AttemptsUsed: row.AttemptsUsed}
+	return SolutionAttemptView{ID: row.ID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, AutomaticCorrect: row.AutomaticCorrect, Decision: row.Decision, DecisionReason: row.DecisionReason, DecidedBy: row.DecidedBy, DecidedAt: row.DecidedAt, DecisionID: row.DecisionID, Correct: row.Correct, ReceivedAt: row.ReceivedAt, Points: row.Points, AttemptsAllowed: row.AttemptsAllowed, AttemptsUsed: row.AttemptsUsed}
 }
 
 // DecideSolutionAttempt appends an auditable moderator verdict without

@@ -43,22 +43,22 @@ afterEach(() => { vi.useRealTimers() })
 
 describe("ImageAvailability", () => {
   it(`says "Image unavailable" with the reason for an unavailable image`, async () => {
-    h.checkImages.mockResolvedValue([{ Image: "acme/private:1", Status: "unavailable", Reason: "needs_event_secret" }])
+    h.checkImages.mockResolvedValue([{ Image: "acme/private:1", Status: "unavailable", Reason: "needs_key" }])
     render(<Harness images={["acme/private:1"]} />)
     await settle()
     expect(screen.getByText("exercises.image.unavailable")).toBeInTheDocument()
-    expect(screen.getByText("exercises.image.reason.needs_event_secret")).toBeInTheDocument()
+    expect(screen.getByText("exercises.image.reason.needs_key")).toBeInTheDocument()
   })
 
-  it("checks every image of the variant together, so a credential conflict shows", async () => {
+  it("checks every image of the variant together, in one request", async () => {
     h.checkImages.mockResolvedValue([
-      { Image: "ghcr.io/a/x:1", Status: "unavailable", Reason: "credential_conflict" },
-      { Image: "ghcr.io/b/y:1", Status: "unavailable", Reason: "credential_conflict" },
+      { Image: "ghcr.io/a/x:1", Status: "unavailable", Reason: "not_found" },
+      { Image: "ghcr.io/b/y:1", Status: "unavailable", Reason: "not_found" },
     ])
     render(<Harness images={["ghcr.io/a/x:1", "ghcr.io/b/y:1"]} />)
     await settle()
     expect(h.checkImages).toHaveBeenCalledWith("ex-1", ["ghcr.io/a/x:1", "ghcr.io/b/y:1"])
-    expect(screen.getByText("exercises.image.reason.credential_conflict")).toBeInTheDocument()
+    expect(screen.getByText("exercises.image.reason.not_found")).toBeInTheDocument()
   })
 
   it("shows nothing for an available image", async () => {

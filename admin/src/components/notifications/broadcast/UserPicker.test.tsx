@@ -24,15 +24,17 @@ function Picker({ selection = "user", maxSelected }: { selection?: "user" | "ema
 describe("user picker selection", () => {
   it("retains selection by user ID for broadcasts when two users share an address", async () => {
     render(<Picker />)
+    fireEvent.focus(screen.getByRole("textbox"))
     fireEvent.click(await screen.findByRole("checkbox", { name: /First User/ }))
     fireEvent.click(screen.getByRole("checkbox", { name: /Second User/ }))
     expect(screen.getByRole("checkbox", { name: /First User/ })).toBeChecked()
     expect(screen.getByRole("checkbox", { name: /Second User/ })).toBeChecked()
-    expect(screen.getByRole("list", { name: "admin.notif.broadcast.users.selected" }).children).toHaveLength(2)
+    expect(screen.getByRole("list", { name: "ui.notif.broadcast.users.selected" }).children).toHaveLength(2)
   })
 
   it("limits unique email recipients while retaining removal at the limit", async () => {
     render(<Picker selection="email" maxSelected={1} />)
+    fireEvent.focus(screen.getByRole("textbox"))
     fireEvent.click(await screen.findByRole("checkbox", { name: /First User/ }))
     expect(screen.getByRole("checkbox", { name: /Second User/ })).toBeChecked()
     expect(screen.getByRole("checkbox", { name: /Second User/ })).toBeEnabled()

@@ -175,6 +175,9 @@ func TestPublishErrorsNameTheTaskAndField(t *testing.T) {
 			require.ErrorIs(t, err, tc.want.Err())
 			public := publicContext(t, err)
 			require.Equal(t, tc.field, public["field"])
+			if name == "flag source" {
+				require.Equal(t, "random_not_delivered", public["reason"], "a random flag nobody receives is not a malformed one")
+			}
 			require.Equal(t, "a", public["task"], "the task is its key, not its name")
 			require.Equal(t, version.Variants[0].Tasks[0].Name, public["task_name"], "the name is a key of its own")
 			require.Equal(t, 1, public["variant"])

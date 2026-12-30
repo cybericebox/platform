@@ -19,7 +19,8 @@ import (
 // not begun, a spare one nobody opened, one that waits for the button or for its time is not told at all; a task that
 // is open, or was open and closed on its own time, is.
 func bigTaskNamed(question eventChallengeRepo.BigTaskQuestion, status eventModel.LifecycleStatus, started bool) bool {
-	place := teamChallengeRepo.Place{OpenMode: question.OpenMode, OpenAt: question.OpenAt, CloseAt: question.CloseAt, OpenedAt: question.OpenedAt, AfterDone: true}
+	place := teamChallengeRepo.Place{OpenMode: question.OpenMode, OpenAt: question.OpenAt, CloseAt: question.CloseAt, OpenedAt: question.OpenedAt, AfterDone: true,
+		HiddenBeforeOpen: question.HiddenBeforeOpen, HiddenAfterClose: question.HiddenAfterClose}
 	if !taskAccessModel.ReadsBoard(status, started) {
 		return false
 	}
@@ -114,10 +115,6 @@ func (u *EventUseCase) attachBigTaskProgress(ctx context.Context, eventID uuid.U
 	copy(rows, view.Scoreboard)
 	for i := range rows {
 		rows[i].TaskDone = make([]int32, len(tasks))
-		// The own team's solves are withheld from a reader who may not see its points.
-		if own != nil && *own == rows[i].TeamID && !vis.ownPoints {
-			continue
-		}
 		if team := teams[rows[i].TeamID]; team != nil {
 			copy(rows[i].TaskDone, team.done)
 		}

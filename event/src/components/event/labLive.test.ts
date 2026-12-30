@@ -46,9 +46,9 @@ describe("lab live text", () => {
     });
 
     it("gives participants a calm line for a node start and the resource line for a withdrawal", () => {
-        expect(startingNote({...queue, Reason: "NodeStarting"}, true)).toBe("Готуємо для вас додаткові потужності. Це може зайняти кілька хвилин, лабораторія запуститься автоматично.");
+        expect(startingNote({...queue, Reason: "NodeStarting"}, true)).toBe("Готуємо для вас додаткові потужності. Це може зайняти кілька хвилин, стенд запуститься автоматично.");
         for (const Reason of ["Withdrawn", "DoesNotFitNow", "ReservationMissing", "ReservationNotActive", "ReservationFull"]) {
-            expect(startingNote({...queue, Reason}, true)).toBe("Зараз бракує ресурсів. Лабораторія запуститься, щойно вони звільняться.");
+            expect(startingNote({...queue, Reason}, true)).toBe("Зараз бракує ресурсів. Стенд запуститься, щойно вони звільняться.");
         }
     });
 
@@ -57,7 +57,7 @@ describe("lab live text", () => {
         expect(startingNote(queue, true)).toContain("Ще трохи");
         expect(startingNote(null, true)).toContain("Ще трохи");
         for (const Reason of ["InsufficientResources", "NoSchedulableNodes", "TenantQuota"]) {
-            expect(startingNote({...queue, Reason}, true)).toBe("Зараз бракує ресурсів. Лабораторія запуститься, щойно вони звільняться.");
+            expect(startingNote({...queue, Reason}, true)).toBe("Зараз бракує ресурсів. Стенд запуститься, щойно вони звільняться.");
             expect(startingNote({...queue, Reason}, false)).toBeNull();
         }
         for (const Reason of ["InFlightLimit", "WaitingForGroup", "WaitingForTurn", "PreparingImages", ""]) {

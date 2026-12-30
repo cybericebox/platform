@@ -52,7 +52,7 @@ SELECT (count(*) FILTER (WHERE st = 'not_available' OR st = 'not_published'))::b
 FROM (SELECT created_at,
              CASE WHEN archive_at IS NOT NULL AND archive_at <= sqlc.arg(now)::timestamptz THEN 'archived'
                   WHEN available_from > sqlc.arg(now)::timestamptz THEN 'not_available'
-                  WHEN NOT lifecycle_configured OR publish_at > sqlc.arg(now)::timestamptz THEN 'not_published'
+                  WHEN NOT lifecycle_configured OR publish_at > sqlc.arg(now)::timestamptz OR publish_held_at IS NOT NULL THEN 'not_published'
                   WHEN withdraw_at IS NOT NULL AND withdraw_at <= sqlc.arg(now)::timestamptz THEN 'withdrawn'
                   WHEN NOT event_started(start_at, start_mode, started_at, sqlc.arg(now)::timestamptz) THEN 'published'
                   WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= sqlc.arg(now)::timestamptz)

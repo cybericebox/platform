@@ -15,7 +15,7 @@ import { NoAccessScreen } from "./NoAccessScreen"
 import { SignInRedirect } from "./SignInRedirect"
 import { MobileDrawer } from "./MobileDrawer"
 import { PageTitleContext, type PageMeta } from "./PageTitle"
-import type { Crumb } from "@/components/ui/breadcrumbs"
+import type { Crumb } from "@ui/controls/breadcrumbs"
 import { routeTitleKey } from "./routeTitles"
 import { useMediaQuery } from "./useMediaQuery"
 import { useScrollMemory } from "./useScrollMemory"
@@ -96,7 +96,7 @@ export function AdminShell({ children, failure }: { children?: React.ReactNode; 
           {!desktop && <MobileDrawer open={menuOpen} onOpenChange={setMenuOpen} top={menuTop} />}
           <div className="flex min-w-0 flex-1 flex-col bg-[var(--ib-surface)]">
             {!desktop && <TopBar ref={topBarRef} crumbs={crumbs} menuOpen={menuOpen} onMenuClick={() => { measureMenuTop(); setMenuOpen((open) => !open) }} />}
-            <main key={identity} id="main" tabIndex={-1} data-admin-scroll-root className="min-h-0 flex-1 overflow-auto bg-background p-4 md:px-6 md:py-4">{failure ?? sessionFailure ?? children}</main>
+            <main key={identity} id="main" tabIndex={-1} data-admin-scroll-root className="relative min-h-0 flex-1 overflow-auto bg-background p-4 md:px-6 md:py-4">{failure ?? sessionFailure ?? children}</main>
           </div>
         </div>
       </div>

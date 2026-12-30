@@ -1,9 +1,9 @@
 "use client"
 import { useT } from "@/i18n/useT"
 import { Bell, ChevronsUpDown, User as UserIcon } from "lucide-react"
-import { AccountMenu } from "@/components/user-menus/AccountMenu"
+import { AccountMenu } from "@ui/user-menus/AccountMenu"
 import { accountLinks } from "@/components/user-menus/accountLinks"
-import { InboxButton } from "@/components/user-menus/InboxButton"
+import { InboxButton } from "@ui/user-menus/InboxButton"
 import { useRole } from "@/lib/useRole"
 import { apiPost, mediaUrl } from "@/api/client"
 import { FeedbackLink } from "@/components/FeedbackLink"
@@ -39,7 +39,7 @@ export function ShellAccount({ place }: { place: "side" | "bar" }) {
     <InboxButton key={`bell:${identity}`} enabled={can("notifications.self")} {...(side ? {
       side: "right" as const, align: "end" as const,
       trigger: (label: string, badge: string) => <button type="button" aria-label={label} className="ib-admin-side__item">
-        <Bell aria-hidden="true" /><span className="ib-admin-side__label">{t("exercises.shell.inbox")}</span>{badge && <span aria-hidden="true" className="ib-admin-side__count">{badge}</span>}
+        <Bell aria-hidden="true" /><span className="ib-admin-side__label">{t("inbox.title")}</span>{badge && <span aria-hidden="true" className="ib-admin-side__count">{badge}</span>}
       </button>,
     } : {})} />
     <AccountMenu

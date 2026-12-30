@@ -5,6 +5,7 @@ import { useT } from "@/i18n/useT"
 import { appPath } from "@/lib/language"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useWatch } from "react-hook-form"
+import { identitySchema } from "@/lib/exerciseSchemas"
 import { useRouter } from "next/navigation"
 import { getExerciseCapabilities, type ExerciseCapabilities } from "@/api/exercises/capabilities"
 import type { Exercise } from "@/api/exercises/catalog"
@@ -70,7 +71,7 @@ import { toastApiError } from "@/components/ui/toastApiError"
 import { headerStatus } from "@/lib/catalogList"
 import { useReturnContext } from "@/components/shell/ReturnContext"
 import { canDuplicate, defaultOwner, editorPermissions, infrastructureAllowed, isReadOnlyCatalogView, ownerOptions } from "@/lib/exerciseRights"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 import { ModuleAccessDialog } from "./ModuleAccessDialog"
 import { EventReturnCallout, InfrastructureBlockedNote, ReadOnlyBanner } from "./EventBanners"
 import { DuplicateDialog } from "./DuplicateDialog"
@@ -102,10 +103,11 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   const [owner, setOwner] = useState<string | null>(() => access ? defaultOwner(access, eventId) : "")
   const [ownerTouched, setOwnerTouched] = useState(false)
   // ?event= resolves after mount (return context): adopt it until the user picks an owner.
-  const [ownerFor, setOwnerFor] = useState(eventId)
-  if (eventId !== ownerFor) {
+  // The rights may be read after the event is known: the default is taken once both are here.
+  const [ownerFor, setOwnerFor] = useState<string | null | undefined>(access ? eventId : undefined)
+  if (access && eventId !== ownerFor) {
     setOwnerFor(eventId)
-    if (!ownerTouched && access) setOwner(defaultOwner(access, eventId))
+    if (!ownerTouched) setOwner(defaultOwner(access, eventId))
   }
   const [loadedExercise, setLoadedExercise] = useState<Exercise | null>(null)
   const rights = editorPermissions(loadedExercise, access, can)
@@ -378,7 +380,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   const waits = (name: string) => exercise?.Permissions?.Inactive?.includes(name) ?? false
   const deleteWaits = waits("CanDelete")
   const accessWaits = waits("CanManageAccess")
-  const canManageAccess = Boolean(exercise && exercise.Scope === "catalog" && (rights.manageAccess || accessWaits || access?.IsAdmin) && !archived && !isVersion)
+  const canManageAccess = Boolean(exercise && exercise.Scope === "catalog" && (rights.manageAccess || accessWaits) && !archived && !isVersion)
   const canPropose = Boolean(exercise && exercise.Scope === "event" && rights.propose && exercise.PublishedVersionID && !archived && !isVersion)
   const version = editor.version
   // One selected-version context; published-only readers never see working-copy state.
@@ -391,7 +393,17 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     config={resourcesConfig} canRequest={editing && rights.requestResources} canPublish={permissions.publish}
     flush={() => editor.autosave.flush()} onRequested={editor.setElevation} onPickBlock={pickDeviceBlock}
     isVm={(issue) => editor.draftForm.getValues("Variants").some((variant) => variant.Topology.Devices.some((device) => device.ID === issue.DeviceID && device.Profile === "vm"))} /> : undefined
+  // Where a new module will live: a choice only when there is one; it stands with the facts, not above the page.
+  const ownerField = !exercise && owners.length > 1 ? <section className="general-section" aria-labelledby="owner-label">
+    <h2 id="owner-label" className="general-section-title">{t("exercises.owner.label")}</h2>
+    <SelectMenu value={owner ?? "__none"} onChange={(value) => { setOwnerTouched(true); setOwner(value === "__none" ? null : value) }} ariaLabel={t("exercises.owner.label")}
+      options={[...(owner === null ? [{ value: "__none", label: t("exercises.owner.pick") }] : []), ...owners.map((option) => ({ value: option.value, label: option.label }))]}
+      className="w-full min-w-0 text-sm" />
+    {owner === null && <p className="text-xs text-muted-foreground">{t("exercises.owner.required")}</p>}
+  </section> : null
+  const saveBlockedReason = exercise ? undefined : owner === null ? t("exercises.owner.required") : identitySchema.shape.Name.safeParse(selectedName).success ? undefined : t("admin.exPage.save.needName")
   const pageData = {
+    ownerField,
     identityForm: editor.identityForm, exercise, publishedVersion, publishedAt,
     status: exercise ? headerStatus({ ...exercise, HasChanges: (!readOnly || showsDraft) && unpublishedWork }) : "none",
     resources: editor.version?.Resources ?? null,
@@ -401,7 +413,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     viewing: !editing && Boolean(exercise),
   }
 
-  return <ModuleReadsContext.Provider value={{ flagPolicy: permissions.write, variantStats: rights.viewUsage }}><FileDownloadsContext.Provider value={rights.downloadFiles}><ExerciseIdProvider value={exercise?.ID ?? exerciseId}><DevicePersistenceProvider value={devicePersistence}><ResourcesConfigProvider value={resourcesConfig}><ResourcesConfigLoadingProvider value={permissions.write && !isVersion && !capabilitiesDone}><EditorPositionProvider position={position} onChange={updatePosition}>
+  return <ModuleReadsContext.Provider value={{ flagPolicy: permissions.write, variantStats: rights.viewUsage, standContent: exercise?.Permissions?.CanEdit !== false }}><FileDownloadsContext.Provider value={rights.downloadFiles}><ExerciseIdProvider value={exercise?.ID ?? exerciseId}><DevicePersistenceProvider value={devicePersistence}><ResourcesConfigProvider value={resourcesConfig}><ResourcesConfigLoadingProvider value={permissions.write && !isVersion && !capabilitiesDone}><EditorPositionProvider position={position} onChange={updatePosition}>
     <LabCapabilitiesProvider value={labCapabilities}><GatewayLimitProvider value={maxGateways}><ConsoleCablesAvailableProvider value={consoleCables}><KernelLogAvailableProvider value={kernelLog}>
     <EditorProvider form={editor.draftForm} exerciseId={exercise?.ID ?? null} disabled={!editing || actions.busy} reading={!editing} infrastructureBlocked={!infraAllowed} showNotes={showNotes}
       resources={resourcesButton} page={pageData} onGoToField={goToField} apiRef={editorApi}>
@@ -410,7 +422,9 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         mode={headerMode}
         title={exercise ? selectedName : t("admin.ex.create.title")}
         badge={badge}
-        meta={!isVersion && <SuitabilityBadge suitability={exercise?.Suitability} />}
+        meta={!isVersion && (exercise?.Suitability === "mixed"
+          ? <span className="text-xs text-muted-foreground">{t("exercises.suitability.why.mixed")}</span>
+          : <SuitabilityBadge suitability={exercise?.Suitability} stateTask={exercise?.StateTask} />)}
         saveStatus={saveStatus}
         permissions={{ ...permissions, delete: permissions.delete || deleteWaits }}
         archived={archived}
@@ -436,6 +450,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         onHistory={() => setDialog("history")}
         onEdit={() => setMode("edit")}
         onDone={() => void actions.done()}
+        saveBlockedReason={saveBlockedReason}
         onPublish={() => void actions.publish()}
         onSnapshot={() => setDialog("snapshot")}
         onRevert={() => { actions.clearConfirmError(); setDialog("revert") }}
@@ -455,17 +470,6 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         }) : undefined}
         onDuplicate={exercise && access && canDuplicate(exercise, access) ? () => setDialog("duplicate") : undefined}
       />
-      {!exercise && owners.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3">
-          <span id="owner-label" className="text-sm font-medium text-foreground">{t("exercises.owner.label")}</span>
-          {owners.length === 1
-            ? <span className="text-sm text-muted-foreground">{owners[0].label}</span>
-            : <SelectMenu value={owner ?? "__none"} onChange={(value) => { setOwnerTouched(true); setOwner(value === "__none" ? null : value) }} ariaLabel={t("exercises.owner.label")}
-                options={[...(owner === null ? [{ value: "__none", label: t("exercises.owner.pick") }] : []), ...owners.map((option) => ({ value: option.value, label: option.label }))]}
-                className="min-w-0 w-full sm:min-w-56 sm:w-auto text-sm" />}
-          {owner === null && <span className="text-xs text-muted-foreground">{t("exercises.owner.required")}</span>}
-        </div>
-      )}
       {editor.replacementActive && <div className="exercise-import-strip" role="status"><span><Spinner size="sm" />{replacementError ? t(replacementError) : (editor.replacementRecovery?.state === "unknown" || editor.replacementRecovery?.jobID && !replacementJob ? t("admin.exImport.update.unknown") : replacementJob?.state === "running" ? importStageText(replacementJob) : t("admin.exImport.update.fenced"))}</span><Button type="button" variant="outline" onClick={() => { setReplacementError(null); setDialog("import") }}>{t("admin.exImport.update.reopen")}</Button></div>}
       {readOnly && (!showsDraft || returnUrl) && <ReadOnlyBanner returnUrl={returnUrl} draft={showsDraft} hasEvents={access === null || access.Events.length > 0} />}
       {returnUrl && justDone && <EventReturnCallout returnUrl={returnUrl} kind={justDone} />}
@@ -482,7 +486,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         {/* Image uploads live here, above the device cards: collapsing or switching panels never stops one; leaving the editor does. */}
         <ImageUploadsProvider canWrite={permissions.write && !readOnly} flush={() => editor.autosave.flush()} onNeedName={showNameField}>
         {/* exercise-view: viewing (not a busy edit) shows values as read-only text, not as dimmed empty inputs. */}
-        <form ref={formRef} noValidate onSubmit={(event) => event.preventDefault()} className={`editor-form${editing ? "" : " exercise-view"}`}>
+        <form method="post" ref={formRef} noValidate onSubmit={(event) => event.preventDefault()} className={`editor-form${editing ? "" : " exercise-view"}`}>
           <EditorShell />
         </form>
         </ImageUploadsProvider>

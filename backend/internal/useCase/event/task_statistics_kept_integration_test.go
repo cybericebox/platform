@@ -91,7 +91,7 @@ func newStatsWorld(t *testing.T, mode int) *statsWorld {
 	for _, source := range []uuid.UUID{f.staticChallenge, f.infraOne} {
 		second[source] = w.copyChallenge(t, source)
 	}
-	for i, team := range []uuid.UUID{w.newTeam(t, "Green", false), w.newTeam(t, "Gold", false), w.newTeam(t, "Staff", true)} {
+	for i, team := range []uuid.UUID{w.newTeam(t, "Green", false), w.newTeam(t, "Gold", false), w.newTeam(t, "Crew", true)} {
 		w.play(t, w.second, team, second[f.staticChallenge], i+3, false)
 		w.play(t, w.second, team, second[f.infraOne], i+3, true)
 	}

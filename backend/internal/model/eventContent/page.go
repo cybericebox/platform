@@ -83,7 +83,7 @@ func (p Page) WithDraftValues() Page {
 
 var pageSlugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 var reservedPageSlugs = map[string]struct{}{
-	"api": {}, "challenges": {}, "scoreboard": {}, "team": {}, "teams": {}, "vpn": {}, "join": {}, "invite": {}, "participation": {}, "forms": {}, "live": {}, "manage": {}, "p": {}, "cabinet": {},
+	"api": {}, "challenges": {}, "scoreboard": {}, "team": {}, "teams": {}, "vpn": {}, "join": {}, "invite": {}, "participation": {}, "profile": {}, "forms": {}, "live": {}, "manage": {}, "p": {}, "cabinet": {},
 }
 
 func (p Page) Validate() error {

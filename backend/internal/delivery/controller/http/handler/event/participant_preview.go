@@ -28,6 +28,11 @@ type previewFlagRequest struct {
 	Options []uuid.UUID    `json:"Options"`
 	Matches []matchRequest `json:"Matches"`
 }
+
+// previewHintRequest carries the price the person saw, as the participant's does.
+type previewHintRequest struct {
+	ExpectedCost *int32 `json:"ExpectedCost"`
+}
 type previewProxyRequest struct {
 	Device string `json:"Device"`
 	Port   int32  `json:"Port"`
@@ -40,13 +45,12 @@ type previewUseCase interface {
 	StopOwnTestLab(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error
 	GetPreviewSettings(context.Context, uuid.UUID, uuid.UUID) (eventUseCase.PreviewSettings, error)
 	PutPreviewSettings(context.Context, uuid.UUID, uuid.UUID, eventUseCase.PreviewSettingsInput) (eventUseCase.PreviewSettings, error)
-	GetPreviewDefaults(context.Context) (eventUseCase.PreviewSettings, error)
-	PutPreviewDefaults(context.Context, eventUseCase.PreviewSettingsInput) (eventUseCase.PreviewSettings, error)
 	ListPreviewCatalog(context.Context, uuid.UUID, uuid.UUID, string) ([]eventUseCase.PreviewCatalogItem, error)
 	PreviewBoard(context.Context, uuid.UUID, uuid.UUID) (eventUseCase.PreviewBoard, error)
 	StartPreviewRun(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, time.Duration) (eventUseCase.PreviewRunView, error)
-	SubmitPreviewFlag(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, string, eventChallengeModel.Choice) (eventUseCase.SubmitChallengeResult, error)
-	UnlockPreviewHint(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (eventUseCase.OwnHintView, error)
+	SubmitPreviewFlag(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, string, eventChallengeModel.Choice) (eventUseCase.PreviewSubmitResult, error)
+	MarkPreviewRead(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) error
+	UnlockPreviewHint(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, *int32) (eventUseCase.OwnHintView, error)
 	PreviewSolves(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (eventUseCase.ChallengeSolvesPage, error)
 	StreamPreviewFile(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (io.ReadCloser, mediaModel.File, error)
 	StreamPreviewCover(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (io.ReadCloser, mediaModel.File, error)
@@ -59,10 +63,6 @@ type previewUseCase interface {
 }
 
 func (h *Handler) initPreviewAPI(router *gin.RouterGroup) {
-	defaults := router.Group("settings/participant-preview")
-	defaults.GET("", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsRead), h.prot.RequirePermission(rbac.PermPlatformSettingsRead)), h.getPreviewDefaults)
-	defaults.PUT("", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), h.prot.RequirePermission(rbac.PermPlatformSettingsWrite)), h.putPreviewDefaults)
-	defaults.GET("catalog", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsRead), h.prot.RequirePermission(rbac.PermPlatformSettingsRead)), h.previewCatalog)
 	preview := router.Group("events/:id/manage/participant-preview", h.prot.RequirePermission(rbac.PermSelf))
 	// Preview reads also require manage access; observer/read roles cannot enter participant simulation.
 	preview.GET("settings", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.getPreviewSettings)
@@ -77,6 +77,7 @@ func (h *Handler) initPreviewAPI(router *gin.RouterGroup) {
 	preview.GET("selections/:selectionID/vpn", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewVPN)
 	preview.POST("selections/:selectionID/proxy", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewProxy)
 	preview.POST("selections/:selectionID/tasks/:taskID/submit", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.submitPreview)
+	preview.POST("selections/:selectionID/tasks/:taskID/read", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewRead)
 	preview.GET("selections/:selectionID/tasks/:taskID/solves", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewSolves)
 	preview.POST("selections/:selectionID/tasks/:taskID/hints/:hintID/unlock", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewHint)
 	preview.GET("selections/:selectionID/cover", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireWritableEvent, h.previewCover)
@@ -121,37 +122,8 @@ func (h *Handler) requirePreviewCleanup(ctx *gin.Context) {
 	}
 }
 
-// getPreviewDefaults godoc
-// @Summary Get platform default preview exercises
-// @Tags participant-preview
-// @Produce json
-// @Success 200 {object} response.Response{data=eventUseCase.PreviewSettings}
-// @Router /settings/participant-preview [get]
-func (h *Handler) getPreviewDefaults(ctx *gin.Context) {
-	v, e := h.useCase.GetPreviewDefaults(ctx.Request.Context())
-	previewReply(ctx, v, e)
-}
-
-// putPreviewDefaults godoc
-// @Summary Replace platform default preview exercises
-// @Tags participant-preview
-// @Accept json
-// @Produce json
-// @Param body body eventUseCase.PreviewSettingsInput true "Published catalog selections"
-// @Success 200 {object} response.Response{data=eventUseCase.PreviewSettings}
-// @Router /settings/participant-preview [put]
-func (h *Handler) putPreviewDefaults(ctx *gin.Context) {
-	var in eventUseCase.PreviewSettingsInput
-	if err := ctx.ShouldBindJSON(&in); err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
-	v, e := h.useCase.PutPreviewDefaults(ctx.Request.Context(), in)
-	previewReply(ctx, v, e)
-}
-
 // getPreviewSettings godoc
-// @Summary Get inherited or replaced event preview exercises
+// @Summary The demonstration modules of the event
 // @Tags participant-preview
 // @Param id path string true "Event ID"
 // @Success 200 {object} response.Response{data=eventUseCase.PreviewSettings}
@@ -166,7 +138,7 @@ func (h *Handler) getPreviewSettings(ctx *gin.Context) {
 }
 
 // putPreviewSettings godoc
-// @Summary Replace or inherit event preview exercises
+// @Summary Replace the demonstration modules of the event
 // @Tags participant-preview
 // @Param id path string true "Event ID"
 // @Param body body eventUseCase.PreviewSettingsInput true "Preview selection"
@@ -191,7 +163,6 @@ func (h *Handler) putPreviewSettings(ctx *gin.Context) {
 // @Tags participant-preview
 // @Param search query string false "Search"
 // @Success 200 {object} response.Response{data=[]eventUseCase.PreviewCatalogItem}
-// @Router /settings/participant-preview/catalog [get]
 // @Router /events/{id}/manage/participant-preview/catalog [get]
 func (h *Handler) previewCatalog(ctx *gin.Context) {
 	id := uuid.Nil
@@ -354,6 +325,30 @@ func (h *Handler) submitPreview(ctx *gin.Context) {
 	previewReply(ctx, v, e)
 }
 
+// previewRead godoc
+// @Summary Mark a theory task of the demonstration as read
+// @Tags participant-preview
+// @Param id path string true "Event ID"
+// @Param selectionID path string true "selectionID"
+// @Param taskID path string true "taskID"
+// @Success 204
+// @Router /events/{id}/manage/participant-preview/selections/{selectionID}/tasks/{taskID}/read [post]
+func (h *Handler) previewRead(ctx *gin.Context) {
+	event, user, selection, ok := previewIDs(ctx)
+	if !ok {
+		return
+	}
+	task, ok := previewParam(ctx, "taskID")
+	if !ok {
+		return
+	}
+	if err := h.useCase.MarkPreviewRead(ctx.Request.Context(), event, user, selection, task); err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	ctx.Status(http.StatusNoContent)
+}
+
 // previewHint godoc
 // @Summary Unlock an owned preview hint
 // @Tags participant-preview
@@ -376,7 +371,14 @@ func (h *Handler) previewHint(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	v, e := h.useCase.UnlockPreviewHint(ctx.Request.Context(), event, user, selection, task, hint)
+	var in previewHintRequest
+	if ctx.Request.ContentLength > 0 {
+		if err := ctx.ShouldBindJSON(&in); err != nil {
+			response.AbortWithBadRequest(ctx, err)
+			return
+		}
+	}
+	v, e := h.useCase.UnlockPreviewHint(ctx.Request.Context(), event, user, selection, task, hint, in.ExpectedCost)
 	previewReply(ctx, v, e)
 }
 

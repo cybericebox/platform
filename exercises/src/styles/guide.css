@@ -1,26 +1,30 @@
 /* Guide pages. Built from the catalog's own tokens (ds-tokens.css) and shell classes; no shadows, no side borders, no dots. */
 
-.g-layout{display:grid;grid-template-columns:232px minmax(0,1fr);gap:var(--ib-12);align-items:start}
-.g-nav{position:sticky;top:0;display:grid;gap:2px;align-content:start}
-.g-nav__title{padding:var(--ib-1) var(--ib-3) var(--ib-2);font-size:var(--ib-fs-13);font-weight:var(--ib-w-medium);color:var(--ib-dim)}
+.g-page{display:flex;flex-direction:column;min-width:0}
+.g-page>.ib-page-header{margin-bottom:0}
+.g-block{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ib-4);min-width:0;padding:var(--ib-4);border-radius:var(--ib-r-lg)}
+.g-nav{display:none}
+.g-scroll{min-width:0;border-radius:var(--ib-r)}
+.g-scroll:focus-visible{outline:2px solid var(--ib-action);outline-offset:-2px}
 .g-nav a{display:flex;align-items:center;gap:var(--ib-2);min-height:var(--ib-nav-item-h);padding:var(--ib-2) var(--ib-3);border-radius:var(--ib-r);color:var(--ib-dim);font-size:var(--ib-fs-14);line-height:var(--ib-lh-ui);text-decoration:none;transition:background-color var(--ib-dur-fast) var(--ib-ease),color var(--ib-dur-fast) var(--ib-ease)}
 .g-nav a:hover{background:var(--ib-hover);color:var(--ib-ink)}
 .g-nav a[aria-current="page"]{background:var(--ib-soft);color:var(--ib-ink);font-weight:var(--ib-w-semibold)}
 .g-nav a:focus-visible{outline:2px solid var(--ib-action);outline-offset:-2px}
 .g-nav__n{display:inline-flex;align-items:center;justify-content:flex-start;flex:none;min-width:1.4em;height:var(--ib-fs-14);line-height:1;font:var(--ib-w-medium) var(--ib-fs-13) var(--ib-mono);color:var(--ib-faint)}
 .g-nav hr{height:1px;margin:var(--ib-2) var(--ib-3);border:0;background:var(--ib-line)}
-@media(max-width:1279px){
-  .g-layout{grid-template-columns:minmax(0,1fr);gap:var(--ib-4)}
-  .g-nav{position:static;display:flex;gap:var(--ib-1);overflow-x:auto;padding-bottom:var(--ib-1);border-bottom:1px solid var(--ib-line)}
-  .g-nav__title,.g-nav hr,.g-nav__n{display:none}
-  .g-nav a{flex:none;white-space:nowrap}
+@media(min-width:1024px){
+  /* The window holds the whole page: only the text (and, in a low window, the contents) scrolls. 24px on every side. */
+  .g-page{flex:1 1 0;min-height:0;gap:var(--ib-6);padding-bottom:var(--ib-2)}
+  .g-block{flex:1 1 0;min-height:0;grid-template-columns:232px minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:0;padding:0}
+  .g-nav{display:grid;gap:2px;align-content:start;min-height:0;overflow-y:auto;padding:var(--ib-6) 0 var(--ib-6) var(--ib-3)}
+  .g-pick{display:none}
+  .g-scroll{min-height:0;overflow-y:auto;padding:var(--ib-6) var(--ib-8)}
 }
 
-.g-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ib-4);margin-bottom:var(--ib-4)}
-.g-head>h1{flex:1 1 16rem}
-.g-head>.g-copy{flex:none}
 /* One column for the whole article: the title, the text, the tables, the notes and the pictures share its width. */
-.g-layout>article{width:100%;max-width:820px;margin-inline:auto}
+.g-article{width:100%;max-width:820px;margin-inline:auto}
+.g-title{margin:0 0 var(--ib-4);font-size:var(--ib-fs-20);line-height:var(--ib-lh-ui);font-weight:var(--ib-w-semibold);color:var(--ib-ink)}
+@media(pointer:coarse){.g-copy,.g-nav a{min-height:44px}}
 .g-lead{margin:0 0 var(--ib-10);color:var(--ib-dim);font-size:var(--ib-fs-15);line-height:var(--ib-lh-text);text-wrap:pretty}
 
 .g-prose{color:var(--ib-body);font-size:var(--ib-fs-15);line-height:var(--ib-lh-text)}
@@ -48,6 +52,8 @@
 .g-tablewrap td.g-req+td,.g-tablewrap td.g-opt+td{white-space:nowrap}
 .g-tablewrap td code{white-space:nowrap}
 .g-tablewrap td.g-req{color:var(--ib-ink);font-weight:var(--ib-w-medium);white-space:nowrap}
+/* A table of two columns fits a phone: it wraps instead of scrolling. A wider one scrolls in its own frame. */
+@media(max-width:640px){.g-tablewrap table:not(:has(th:nth-child(3))){min-width:0}.g-tablewrap table:not(:has(th:nth-child(3))) td:first-child{white-space:normal}}
 .g-tablewrap td.g-opt{color:var(--ib-dim);white-space:nowrap}
 
 .g-callout{padding:var(--ib-5) var(--ib-6);border-radius:var(--ib-r-lg);font-size:var(--ib-fs-14);line-height:var(--ib-lh-body)}

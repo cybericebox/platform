@@ -8,21 +8,35 @@ import type {ParticipationSolve} from "@/api/participationStats";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventLoading} from "@/components/event/EventLoading";
-import {AnalyticsChart} from "@/components/event/manage/analytics/AnalyticsChart";
-import {AnalyticsStat, AnalyticsStatGrid} from "@/components/event/manage/analytics/AnalyticsStat";
-import type {ChartState} from "@/components/event/manage/analytics/analyticsModel";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventTooltip} from "@/components/ui/EventTooltip";
-import {t} from "@/i18n/t";
-import {categoryChartOption, pointsChartOption, type PointsSeries} from "./participationCharts";
-import {categoryBreakdown, exactTime, relativeTime, successRate, wrongAttempts} from "./participationStatsModel";
-import type {EmptyKind} from "@/components/state-pictures/StatePicture";
+import {exactTime, relativeTime, successRate} from "./participationStatsModel";
+import type {EmptyKind} from "@ui/state-pictures/StatePicture";
 
 export type BlockState = "loading" | "error" | "empty" | "ready";
 
-export function Card({title, note, actions, children, foot, flush = false, id}: {title: string; note?: ReactNode; actions?: ReactNode; children: ReactNode; foot?: ReactNode; flush?: boolean; id?: string}) {
+// The numbers of one person or team, on the line of the name. A figure that is zero says nothing and is left out.
+export function HeadNumbers({progress, points, pointsLabel, solved, attempts, correct, firstBloods, hints}: {progress?: {solved: number; total: number}; points?: string; pointsLabel: string; solved: number; attempts: number; correct: number; firstBloods: number; hints: number}) {
+    const t = useT()
+    const rate = successRate(correct, attempts);
+    // Three figures say how one does; the rest waits behind the «?» of the attempts.
+    const more = [
+        rate !== null && t("participation.stats.attempts.rate", {rate}),
+        firstBloods > 0 && `${t("participation.stats.firstBloods")}: ${formatNumber(firstBloods)}`,
+        hints > 0 && `${t("participation.stats.hints")}: ${formatNumber(hints)}`,
+    ].filter(Boolean).join(" · ");
+    return <dl className="event-pp-head__score">
+        {/* How far one got leads; a place stands in the rating only. */}
+        {progress && progress.total > 0 && <div><dt>{t("participation.stats.done")}</dt><dd>{t("participation.stats.outOf", {solved: progress.solved, total: progress.total})}</dd></div>}
+        {points !== undefined && <div><dt>{pointsLabel}</dt><dd>{points}</dd></div>}
+        {solved > 0 && !(progress && progress.total > 0) && <div><dt>{t("participation.stats.solves")}</dt><dd>{formatNumber(solved)}</dd></div>}
+        {attempts > 0 && <div><dt>{t("participation.stats.attempts")}{more && <EventTooltip help content={more}>{id => <button type="button" className="event-cmodal__help" aria-label={t("participation.stats.attempts.more")} aria-describedby={id}>?</button>}</EventTooltip>}</dt><dd>{formatNumber(attempts)}</dd></div>}
+    </dl>;
+}
+
+export function Card({title, heading, note, actions, children, foot, flush = false, id}: {heading?: string; title: string; note?: ReactNode; actions?: ReactNode; children: ReactNode; foot?: ReactNode; flush?: boolean; id?: string}) {
     return <section className="event-pp-card" aria-label={title} id={id}>
-        <header className="event-pp-card__head"><h2>{title}</h2>{note && <p>{note}</p>}{actions && <div className="event-pp-card__actions">{actions}</div>}</header>
+        <header className="event-pp-card__head"><h2>{heading ?? title}</h2>{note && <p>{note}</p>}{actions && <div className="event-pp-card__actions">{actions}</div>}</header>
         <div className={`event-pp-card__body${flush ? " event-pp-card__body--flush" : ""}`}>{children}</div>
         {foot && <div className="event-pp-card__foot">{foot}</div>}
     </section>;
@@ -39,65 +53,8 @@ export function BlockStates({state, event, loadingLabel, errorMessage, emptyMess
     </div>;
 }
 
-export type Tile = {key: string; label: string; value: string; hint: string; note?: string};
-
-export function StatTiles({label, tiles}: {label: string; tiles: Tile[]}) {
-    return <AnalyticsStatGrid label={label}>{tiles.map(tile => <AnalyticsStat key={tile.key} label={tile.label} value={tile.value} hint={tile.hint} note={tile.note} />)}</AnalyticsStatGrid>;
-}
-
 const numberFormat = () => new Intl.NumberFormat(getLocale());
 export const formatNumber = (value: number) => numberFormat().format(value);
-
-// Event settings decide whether the hints counter is relevant.
-// The points are not a tile: the header above already shows them.
-export function statTiles({solves, firstBloods, hints, hintsEnabled, attempts, correct, scope}: {solves: number; firstBloods: number; hints: number; hintsEnabled: boolean; attempts: number; correct: number; scope: "me" | "team"} ): Tile[] {
-    const rate = successRate(correct, attempts);
-    return [
-        {key: "solves", label: t("participation.stats.solves"), value: formatNumber(solves), hint: t(`participation.stats.solves.hint.${scope}`)},
-        {key: "firstBloods", label: t("participation.stats.firstBloods"), value: formatNumber(firstBloods), hint: t("participation.stats.firstBloods.hint")},
-        ...(hintsEnabled ? [{key: "hints", label: t("participation.stats.hints"), value: formatNumber(hints), hint: t("participation.stats.hints.hint")}] : []),
-        {key: "attempts", label: t("participation.stats.attempts"), value: formatNumber(attempts), note: rate === null ? undefined : t("participation.stats.attempts.rate", {rate}), hint: t("participation.stats.attempts.hint")},
-    ];
-}
-
-const pointsAria = (name: string) => name;
-
-export function PointsChartCard({event, title, state, series, window, error, onRetry, ariaLabel}: {
-    event: PublicEventInfo; title: string; state: ChartState; series: PointsSeries[]; window: {from: number; to: number}; error?: unknown; onRetry?: () => void; ariaLabel?: string;
-}) {
-    const t = useT()
-    return <Card title={title} flush>
-        <AnalyticsChart event={event} state={state} option={state === "ready" ? pointsChartOption(series, window) : undefined} height={300} ariaLabel={pointsAria(ariaLabel ?? title)}
-            loadingLabel={t("participation.chart.loading")} errorMessage={t("participation.chart.failed")} emptyMessage={t("participation.chart.points.empty")} onRetry={onRetry} error={error} />
-    </Card>;
-}
-
-export function CategoryChartCard({event, state, solves, color, error, onRetry}: {event: PublicEventInfo; state: ChartState; solves: ParticipationSolve[]; color: string; error?: unknown; onRetry?: () => void}) {
-    const t = useT()
-    const shares = categoryBreakdown(solves);
-    return <Card title={t("participation.chart.group.title")} flush>
-        <AnalyticsChart event={event} state={state} option={state === "ready" ? categoryChartOption(shares, color) : undefined} height={300} emptyPicture="bars" ariaLabel={t("participation.chart.group.title")}
-            loadingLabel={t("participation.chart.loading")} errorMessage={t("participation.chart.failed")} emptyMessage={t("participation.chart.group.empty")} onRetry={onRetry} error={error} />
-    </Card>;
-}
-
-// Solves vs wrong attempts: only the counts, never the answers.
-export function RatioBar({correct, attempts}: {correct: number; attempts: number}) {
-    const t = useT()
-    const wrong = wrongAttempts(correct, attempts);
-    const okShare = attempts > 0 ? (correct / attempts) * 100 : 0;
-    const rate = successRate(correct, attempts);
-    return <div className="event-pp-ratio">
-        <div className="event-pp-ratio__bar" role="img" aria-label={t("participation.ratio.aria", {correct, wrong})}>
-            <span className="event-pp-ratio__ok" style={{width: `${okShare}%`}} /><span className="event-pp-ratio__bad" style={{width: `${attempts > 0 ? 100 - okShare : 0}%`}} />
-        </div>
-        <dl className="event-pp-ratio__legend">
-            <div><dt>{t("participation.ratio.correct")}</dt><dd>{formatNumber(correct)}</dd></div>
-            <div><dt>{t("participation.ratio.wrong")}</dt><dd>{formatNumber(wrong)}</dd></div>
-            {rate !== null && <div><dt>{t("participation.ratio.rate")}</dt><dd>{rate}%</dd></div>}
-        </dl>
-    </div>;
-}
 
 export function TimeCell({iso, now}: {iso: string; now: number}) {
     useLang()
@@ -113,17 +70,18 @@ export function SolvesTable({event, state, solves, now, showSolver, error, onRet
     const t = useT()
     const [shown, setShown] = useState(PAGE);
     const rows = [...solves].sort((a, b) => Date.parse(b.SolvedAt) - Date.parse(a.SolvedAt));
-    return <Card title={title} note={state === "ready" ? t("participation.solves.count", {count: solves.length}) : undefined} flush>
+    // Solves that gave nothing have no column of points.
+    const scored = rows.some(row => row.Points > 0);
+    return <Card title={title} flush>
         {state !== "ready" ? <BlockStates state={state} event={event} loadingLabel={t("participation.solves.loading")} errorMessage={t("participation.solves.failed")} emptyMessage={t("participation.solves.empty")} emptyPicture="list" onRetry={onRetry} error={error} height={300} /> : <>
             <div className="event-pp-table__scroll event-pp-table__scroll--solves"><table className="event-pp-table"><thead><tr>
-                <th>{t("participation.solves.task")}</th><th>{t("participation.solves.group")}</th><th className="is-num">{t("participation.solves.points")}</th>
-                {showSolver && <th>{t("participation.solves.solver")}</th>}<th className="is-nowrap">{t("participation.solves.time")}</th>
+                {showSolver && <th>{t("participation.my.who")}</th>}<th>{t("participation.solves.task")}</th>{scored && !showSolver && <th className="is-num">{t("participation.solves.points")}</th>}
+                <th className="is-nowrap">{t("participation.solves.time")}</th>
             </tr></thead><tbody>{rows.slice(0, shown).map(solve => <tr key={`${solve.EventChallengeID}-${solve.SolvedAt}`}>
-                <td><span className="event-pp-table__name">{solve.ChallengeName}{solve.FirstBlood && <FirstSolveBadge />}</span></td>
-                <td><span className="ib-tag ib-tag--category">{solve.Category}</span></td>
-                <td className="is-num">{formatNumber(solve.Points)}</td>
-                {showSolver && <td>{solve.SolvedByName || "—"}</td>}
-                <td className="is-nowrap"><TimeCell iso={solve.SolvedAt} now={now} /></td>
+                {showSolver && <td className="is-who">{solve.SolvedByName || "—"}</td>}
+                <td className="is-task"><span className="event-pp-table__name">{solve.ChallengeName}{solve.FirstBlood && <FirstSolveBadge />}</span>{solve.Category && <span className="event-pp-table__group">{solve.Category}</span>}</td>
+                {scored && !showSolver && <td className="is-num is-points">{solve.Points ? formatNumber(solve.Points) : "—"}</td>}
+                <td className="is-nowrap is-when"><TimeCell iso={solve.SolvedAt} now={now} /></td>
             </tr>)}</tbody></table></div>
             {rows.length > shown && <div className="event-pp-more"><button type="button" className="ib-btn ib-btn--sm" onClick={() => setShown(current => current + PAGE)}>{t("participation.solves.more", {count: rows.length - shown})}</button></div>}
         </>}

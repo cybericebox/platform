@@ -89,6 +89,10 @@ func (u *eventCRUDContractUC) DeleteEvent(_ context.Context, _ uuid.UUID, confir
 
 type allowEventCRUD struct{}
 
+func (allowEventCRUD) Allows(context.Context, uuid.UUID, string, authz.Decl, func(string) string) (bool, error) {
+	return true, nil
+}
+
 func (allowEventCRUD) RequirePermission(rbac.Permission) gin.HandlerFunc {
 	return func(ctx *gin.Context) { ctx.Next() }
 }

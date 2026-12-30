@@ -66,7 +66,7 @@ export function participants() {
 
         it("p1: a hint, then a solve, and the list of solves", async () => {
             as("p1");
-            const hint = await pc.unlockChallengeHint(E, state.challenges["Base64 layers"].EventChallengeID, state.challenges["Base64 layers"].Hints[0].ID);
+            const hint = await pc.unlockChallengeHint(E, state.challenges["Base64 layers"].EventChallengeID, state.challenges["Base64 layers"].Hints[0].ID, state.challenges["Base64 layers"].Hints[0].Cost);
             expect(hint.Unlocked).toBe(true);
             expect(hint.Content).toBeTruthy();
             expect((await answer("Base64 layers", flagFor("Base64 layers"))).Correct).toBe(true);

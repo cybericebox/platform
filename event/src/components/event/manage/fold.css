@@ -1,0 +1,10 @@
+/* A folded block: one line with an arrow, the content under it. */
+.event-fold{min-width:0}
+.event-fold>summary{display:flex;align-items:center;gap:var(--ib-2);min-height:var(--ib-control-h);color:var(--ib-ink);font-weight:var(--ib-w-semibold,600);list-style:none;cursor:pointer}
+.event-fold>summary::-webkit-details-marker{display:none}
+.event-fold>summary>svg{flex:none;color:var(--ib-dim);transition:transform var(--ib-t,.15s)}
+.event-fold[open]>summary>svg{transform:rotate(90deg)}
+.event-fold>summary:focus-visible{outline:2px solid var(--ib-action);outline-offset:1px}
+.event-fold__body{display:grid;gap:var(--ib-3);min-width:0;padding-top:var(--ib-2)}
+@media(prefers-reduced-motion:reduce){.event-fold>summary>svg{transition:none}}
+@media(pointer:coarse){.event-fold>summary{min-height:44px}}

@@ -14,6 +14,7 @@ import (
 
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
 	postgresMocks "github.com/cybericebox/platform/backend/internal/delivery/repository/postgres/mocks"
+	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
 	emailModel "github.com/cybericebox/platform/backend/internal/model/notification/email"
 	inAppModel "github.com/cybericebox/platform/backend/internal/model/notification/inapp"
@@ -300,6 +301,47 @@ func TestGetEventEmailTemplate_ReturnsOwnEventRow(t *testing.T) {
 	got, err := uc.GetEventEmailTemplate(context.Background(), eventID, row.ID)
 	require.NoError(t, err)
 	require.Equal(t, event.TemplateSourceEvent, got.Source)
+}
+
+func TestEventTemplateWrites_RefuseAStaleVersion(t *testing.T) {
+	eventID := uuid.Must(uuid.NewV7())
+	actor := uuid.Must(uuid.NewV7())
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	email := emailRow("participant.approval_registration.approved", notificationModel.TemplateStatusDraft, &eventID, now)
+	inApp := inAppRow("event.manager.assigned", notificationModel.TemplateStatusDraft, &eventID, now)
+	stale := func() context.Context {
+		return eventModel.WithExpectedVersion(context.Background(), now.Add(-time.Second))
+	}
+	calls := map[string]func(uc *event.EventUseCase) error{
+		"email update": func(uc *event.EventUseCase) error {
+			_, err := uc.UpdateEventEmailTemplate(stale(), eventID, emailModel.UpdateTemplateInput{ID: email.ID, Subject: "x", Body: []byte("[]"), Styling: []byte("{}")})
+			return err
+		},
+		"email publish": func(uc *event.EventUseCase) error {
+			_, err := uc.PublishEventEmailTemplate(stale(), eventID, email.ID, actor)
+			return err
+		},
+		"in-app update": func(uc *event.EventUseCase) error {
+			_, err := uc.UpdateEventInAppTemplate(stale(), eventID, inAppModel.UpdateTemplateInput{ID: inApp.ID, Title: "x", Body: "x"})
+			return err
+		},
+		"in-app publish": func(uc *event.EventUseCase) error {
+			_, err := uc.PublishEventInAppTemplate(stale(), eventID, inApp.ID, actor)
+			return err
+		},
+	}
+	for name, call := range calls {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			q := newFormGateMock(ctrl)
+			uc := newUC(q)
+			q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(rollingEventRow(eventID, now), nil).AnyTimes()
+			q.EXPECT().GetEmailTemplate(gomock.Any(), email.ID).Return(email, nil).AnyTimes()
+			q.EXPECT().GetInAppTemplate(gomock.Any(), inApp.ID).Return(inApp, nil).AnyTimes()
+			// no write query expectations: any write call fails the test
+			require.True(t, eventModel.ErrEventModified.Err().Is(call(uc)))
+		})
+	}
 }
 
 func TestGetEventEmailTemplate_RejectsForeignAndPlatformOnlyRows(t *testing.T) {

@@ -6,7 +6,7 @@ import type {EventExerciseAttachment} from "@/api/manageChallenges";
 
 const api = vi.hoisted(() => ({detach: vi.fn(), board: vi.fn(), attachments: vi.fn()}));
 vi.mock("@/api/manageChallenges", () => ({
-    detachEventExercise: api.detach, getEventBoardChallenges: api.board, getEventExerciseAttachments: api.attachments,
+    detachEventExercise: api.detach, getEventTaskBoards: api.board, getEventExerciseAttachments: api.attachments,
     updateEventExercise: vi.fn(), forkEventExercise: vi.fn(), revertEventExercise: vi.fn(),
 }));
 vi.mock("@/api/manage", async () => ({
@@ -35,24 +35,26 @@ const attachment = (n: number) => ({ID: `a${n}`, ExerciseName: `Set ${n}`, Exerc
     Resources: null, ChallengeCount: 0, VariantCount: 1, HasAttempts: false, FlagsRepeat: null, AvgDifficulty: null, TaskCount: null, TaskNames: []}) as unknown as EventExerciseAttachment;
 
 describe("removing one module from the event", () => {
-    it("drops it from the fresh list without reading its board again and without reloading the rest", async () => {
+    it("drops it from the fresh list without reloading the rest", async () => {
         const items = [attachment(1), attachment(2)];
         api.attachments.mockImplementation(async () => [...items]);
         api.board.mockImplementation(async () => []);
         api.detach.mockImplementation(async () => {items.splice(0, 1);});
         render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><ExerciseAttachments /></QueryClientProvider>);
-        const first = (await screen.findByRole("heading", {name: "Set 1"})).closest("article")!;
-        const kept = screen.getByRole("heading", {name: "Set 2"});
+        const first = (await screen.findByRole("button", {name: "Set 1"})).closest("tr")!;
+        const kept = screen.getByRole("button", {name: "Set 2"});
         api.board.mockClear();
 
-        fireEvent.click(within(first).getByRole("button", {name: "Прибрати із заходу"}));
+        fireEvent.keyDown(within(first).getByRole("button", {name: "Дії з модулем Set 1"}), {key: "Enter"});
+        fireEvent.click(await screen.findByRole("menuitem", {name: "Прибрати із заходу"}));
         fireEvent.click(within(document.querySelector("dialog")!).getByRole("button", {name: "Прибрати із заходу"}));
 
-        await waitFor(() => expect(screen.queryByRole("heading", {name: "Set 1"})).toBeNull());
+        await waitFor(() => expect(screen.queryByRole("button", {name: "Set 1"})).toBeNull());
         expect(api.detach).toHaveBeenCalledWith("e1", "a1", false);
         // The same node: the board never went away to reload.
-        expect(screen.getByRole("heading", {name: "Set 2"})).toBe(kept);
+        expect(screen.getByRole("button", {name: "Set 2"})).toBe(kept);
         await waitFor(() => expect(api.board).toHaveBeenCalled());
-        expect(api.board.mock.calls.map(call => call[1])).not.toContain("a1");
+        // One read for the boards of all modules, however many are left.
+        expect(api.board.mock.calls).toEqual([["e1"]]);
     });
 });

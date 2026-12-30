@@ -2,7 +2,7 @@
 
 import React, { useState } from "react"
 import Link from "next/link"
-import { CircleCheck, LinkIcon } from "lucide-react"
+import { CircleCheck } from "lucide-react"
 
 import { Wordmark } from "@/components/brand/Wordmark"
 import { PageLoader } from "@/components/ui/spinner"
@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import { apiPost } from "@/api/client"
 import { localizedError } from "@/i18n/apiError"
 
-import { MailPicture } from "@/components/state-pictures/StatePicture"
+import { LoadErrorPicture, MailPicture } from "@ui/state-pictures/StatePicture"
 import { PageFooter } from "@/components/PageFooter"
 import { inlineLinkClass } from "@/components/auth/parts"
 import { useUrlParams } from "@/lib/useUrlParams"
@@ -76,7 +76,7 @@ export default function ConfirmEmailPage() {
           )}
           {state.kind === "error" && (
             <>
-              <LinkIcon size={32} className="text-danger" aria-hidden />
+              <LoadErrorPicture />
               <h1 className="text-lg font-semibold">{t("confirmEmail.failedTitle")}</h1>
               <p className="text-sm text-dim">{state.message()}</p>
               <Link href="/profile" className={`text-xs ${inlineLinkClass}`}>

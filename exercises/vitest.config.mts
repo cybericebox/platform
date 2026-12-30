@@ -19,5 +19,5 @@ export default defineConfig({
     passWithNoTests: true,
     exclude: [...configDefaults.exclude, "**/.claude/worktrees/**", "**/.worktrees/**", "**/.superpowers/**"],
   },
-  resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
+  resolve: { alias: { "@": path.resolve(import.meta.dirname, "src"), "@ui": path.resolve(import.meta.dirname, "../ui/src"), "@host": path.resolve(import.meta.dirname, "src") } },
 })

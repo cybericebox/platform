@@ -24,14 +24,6 @@ var (
 				WithMessage("Invalid image registry settings").WithDetailCode(4)
 	ErrInvalidPlatformRef = err.ErrInvalidData.WithObjectCode(model.ImageRegistryObjectCode).
 				WithMessage("Invalid platform image reference").WithDetailCode(5)
-	// ErrInvalidEventSecret: the host, repository prefix or username of an event secret is not valid.
-	ErrInvalidEventSecret = err.ErrInvalidData.WithObjectCode(model.ImageRegistryObjectCode).
-				WithMessage("Invalid registry credentials").WithDetailCode(6)
-	// ErrEventSecretNotFound — multi-site (category A, anti-enumeration): an event secret is always read,
-	// changed and deleted within its event, so an absent id, another event's secret and one deleted
-	// concurrently are one indistinguishable "not found" across update and delete.
-	ErrEventSecretNotFound = err.ErrObjectNotFound.WithObjectCode(model.ImageRegistryObjectCode).
-				WithMessage("Registry credentials not found").WithDetailCode(7)
 	// ErrSecretsKeyMissing: PlatformCipher is unset, so the platform registry tokens cannot be sealed.
 	ErrSecretsKeyMissing = err.ErrConflict.WithObjectCode(model.ImageRegistryObjectCode).
 				WithMessage("Secret storage is not configured: registry tokens cannot be saved").WithDetailCode(8)
@@ -47,12 +39,6 @@ var (
 	// ErrConflictingPullToken: a new pull token and "remove the pull token" in one save.
 	ErrConflictingPullToken = err.ErrInvalidData.WithObjectCode(model.ImageRegistryObjectCode).
 				WithMessage("Either enter a new pull token or remove it, not both").WithDetailCode(13)
-	// ErrDuplicateEventSecret: the event already has a secret for this host and repository prefix.
-	ErrDuplicateEventSecret = err.ErrConflict.WithObjectCode(model.ImageRegistryObjectCode).
-				WithMessage("The event already has registry credentials for this host and repository prefix").WithDetailCode(14)
-	// ErrEventSecretTokenRequired: a secret moved to another host must get a new token, never reuse the stored one.
-	ErrEventSecretTokenRequired = err.ErrInvalidData.WithObjectCode(model.ImageRegistryObjectCode).
-					WithMessage("Enter the token again when the registry host changes").WithDetailCode(15)
 	// ErrBlobDigestMismatch: the upload's size is not the blob's the client named; nothing is pushed (a wrong
 	// sha256 is found by the background push: state failed, reason digest_mismatch).
 	ErrBlobDigestMismatch = err.ErrInvalidData.WithObjectCode(model.ImageRegistryObjectCode).
@@ -80,19 +66,6 @@ var (
 	// ErrUploaderUnknown: an image upload call without a signed-in caller.
 	ErrUploaderUnknown = err.ErrUnauthenticated.WithObjectCode(model.ImageRegistryObjectCode).
 				WithMessage("Sign in to upload images").WithDetailCode(23)
-	// ErrInvalidEventSecretEvent: an event secret was built for an event id that is not a UUID.
-	ErrInvalidEventSecretEvent = err.ErrInvalidData.WithObjectCode(model.ImageRegistryObjectCode).
-					WithMessage("Invalid event for registry credentials").WithDetailCode(24)
-	// ErrEventSecretTokenMissing: a new event secret needs its token.
-	ErrEventSecretTokenMissing = err.ErrInvalidData.WithObjectCode(model.ImageRegistryObjectCode).
-					WithMessage("Enter the registry token").WithDetailCode(25)
-	// ErrEventSecretKeyMissing: PlatformCipher is unset, so a new event secret's token cannot be sealed.
-	ErrEventSecretKeyMissing = err.ErrConflict.WithObjectCode(model.ImageRegistryObjectCode).
-					WithMessage("Secret storage is not configured: registry tokens cannot be saved").WithDetailCode(26)
-	// ErrEventSecretTokenKeyMissing: PlatformCipher is unset, so a new token for an event secret cannot be sealed
-	// (an edit without a new token still works).
-	ErrEventSecretTokenKeyMissing = err.ErrConflict.WithObjectCode(model.ImageRegistryObjectCode).
-					WithMessage("Secret storage is not configured: registry tokens cannot be saved").WithDetailCode(27)
 	// ErrImageTagTaken: the platform tag of an image is already recorded for another digest. Tags carry the whole
 	// digest, so this means a bug; the upload is refused rather than re-point a tag another image may serve.
 	ErrImageTagTaken = err.ErrConflict.WithObjectCode(model.ImageRegistryObjectCode).

@@ -1,14 +1,16 @@
 "use client";
 
+import {isVersionConflict} from "@/api/versionConflict";
+import {AutosaveState} from "@ui/page/AutosaveState";
+import {useDraftAutosave} from "@ui/page/useDraftAutosave";
 import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
-import {useState} from "react";
+import {useState, useRef} from "react";
 import {useDraftRouter as useRouter} from "@/components/event/manage/manualDraft";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
-import {Send} from "lucide-react";
 import {toast} from "react-hot-toast";
-import {failureText, toastFailure} from "@/components/ui/toastApiError";
+import {failureText, toastConflict, toastFailure} from "@/components/ui/toastApiError";
 import {
     customizeManageEmailTemplate, getManageEmailImageURL, getManageEmailPresets, getManageEmailTemplates, publishManageEmailTemplate,
     deleteManageEmailTemplate, resetManageEmailTemplate, rollbackManageEmailTemplate, sendManageEmailTemplateTest, updateManageEmailTemplate,
@@ -21,29 +23,32 @@ import {
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EmptyState} from "@/components/ui/EmptyState";
-import {EventButton} from "@/components/ui/EventButton";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {useSubscriptionToggle} from "./useSubscriptionToggle";
 import {EmailStylingEditor} from "../EmailStylingEditor";
 import {ManageFieldLabel} from "../ManageFieldLabel";
-import {BlockEditor} from "./editor/BlockEditor";
-import {EmailFooterEditor} from "./editor/EmailFooterEditor";
-import {VariableRichText} from "./editor/VariableRichText";
+import {BlockEditor} from "@ui/templates/editor/BlockEditor";
+import {EmailFooterEditor} from "@ui/templates/editor/EmailFooterEditor";
+import {VariableRichText} from "@ui/templates/editor/VariableRichText";
 import {eventBrandColors} from "./editor/brandColors";
-import type {BlockPreset, EmailBodyBlock, PresetBlock} from "./editor/emailBlocks";
+import type {BlockPreset, EmailBodyBlock, PresetBlock} from "@ui/templates/editor/emailBlocks";
 import {useManager} from "../ManagerShell";
 import {emailRichText} from "../emailBlocks";
 import {NotificationPreview} from "./NotificationPreview";
 import {orderedVersions, sameValue, templateMode, templateReadOnlyHint, toVariableDefs} from "./notificationModel";
 import {ReminderDaysField} from "./ReminderDaysField";
 import {TemplateActions} from "./TemplateActions";
-import {TemplateHeader} from "./TemplateHeader";
+import {TemplateFrame} from "./TemplateFrame";
+import {ManageFieldHelp} from "../ManageFieldLabel";
+import {TemplateTestDialog} from "./TemplateTestDialog";
+import {emailLines, lineDiff} from "@ui/templates/versions/templateDiff";
+import {diffLabels} from "@ui/templates/versions/diffLabels";
 import {TemplateStatusTag} from "./TemplateStatusTag";
 import {TemplateVersions} from "./TemplateVersions";
 import {useDebounced} from "./useDebounced";
 import {NotFoundScreen} from "@/components/event/NotFoundScreen";
 
-const BASE = "/manage/email";
+const BASE = "/manage/notifications/templates/email";
 
 function inputOf(template: ManageEmailTemplate): ManageEmailTemplateInput {
     return {NotificationType: template.NotificationType, Subject: template.Subject, Preheader: template.Preheader, Body: template.Body, Styling: template.Styling};
@@ -64,9 +69,14 @@ export function EmailTemplatePage({signal, versionID}: {signal: string; versionI
     const presets = useQuery({queryKey: ["event-manage-email-presets", eventID], queryFn: () => getManageEmailPresets(eventID), refetchOnWindowFocus: false});
     const types = useQuery({queryKey: ["event-manage-notification-types", eventID], queryFn: () => getManageNotificationTypes(eventID), refetchOnWindowFocus: false});
     const [drafts, setDrafts] = useSessionDraftState<Record<string, ManageEmailTemplateInput>>(`email-templates-${signal}`, {});
+    // The moment of the template each typed text was started from, and what this editor wrote last: the server refuses a
+    // write over somebody else's newer text.
+    const [bases, setBases] = useSessionDraftState<Record<string, string>>(`email-template-bases-${signal}`, {}, {dirty: () => false});
+    const written = useRef<Record<string, string>>({});
+    const conflict = () => toastConflict(t("manage.content.draft.conflict"), () => {written.current = {}; setDrafts({}); void templates.refetch();});
     const [busy, setBusy] = useState(false);
-    const [saving, setSaving] = useState(false);
     const [testing, setTesting] = useState(false);
+    const [versionsOpen, setVersionsOpen] = useState(false);
     const href = (id?: string) => `${BASE}/${encodeURIComponent(signal)}${id ? `?id=${id}` : ""}`;
 
     const rows = (subscriptions.data ?? []).filter(row => row.Channel === "email");
@@ -104,6 +114,7 @@ export function EmailTemplatePage({signal, versionID}: {signal: string; versionI
             toast.success(success);
             return true;
         } catch (caught) {
+            if (isVersionConflict(caught)) {conflict(); return false;}
             if (inline) inline(failureText(caught, failure)); else toastFailure(caught, failure);
             return false;
         } finally {setBusy(false);}
@@ -121,7 +132,12 @@ export function EmailTemplatePage({signal, versionID}: {signal: string; versionI
     }
 
     function change(input: ManageEmailTemplateInput) {
-        if (template) setDrafts(current => ({...current, [template.ID]: input}));
+        if (!template) return;
+        if (!drafts[template.ID]) {
+            delete written.current[template.ID];
+            setBases(current => ({...current, [template.ID]: template.UpdatedAt}));
+        }
+        setDrafts(current => ({...current, [template.ID]: input}));
     }
 
     async function uploadImage(file: File): Promise<string> {
@@ -129,21 +145,30 @@ export function EmailTemplatePage({signal, versionID}: {signal: string; versionI
         return (await uploadManageEmailImage(eventID, template.ID, file)).FileID;
     }
 
-    async function sendTest() {
-        if (!template || !canManage || testing) return;
-        setTesting(true);
-        try {
-            const result = await sendManageEmailTemplateTest(eventID, template.ID);
-            toast.success(t("manage.email.testSent", {recipient: result.Recipient}));
-        } catch (failure) {toastFailure(failure, t("manage.email.testError"));}
-        finally {setTesting(false);}
+    // The draft saves itself; «Опублікувати» gives it out.
+    async function keepDraft() {
+        if (!template || !draft) return;
+        const sourceID = template.ID, submitted = drafts[sourceID];
+        const result = await updateManageEmailTemplate(eventID, sourceID, draft, written.current[sourceID] ?? bases[sourceID]);
+        written.current[result.ID] = result.UpdatedAt;
+        setBases(current => ({...current, [result.ID]: result.UpdatedAt}));
+        queryClient.setQueryData<ManageEmailTemplate[]>(["event-manage-email-templates", eventID], current => current?.some(item => item.ID === result.ID) ? current.map(item => item.ID === result.ID ? result : item) : [...(current ?? []), result]);
+        setDrafts(current => {if (current[sourceID] !== submitted) return current; const next = {...current}; delete next[sourceID]; return next;});
+        if (result.ID !== sourceID) router.replace(href(result.ID));
     }
+    const autosave = useDraftAutosave({
+        body: JSON.stringify([template?.ID, draft]), dirty, valid: !validation, enabled: editable && !busy, save: keepDraft,
+        onError: caught => {
+            if (isVersionConflict(caught)) {conflict(); return false;}
+            toastFailure(caught, t("manage.email.updateError"));
+            return false;
+        },
+    });
 
-    async function save() {
-        if (!editable || !dirty || validation || busy || !template || !draft) return;
-        setSaving(true);
-        try {await mutate(() => updateManageEmailTemplate(eventID, template.ID, draft), t("manage.email.draftSaved"), false);}
-        finally {setSaving(false);}
+    async function publish() {
+        if (!template || !await autosave.flush()) return;
+        const latest = queryClient.getQueryData<ManageEmailTemplate[]>(["event-manage-email-templates", eventID])?.find(item => item.ID === template.ID) ?? template;
+        await mutate(() => publishManageEmailTemplate(eventID, latest), t("manage.email.published"));
     }
 
     const toggleSubscription = useSubscriptionToggle(eventID, canManage, {success: t("manage.email.sendUpdated"), failure: t("manage.email.sendError")});
@@ -154,30 +179,15 @@ export function EmailTemplatePage({signal, versionID}: {signal: string; versionI
     if (!channelSignals(rows, "email").includes(signal)) return <div className="event-manage-settings"><NotFoundScreen block title={t("manage.notifications.templateNotFoundTitle")} body={t("manage.notifications.templateNotFound")} /></div>;
 
     const label = signalLabel(signal);
-    // One orange notice under the header: the untouched platform template, or a read-only copy (published/older version). A draft has none.
+    // One line under the name: the untouched platform template, or a read-only copy (published/older version).
     const readOnlyHint = templateReadOnlyHint(mode, canManage);
-    return <div className="event-manage-settings event-template-page">
-        <TemplateHeader backHref={BASE} backLabel={t("manage.nav.emailTemplates")} title={label.title} tag={<TemplateStatusTag status={mode === "platform" || mode === "none" ? "platform" : template!.Status} />}
-            actions={<>
-                {subscription && <EventSwitch checked={subscription.Enabled} disabled={!canManage || subscription.Required} ariaLabel={t("manage.notifications.switchHeadLabel")} label={t("manage.notifications.switchShort")} onCheckedChange={toggle} />}
-                {canManage && template && <EventButton className="ib-btn" type="button" disabled={testing || busy} busy={testing} busyLabel={t("common.busy.sending")} onClick={() => void sendTest()}><Send size={15} /> {t("manage.email.sendTest")}</EventButton>}
-                {editable && <EventButton saveDirty={dirty} busy={saving} busyLabel={t("common.busy.saving")} className="ib-btn ib-btn--primary" type="button" disabled={!!validation || busy} onClick={() => void save()}>{t("manage.notifications.saveDraft")}</EventButton>}
-                {editable && !dirty && <button className="ib-btn" type="button" disabled={!!validation || busy} onClick={() => void mutate(() => publishManageEmailTemplate(eventID, template!), t("manage.email.published"))}>{t("manage.notifications.publish")}</button>}
-                <TemplateActions mode={mode} canManage={canManage} busy={busy}
-                    onCustomize={() => void mutate(() => customizeManageEmailTemplate(eventID, template!), t("manage.notifications.customized"))}
-                    onEdit={() => void mutate(() => rollbackManageEmailTemplate(eventID, template!), t("manage.email.draftFromVersion"))}
-                    onRestore={() => void mutate(() => rollbackManageEmailTemplate(eventID, template!), t("manage.email.draftFromVersion"))}
-                    onDeleteDraft={async () => { let failed = ""; const id = template!.ID; const done = await run(() => deleteManageEmailTemplate(eventID, id), t("manage.notifications.draftDeleted"), t("manage.notifications.deleteDraftError"), true, text => {failed = text;}); if (done) {setDrafts(current => {const next = {...current}; delete next[id]; return next;}); router.replace(href());} return done || failed; }}
-                    onReset={async () => { let failed = ""; const done = await run(() => resetManageEmailTemplate(eventID, signal), t("manage.notifications.platformTemplateRestored"), t("manage.email.restoreError"), true, text => {failed = text;}); if (done) router.replace(href()); return done || failed; }} />
-            </>} />
-        {readOnlyHint && <p className="event-template-page__hint" role="note" data-testid="template-notice">{readOnlyHint}</p>}
-        {ownVersions.length > 0 && template && <TemplateVersions versions={ownVersions.map(item => ({ID: item.ID, Status: item.Status, UpdatedAt: item.UpdatedAt, PublishedAt: item.PublishedAt, Heading: item.Subject}))} currentId={template.ID} hrefFor={href}
-            canManage={canManage} dirty={dirty} busy={busy} onRestore={id => mutate(() => rollbackManageEmailTemplate(eventID, ownVersions.find(item => item.ID === id)!), t("manage.email.draftFromVersion"))} />}
-        {label.description && <p className="event-template-page__intro">{label.description}</p>}
+    const editor = <>
+        <div className="event-template-editor__title"><h1>{label.title}</h1><TemplateStatusTag status={mode === "platform" || mode === "none" ? "platform" : template!.Status}/>{label.description && <ManageFieldHelp title={label.title} help={label.description}/>}</div>
+        {readOnlyHint && <p className="event-template-editor__hint" role="note" data-testid="template-notice">{readOnlyHint}</p>}
+        {subscription && <EventSwitch checked={subscription.Enabled} disabled={!canManage || subscription.Required} ariaLabel={t("manage.notifications.switchHeadLabel")} label={t("manage.notifications.switchShort")} onCheckedChange={toggle} />}
         {subscription && signal === REMINDER_SIGNAL && <ReminderDaysField days={reminderDays(subscription)} disabled={!canManage || busy}
             onCommit={days => void run(() => putManageNotificationSubscription(eventID, {SignalType: subscription.SignalType, Channel: subscription.Channel, Enabled: subscription.Enabled, Audience: subscription.Audience, Config: {days_before_start: days}}), t("manage.notifications.reminder.saved"), t("manage.notifications.reminder.error"))} />}
-        {template && draft ? <div className="event-template-grid">
-            <div className="event-template-grid__fields">
+        {template && draft ? <>
                 <div className={`event-manage-field${editable ? "" : " opacity-60"}`} {...(editable ? {} : {inert: true})}>
                     <ManageFieldLabel title={t("manage.email.subject")} help={t("manage.email.subjectHelp")} required />
                     <VariableRichText key={`subject-${template.ID}`} value={draft.Subject} onChange={Subject => change({...draft, Subject})} variables={variables} placeholder={t("manage.email.subject")} dotted error={editable ? subjectError : ""} />
@@ -196,11 +206,30 @@ export function EmailTemplatePage({signal, versionID}: {signal: string; versionI
                 <EmailFooterEditor presetId={footer?.preset_id ?? ""} presets={(presets.data ?? []) as BlockPreset[]} readOnly={!editable}
                     onSelect={id => { const selected = presets.data?.find(preset => preset.ID === id); change({...draft, Body: selected ? [...bodyContent, {type: "preset", preset_id: selected.ID, name: selected.Name, placement: "footer"}] : bodyContent}); }} />
                 <EmailStylingEditor styling={draft.Styling} disabled={!editable} brand={brand} onChange={styling => change({...draft, Styling: styling})} />
-            </div>
-            <div className="event-template-grid__preview">
-                <h2>{t("manage.email.previewTitle")}</h2>
+        </> : <EmptyState picture="list" message={t("manage.email.noTemplate")} />}
+    </>;
+    return <>
+        <TemplateFrame back={BASE} backLabel={t("manage.nav.emailTemplates")} editor={editor}
+            preview={template && draft && <>
+                <h2 className="event-template-editor__hint">{t("manage.email.previewTitle")}</h2>
                 <NotificationPreview email={{event, input: livePreview, valid: !validation}} />
-            </div>
-        </div> : <EmptyState picture="list" message={t("manage.email.noTemplate")} />}
-    </div>;
+            </>}
+            actions={<>
+                <TemplateActions mode={mode} canManage={canManage} busy={busy}
+                    save={editable && <AutosaveState status={autosave.status} className="event-draft-bar__state" />}
+                    publish={editable && <button className="ib-btn ib-btn--primary" type="button" disabled={!!validation || busy} onClick={() => void publish()}>{t("manage.notifications.publish")}</button>}
+                    onTest={template ? () => setTesting(true) : undefined}
+                    onVersions={ownVersions.length > 0 ? () => setVersionsOpen(true) : undefined}
+                    onCustomize={() => void mutate(() => customizeManageEmailTemplate(eventID, template!), t("manage.notifications.customized"))}
+                    onEdit={() => void mutate(() => rollbackManageEmailTemplate(eventID, template!), t("manage.email.draftFromVersion"))}
+                    onRestore={() => void mutate(() => rollbackManageEmailTemplate(eventID, template!), t("manage.email.draftFromVersion"))}
+                    onDeleteDraft={async () => { let failed = ""; const id = template!.ID; const done = await run(() => autosave.run(() => deleteManageEmailTemplate(eventID, id)), t("manage.notifications.draftDeleted"), t("manage.notifications.deleteDraftError"), true, text => {failed = text;}); if (done) {setDrafts(current => {const next = {...current}; delete next[id]; return next;}); router.replace(href());} return done || failed; }}
+                    onReset={async () => { let failed = ""; const done = await run(() => resetManageEmailTemplate(eventID, signal), t("manage.notifications.platformTemplateRestored"), t("manage.email.restoreError"), true, text => {failed = text;}); if (done) router.replace(href()); return done || failed; }} />
+            </>} />
+        {template && testing && <TemplateTestDialog title={t("manage.email.sendTest")} note={dirty ? t("manage.email.testSavedOnly") : undefined} variables={types.data?.find(item => item.Type === signal)?.Variables ?? []}
+            send={async values => {await autosave.flush(); return sendManageEmailTemplateTest(eventID, template.ID, values);}} onClose={() => setTesting(false)} />}
+        {template && <TemplateVersions open={versionsOpen} onOpenChange={setVersionsOpen} currentId={template.ID} hrefFor={href} canManage={canManage} dirty={dirty} busy={busy}
+            versions={ownVersions.map(item => ({ID: item.ID, Status: item.Status, UpdatedAt: item.UpdatedAt, PublishedAt: item.PublishedAt, Heading: item.Subject, lines: emailLines({...item, Body: item.Body as EmailBodyBlock[]}, diffLabels(t).email)}))}
+            compare={lineDiff} onRestore={id => mutate(() => rollbackManageEmailTemplate(eventID, ownVersions.find(item => item.ID === id)!), t("manage.email.draftFromVersion"))} />}
+    </>;
 }

@@ -1,0 +1,23 @@
+/* «Форми»: a table of the forms; an editor is one compact block with the name and the switches, then the cards. */
+.forms-page{display:flex;flex-direction:column;gap:var(--ib-4);min-width:0}
+.forms-nav{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-4);min-width:0}
+.forms-main--questions{display:flex;flex-direction:column;gap:var(--ib-3);min-width:0}
+.forms-head{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--ib-3) var(--ib-6);padding:var(--ib-3) var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface)}
+.forms-head__title{flex:1 1 320px;margin:0}
+/* The switches stand on the line of the field, under its label. */
+.forms-head .forms-switches{min-height:var(--ib-control-h);align-items:center;margin-top:20px}
+.forms-panel{min-width:0}
+.forms-switches{display:flex;flex-wrap:wrap;gap:var(--ib-6)}
+.forms-open{padding:0;border:0;background:none;color:var(--ib-ink);font:inherit;font-weight:var(--ib-w-medium);text-align:left;cursor:pointer}
+.forms-open:hover{text-decoration:underline}
+.forms-num{text-align:right;font-variant-numeric:tabular-nums}
+.forms-menu{width:1%;text-align:right}
+.forms-body{display:grid;gap:var(--ib-3)}
+.forms-switch{display:flex;align-items:center;gap:var(--ib-2)}
+.forms-note{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+/* The way back: a small arrow left of the name; on a phone, where the bar says the name, at the start of the line. */
+.forms-back--line{display:none}
+/* A new form has no tabs: on a wide screen there is nothing for a row of its own, so no gap under the head either. */
+@container ib-admin-shell (min-width:768px){.event-manage-shell .ib-admin-shell__scroll>.event-page-line:has(>.event-page-line__own>.forms-nav--new){margin-bottom:0}}
+.event-page-line__own:has(>.forms-nav--new){display:none}
+@container ib-admin-shell (max-width:767px){.forms-back--line{display:inline-flex}.forms-back--name{display:none}.forms-main{margin-top:0}.event-page-line__own:has(>.forms-nav--new){display:flex}}

@@ -64,7 +64,7 @@ export function SaveTemplateDialog({open, eventID, message, onClose}: {open: boo
             <button className="ib-btn" type="button" disabled={saving} onClick={close}>{t("common.cancel")}</button>
             <EventButton className="ib-btn ib-btn--primary" type="button" busy={saving} busyLabel={t("common.busy.saving")} onClick={() => void save()}>{t("common.save")}</EventButton>
         </>}>
-        <form className="event-manage-field" onSubmit={event => {event.preventDefault(); void save();}}>
+        <form method="post" className="event-manage-field" onSubmit={event => {event.preventDefault(); void save();}}>
             <ManageFieldLabel title={t("manage.customTemplates.field.name")} help={t("manage.customTemplates.field.nameHelp")} htmlFor="broadcast-save-template-name" required />
             <input id="broadcast-save-template-name" className="event-manage-input" value={name} maxLength={BROADCAST_TEMPLATE_NAME_MAX} autoComplete="off"
                 aria-invalid={!!nameError || undefined} aria-describedby={nameError ? "broadcast-save-template-name-error" : undefined}

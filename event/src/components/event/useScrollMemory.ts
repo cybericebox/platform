@@ -1,6 +1,5 @@
 import {useEffect, useLayoutEffect, useRef, type RefObject} from "react";
 import {usePathname} from "next/navigation";
-import {useAddressSearch} from "@/utils/useAddressSearch";
 
 // The participant frame and the manager shell scroll their own block, not the window, so the router cannot restore it.
 // The block stays mounted between pages: each page remembers its place, «back» and «forward» return to it, a page opened
@@ -15,8 +14,9 @@ export function forgetScrollPlaces() {
 
 export function useScrollMemory(ref: RefObject<HTMLElement | null>) {
     const pathname = usePathname();
-    // ?task= is a page of its own; the other parameters (filters, tabs) keep the place.
-    const key = `${pathname} ${new URLSearchParams(useAddressSearch()).get("task") ?? ""}`;
+    // A module of «Tasks» is a page of its own; its tasks and the other parameters (filters, tabs) keep the place.
+    const [, first, module = ""] = pathname.split("/");
+    const key = first === "challenges" ? `challenges ${module}` : pathname;
     const returning = useRef(false);
     const attached = useRef<{node: HTMLElement | null; key: string | null; detach?: () => void}>({node: null, key: null});
 

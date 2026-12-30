@@ -1,7 +1,7 @@
 /* DS file picker (EventFilePicker): a dashed drop zone that opens the native
    picker; with a file it shows the name, size and a remove button.
    .is-over while a file is dragged over it; .is-compact is one line for dialogs. */
-.event-file-picker{display:grid;gap:var(--ib-1);min-width:0}
+.event-file-picker{position:relative;display:grid;gap:var(--ib-1);min-width:0}
 .event-file-picker__input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .event-file-drop{display:grid;justify-items:center;gap:var(--ib-2);min-width:0;padding:var(--ib-5) var(--ib-4);border:1px dashed var(--ib-control);border-radius:var(--ib-r-lg);background:var(--ib-soft);color:var(--ib-dim);font-size:var(--ib-fs-13);text-align:center;cursor:pointer;
   transition:border-color var(--ib-dur-fast) var(--ib-ease),background-color var(--ib-dur-fast) var(--ib-ease)}

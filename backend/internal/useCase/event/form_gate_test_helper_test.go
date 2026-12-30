@@ -44,12 +44,16 @@ func newQuerierMock(ctrl *gomock.Controller) *postgresMocks.MockQuerier {
 	q := postgresMocks.NewMockQuerier(ctrl)
 	q.EXPECT().ListEventRegistrationErasedKeys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListEventTeamErasedKeys(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	// No module is hidden by its setting.
+	q.EXPECT().ListEventHidingModules(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	return q
 }
 
 // newFormGateMockWithoutJournal is newFormGateMock for a test that asserts the journal entry itself.
 func newFormGateMockWithoutJournal(ctrl *gomock.Controller) *postgresMocks.MockQuerier {
 	q := newQuerierMock(ctrl)
+	// Coming in with nothing to agree with is recorded.
+	q.EXPECT().MarkEventParticipantConfirmed(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
 	// An attach or a version switch gives the tasks their value from the event's table.
 	q.EXPECT().ApplyEventPointsTable(gomock.Any(), gomock.Any()).Return(int64(0), nil).AnyTimes()
 	q.EXPECT().ListEventPreviewResourceHolds(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
@@ -59,6 +63,8 @@ func newFormGateMockWithoutJournal(ctrl *gomock.Controller) *postgresMocks.MockQ
 	q.EXPECT().TryLockEventAnswersShared(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
 	// No lab client waits to be dropped, unless a test says so.
 	q.EXPECT().InsertLabClientDrop(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	q.EXPECT().ApplyExpiredHiddenTeamAccess(gomock.Any()).Return(nil).AnyTimes()
+	q.EXPECT().ListConfirmedEventPageGates(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListLabClientDrops(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, after int64) ([]postgres.EventLabClientDrop, error) {
 		var page []postgres.EventLabClientDrop
 		for _, drop := range pendingLabClientDrops {

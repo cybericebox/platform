@@ -4,43 +4,19 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/platform/backend/internal/authz/rights"
-	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnalyticsRepo"
 	"github.com/cybericebox/platform/backend/internal/model"
-	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
 	eventAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/eventAnalytics"
 	labTraffic "github.com/cybericebox/platform/backend/internal/model/labTraffic"
-	"github.com/cybericebox/platform/backend/internal/model/rbac"
 )
-
-// reviewsEverywhere reports whether the caller reviews signals in every event. A dismissal with the exercise scope
-// outlives the event: it silences the signal in EVERY event that uses the catalog exercise, so it is not the business of
-// one event's staff.
-func reviewsEverywhere(ctx context.Context) bool {
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx)
-	if !ok {
-		return false
-	}
-	held, err := rights.Can(ctx, claims.UserID, rights.EventStatsReview, rights.All())
-	return err == nil && held
-}
 
 // IntegrityStore is the statement port of "Integrity".
 type IntegrityStore interface {
 	IntegrityFacts(ctx context.Context, eventID uuid.UUID) (eventAnalyticsModel.IntegrityFacts, error)
-	SolveReviews(ctx context.Context, eventID uuid.UUID) ([]eventAnalyticsRepo.SolveReview, error)
-	SaveSolveReview(ctx context.Context, eventID, teamChallengeID, reviewer uuid.UUID, note string, at time.Time) (bool, error)
-	DeleteSolveReview(ctx context.Context, eventID, teamChallengeID uuid.UUID) (bool, error)
-	Dismissals(ctx context.Context, eventID uuid.UUID) ([]eventAnalyticsRepo.IntegrityDismissal, error)
-	SaveDismissal(ctx context.Context, eventID, teamChallengeID uuid.UUID, scope eventAnalyticsModel.DismissScope, kind eventAnalyticsModel.IntegrityKind, key, note string, by, id uuid.UUID, at time.Time) (bool, error)
-	DeleteDismissal(ctx context.Context, eventID, id uuid.UUID) (bool, error)
 }
 
 // LabTraffic answers «did the team touch the task's lab before X»
@@ -50,19 +26,10 @@ type LabTraffic interface {
 }
 
 const (
-	// maxLabAsks bounds the lab questions of one report; the rest keep the
-	// VPN-session fallback.
+	// maxLabAsks bounds the lab questions of one report; the rest stay
+	// without a verdict.
 	maxLabAsks    = 500
 	labAskWorkers = 8
-)
-
-// ReviewedFilter narrows the list by the organizer's decision.
-type ReviewedFilter string
-
-const (
-	ReviewedAny    ReviewedFilter = ""
-	ReviewedOnly   ReviewedFilter = "yes"
-	ReviewedNotYet ReviewedFilter = "no"
 )
 
 // IntegrityFilter narrows the list of flagged solves. An empty
@@ -72,38 +39,20 @@ type IntegrityFilter struct {
 	Signals      []eventAnalyticsModel.IntegrityKind
 	TeamIDs      []uuid.UUID
 	ChallengeIDs []uuid.UUID
-	Reviewed     ReviewedFilter
 }
 
 type (
-	// SolveReviewView is a stored "reviewed" note.
-	SolveReviewView struct {
-		Note       string
-		ReviewedBy string
-		ReviewedAt time.Time
-	}
-
-	// IntegrityItem is a flagged solve with the organizer's decision.
-	IntegrityItem struct {
-		eventAnalyticsModel.FlaggedSolve
-		Review *SolveReviewView
-	}
-
 	// IntegrityView is the "Integrity" report (§6.6): the flagged solves
 	// to review. It is sensitive (other teams' names), so callers gate it
 	// with LevelSensitive.
 	IntegrityView struct {
-		Items []IntegrityItem
+		Items []eventAnalyticsModel.FlaggedSolve
 		// Total counts the items matching the filter, before the response cap.
 		Total int
 		// Counts: flagged solves per signal kind among those matching the
 		// filter apart from the signal, so chips show what a click yields.
 		Counts map[eventAnalyticsModel.IntegrityKind]int
-		// Thresholds are the effective values (the requested ones, clamped);
-		// Defaults are the platform defaults.
-		Thresholds eventAnalyticsModel.IntegrityThresholds
-		Defaults   eventAnalyticsModel.IntegrityThresholds
-		Period     PeriodView
+		Period PeriodView
 	}
 
 	// IntegrityFlag marks a solve for the attempts journal: no evidence,
@@ -117,28 +66,15 @@ type (
 		// journal marks those very attempts.
 		CrossFlagTimes []time.Time
 	}
-
-	// DismissalView is a stored "stop highlighting such cases".
-	DismissalView struct {
-		ID            uuid.UUID
-		Scope         eventAnalyticsModel.DismissScope
-		Kind          eventAnalyticsModel.IntegrityKind
-		Key           string
-		Note          string
-		ChallengeName string
-		CreatedBy     string
-		CreatedAt     time.Time
-	}
 )
 
-// integrityReport is the cached part: the flagged solves of a period. The
-// organizer's decisions are read fresh, so a review shows at once.
+// integrityReport is the cached part: the flagged solves of a period.
 type integrityReport struct {
 	flagged []eventAnalyticsModel.FlaggedSolve
 	period  PeriodView
 }
 
-func (u *EventAnalyticsUseCase) integrityReport(ctx context.Context, eventID uuid.UUID, from, to *time.Time, th eventAnalyticsModel.IntegrityThresholds) (integrityReport, error) {
+func (u *EventAnalyticsUseCase) integrityReport(ctx context.Context, eventID uuid.UUID, from, to *time.Time) (integrityReport, error) {
 	e, err := u.event(ctx, eventID)
 	if err != nil {
 		return integrityReport{}, err
@@ -147,49 +83,30 @@ func (u *EventAnalyticsUseCase) integrityReport(ctx context.Context, eventID uui
 	if err != nil {
 		return integrityReport{}, err
 	}
-	var floors strings.Builder
-	for _, level := range eventAnalyticsModel.IntegrityLevels {
-		fmt.Fprintf(&floors, "%d,", th.Floors[level]/time.Second)
-	}
-	key := fmt.Sprintf("integrity:%s:%d:%d:%s%d:%d:%d", eventID, period.From.Unix(), period.To.Unix(), floors.String(),
-		th.BruteForceAttempts, th.BruteForceWindow/time.Second, th.FollowGap/time.Second)
+	key := fmt.Sprintf("integrity:%s:%d:%d", eventID, period.From.Unix(), period.To.Unix())
 	return cachedReportOf(ctx, u.cache, key, func(ctx context.Context) (integrityReport, error) {
 		facts, err := u.store.IntegrityFacts(ctx, eventID)
 		if err != nil {
 			return integrityReport{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read event integrity facts").Err()
 		}
-		u.askLabs(ctx, eventID, &facts)
+		askLabs(ctx, u.labTraffic, eventID, &facts, maxLabAsks)
 		return integrityReport{
-			flagged: eventAnalyticsModel.DetectIntegrity(facts, th, period.From, period.To, u.now()),
+			flagged: eventAnalyticsModel.DetectIntegrity(facts, period.From, period.To, u.now()),
 			period:  PeriodView{From: period.From, To: period.To},
 		}, nil
 	})
 }
 
-// applyDismissals removes what the organizers dismissed (fresh, over the
-// cached detection).
-func (u *EventAnalyticsUseCase) applyDismissals(ctx context.Context, eventID uuid.UUID, flagged []eventAnalyticsModel.FlaggedSolve) ([]eventAnalyticsModel.FlaggedSolve, error) {
-	stored, err := u.store.Dismissals(ctx, eventID)
-	if err != nil {
-		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read integrity dismissals").Err()
-	}
-	dismissals := make([]eventAnalyticsModel.Dismissal, 0, len(stored))
-	for _, d := range stored {
-		dismissals = append(dismissals, eventAnalyticsModel.Dismissal{ExerciseID: d.ExerciseID, TaskID: d.TaskID, Kind: d.Kind, Key: d.Key})
-	}
-	return eventAnalyticsModel.ApplyDismissals(flagged, dismissals), nil
-}
-
-// askLabs puts the lab-traffic verdict on every solve of a lab task. A failed
-// or missing answer leaves the solve without a verdict, so the detector falls
-// back on the VPN sessions: no data never turns into «untouched».
-func (u *EventAnalyticsUseCase) askLabs(ctx context.Context, eventID uuid.UUID, facts *eventAnalyticsModel.IntegrityFacts) {
-	if u.labTraffic == nil {
+// askLabs puts the lab-traffic verdict on the solves of lab tasks, at most
+// limit of them. A failed or missing answer leaves the solve without a
+// verdict: no data is never a signal.
+func askLabs(ctx context.Context, traffic LabTraffic, eventID uuid.UUID, facts *eventAnalyticsModel.IntegrityFacts, limit int) {
+	if traffic == nil {
 		return
 	}
 	var wanted []int
 	for i, s := range facts.Solves {
-		if s.HasLab && len(wanted) < maxLabAsks {
+		if s.HasLab && len(wanted) < limit {
 			wanted = append(wanted, i)
 		}
 	}
@@ -201,7 +118,7 @@ func (u *EventAnalyticsUseCase) askLabs(ctx context.Context, eventID uuid.UUID, 
 			defer wg.Done()
 			for i := range jobs {
 				s := &facts.Solves[i]
-				answer, err := u.labTraffic.Ask(ctx, labTraffic.Question{
+				answer, err := traffic.Ask(ctx, labTraffic.Question{
 					EventID: eventID, TeamID: s.TeamID, EventChallengeID: s.ChallengeID, Before: s.SolvedAt,
 					Surfaces: labSurfaces(s.VPNAccess, s.ProxyAccess),
 				})
@@ -212,7 +129,7 @@ func (u *EventAnalyticsUseCase) askLabs(ctx context.Context, eventID uuid.UUID, 
 				case labTraffic.Touched:
 					s.Lab = eventAnalyticsModel.LabTouched
 				case labTraffic.Untouched:
-					s.Lab, s.LabAttempted, s.LabFirstSeen = eventAnalyticsModel.LabUntouched, answer.Attempted, answer.FirstSeenAt
+					s.Lab, s.LabAttempted = eventAnalyticsModel.LabUntouched, answer.Attempted
 				}
 			}
 		}()
@@ -224,42 +141,20 @@ func (u *EventAnalyticsUseCase) askLabs(ctx context.Context, eventID uuid.UUID, 
 	wg.Wait()
 }
 
-func (u *EventAnalyticsUseCase) reviewIndex(ctx context.Context, eventID uuid.UUID) (map[uuid.UUID]eventAnalyticsRepo.SolveReview, error) {
-	reviews, err := u.store.SolveReviews(ctx, eventID)
-	if err != nil {
-		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read solve reviews").Err()
-	}
-	index := make(map[uuid.UUID]eventAnalyticsRepo.SolveReview, len(reviews))
-	for _, r := range reviews {
-		index[r.TeamChallengeID] = r
-	}
-	return index, nil
-}
-
 // GetEventAnalyticsIntegrity lists the flagged solves of the period (nil
 // bounds: the event's own window), most signals first, narrowed by filter.
-func (u *EventAnalyticsUseCase) GetEventAnalyticsIntegrity(ctx context.Context, eventID uuid.UUID, from, to *time.Time, th eventAnalyticsModel.IntegrityThresholds, filter IntegrityFilter) (IntegrityView, error) {
-	th = th.Clamped()
-	report, err := u.integrityReport(ctx, eventID, from, to, th)
-	if err != nil {
-		return IntegrityView{}, err
-	}
-	reviews, err := u.reviewIndex(ctx, eventID)
+func (u *EventAnalyticsUseCase) GetEventAnalyticsIntegrity(ctx context.Context, eventID uuid.UUID, from, to *time.Time, filter IntegrityFilter) (IntegrityView, error) {
+	report, err := u.integrityReport(ctx, eventID, from, to)
 	if err != nil {
 		return IntegrityView{}, err
 	}
 	view := IntegrityView{
-		Items:  []IntegrityItem{},
-		Counts: map[eventAnalyticsModel.IntegrityKind]int{}, Thresholds: th, Defaults: eventAnalyticsModel.DefaultIntegrityThresholds(),
+		Items:  []eventAnalyticsModel.FlaggedSolve{},
+		Counts: map[eventAnalyticsModel.IntegrityKind]int{},
 		Period: report.period,
 	}
-	flagged, err := u.applyDismissals(ctx, eventID, report.flagged)
-	if err != nil {
-		return IntegrityView{}, err
-	}
-	for _, f := range flagged {
-		review, reviewed := reviews[f.TeamChallengeID]
-		if !filter.matchesExceptSignal(f, reviewed) {
+	for _, f := range report.flagged {
+		if !filter.matchesExceptSignal(f) {
 			continue
 		}
 		for _, s := range f.Signals {
@@ -272,21 +167,15 @@ func (u *EventAnalyticsUseCase) GetEventAnalyticsIntegrity(ctx context.Context, 
 		if len(view.Items) >= eventAnalyticsModel.MaxIntegrityItems {
 			continue
 		}
-		item := IntegrityItem{FlaggedSolve: f}
-		if reviewed {
-			item.Review = &SolveReviewView{Note: review.Note, ReviewedBy: review.ReviewedByName, ReviewedAt: review.ReviewedAt}
-		}
-		view.Items = append(view.Items, item)
+		view.Items = append(view.Items, f)
 	}
 	return view, nil
 }
 
-func (f IntegrityFilter) matchesExceptSignal(s eventAnalyticsModel.FlaggedSolve, reviewed bool) bool {
+func (f IntegrityFilter) matchesExceptSignal(s eventAnalyticsModel.FlaggedSolve) bool {
 	switch {
 	case len(f.TeamIDs) > 0 && !slices.Contains(f.TeamIDs, s.Team.ID),
-		len(f.ChallengeIDs) > 0 && !slices.Contains(f.ChallengeIDs, s.ChallengeID),
-		f.Reviewed == ReviewedOnly && !reviewed,
-		f.Reviewed == ReviewedNotYet && reviewed:
+		len(f.ChallengeIDs) > 0 && !slices.Contains(f.ChallengeIDs, s.ChallengeID):
 		return false
 	}
 	return true
@@ -301,26 +190,15 @@ func hasSignal(s eventAnalyticsModel.FlaggedSolve, kind eventAnalyticsModel.Inte
 	return false
 }
 
-// GetEventAnalyticsIntegrityFlags lists the unreviewed flagged solves of the
+// GetEventAnalyticsIntegrityFlags lists the flagged solves of the
 // whole event for the attempts journal. Sensitive, like the report.
 func (u *EventAnalyticsUseCase) GetEventAnalyticsIntegrityFlags(ctx context.Context, eventID uuid.UUID) ([]IntegrityFlag, error) {
-	report, err := u.integrityReport(ctx, eventID, nil, nil, eventAnalyticsModel.DefaultIntegrityThresholds().Clamped())
+	report, err := u.integrityReport(ctx, eventID, nil, nil)
 	if err != nil {
 		return nil, err
 	}
-	reviews, err := u.reviewIndex(ctx, eventID)
-	if err != nil {
-		return nil, err
-	}
-	flagged, err := u.applyDismissals(ctx, eventID, report.flagged)
-	if err != nil {
-		return nil, err
-	}
-	flags := make([]IntegrityFlag, 0, len(flagged))
-	for _, f := range flagged {
-		if _, reviewed := reviews[f.TeamChallengeID]; reviewed {
-			continue
-		}
+	flags := make([]IntegrityFlag, 0, len(report.flagged))
+	for _, f := range report.flagged {
 		flag := IntegrityFlag{TeamChallengeID: f.TeamChallengeID, TeamID: f.Team.ID, ChallengeID: f.ChallengeID}
 		for _, s := range f.Signals {
 			flag.Signals = append(flag.Signals, s.Kind)
@@ -331,163 +209,6 @@ func (u *EventAnalyticsUseCase) GetEventAnalyticsIntegrityFlags(ctx context.Cont
 		flags = append(flags, flag)
 	}
 	return flags, nil
-}
-
-// ReviewEventSolve stores the organizer's "reviewed" note of a solve.
-func (u *EventAnalyticsUseCase) ReviewEventSolve(ctx context.Context, eventID, teamChallengeID, reviewer uuid.UUID, note string) error {
-	note = strings.TrimSpace(note)
-	if utf8.RuneCountInString(note) > eventAnalyticsModel.MaxReviewNoteLength {
-		return eventAnalyticsModel.ErrEventAnalyticsReviewNoteTooLong.Err()
-	}
-	if _, err := u.event(ctx, eventID); err != nil {
-		return err
-	}
-	saved, err := u.store.SaveSolveReview(ctx, eventID, teamChallengeID, reviewer, note, u.now())
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to save the solve review").Err()
-	}
-	if !saved {
-		return eventAnalyticsModel.ErrEventAnalyticsSolveNotFound.Err()
-	}
-	return nil
-}
-
-// UnreviewEventSolve removes the note; a solve without one is not found.
-func (u *EventAnalyticsUseCase) UnreviewEventSolve(ctx context.Context, eventID, teamChallengeID uuid.UUID) error {
-	if _, err := u.event(ctx, eventID); err != nil {
-		return err
-	}
-	deleted, err := u.store.DeleteSolveReview(ctx, eventID, teamChallengeID)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to remove the solve review").Err()
-	}
-	if !deleted {
-		return eventAnalyticsModel.ErrEventAnalyticsSolveNotFound.Err()
-	}
-	return nil
-}
-
-// DismissIntegrityPattern stores "stop highlighting such cases" for the
-// catalog task behind a team task of the event: the signal kind plus its key
-// (for shared_wrong the wrong value, otherwise none), for this event or for
-// every event that uses the catalog exercise (the sensitive-access route gate applies: owner, write moderators, platform admins).
-func (u *EventAnalyticsUseCase) DismissIntegrityPattern(ctx context.Context, eventID, teamChallengeID, by uuid.UUID, scope eventAnalyticsModel.DismissScope, kind eventAnalyticsModel.IntegrityKind, key, note string) error {
-	note = strings.TrimSpace(note)
-	if utf8.RuneCountInString(note) > eventAnalyticsModel.MaxReviewNoteLength {
-		return eventAnalyticsModel.ErrEventAnalyticsReviewNoteTooLong.Err()
-	}
-	if scope != eventAnalyticsModel.DismissEvent && scope != eventAnalyticsModel.DismissExercise {
-		return eventAnalyticsModel.ErrEventAnalyticsDismissalInvalid.Err()
-	}
-	if scope == eventAnalyticsModel.DismissExercise && !reviewsEverywhere(ctx) {
-		return authModel.ErrInsufficientPermission.Err()
-	}
-	if kind == eventAnalyticsModel.IntegritySharedWrong {
-		key = eventAnalyticsModel.NormalizeAnswer(key)
-		if key == "" || utf8.RuneCountInString(key) > 200 {
-			return eventAnalyticsModel.ErrEventAnalyticsDismissalInvalid.Err()
-		}
-		key = eventAnalyticsModel.DismissalKey(key)
-	} else {
-		key = ""
-	}
-	if !kind.Dismissible() {
-		return eventAnalyticsModel.ErrEventAnalyticsDismissalInvalid.Err()
-	}
-	if _, err := u.event(ctx, eventID); err != nil {
-		return err
-	}
-	saved, err := u.store.SaveDismissal(ctx, eventID, teamChallengeID, scope, kind, key, note, by, uuid.Must(uuid.NewV7()), u.now())
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to save the integrity dismissal").Err()
-	}
-	if !saved {
-		return eventAnalyticsModel.ErrEventAnalyticsSolveNotFound.Err()
-	}
-	return nil
-}
-
-// dismissedValues reads back the wrong values behind the stored hashes from the answers of the event. A value no team of
-// this event sent (an exercise dismissal of another event) stays unknown.
-func (u *EventAnalyticsUseCase) dismissedValues(ctx context.Context, eventID uuid.UUID, stored []eventAnalyticsRepo.IntegrityDismissal) (map[string]string, error) {
-	values := map[string]string{}
-	for _, d := range stored {
-		if d.Kind == eventAnalyticsModel.IntegritySharedWrong {
-			values[d.Key] = ""
-		}
-	}
-	if len(values) == 0 {
-		return values, nil
-	}
-	facts, err := u.store.IntegrityFacts(ctx, eventID)
-	if err != nil {
-		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read event integrity facts").Err()
-	}
-	for _, a := range facts.Attempts {
-		if key := eventAnalyticsModel.DismissalKey(a.Answer); !a.Correct {
-			if _, wanted := values[key]; wanted {
-				values[key] = eventAnalyticsModel.NormalizeAnswer(a.Answer)
-			}
-		}
-	}
-	return values, nil
-}
-
-// ListIntegrityDismissals lists the dismissals that apply to the event.
-func (u *EventAnalyticsUseCase) ListIntegrityDismissals(ctx context.Context, eventID uuid.UUID) ([]DismissalView, error) {
-	if _, err := u.event(ctx, eventID); err != nil {
-		return nil, err
-	}
-	stored, err := u.store.Dismissals(ctx, eventID)
-	if err != nil {
-		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read integrity dismissals").Err()
-	}
-	values, err := u.dismissedValues(ctx, eventID, stored)
-	if err != nil {
-		return nil, err
-	}
-	admin := reviewsEverywhere(ctx)
-	out := make([]DismissalView, 0, len(stored))
-	for _, d := range stored {
-		view := DismissalView{ID: d.ID, Scope: d.Scope, Kind: d.Kind, Key: values[d.Key], Note: d.Note,
-			ChallengeName: d.ChallengeName, CreatedBy: d.CreatedByName, CreatedAt: d.CreatedAt}
-		if d.Scope == eventAnalyticsModel.DismissExercise && !admin {
-			// Written by another event's manager (or an admin): its author and
-			// note are theirs, not this event's to read.
-			view.CreatedBy, view.Note = "", ""
-		}
-		out = append(out, view)
-	}
-	return out, nil
-}
-
-// RemoveIntegrityDismissal takes a dismissal back; it is not found when it
-// does not apply to the event.
-func (u *EventAnalyticsUseCase) RemoveIntegrityDismissal(ctx context.Context, eventID, id uuid.UUID) error {
-	if _, err := u.event(ctx, eventID); err != nil {
-		return err
-	}
-	if !reviewsEverywhere(ctx) {
-		// An exercise-scope dismissal belongs to every event that uses the
-		// exercise: only platform admins take it back.
-		stored, listErr := u.store.Dismissals(ctx, eventID)
-		if listErr != nil {
-			return model.ErrPlatform.WithError(listErr).WithMessage("Failed to read integrity dismissals").Err()
-		}
-		for _, d := range stored {
-			if d.ID == id && d.Scope == eventAnalyticsModel.DismissExercise {
-				return authModel.ErrInsufficientPermission.Err()
-			}
-		}
-	}
-	deleted, err := u.store.DeleteDismissal(ctx, eventID, id)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to remove the integrity dismissal").Err()
-	}
-	if !deleted {
-		return eventAnalyticsModel.ErrEventAnalyticsSolveNotFound.Err()
-	}
-	return nil
 }
 
 // labSurfaces lists the access paths of a task whose contact counts: the VPN

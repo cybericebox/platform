@@ -9,7 +9,8 @@ export type ServiceStatus = "up" | "suspect" | "down";
 
 let status: ServiceStatus = "up";
 const listeners = new Set<() => void>();
-const restoredListeners = new Set<() => void>();
+// wasDown: the outage was confirmed (the modal showed); false: one failed call, and the probe then answered.
+const restoredListeners = new Set<(wasDown: boolean) => void>();
 
 function emit() {
     listeners.forEach(listener => listener());
@@ -37,9 +38,10 @@ export function confirmServiceUnavailable(): void {
 
 export function reportServiceAvailable(): void {
     if (status === "up") return;
+    const wasDown = status === "down";
     status = "up";
     emit();
-    restoredListeners.forEach(listener => listener());
+    restoredListeners.forEach(listener => listener(wasDown));
 }
 
 export function subscribeServiceStatus(listener: () => void): () => void {
@@ -47,7 +49,7 @@ export function subscribeServiceStatus(listener: () => void): () => void {
     return () => listeners.delete(listener);
 }
 
-export function onServiceRestored(listener: () => void): () => void {
+export function onServiceRestored(listener: (wasDown: boolean) => void): () => void {
     restoredListeners.add(listener);
     return () => restoredListeners.delete(listener);
 }
@@ -95,13 +97,33 @@ export function lastServerErrorRequestId(): string | null {
     return lastServerError && Date.now() - lastServerError.at < REQUEST_ID_TTL_MS ? lastServerError.requestId : null;
 }
 
+// Two rules for every read of the API. A refusal or a broken connection is shown soon: the repeats of a shed read stop
+// within this budget. A read that is only slow (a weak network) may take far longer before it counts as failed.
+export const REPEAT_BUDGET_MS = 8_000;
+export const READ_DEADLINE_MS = 30_000;
+// Reports, analytics and exports are made on request: no limit on them. Files and uploads are not JSON reads.
+const LONG_READ = /analytics|report|export/;
+
+function withDeadline(input: RequestInfo | URL, init: RequestInit | undefined, method: string, signal: AbortSignal | null | undefined) {
+    const accept = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined)).get("Accept") ?? "";
+    if (method.toUpperCase() !== "GET" || !accept.includes("application/json") || LONG_READ.test(new URL(requestURL(input)).pathname)) return {init, signal, expired: () => false, done: () => {}};
+    const controller = new AbortController();
+    let expired = false;
+    const stop = () => controller.abort(signal?.reason);
+    if (signal?.aborted) stop(); else signal?.addEventListener("abort", stop, {once: true});
+    const timer = setTimeout(() => { expired = true; controller.abort(new DOMException("The API did not answer in time.", "TimeoutError")); }, READ_DEADLINE_MS);
+    // The caller's own abort stays wired for the body; only the clock stops at the answer.
+    return {init: {...init, signal: controller.signal}, signal: controller.signal, expired: () => expired, done: () => clearTimeout(timer)};
+}
+
 export function trackApiFetch(fetchImpl: typeof fetch, origin = apiOrigin): typeof fetch {
     return async (input, init) => {
         if (!origin || !requestURL(input).startsWith(origin) || isStreamRequest(input, init)) return fetchImpl(input, init);
         const signal = init?.signal ?? (input instanceof Request ? input.signal : null);
         const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+        const read = withDeadline(input, init, method, signal);
         try {
-            const response = await fetchWithOverloadRetry(() => fetchImpl(input, init), {method, signal});
+            const response = await fetchWithOverloadRetry(() => fetchImpl(input, read.init), {method, signal: read.signal, budgetMs: REPEAT_BUDGET_MS});
             const stream = response.headers.get("Content-Type")?.includes("text/event-stream") ?? false;
             const requestId = response.status >= 500 ? response.headers.get("X-Request-ID") : null;
             // A 5xx with X-Request-ID is our backend answering with an error (journaled): a 500 page, not an outage.
@@ -111,8 +133,10 @@ export function trackApiFetch(fetchImpl: typeof fetch, origin = apiOrigin): type
             if (response.status === 404 && isEventSelfRequest(requestURL(input), origin)) void reportEventNotFound(origin, fetchImpl);
             return response;
         } catch (error) {
-            if (isNetworkOutage(error, signal)) reportServiceUnavailable();
+            if (read.expired() || isNetworkOutage(error, signal)) reportServiceUnavailable();
             throw error;
+        } finally {
+            read.done();
         }
     };
 }

@@ -1,6 +1,5 @@
 import { useT } from "@/i18n/useT"
-import type {AllocationView, ComputeView, ResourceObservation} from "@/api/labObservations";
-import {EmptyState} from "@/components/ui/EmptyState";
+import type {AllocationView, ComputeView} from "@/api/labObservations";
 import {t} from "@/i18n/t";
 import {decimalCpu, decimalMemory} from "./resourceObservationModel";
 import "./resources.css";
@@ -24,23 +23,4 @@ export function AllocationFacts({resources, current = false}: {resources: Alloca
         <div><dt>{t("manage.resources.observation.runtime")}</dt><dd>{t(`manage.resources.observation.runtime.${observed ? resources.RuntimeState : "Unknown"}`)}</dd></div>
         <div><dt>{t("manage.resources.observation.storage")}</dt><dd>{t(`manage.resources.observation.storage.${observed ? resources.StorageState : "Unknown"}`)}</dd></div>
     </dl>;
-}
-
-export function ResourceObservationFacts({observation, stale = false}: {observation: ResourceObservation | null; stale?: boolean}) {
-    const t = useT()
-    if (!observation) return <EmptyState compact message={unknown()} />;
-    const observed = !stale && observation.ObservedAt !== null && Number.isFinite(Date.parse(observation.ObservedAt));
-    const complete = observation.Complete && observed;
-    return <section className="event-manage-section" aria-label={t("manage.resources.observation.title")}>
-        <div className="event-manage-section__head"><h2>{t("manage.resources.observation.title")}</h2></div>
-        <p role="status">{t(complete ? "manage.resources.observation.complete" : "manage.resources.observation.incomplete")}</p>
-        {!complete && <p>{t("manage.resources.observation.unknownContributors")}</p>}
-        <dl className="event-resources__facts">
-            <div><dt>{t("manage.resources.observation.held")}</dt><dd data-testid="observation-held">{complete || positive(observation.Held) ? computeText(observation.Held) : unknown()}</dd></div>
-            <div><dt>{t("manage.resources.observation.pendingStarts")}</dt><dd>{complete || positive(observation.PendingStarts) ? computeText(observation.PendingStarts) : unknown()}</dd></div>
-            <div><dt>{t("manage.resources.observation.groupServices")}</dt><dd>{complete || positive(observation.GroupServices) ? computeText(observation.GroupServices) : unknown()}</dd></div>
-            <div><dt>{t("manage.resources.observation.snapshotQuota")}</dt><dd>{complete || observation.Held.SnapshotQuotaBytes !== "0" ? decimalMemory(observation.Held.SnapshotQuotaBytes) : unknown()}</dd></div>
-            <div><dt>{t("manage.resources.observation.physicalStorage")}</dt><dd>{observed && observation.PhysicalStorageBytesAvailable ? decimalMemory(observation.PhysicalStorageBytes) : unknown()}</dd></div>
-        </dl>
-    </section>;
 }

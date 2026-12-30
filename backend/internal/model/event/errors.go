@@ -48,6 +48,11 @@ var (
 
 	ErrEventScoringProfileInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
 					WithMessage("Event scoring profile is invalid").WithDetailCode(9)
+	// Time decay is measured to the end of the last part; the other two decays need a fixed set of participants.
+	ErrEventScoringNeedsPartEnd = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("Scoring by time needs the end of the last part").WithDetailCode(72)
+	ErrEventScoringNeedsLockedJoin = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("This scoring needs joining to close when the event starts").WithDetailCode(73)
 	ErrEventPointsTableInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
 					WithMessage("The points table needs a value from 1 to 999 for every difficulty").WithDetailCode(99)
 	// multi-site: platform and public names must both be nonempty.
@@ -126,8 +131,15 @@ var (
 	// ErrEventStageNotOpen: only an open stage can be closed now.
 	ErrEventStageNotOpen = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 				WithMessage("Only an open part can be closed now").WithDetailCode(52)
-	ErrEventStageBoundFinishMissing = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-					WithMessage("Schedule the event finish before binding a part closing to it").WithDetailCode(54)
+	// ErrEventStageEndRequired: only the last part may have no end.
+	ErrEventStageEndRequired = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("Only the last part may have no end: give this one an end first").WithDetailCode(66)
+	// ErrEventStageLast: an event always has a part.
+	ErrEventStageLast = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+				WithMessage("An event always has at least one part").WithDetailCode(67)
+	// ErrEventStageChosenTeamsSingle: the only part of an event is open to everybody.
+	ErrEventStageChosenTeamsSingle = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+					WithMessage("The only part of an event is open to all teams: clear the choice of teams first").WithDetailCode(68)
 	// ErrEventDeleteWhilePublished: a published event that has not finished is finished or archived before deletion.
 	ErrEventDeleteWhilePublished = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 					WithMessage("A published event that has not finished cannot be deleted: finish or archive it first").WithDetailCode(62)

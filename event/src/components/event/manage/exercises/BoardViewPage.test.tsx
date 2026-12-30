@@ -4,6 +4,8 @@ import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/reac
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {ManageApiError, manageConfigInput, type ManageConfig} from "@/api/manage";
 import type {EventExerciseAttachment} from "@/api/manageChallenges";
+import {readFileSync} from "node:fs";
+import {join} from "node:path";
 import {t} from "@/i18n/t";
 
 const api = vi.hoisted(() => ({putManageConfig: vi.fn(), getManageConfig: vi.fn(), getOrder: vi.fn(), putOrder: vi.fn(), toast: vi.fn()}));
@@ -14,10 +16,12 @@ vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({ev
 
 const {BoardViewPage} = await import("./BoardViewPage");
 
+vi.mock("./useBoardSets", async original => ({...await original<typeof import("./useBoardSets")>(), useBoardSets: () => ({sets: {data: [{attachment: {ID: "a1"}, challenges: [{Points: 100}, {Points: 200}]}]}})}));
+
 const config: ManageConfig = {
     EventID: "e1", LabPolicy: null, Participation: 0, Registration: 0, ScoreboardVisibility: 0, ParticipantsVisibility: 0,
     PreviewDescription: "", PreviewPicture: "", MaxTeamSize: 3, MinTeamSize: null, MaxTeams: null, InfrastructureAllowed: true,
-    AllowPseudonyms: false, ShowDifficulty: true, HintChargeMode: "reward", MaxFlagAttempts: null,
+    AllowPseudonyms: false, ShowDifficulty: true, ShowTags: false, HintChargeMode: "reward", MaxFlagAttempts: null,
     TaskRevealMode: "all_ready", ShowStartCountdown: true, ShowFinishCountdown: true, FinishCountdownMinutes: 10, FinishCountdownMode: "before_end",
     Theme: {Brand: "#112233", Accent: "", AccentLight: "#112233", AccentDark: "#112233", AccentLive: "#112233", Version: 1}, BoardView: "list", UpdatedAt: "",
 };
@@ -32,7 +36,7 @@ function renderPage(attachments = [attachment("a2", "Мережі", 1), attachme
     api.getManageConfig.mockResolvedValue(config);
     render(<QueryClientProvider client={client}><BoardViewPage /></QueryClientProvider>);
 }
-const radio = (view: "list" | "tiles") => screen.getByRole("radio", {name: new RegExp(t(`manage.boardView.${view}`))}) as HTMLInputElement;
+const radio = (view: "list" | "tiles" | "columns") => screen.getByRole("radio", {name: t(`manage.boardView.${view}`)}) as HTMLInputElement;
 const rows = () => [...document.querySelectorAll(".event-board-order__task strong")].map(node => node.textContent);
 
 beforeEach(() => vi.resetAllMocks());
@@ -48,6 +52,26 @@ describe("the board view choice", () => {
         expect(rows()).toEqual(["Веб", "Мережі"]);
         expect(radio("list").disabled).toBe(false);
         await waitFor(() => expect(api.putManageConfig).toHaveBeenCalledWith("e1", {...manageConfigInput(config), BoardView: "tiles"}));
+    });
+
+    it("saves the difficulty switch at once and draws the words in the pictures", async () => {
+        api.putManageConfig.mockReturnValue(new Promise(() => {}));
+        renderPage();
+        const words = () => document.querySelector(".event-tiles")!.textContent!.includes(t("ui.difficulty.task.expert"));
+        expect(words()).toBe(true);
+        fireEvent.click(screen.getByRole("switch", {name: t("manage.exercises.facts.difficulty")}));
+        await waitFor(() => expect(words()).toBe(false));
+        await waitFor(() => expect(api.putManageConfig).toHaveBeenCalledWith("e1", {...manageConfigInput(config), ShowDifficulty: false}));
+    });
+
+    it("keeps the tags off until switched on, then draws them in the pictures", async () => {
+        api.putManageConfig.mockReturnValue(new Promise(() => {}));
+        renderPage();
+        const drawn = () => document.querySelector(".event-tiles")!.textContent!.includes(t("manage.boardView.sampleTag.incident"));
+        expect(drawn()).toBe(false);
+        fireEvent.click(screen.getByRole("switch", {name: t("manage.boardView.tags")}));
+        await waitFor(() => expect(drawn()).toBe(true));
+        await waitFor(() => expect(api.putManageConfig).toHaveBeenCalledWith("e1", {...manageConfigInput(config), ShowTags: true}));
     });
 
     it("goes back to the server's view when the save fails", async () => {
@@ -67,6 +91,21 @@ describe("the order of the big tasks of the board", () => {
     it("lists the attached tasks in their order in either view", () => {
         renderPage();
         expect(rows()).toEqual(["Веб", "Мережі"]);
+    });
+
+    it("says in each row the tasks, points and when the module shows", () => {
+        renderPage([attachment("a1", "Веб", 0, {TaskCount: 2, AvgDifficulty: null, OpenMode: 2})]);
+        expect([...document.querySelectorAll(".event-board-order__fact")].map(node => node.lastChild!.textContent)).toEqual(["2", "300", "—", t("manage.showing.short.byButton")]);
+    });
+
+    it("keeps room for a whole difficulty word on a tablet", () => {
+        const css = readFileSync(join(__dirname, "boardView.css"), "utf8");
+        expect(css.match(/minmax\(96px,1fr\) minmax\(0,1fr\)/g)).toHaveLength(2);
+    });
+
+    it("offers the way to the modules when there are none", () => {
+        renderPage([]);
+        expect(screen.getByRole("link", {name: t("manage.boardView.goModules")}).getAttribute("href")).toBe("/manage/modules");
     });
 
     const down = (name: string) => screen.getByRole("button", {name: new RegExp(`Опустити.*${name}`)}) as HTMLButtonElement;

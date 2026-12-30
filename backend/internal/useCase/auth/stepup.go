@@ -104,12 +104,13 @@ func (u *AuthUseCase) confirmStepUp(
 	case secondFactorModel.MethodPasskey:
 		// A lockout of its own: failed passkey answers do not lock the authenticator or the password, nor the reverse.
 		key := "passkey:" + userID.String()
-		if wait := u.limits.secondFactor.Locked(key); wait > 0 {
+		wait, refund := u.limits.secondFactor.Take(key)
+		if wait > 0 {
 			return "", tooManyRequests(wait)
 		}
 		if err := u.verifyPasskeyStepUp(ctx, userID, sessionID, req); err != nil {
-			if errors.Is(err, secondFactorModel.ErrStepUpFailed.Err()) {
-				u.limits.secondFactor.Fail(key)
+			if !errors.Is(err, secondFactorModel.ErrStepUpFailed.Err()) {
+				refund()
 			}
 			return "", err
 		}

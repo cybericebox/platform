@@ -24,7 +24,7 @@ export function Badge({ tone = "muted", children, ...rest }: { tone?: Tone; chil
   return <UiBadge {...rest} tone={tone === "muted" ? "neutral" : tone} size="sm">{children}</UiBadge>
 }
 
-export { Th } from "@/components/common/DsTable"
+export { Th } from "@ui/table/DsTable"
 
 /**
  * One calendar read kept fresh by polling. The first load shows the loader; later refreshes

@@ -60,8 +60,8 @@ function scopedModal(client: QueryClient, lifecycle: typeof runningLab) {
 it("renders settled closure before pending runtime and retains results and ordinary organizer links", () => {
     runtimeAPI.mockReturnValue(new Promise(() => {}));
     const {container} = render(scopedModal(new QueryClient(), completedLab));
-    expect(screen.getByText("Середовище закрито.")).toBeTruthy();
-    expect(screen.getByText("Розвʼязано", {selector: "b"})).toBeTruthy();
+    expect(screen.getByText("Стенд закрито.")).toBeTruthy();
+    expect(screen.getByText("Зараховано", {selector: "b"})).toBeTruthy();
     expect(container.querySelector(".event-cmodal__lab-status")).toBeTruthy();
     expect(runtimeAPI).not.toHaveBeenCalled();
     expect(screen.getByRole("button", {name: "Відкрити VPN"})).toBeTruthy();
@@ -91,7 +91,7 @@ it("an individually solved question keeps matching running environment access", 
     runtimeAPI.mockResolvedValue({...runtimeFixture, Access: [{Device: "web", Port: 80, Protocol: "http", URL: "https://fresh.test"}]});
     const {container} = render(scopedModal(new QueryClient(), runningLab));
     await screen.findByRole("link", {name: "https://10.128.1.5:8443/panel"});
-    expect(container.querySelector('.ib-cmodal__desc a[data-event-variable="ph_external"]')).toBeTruthy(); expect(screen.getByText("Розвʼязано", {selector: "b"})).toBeTruthy();
+    expect(container.querySelector('.ib-cmodal__desc a[data-event-variable="ph_external"]')).toBeTruthy(); expect(screen.getByText("Зараховано", {selector: "b"})).toBeTruthy();
 });
 
 it.each([true, false])("canonical task B never exposes cached raw A access (closed=%s)", async closed => {
@@ -107,8 +107,8 @@ it.each([true, false])("canonical task B never exposes cached raw A access (clos
     // admission of a stale identity is covered separately by readiness tests.
     if (!closed) await act(async () => {client.setQueryData(key, stale);});
     expect(container.querySelector('[data-copy-block] button[aria-label="Відкрити в новій вкладці"]')).toBeNull(); expect(container.querySelector(".ib-cmodal__desc a[data-event-variable]")).toBeNull();
-    expect(screen.getByText("Розвʼязано", {selector: "b"})).toBeTruthy();
-    if (closed) {expect(screen.getByText("Середовище закрито.")).toBeTruthy(); expect(screen.getByRole("button", {name: "Відкрити VPN"})).toBeTruthy();}
+    expect(screen.getByText("Зараховано", {selector: "b"})).toBeTruthy();
+    if (closed) {expect(screen.getByText("Стенд закрито.")).toBeTruthy(); expect(screen.getByRole("button", {name: "Відкрити VPN"})).toBeTruthy();}
     else {
         const dialog = container.querySelector("dialog");
         await act(async () => {client.setQueryData(["event-challenge-lab", "participant", "e", challenge.EventChallengeID], {...runtimeFixture, Lab: canonical, Access: [{Device: "web", Port: 80, Protocol: "http", URL: "https://current.test"}]});});
@@ -144,6 +144,6 @@ it("synchronous board ownership B renders closed before old A props update and d
     client.setQueryData(["event-challenge-lab", "participant", "e", challenge.EventChallengeID], {...runtimeFixture, Access: [{Device: "web", Port: 80, Protocol: "http", URL: "https://old.test"}]});
     runtimeAPI.mockReturnValue(new Promise(() => {}));
     const {container} = render(scopedModal(client, runningLab));
-    expect(screen.getByText("Середовище закрито.")).toBeTruthy();
+    expect(screen.getByText("Стенд закрито.")).toBeTruthy();
     expect(container.querySelector('[data-copy-block] button[aria-label="Відкрити в новій вкладці"]')).toBeNull(); expect(runtimeAPI).not.toHaveBeenCalled();
 });

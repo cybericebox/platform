@@ -102,7 +102,7 @@ describe("admin shell", () => {
     media.matches = false
     path.value = "/resources/"
     render(<AdminShell><span>content</span></AdminShell>)
-    expect(screen.getByTestId("bar-title")).toHaveTextContent("admin.nav.section.platform > admin.nav.resources")
+    expect(screen.getByTestId("bar-title")).toHaveTextContent("admin.nav.section.labs > admin.nav.resources")
     expect(document.title).toBe("admin.title.template")
   })
 

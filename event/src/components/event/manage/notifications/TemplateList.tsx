@@ -1,34 +1,53 @@
 "use client";
 
-import { useT } from "@/i18n/useT"
-import {getLocale} from "@/utils/language";
-import {useRememberedState} from "@/utils/rememberedState";
-import {useState} from "react";
+import {useEffect, useMemo, useRef, type ReactNode} from "react";
 import Link from "next/link";
+import {useT} from "@/i18n/useT";
+import {zoneOffset} from "@/utils/dateTime";
 import {signalLabel, type ManageNotificationSubscription} from "@/api/manageNotifications";
 import type {BroadcastTemplateRecord} from "@/api/manageBroadcastTemplates";
-import type {PublicEventInfo} from "@/types/publicEventInfo";
-import {EventSelect} from "@/components/ui/EventSelect";
 import {EventSwitch} from "@/components/ui/EventSwitch";
-import {ManageTable, ManageTableSearch, type ManageTableState} from "../ManageTable";
+import {IndexTable} from "@ui/table/IndexTable";
+import {templateColumns} from "@ui/templates/list/columns";
+import {shortDateTime} from "@ui/table/shortDate";
+import type {FilterDef} from "@ui/table/filters";
+import {localFacets, localPage, matchChoice, type LocalSpec} from "@ui/table/localList";
+import {useIndexList, type ColumnDef} from "@ui/table/useIndexList";
 import {channelsLabel} from "../broadcasts/broadcastModel";
-import {listStatus, orderedVersions} from "./notificationModel";
+import {listStatus, orderedVersions, type ListStatus} from "./notificationModel";
 import {TemplateStatusTag} from "./TemplateStatusTag";
-import {zoneOffset} from "@/utils/dateTime";
+import {ManageFieldHelp} from "../ManageFieldLabel";
 
 type ListedTemplate = {ID: string; NotificationType: string; Status: "draft" | "published" | "unpublished"; UpdatedAt: string; Source: "platform" | "event"};
-export type TemplateKindFilter = "all" | "triggered" | "custom";
 
-// The list of an event's templates of one channel, like admin's template list. Two kinds share it:
-// triggered templates (a row per signal with its status, the last change and the on/off switch of sending it) and,
-// when `custom` is given, the custom templates of this channel (saved messages for broadcasts, not bound to any
-// action). A row opens its template page.
-export function TemplateList({event, state, onRetry, error, loadingLabel, errorMessage, emptyMessage, signals, rows, templates, basePath, canManage, onToggle, custom}: {
-    event: PublicEventInfo;
-    state: ManageTableState;
+type Row = {
+    id: string;
+    order: number;
+    name: string;
+    hint?: ReactNode;
+    description: string;
+    href: string;
+    kind: "triggered" | "custom";
+    status: ListStatus | null;
+    draftPending: boolean;
+    versions: number;
+    updatedAt: string;
+    signal: string;
+    subscription?: ManageNotificationSubscription;
+};
+
+const COLUMNS = [{key: "name", width: 360}, {key: "kind", width: 150}, {key: "status", width: 240}, {key: "updated", width: 180}, {key: "send", width: 120}] as const;
+const STATUSES = ["platform", "published", "draft", "unpublished"] as const;
+
+// The list of an event's templates of one channel. Two kinds share it: triggered templates (a row per signal with
+// the on/off switch of sending it) and the custom templates of this channel (saved messages for broadcasts, not
+// bound to any action). Only what differs from the platform template is marked. A row opens its template page.
+export function TemplateList({scope, title, state, onRetry, error, errorMessage, emptyMessage, signals, rows, templates, basePath, canManage, onToggle, custom = []}: {
+    scope: string;
+    title: string;
+    state: "loading" | "error" | "ready";
     onRetry: () => void;
     error?: unknown;
-    loadingLabel: string;
     errorMessage: string;
     emptyMessage: string;
     signals: string[];
@@ -40,54 +59,80 @@ export function TemplateList({event, state, onRetry, error, loadingLabel, errorM
     custom?: BroadcastTemplateRecord[];
 }) {
     const t = useT()
-    const [search, setSearch] = useState("");
-    const [kind, setKind] = useRememberedState<TemplateKindFilter>(`templates.kind ${window.location.pathname}`, "all");
-    const withKinds = custom !== undefined;
-    const needle = search.trim().toLocaleLowerCase();
-    const shown = kind === "custom" ? [] : signals.filter(signal => !needle || signalLabel(signal).title.toLocaleLowerCase().includes(needle) || signal.toLowerCase().includes(needle));
-    const shownCustom = kind === "triggered" ? [] : (custom ?? []).filter(item => !needle || item.Name.toLocaleLowerCase().includes(needle));
-    const tableState: ManageTableState = state !== "ready" ? state : shown.length + shownCustom.length === 0 ? "empty" : "ready";
-    const kindOptions = (["all", "triggered", "custom"] as const).map(value => ({value, label: t(`manage.customTemplates.filter.${value}`)}));
-    const filtered = !!needle || kind !== "all";
-    return <ManageTable emptyPicture={filtered ? "search" : "list"} onReset={filtered ? () => {setSearch(""); setKind("all");} : undefined} cards event={event} state={tableState} loadingLabel={loadingLabel} errorMessage={errorMessage} onRetry={onRetry} error={error} emptyMessage={filtered ? t("manage.notifications.list.emptySearch") : emptyMessage}
-        toolbar={<>
-            <ManageTableSearch value={search} onChange={setSearch} label={t("manage.notifications.list.search")} />
-            {withKinds && <EventSelect className="event-template-list__kind" ariaLabel={t("manage.customTemplates.filter.label")} value={kind} options={kindOptions} onValueChange={value => setKind(value as TemplateKindFilter)} />}
-        </>}
-        head={<tr>
-            <th scope="col">{withKinds ? t("manage.customTemplates.col.template") : t("manage.notifications.list.colType")}</th>
-            {withKinds && <th scope="col">{t("manage.customTemplates.col.kind")}</th>}
-            <th scope="col">{t("manage.notifications.list.colStatus")}</th>
-            <th scope="col">{t("manage.notifications.list.colUpdated", {zone: zoneOffset()})}</th>
-            <th scope="col" className="event-manage-table__sticky-end">{t("manage.notifications.list.colSend")}</th>
-        </tr>}>
-        <tbody>{shown.map(signal => {
+    const items: Row[] = [
+        ...signals.map((signal, order): Row => {
             const label = signalLabel(signal);
             const versions = orderedVersions(templates, signal);
             const {status, draftPending} = listStatus(versions);
             const effective = versions.find(item => item.Source === "event" && item.Status === status) ?? versions[0];
-            const row = rows.find(item => item.SignalType === signal);
-            // The tag already names the status; several own versions get one link to the template page, which lists them.
-            const ownVersions = versions.filter(item => item.Source === "event").length;
-            const href = `${basePath}/${encodeURIComponent(signal)}`;
-            return <tr key={signal}>
-                <td><div className="event-manage-table__person"><Link className="event-template-list__name" href={href}>{label.title}</Link>{label.description && <small>{label.description}</small>}</div></td>
-                {withKinds && <td><span className="ib-tag">{t("manage.customTemplates.kind.triggered")}</span></td>}
-                <td><div className="event-template-list__status"><TemplateStatusTag status={status} />{draftPending && <span className="ib-tag ib-tag--warn">{t("manage.notifications.list.draftPending")}</span>}
-                    {ownVersions > 1 && <Link href={href}>{t("manage.notifications.list.versions", {count: ownVersions})}</Link>}</div></td>
-                <td className="event-manage-table__nowrap">{effective && effective.Source === "event" ? new Date(effective.UpdatedAt).toLocaleDateString(getLocale()) : <span className="event-manage-table__dim">—</span>}</td>
-                <td className="event-manage-table__sticky-end">{row ? <EventSwitch checked={row.Enabled} disabled={!canManage || row.Required} ariaLabel={t("manage.notifications.switchLabel", {title: label.title})} onCheckedChange={checked => onToggle(signal, checked)} /> : <span className="event-manage-table__dim">—</span>}</td>
-            </tr>;
-        })}
-        {shownCustom.map(item => {
-            const href = `${basePath}/custom/${encodeURIComponent(item.ID)}`;
-            return <tr key={`custom:${item.ID}`}>
-                <td><div className="event-manage-table__person"><Link className="event-template-list__name" href={href}>{item.Name}</Link><small>{t("manage.customTemplates.channels", {channels: channelsLabel(item.Channels)})}</small></div></td>
-                <td><span className="ib-tag ib-tag--ok">{t("manage.customTemplates.kind.custom")}</span></td>
-                <td><span className="event-manage-table__dim">{t("manage.customTemplates.manualOnly")}</span></td>
-                <td className="event-manage-table__nowrap">{new Date(item.UpdatedAt).toLocaleDateString(getLocale())}</td>
-                <td className="event-manage-table__sticky-end"><span className="event-manage-table__dim">—</span></td>
-            </tr>;
-        })}</tbody>
-    </ManageTable>;
+            return {
+                id: signal, order, name: label.title, description: label.description ?? "", hint: label.description ? <ManageFieldHelp title={label.title} help={label.description} /> : null, href: `${basePath}/${encodeURIComponent(signal)}`, kind: "triggered",
+                status, draftPending, versions: versions.filter(item => item.Source === "event").length,
+                updatedAt: effective?.Source === "event" ? effective.UpdatedAt : "", signal, subscription: rows.find(item => item.SignalType === signal),
+            };
+        }),
+        ...custom.map((item, index): Row => ({
+            id: `custom:${item.ID}`, order: signals.length + index, name: item.Name, description: t("manage.customTemplates.channels", {channels: channelsLabel(item.Channels)}),
+            href: `${basePath}/custom/${encodeURIComponent(item.ID)}`, kind: "custom", status: null, draftPending: false, versions: 0, updatedAt: item.UpdatedAt, signal: "",
+        })),
+    ];
+
+    const spec: LocalSpec<Row> = {
+        search: row => `${row.name} ${row.signal}`,
+        sort: {order: row => row.order, name: row => row.name, kind: row => row.kind, status: row => row.status ?? "", updated: row => row.updatedAt},
+        match: {kind: (row, cond) => matchChoice([row.kind], cond), status: (row, cond) => matchChoice(row.status ? [row.status] : [], cond)},
+    };
+    const defs = useMemo<FilterDef[]>(() => [
+        {key: "kind", label: t("manage.customTemplates.col.kind"), type: "choice", ops: ["in"], options: (["triggered", "custom"] as const).map(value => ({value, label: t(`manage.customTemplates.kind.${value}`)}))},
+        {key: "status", label: t("manage.notifications.list.colStatus"), type: "choice", ops: ["in"], options: STATUSES.map(value => ({value, label: value === "platform" ? t("manage.notifications.platformTemplate") : t(`manage.notifications.status.${value}`)}))},
+    ], [t]);
+
+    // The rows come from the page's queries: the table reads what is held now, and again whenever it changes.
+    const held = useRef({state, error, items, spec});
+    useEffect(() => {held.current = {state, error, items, spec};});
+    const list = useIndexList<Row>({
+        table: "event.message-templates", scope, columns: COLUMNS, identity: "name", defs, defaultSort: {key: "order", dir: "asc"}, rowId: row => row.id,
+        fetch: async request => {
+            const now = held.current;
+            if (now.state === "loading") return new Promise<never>(() => undefined);
+            if (now.state === "error") throw now.error;
+            return localPage(now.items, request, now.spec);
+        },
+    });
+    // The "?" is an element: it says nothing of the data.
+    const signature = JSON.stringify([state, items], (key, value) => key === "hint" ? undefined : value);
+    const {reload} = list;
+    const read = useRef(signature);
+    useEffect(() => {
+        if (read.current === signature) return;
+        read.current = signature;
+        reload();
+    }, [signature, reload]);
+
+    const columns: ColumnDef<Row>[] = [
+        ...templateColumns<Row>({
+            labels: {template: t("manage.customTemplates.col.template"), kind: t("manage.customTemplates.col.kind"), status: t("manage.notifications.list.colStatus"), updated: t("manage.notifications.list.colUpdated", {zone: zoneOffset()})},
+            kindLabel: kind => t(`manage.customTemplates.kind.${kind}`),
+            date: value => shortDateTime(value),
+            status: row => {
+                const changed = row.status && row.status !== "platform";
+                if (!changed && row.versions < 2) return <span className="text-(--ib-dim)">{row.kind === "custom" ? row.description : t("manage.notifications.list.standard")}</span>;
+                return <span className="flex flex-wrap items-center gap-2">
+                    {changed && <TemplateStatusTag status={row.status!} />}
+                    {row.draftPending && <span className="ib-tag ib-tag--warn">{t("manage.notifications.list.draftPending")}</span>}
+                    {row.versions > 1 && <Link className="ib-link" href={row.href}>{t("manage.notifications.list.versions", {count: row.versions})}</Link>}
+                </span>;
+            },
+        }),
+        {key: "send", label: t("manage.notifications.list.colSend"), width: 120, phone: "end", cell: row => row.subscription
+            ? <EventSwitch checked={row.subscription.Enabled} disabled={!canManage || row.subscription.Required} ariaLabel={t("manage.notifications.switchLabel", {title: row.name})} onCheckedChange={checked => onToggle(row.signal, checked)} />
+            : <span className="text-(--ib-dim)">—</span>},
+    ];
+
+    return <IndexTable<Row> bare picture="list"
+        list={{...list, retry: () => {onRetry(); list.retry();}}} columns={columns} identity="name" title={title} rowId={row => row.id} rowLabel={row => row.name}
+        defs={defs} facets={async (def, others) => localFacets(held.current.items, def, others, held.current.spec)}
+        searchLabel={t("manage.notifications.list.search")} emptyLabel={t("manage.notifications.list.emptySearch")} emptyInitialLabel={emptyMessage} errorLabel={errorMessage}
+        actionsLabel={t("manage.notifications.list.colSend")}
+    />;
 }

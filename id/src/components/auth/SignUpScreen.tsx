@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { FormError, reportFieldOrFormError } from "@/components/ui/form-error"
 import { CircleAlert } from "lucide-react"
-import { MailPicture } from "@/components/state-pictures/StatePicture"
+import { MailPicture } from "@ui/state-pictures/StatePicture"
 import { AuthLayout } from "./AuthLayout"
 import { keepTypedEmail, typedEmail } from "@/lib/typedEmail"
 import { useOneShotParam } from "@/lib/useOneShotParam"
@@ -194,7 +194,7 @@ export function SignUpScreen() {
           <AuthDivider label={t("register.orWithEmail")} />
 
           <Form {...form}>
-            <form
+            <form method="post"
               onSubmit={form.handleSubmit(onSubmit)}
               className="space-y-4"
               noValidate

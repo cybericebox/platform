@@ -35,7 +35,7 @@ it.each([true,false,null])("colours the header only for the caller's connected p
  });
  const header=screen.getByRole("button",{name:/VPN:/});
  fireEvent.click(header);
- expect(screen.queryByText("Лабораторії")).toBeNull();
+ expect(screen.queryByText("Стенди")).toBeNull();
  expect(screen.queryByText(/завдан/)).toBeNull();
  expect(screen.getByText(connected===true?"Підключено":connected===false?"Готовий до підключення":"VPN доступний")).toBeTruthy();
  const disclosure=screen.getByText("Інструкція").closest("details")!;
@@ -49,7 +49,7 @@ it("explains preview VPN availability without promising an exact minute",async()
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
  render(<QueryClientProvider client={client}><EventVpnProvider eventID="e1" eventTag="test" enabled><VpnHeaderButton/></EventVpnProvider></QueryClientProvider>);
  fireEvent.click(await screen.findByRole("button",{name:/VPN:/}));
- expect(await screen.findByText(/VPN стане доступним після запуску середовища завдання/)).toBeTruthy();
+ expect(await screen.findByText(/VPN стане доступним після запуску стенда завдання/)).toBeTruthy();
  expect(api.probe).not.toHaveBeenCalled();
  expect(api.stand).not.toHaveBeenCalled();
 });

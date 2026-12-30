@@ -115,8 +115,6 @@
   --ib-brand-points:color-mix(in srgb,var(--ev-brand),#FFFFFF 84%);
 
   /* type */
-  --ib-font:var(--font-geist-sans),"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --ib-mono:var(--font-geist-mono),"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
   --ib-fs-12:12px;--ib-fs-13:13px;--ib-fs-14:14px;--ib-fs-15:15px;--ib-fs-16:16px;
   --ib-fs-11:var(--ib-fs-12);   /* alias: nothing in the product is set under 12px */
   --ib-fs-20:20px;--ib-fs-24:24px;--ib-fs-32:32px;--ib-fs-48:48px;--ib-fs-72:72px;

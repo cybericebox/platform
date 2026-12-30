@@ -1,4 +1,4 @@
-import type {LiveLayout, LiveWidget} from "@/api/manageLive";
+import type {LiveLayout, LiveWidget, LiveScreenFormat} from "@/api/manageLive";
 import {apiOrigin} from "@/utils/origins";
 import {t, tPlural} from "@/i18n/t";
 
@@ -17,12 +17,14 @@ export const liveWidgetLabels = (): Record<LiveWidget["type"], string> => ({
 export const livePaletteGroups = ["results", "time", "info"] as const;
 export type LivePaletteGroup = typeof livePaletteGroups[number];
 export type LivePaletteItem = {key: string; type: LiveWidget["type"]; group: LivePaletteGroup; label: string; description: string; props: LiveWidget["props"]; preview: {w: number; h: number}};
-export const livePaletteItems = (): LivePaletteItem[] => [
+// The «results» blocks read a rating; other kinds of screen will bring their own.
+export const livePaletteItems = (format: LiveScreenFormat = "rating"): LivePaletteItem[] => ratingPaletteItems().filter(item => format === "rating" || item.group !== "results");
+const ratingPaletteItems = (): LivePaletteItem[] => [
     {key: "title", type: "title", group: "info", label: liveWidgetLabels().title, description: t("manage.live.paletteDescription.title"), props: {}, preview: {w: 4, h: 1}},
     {key: "timer", type: "timer", group: "time", label: liveWidgetLabels().timer, description: t("manage.live.paletteDescription.timer"), props: {}, preview: {w: 3, h: 1}},
     {key: "chart", type: "chart", group: "results", label: liveWidgetLabels().chart, description: t("manage.live.paletteDescription.chart"), props: {}, preview: {w: 6, h: 4}},
     {key: "table", type: "table", group: "results", label: liveWidgetLabels().table, description: t("manage.live.paletteDescription.table"), props: {}, preview: {w: 4, h: 4}},
-    {key: "logos", type: "logos", group: "info", label: liveWidgetLabels().logos, description: t("manage.live.paletteDescription.logos"), props: {mode: "fixed"}, preview: {w: 4, h: 1}},
+    {key: "logos", type: "logos", group: "info", label: liveWidgetLabels().logos, description: t("manage.live.paletteDescription.logos"), props: {mode: "fixed"}, preview: {w: 4, h: 2}},
     {key: "podium", type: "podium", group: "results", label: liveWidgetLabels().podium, description: t("manage.live.paletteDescription.podium"), props: {}, preview: {w: 6, h: 3}},
     {key: "leaders", type: "podium", group: "results", label: t("live.preset.leaders"), description: t("manage.live.paletteDescription.leaders"), props: {variant: "cards", showRing: true, highlightTop: "medals"}, preview: {w: 9, h: 3}},
     {key: "facts", type: "facts", group: "info", label: liveWidgetLabels().facts, description: t("manage.live.paletteDescription.facts"), props: {}, preview: {w: 5, h: 2}},

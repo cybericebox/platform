@@ -1,0 +1,13 @@
+/* A side panel of an editor. The panel says its own padding in --panel-px and --panel-pt, so the head reaches its edges. */
+.event-panel-head{position:sticky;top:calc(-1 * var(--panel-pt,0px));z-index:5;margin:calc(-1 * var(--panel-pt,0px)) calc(-1 * var(--panel-px,0px)) 0;padding:var(--ib-3) var(--panel-px,0px);background:color-mix(in srgb,var(--ib-surface) 72%,transparent);backdrop-filter:blur(10px)}
+.event-panel-head>.ib-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);width:100%}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.event-panel-head{background:var(--ib-surface)}}
+
+.event-page-group__head h3{font-size:var(--ib-fs-14)}
+.event-page-group__toggle{display:flex;align-items:center;gap:var(--ib-2);min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.event-page-group__toggle>svg{flex:none;color:var(--ib-dim);transform:rotate(-90deg);transition:transform .16s ease}
+.event-page-group__toggle[aria-expanded="true"]>svg{transform:none}
+.event-page-group__toggle:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px;border-radius:var(--ib-r-sm)}
+.event-page-group__body{display:grid;gap:var(--ib-3);min-width:0}
+.event-page-group__body[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.event-page-group__toggle>svg{transition:none}}

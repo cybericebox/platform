@@ -24,14 +24,15 @@ import { DuplicateDialog } from "@/components/exercises/DuplicateDialog"
 import { ExportDialog } from "@/components/exercises/ExportDialog"
 import { ImportDialog } from "@/components/exercises/ImportDialog"
 import { InfrastructureIcon } from "@/components/exercises/OwnershipBadges"
-import { chosen, type FilterDef } from "@/components/table/filters"
-import { IndexTable } from "@/components/table/IndexTable"
-import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
+import { chosen, type FilterDef } from "@ui/table/filters"
+import { IndexTable } from "@ui/table/IndexTable"
+import { useIndexList, type ColumnDef } from "@ui/table/useIndexList"
 import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { PageHeader } from "@/components/ui/page-header"
 import { PageMenu } from "@/components/ui/page-menu"
 import { LoadingArea } from "@/components/ui/spinner"
+import {moduleDifficultyKey} from "@ui/difficulty/difficulty"
 
 const IDENTITY = "name"
 // Off until the person switches them on.
@@ -68,16 +69,16 @@ function Catalog() {
   }, [access.Events, adminEvents, isAdmin])
 
   const columns = useMemo<ColumnDef<ExerciseListItem>[]>(() => [
-    { key: IDENTITY, label: t("admin.ex.col.name"), sort: "name", width: 360, text: (item) => item.Name, cell: (item) => <span className="flex min-w-0 items-center gap-2">
+    { key: IDENTITY, label: t("admin.ex.col.name"), sort: "name", width: 360, text: (item) => item.Name, cell: (item) => <span className="flex min-w-0 items-center gap-2 max-sm:flex-wrap max-sm:gap-y-1">
       <Link className="ib-table__name block min-w-0 truncate hover:underline" data-overflow-tip={item.Name} href={`/detail?id=${encodeURIComponent(item.ID)}`}>{item.Name}</Link>
-      <InfrastructureIcon show={item.Infrastructure} /><SuitabilityBadge suitability={item.Suitability} />
+      <InfrastructureIcon show={item.Infrastructure} /><SuitabilityBadge suitability={item.Suitability} stateTask={item.StateTask} />
     </span> },
     { key: "status", label: t("admin.ex.col.status"), sort: "status", width: 140, cell: (item) => <StatusCell item={item} compact /> },
-    { key: "subtasks", label: t("admin.ex.col.subtasks"), sort: "subtasks", firstDesc: true, width: 110, cell: (item) => <SubtaskCountCell count={item.TaskCount} names={item.TaskNames} /> },
+    { key: "subtasks", label: t("admin.ex.col.subtasks"), sort: "subtasks", firstDesc: true, width: 110, short: (item) => item.TaskCount === null || item.TaskCount === undefined ? null : t("ui.table.labelValue", { label: t("admin.ex.col.subtasks"), value: String(item.TaskCount) }), cell: (item) => <SubtaskCountCell count={item.TaskCount} names={item.TaskNames} /> },
     { key: "variants", label: t("admin.ex.col.variants"), sort: "variants", firstDesc: true, width: 110, cell: (item) => item.VariantCount ?? "—" },
     { key: "author", label: t("admin.ex.col.author"), sort: "author", width: 170, cell: (item) => <AuthorCell name={item.AuthorName} /> },
     { key: "updated", label: t("admin.ex.col.updated"), sort: "updated", firstDesc: true, dim: true, width: 140, text: (item) => formatExerciseDate(item.UpdatedAt), cell: (item) => <UpdatedCell iso={item.UpdatedAt} /> },
-    { key: "difficulty", label: t("admin.ex.col.difficulty"), sort: "difficulty", firstDesc: true, width: 180, text: (item) => item.AvgDifficulty === null ? "" : t(`admin.ex.difficulty.${difficultyName(item.AvgDifficulty)}`), cell: (item) => <DifficultyCell average={item.AvgDifficulty} /> },
+    { key: "difficulty", label: t("admin.ex.col.difficulty"), sort: "difficulty", firstDesc: true, width: 180, text: (item) => item.AvgDifficulty === null ? "" : t(moduleDifficultyKey(difficultyName(item.AvgDifficulty))), cell: (item) => <DifficultyCell average={item.AvgDifficulty} /> },
     { key: "tags", label: t("admin.ex.col.tags"), sort: "tags", width: 220, cell: (item) => <span data-overflow-tip={item.Tags.join(", ")}>{item.Tags.join(", ") || "—"}</span> },
     { key: "owner", label: t("admin.ex.col.owner"), width: 200, cell: (item) => { const name = item.Scope === "event" ? item.OwnerEventName || item.OwnerEvent?.Name || t("exercises.badge.event") : t("exercises.owner.catalog"); return <span data-overflow-tip={name}>{name}</span> } },
   ], [t])
@@ -90,9 +91,9 @@ function Catalog() {
       choice("author", t("admin.ex.col.author"), authors),
       choice("tag", t("admin.ex.col.tags"), tagOptions, ["in", "all"]),
       choice("withoutTag", t("exercises.filter.withoutTags"), tagOptions),
-      choice("difficulty", t("exercises.filter.difficulty.label"), DIFFICULTY_LEVELS.map((value) => ({ value, label: t(`admin.ex.difficulty.${value}`) }))),
+      choice("difficulty", t("exercises.filter.difficulty.label"), DIFFICULTY_LEVELS.map((value) => ({ value, label: t(moduleDifficultyKey(value)) }))),
       { key: "infrastructure", label: t("exercises.filter.infra"), type: "boolean", ops: ["is"] },
-      choice("suitability", t("exercises.filter.suitability.label"), SUITABILITY.map(([value, label]) => ({ value, label: t(label) }))),
+      choice("suitability", t("exercises.filter.suitability.label"), SUITABILITY.map(([value, label]) => ({ value, label: t(label), ...(value === "mixed" ? { hint: t("exercises.suitability.why.mixed") } : {}) }))),
       ...(events.length > 0 ? [choice("event", t("exercises.filter.events.event"), events.map((event) => ({ value: event.ID, label: event.Name || event.Tag || event.ID })))] : []),
       ...(wide ? [choice("scope", t("exercises.catalog.storage"), ["catalog", "event"].map((value) => ({ value, label: t(`exercises.scope.${value}`) })))] : []),
     ]
@@ -146,6 +147,7 @@ function Catalog() {
     {canImport && <ImportRows onDetails={(jobId) => setImporting(jobId || "")} />}
     <IndexTable<ExerciseListItem> bare list={list} columns={columns} identity={IDENTITY} title={t("exercises.nav.catalog")} rowId={(item) => item.ID} rowLabel={(item) => item.Name} defs={defs}
       searchLabel={t("admin.ex.search")} emptyLabel={t("admin.ex.emptyFiltered")} emptyInitialLabel={t(canWrite ? "admin.ex.empty" : "admin.ex.emptyReadonly")} errorLabel={t("admin.ex.loadError")}
+      emptyAction={canWrite && <Button type="button" onClick={() => setMaking(true)}>{t("exercises.catalog.create")}</Button>}
       selectable={selectable} bulk={selecting ? bulk.buttons : undefined} actionsLabel={t("exercises.catalog.moreActions")} actionsWidth={56}
       rowActions={(item) => canDuplicate(item, access) && <HoverTooltip text={t("exercises.duplicate.action")}><Button type="button" variant="ghost" size="icon" aria-label={t("exercises.duplicate.actionNamed", { name: item.Name })} onClick={() => setCopying(item)}><Copy aria-hidden="true" className="h-4 w-4" /></Button></HoverTooltip>} />
     {bulk.dialogs}

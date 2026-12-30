@@ -33,7 +33,7 @@ func TestTheoryTasksAreReadAndNotCounted(t *testing.T) {
 	})
 	f.shiftLifecycle(t, -time.Minute, time.Hour)
 	require.ErrorIs(t, uc.MarkTheoryRead(ctx, f.eventID, captain, f.staticChallenge), eventChallengeModel.ErrEventChallengeNotFound.Err(), "a practice task takes no mark")
-	before, err := f.db.Queries.GetEventContentStatistics(ctx, postgres.GetEventContentStatisticsParams{EventID: f.eventID})
+	before, err := f.db.Queries.GetEventContentStatistics(ctx, postgres.GetEventContentStatisticsParams{EventID: f.eventID, Hidden: []uuid.UUID{}})
 	require.NoError(t, err)
 	exec(`UPDATE team_challenges SET snapshot = '{"name":"Read me","kind":"theory","content":[]}', expected_flag = '' WHERE event_team_id = $1 AND event_challenge_id = $2`,
 		f.blueID, f.staticChallenge)
@@ -60,7 +60,7 @@ func TestTheoryTasksAreReadAndNotCounted(t *testing.T) {
 	}
 	require.True(t, found)
 
-	after, err := f.db.Queries.GetEventContentStatistics(ctx, postgres.GetEventContentStatisticsParams{EventID: f.eventID})
+	after, err := f.db.Queries.GetEventContentStatistics(ctx, postgres.GetEventContentStatisticsParams{EventID: f.eventID, Hidden: []uuid.UUID{}})
 	require.NoError(t, err)
 	require.Equal(t, before.ChallengeCount-1, after.ChallengeCount)
 	var finished bool

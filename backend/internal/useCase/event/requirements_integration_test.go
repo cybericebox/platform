@@ -34,7 +34,7 @@ func (f *flagAttemptFixture) formWith(t *testing.T, tune func(*eventFormModel.As
 	require.NoError(t, err)
 	rule := eventFormModel.Assignment{
 		Trigger: eventFormModel.TriggerManual, Audience: eventFormModel.Audience{Kind: eventFormModel.AudienceSelectedUsers, UserIDs: []uuid.UUID{f.captainID}},
-		Presentation: eventFormModel.PresentationTask, Gates: []eventFormModel.Capability{eventFormModel.CapabilityChallengeSubmit}}
+		Presentation: eventFormModel.PresentationTask, Gates: []eventFormModel.Capability{eventFormModel.CapabilityChallengeView}}
 	tune(&rule)
 	require.NoError(t, f.uc.AssignEventForm(ctx, f.eventID, form.ID, event.CreateEventFormAssignmentInput{Enabled: true, Rule: rule, BlocksEnabled: blocks}))
 	return form.ID, form.CurrentVersionID
@@ -183,7 +183,7 @@ func TestRequirement_MigrationOnFilledData(t *testing.T) {
 func (f *flagAttemptFixture) journalOf(t *testing.T, group string) []string {
 	t.Helper()
 	out := []string{}
-	for _, item := range f.journal(t, event.JournalFilter{Action: strings.TrimSuffix(group, ".")}) {
+	for _, item := range f.journal(t, event.JournalFilter{Actions: []string{strings.TrimSuffix(group, ".")}}) {
 		out = append(out, item.Action)
 	}
 	sort.Strings(out)

@@ -24,6 +24,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/teamChallengeRepo"
 	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/platform/backend/internal/model"
+	coverModel "github.com/cybericebox/platform/backend/internal/model/cover"
 	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
 	eventExerciseModel "github.com/cybericebox/platform/backend/internal/model/eventExercise"
@@ -173,7 +174,8 @@ func (u *EventUseCase) loadVersion(ctx context.Context, eventID, versionID uuid.
 func toEventExerciseView(value eventExerciseModel.EventExercise) EventExerciseView {
 	return EventExerciseView{ID: value.ID, ExerciseID: value.ExerciseID, ExerciseVersionID: value.ExerciseVersionID, VariantMode: value.VariantMode, FixedVariantIndex: value.FixedVariantIndex, Revision: value.Revision, Status: value.Status, ReplacesID: value.ReplacesID, SupersededAt: value.SupersededAt, DetachedAt: value.DetachedAt, CreatedAt: value.CreatedAt, StageID: value.StageID,
 		SortOrder: value.SortOrder, OpenMode: value.OpenMode, OpenAt: value.OpenAt, CloseAt: value.CloseAt, OpenedAt: value.OpenedAt, After: []uuid.UUID{},
-		OpenAfterSeconds: value.OpenAfterSeconds, CloseAfterSeconds: value.CloseAfterSeconds, ShownAt: value.ShownAt}
+		OpenAfterSeconds: value.OpenAfterSeconds, CloseAfterSeconds: value.CloseAfterSeconds, ShownAt: value.ShownAt,
+		ShownBeforeOpen: value.ShownBeforeOpen, KeptAfterClose: value.KeptAfterClose}
 }
 
 // ListEventExercises returns every attachment with names, catalog version
@@ -225,6 +227,9 @@ func toEventExerciseDetailView(row eventExerciseRepo.Detail) EventExerciseView {
 	view.ChallengeCount, view.PublishedCount, view.HasAttempts = row.ChallengeCount, row.PublishedCount, row.HasAttempts
 	view.AvgDifficulty, view.TaskCount, view.TaskNames = row.AvgDifficulty, row.TaskCount, row.TaskNames
 	view.Tags = row.ExerciseTags
+	// The same cover as on the participant's board (ListTeamBigTasks chooses the module the same way).
+	module := coverModel.Module(row.EventExercise.ExerciseID, view.Scope == "event", row.ForkedFromExerciseID)
+	view.Cover = coverModel.Make(module, row.ExerciseName, row.ExerciseTags, row.ExerciseDescription)
 	view.AccessLost = row.AccessLost
 	if row.AttachedBy.Valid {
 		by := row.AttachedBy.UUID
@@ -352,7 +357,7 @@ func (u *EventUseCase) ListPublishedExercisesForEvent(ctx context.Context, event
 			scope = "event"
 		}
 		items = append(items, EventCatalogItem{ID: row.ID, Name: row.Name, Description: row.Description, Tags: row.Tags, Scope: scope,
-			PublishedVersionID: row.PublishedVersionID, Infrastructure: row.Infrastructure, Attached: row.Attached, Fit: row.Fit, WithoutFlag: row.WithoutFlag,
+			PublishedVersionID: row.PublishedVersionID, Infrastructure: row.Infrastructure, Attached: row.Attached, Fit: row.Fit, WithoutFlag: row.WithoutFlag, StateTask: row.StateTask,
 			AvgDifficulty: row.AvgDifficulty, TaskCount: row.TaskCount, TaskNames: row.TaskNames,
 			MatchedCount: row.MatchedCount, AvailableCount: row.AvailableCount,
 			ShownCount: row.ShownCount, LastShownAt: row.LastShownAt, ShownEventNames: row.ShownEventNames})

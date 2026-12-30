@@ -1,12 +1,12 @@
 // Localize an API error by its stable numeric code (Status.Code), NOT by the
 // backend's English Status.Message. The backend is the source of truth for codes
-// and English text (messages/errors.en.json is generated from it); uk overrides
-// per code. Resolution: uk → en → generic. A non-API error (network/parse) or an
+// and English text (ui/errors/en.json is generated from it; one set for every site);
+// uk overrides per code. Resolution: uk → en → generic. A non-API error (network/parse) or an
 // error without a code falls back to the generic UI-language message.
 //
-// errors.uk.json is intentionally partial: codes without a uk entry fall through
+// ui/errors/uk.json may be partial: codes without a uk entry fall through
 // to the English catalog until translated.
-import errorsEn from "../../messages/errors.en.json"
+import errorsEn from "../../../ui/errors/en.json"
 import { ApiError } from "@/api/client"
 import { isOverloadCode, isOverloadError } from "@/api/retry"
 import { isUnavailableStatus } from "@/lib/serviceStatus"

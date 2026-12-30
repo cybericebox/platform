@@ -19,7 +19,6 @@
 
 import { useT } from "@/i18n/useT"
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
-import { FieldValidation } from "@/components/ui/field-validation"
 import { useSearchParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import { History, Send, Trash2 } from "lucide-react"
@@ -28,9 +27,7 @@ import { LoadError } from "@/components/ui/load-error"
 import { ApiError } from "@/api/client"
 import { errorOr } from "@/i18n/apiError"
 import { NotFoundBlock } from "@/components/ErrorPage"
-import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { RequirePermission } from "@/components/rbac/RequirePermission"
 import { NoAccess } from "@/components/rbac/NoAccess"
 import { TestNotificationModal } from "@/components/notifications/editor/TestNotificationModal"
@@ -45,15 +42,14 @@ import {
   rollbackInAppTemplate,
 } from "@/api/notifications/inAppTemplates"
 import type { InAppTemplate, InAppAction } from "@/api/notifications/inAppTemplates"
-import { VariableRichText } from "@/components/notifications/editor/VariableRichText"
-import { InAppBodyEditor } from "@/components/notifications/editor/InAppBodyEditor"
+import { InAppFields } from "@ui/templates/editor/InAppFields"
+import { POP_IN_MAX_SECONDS, POP_IN_MIN_SECONDS } from "@ui/templates/editor/inAppOptions"
 import { NotificationPreview } from "@/components/notifications/editor/NotificationPreview"
 import { templateFieldError, validTemplateLink } from "@/components/notifications/editor/templateValidation"
-import { popInDuration } from "@/components/user-menus/inboxModel"
-import { NotificationAppearancePicker } from "@/components/notifications/editor/NotificationAppearancePicker"
+import { popInDuration } from "@ui/user-menus/inboxModel"
 import { useNotificationTypes } from "@/components/notifications/templateTypes"
 import { notifTypeLabel } from "@/utils/notifType"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 import { StatusPill } from "@/components/notifications/StatusPill"
 import { statusLabelKey } from "@/lib/templateStatus"
 import { useRole } from "@/lib/useRole"
@@ -63,7 +59,6 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { PageHeader } from "@/components/ui/page-header"
 import { PageMenu } from "@/components/ui/page-menu"
 import { TemplateFrame } from "@/components/notifications/editor/TemplateFrame"
-import { FieldLabel } from "@/components/ui/field-label"
 import { toast } from "@/components/ui/toast"
 
 // ── Detail inner component (needs Suspense for useSearchParams) ───────────────
@@ -162,6 +157,9 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
 
   // ── Actions ───────────────────────────────────────────────────────────────
 
+  const popInError = autoDismissMs !== null && (autoDismissMs < POP_IN_MIN_SECONDS * 1000 || autoDismissMs > POP_IN_MAX_SECONDS * 1000)
+    ? t("ui.tpl.inapp.popInHelp", { min: POP_IN_MIN_SECONDS, max: POP_IN_MAX_SECONDS }) : ""
+
   function showLinkErrors(cause: unknown): boolean {
     if (!(cause instanceof ApiError) || cause.code !== 20225 || (validTemplateLink(link) && actions.every((action) => validTemplateLink(action.href)))) return false
     setRejectedLinks(true)
@@ -170,7 +168,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
   }
 
   async function handleSave() {
-    if (busy || !isDirty || !notificationType) return
+    if (busy || !isDirty || !notificationType || popInError) return
     if (actions.length > 1 || actions.some((action) => !action.label.trim() || !/^(https?:\/\/|mailto:|\/(?!\/)|#)/i.test(action.href.trim()) || action.href.includes("{{"))) {
       setFormError(true)
       return
@@ -310,22 +308,6 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
     }
   }
 
-  // ── Actions helpers ───────────────────────────────────────────────────────
-
-  function addAction() {
-    setActions((prev) => [...prev, { label: "", href: "" }])
-  }
-
-  function removeAction(i: number) {
-    setActions((prev) => prev.filter((_, idx) => idx !== i))
-  }
-
-  function updateAction(i: number, field: "label" | "href", value: string) {
-    setActions((prev) =>
-      prev.map((a, idx) => (idx === i ? { ...a, [field]: value } : a)),
-    )
-  }
-
   // ── Render states ─────────────────────────────────────────────────────────
 
   if (loading) {
@@ -421,174 +403,41 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
 
 
 
-          {/* Editable fields wrapper — inert when read-only */}
-          <div
-            data-testid="fields-wrapper"
-            {...(isReadOnly ? { inert: true } : {})}
-            className={isReadOnly ? "opacity-60 space-y-5" : "space-y-5"}
-          >
-
-            {/* Title and body, in Ukrainian and (optionally) in English */}
-            <Tabs value={textLang} onValueChange={(value) => setTextLang(value as "uk" | "en")}>
-              <TabsList aria-label={t("admin.notif.tpl.textLanguage")}>
-                <TabsTrigger value="uk">{t("lang.uk")}</TabsTrigger>
-                <TabsTrigger value="en">{t("lang.en")}</TabsTrigger>
-              </TabsList>
-              {/* both stay mounted: an editor keeps its text and undo history while the other language is shown */}
-              <TabsContent value="uk" forceMount className="mt-4 space-y-5 data-[state=inactive]:hidden">
-                {/* Title */}
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-foreground">
-                    {t("admin.notif.tpl.title")}
-                  </label>
-                  <VariableRichText
-                    key={`title-${loadNonce}`}
-                    error={templateFieldError(title, inAppVariables)}
-                    value={title}
-                    onChange={setTitle}
-                    variables={inAppVariables}
-                    placeholder={t("admin.notif.tpl.title")}
-                    dotted
-                  />
-                </div>
-
-                {/* Body */}
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-foreground">
-                    {t("admin.notif.tpl.body")}
-                  </label>
-                  <InAppBodyEditor
-                    key={`body-${loadNonce}`}
-                    error={templateFieldError(body, inAppVariables)}
-                    value={body}
-                    onChange={setBody}
-                    variables={inAppVariables}
-                    disabled={isReadOnly}
-                  />
-                </div>
-              </TabsContent>
-              <TabsContent value="en" forceMount className="mt-4 space-y-5 data-[state=inactive]:hidden">
-                <p className="text-xs text-muted-foreground">{t("admin.notif.tpl.englishHint")}</p>
-                {/* Title */}
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-foreground">
-                    {t("admin.notif.tpl.title")}
-                  </label>
-                  <VariableRichText
-                    key={`title-en-${loadNonce}`}
-                    error={templateFieldError(titleEn, inAppVariables)}
-                    value={titleEn}
-                    onChange={setTitleEn}
-                    variables={inAppVariables}
-                    placeholder={t("admin.notif.tpl.title")}
-                    dotted
-                  />
-                </div>
-
-                {/* Body */}
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-foreground">
-                    {t("admin.notif.tpl.body")}
-                  </label>
-                  <InAppBodyEditor
-                    key={`body-en-${loadNonce}`}
-                    error={templateFieldError(bodyEn, inAppVariables)}
-                    value={bodyEn}
-                    onChange={setBodyEn}
-                    variables={inAppVariables}
-                    disabled={isReadOnly}
-                  />
-                </div>
-              </TabsContent>
-            </Tabs>
-
-            {/* Link */}
-            <div>
-              <FieldLabel help={t("admin.notif.inapp.linkHelp")}>{t("admin.notif.tpl.link")}</FieldLabel>
-              <VariableRichText
-                key={`link-${loadNonce}`}
-                error={rejectedLinks && !validTemplateLink(link) ? t("admin.notif.inapp.linkInvalid") : templateFieldError(link, inAppVariables)}
-                value={link}
-                onChange={setLink}
-                variables={inAppVariables}
-                placeholder={t("admin.notif.tpl.link")}
-                dotted
-              />
-            </div>
-
-            <NotificationAppearancePicker icon={icon} tone={tone} accentColor={accentColor}
-              onChange={(next) => { setIcon(next.icon); setTone(next.tone); setAccentColor(next.accentColor) }} />
-
-            {surface !== "inbox" && <p className="text-xs text-[var(--ib-warn)]">{t("admin.notif.inapp.legacySurface")}</p>}
-
-            {surface === "inbox" && <div>
-              <FieldLabel htmlFor="notification-popin-seconds" help={t("admin.notif.inapp.popInHelp")}>{t("admin.notif.inapp.autoDismissMs")}</FieldLabel>
-              <Input
-                id="notification-popin-seconds"
-                type="number"
-                min="3"
-                max="10"
-                step="0.5"
-                value={autoDismissMs === null ? "" : autoDismissMs / 1000}
-                onChange={(event) => {
-                  const value = event.target.value
-                  if (value === "") { setAutoDismissMs(null); return }
-                  const seconds = Number(value)
-                  if (Number.isFinite(seconds) && seconds >= 3 && seconds <= 10) {
-                    setAutoDismissMs(Math.round(seconds * 1000))
-                  }
-                }}
-                placeholder={t("admin.notif.inapp.autoDismissPlaceholder")}
-                className="w-40"
-              />
-            </div>}
-
-            {/* Actions */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <FieldLabel help={t("admin.notif.inapp.actionsHelp")} inRow>{t("admin.notif.inapp.actions")}</FieldLabel>
-                <Button
-                  variant="outline"
-                  onClick={addAction}
-                  type="button"
-                  disabled={actions.length >= 1}
-                >
-                  {t("admin.notif.inapp.addAction")}
-                </Button>
-              </div>
-              <div className="space-y-2" role="group" aria-label={t("admin.notif.inapp.actions")} aria-invalid={formError && actions.length > 1} aria-describedby={formError && actions.length > 1 ? "inapp-action-count-error" : undefined}>
-                {actions.map((action, i) => (
-                  <div key={i} className="grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-                    <FieldValidation label={t("admin.notif.inapp.actionLabelN", { n: i + 1 })} error={formError && !action.label.trim() ? t("admin.notif.inapp.actionsInvalid") : ""}><Input
-                      type="text"
-                      value={action.label}
-                      onChange={(e) => updateAction(i, "label", e.target.value)}
-                      placeholder={t("admin.notif.inapp.actionLabel")}
-                      aria-label={t("admin.notif.inapp.actionLabelN", { n: i + 1 })}
-                      className="min-w-0"
-                    /></FieldValidation>
-                    <FieldValidation label={t("admin.notif.inapp.actionHrefN", { n: i + 1 })} error={(formError && (!/^(https?:\/\/|mailto:|\/(?!\/)|#)/i.test(action.href.trim()) || action.href.includes("{{"))) || (rejectedLinks && !validTemplateLink(action.href)) ? t("admin.notif.inapp.actionsInvalid") : ""}><Input
-                      type="text"
-                      value={action.href}
-                      onChange={(e) => updateAction(i, "href", e.target.value)}
-                      placeholder={t("admin.notif.inapp.actionHref")}
-                      aria-label={t("admin.notif.inapp.actionHrefN", { n: i + 1 })}
-                      className="min-w-0"
-                    /></FieldValidation>
-                    <Button
-                      variant="outline"
-                      onClick={() => removeAction(i)}
-                      type="button"
-                    >
-                      {t("admin.notif.inapp.removeAction")}
-                    </Button>
-                  </div>
-                ))}
-                {formError && actions.length > 1 && <p id="inapp-action-count-error" role="alert" className="mt-1 text-xs text-destructive">{t("admin.notif.inapp.actionsInvalid")}</p>}
-              </div>
-            </div>
-
-          </div>
+          <InAppFields
+            editorKey={loadNonce}
+            textLang={textLang}
+            onTextLang={setTextLang}
+            variables={inAppVariables}
+            disabled={isReadOnly}
+            value={{ Title: title, Body: body, TitleEn: titleEn, BodyEn: bodyEn, Link: link, Icon: icon, Tone: tone, AccentColor: accentColor, AutoDismissMs: autoDismissMs, Actions: actions }}
+            onChange={(patch) => {
+              if (patch.Title !== undefined) setTitle(patch.Title)
+              if (patch.Body !== undefined) setBody(patch.Body)
+              if (patch.TitleEn !== undefined) setTitleEn(patch.TitleEn)
+              if (patch.BodyEn !== undefined) setBodyEn(patch.BodyEn)
+              if (patch.Link !== undefined) setLink(patch.Link)
+              if (patch.Icon !== undefined) setIcon(patch.Icon)
+              if (patch.Tone !== undefined) setTone(patch.Tone)
+              if (patch.AccentColor !== undefined) setAccentColor(patch.AccentColor)
+              if (patch.AutoDismissMs !== undefined) setAutoDismissMs(patch.AutoDismissMs)
+              if (patch.Actions !== undefined) setActions(patch.Actions)
+            }}
+            popIn={surface === "inbox"}
+            popInNote={surface !== "inbox" ? t("admin.notif.inapp.legacySurface") : undefined}
+            errors={{
+              title: templateFieldError(title, inAppVariables),
+              body: templateFieldError(body, inAppVariables),
+              titleEn: templateFieldError(titleEn, inAppVariables),
+              bodyEn: templateFieldError(bodyEn, inAppVariables),
+              link: rejectedLinks && !validTemplateLink(link) ? t("admin.notif.inapp.linkInvalid") : templateFieldError(link, inAppVariables),
+              popIn: popInError,
+              action: formError && actions.length > 1 ? t("admin.notif.inapp.actionsInvalid") : "",
+              actions: actions.map((action) => ({
+                label: formError && !action.label.trim() ? t("admin.notif.inapp.actionsInvalid") : "",
+                href: (formError && (!/^(https?:\/\/|mailto:|\/(?!\/)|#)/i.test(action.href.trim()) || action.href.includes("{{"))) || (rejectedLinks && !validTemplateLink(action.href)) ? t("admin.notif.inapp.actionsInvalid") : "",
+              })),
+            }}
+          />
       </div>}
       preview={<NotificationPreview inApp={{
               title: (textLang === "en" && titleEn) || title, body: (textLang === "en" && bodyEn) || body, link, icon, tone, accentColor, surface, autoDismissMs, actions, previewValues,

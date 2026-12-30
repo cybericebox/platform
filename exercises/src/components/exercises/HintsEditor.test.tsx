@@ -114,7 +114,10 @@ it("blocks the add at 10/10 and says why in a tooltip, keeping the button focusa
  expect(blocked).not.toBeDisabled()
  fireEvent.click(blocked)
  expect(hints(0)).toHaveLength(10)
+ vi.useFakeTimers()
  fireEvent.mouseEnter(blocked.parentElement!)
+ act(() => { vi.advanceTimersByTime(300) })
+ vi.useRealTimers()
  expect(screen.getByRole("tooltip")).toHaveTextContent("exercises.hints.limitReached")
 })
 

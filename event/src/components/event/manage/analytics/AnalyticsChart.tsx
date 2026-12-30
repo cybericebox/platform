@@ -9,7 +9,7 @@ import {EmptyState} from "@/components/ui/EmptyState";
 import {useChartTokens} from "@/components/event/charts/chartTokens";
 import type {ChartState} from "./analyticsModel";
 import {compactChartOption} from "./chartLayout";
-import type {EmptyKind} from "@/components/state-pictures/StatePicture";
+import type {EmptyKind} from "@ui/state-pictures/StatePicture";
 import "./analytics.css";
 
 // The chart block every analytics section uses. It has a constant height, and

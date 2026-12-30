@@ -4,7 +4,7 @@ import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
 import { DataTable, type Column } from "@/components/analytics/DataTable"
-import { TimeText } from "@/components/common/DsTable"
+import { TimeText } from "@ui/table/DsTable"
 import { Button } from "@/components/ui/button"
 import { FieldHelp } from "@/components/ui/field-help"
 import { Switch } from "@/components/ui/switch"
@@ -28,7 +28,8 @@ export function CurrentState({ rows, includeRecent, onIncludeRecent, loadError, 
   const teamOf = (row: CurrentLab) => row.TeamName || t("admin.labs.moderatorsTeam")
   const columns: Column<CurrentLab>[] = [
     { key: "event", header: t("admin.labs.obs.event"), sortValue: (row) => row.EventName, filterValues: (row) => [{ value: row.EventID, label: row.EventName }], cell: (row) => <span className="font-medium">{row.EventName}</span> },
-    { key: "team", header: t("admin.labs.obs.team"), sortValue: teamOf, cell: (row) => <>{teamOf(row)}<span className="block text-xs text-muted-foreground">{row.LabGroupName}</span></> },
+    { key: "team", header: t("admin.labs.obs.team"), sortValue: teamOf, cell: (row) => teamOf(row) },
+    { key: "labGroup", header: t("admin.labs.obs.labGroup"), sortValue: (row) => row.LabGroupName, cell: (row) => <span className="text-muted-foreground">{row.LabGroupName || "—"}</span> },
     { key: "observed", header: t("admin.labs.obs.observed"), sortValue: (row) => row.UpdatedAt, cell: (row) => <span className="text-muted-foreground"><TimeText iso={row.UpdatedAt}>{formatListDateTime(row.UpdatedAt)}</TimeText></span> },
   ]
   return <AnalyticsBlock title={t("admin.labs.obs.title")} hint={t("admin.labs.obs.titleHelp")}

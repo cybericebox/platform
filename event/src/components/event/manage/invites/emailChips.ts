@@ -36,6 +36,11 @@ export function chipName(chip: Pick<EmailChip, "firstName" | "lastName">): strin
     return `${chip.firstName} ${chip.lastName}`.trim();
 }
 
+// The chips with the address that is typed in full but not yet made a chip: it counts as well.
+export function withTyped(chips: EmailChip[], typed: string): EmailChip[] {
+    return isValidEmail(normalizeEmail(typed)) ? addChips(chips, [{email: typed}]) : chips;
+}
+
 export function validChips(chips: EmailChip[]): EmailChip[] {
     return chips.filter(chip => chip.valid);
 }

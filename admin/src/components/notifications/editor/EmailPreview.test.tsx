@@ -9,7 +9,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, act, fireEvent } from '@testing-library/react'
-import type { EmailBodyBlock } from './emailBlocks'
+import type { EmailBodyBlock } from '@ui/templates/editor/emailBlocks'
 
 vi.mock('@/lib/origins', () => ({
   eventDomain: 'example.test',
@@ -107,7 +107,7 @@ describe('EmailPreview', () => {
     // Fully isolated: images are inline data: URIs, so the frame needs no
     // origin, cookies or scripts.
     expect(iframe!.getAttribute('sandbox')).toBe('')
-    expect(iframe!.getAttribute('title')).toBe('admin.notif.editor.previewTitle')
+    expect(iframe!.getAttribute('title')).toBe('ui.tpl.preview.frame')
     expect(srcDoc().toLowerCase()).toContain('<!doctype html>')
     expect(srcDoc()).toContain('<p>Hello Ada</p>')
   })
@@ -115,16 +115,16 @@ describe('EmailPreview', () => {
   it('switches real iframe viewport widths without replacing the frame, content or rendering request', async () => {
     render(<EmailPreview notificationType="user.welcome" subject="Hi" body={body} styling={styling} />)
     await flushDebounce()
-    const frame = screen.getByTitle('admin.notif.editor.previewTitle')
+    const frame = screen.getByTitle('ui.tpl.preview.frame')
     const documentBefore = frame.getAttribute('srcdoc')
     expect(frame).toHaveStyle({ width: '1024px' })
-    expect(screen.getByRole('group', { name: 'admin.emailPreview.viewport' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'ui.tpl.preview.viewport' })).toBeInTheDocument()
     for (const [device, width] of [['mobile', 390], ['tablet', 768], ['desktop', 1024]] as const) {
-      const control = screen.getByRole('button', { name: `admin.emailPreview.${device}` })
+      const control = screen.getByRole('button', { name: `ui.tpl.preview.${device}` })
       fireEvent.click(control)
       expect(control).toHaveAttribute('aria-pressed', 'true')
       expect(frame).toHaveStyle({ width: `${width}px` })
-      expect(screen.getByTitle('admin.notif.editor.previewTitle')).toBe(frame)
+      expect(screen.getByTitle('ui.tpl.preview.frame')).toBe(frame)
       expect(frame.getAttribute('srcdoc')).toBe(documentBefore)
       expect(frame).toHaveAttribute('sandbox', '')
     }
@@ -135,17 +135,17 @@ describe('EmailPreview', () => {
   it('opens an enlarged isolated preview with the selected mobile viewport', async () => {
     render(<EmailPreview notificationType="broadcast" body={body} styling={styling} />)
     await flushDebounce()
-    fireEvent.click(screen.getByRole('button', { name: 'admin.emailPreview.mobile' }))
-    const expand = screen.getByRole('button', { name: 'admin.emailPreview.expand' })
+    fireEvent.click(screen.getByRole('button', { name: 'ui.tpl.preview.mobile' }))
+    const expand = screen.getByRole('button', { name: 'ui.tpl.preview.expand' })
     expand.focus()
     fireEvent.click(expand)
     const dialog = screen.getByRole('dialog')
-    expect(screen.getByRole('heading', { name: 'admin.emailPreview.expanded' })).toHaveFocus()
+    expect(screen.getByRole('heading', { name: 'ui.tpl.preview.expanded' })).toHaveFocus()
     const frame = dialog.querySelector('iframe')!
     expect(frame).toHaveStyle({ width: '390px' })
     expect(frame).toHaveAttribute('sandbox', '')
     expect(frame.getAttribute('srcdoc')).toContain('Hello Ada')
-    fireEvent.click(screen.getByRole('button', { name: 'admin.emailPreview.close' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ui.tpl.preview.close' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     await act(async () => { await vi.advanceTimersByTimeAsync(0) })
     expect(expand).toHaveFocus()
@@ -228,7 +228,7 @@ describe('EmailPreview', () => {
     render(<EmailPreview notificationType="user.welcome" subject="A" preheader="" body={body} styling={styling} />)
     await flushDebounce()
     const alert = screen.getByRole('alert')
-    expect(alert.textContent).toContain('admin.notif.editor.previewError')
+    expect(alert.textContent).toContain('ui.tpl.preview.error')
     expect(alert.textContent).not.toContain('Failed to render template')
     expect(document.querySelector('iframe')).not.toBeNull()
   })
@@ -275,8 +275,8 @@ describe('EmailHtmlFrame fitting', () => {
     const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 320, height: 480 } as DOMRect)
     try {
       render(<EmailHtmlFrame html="<p>Long responsive email</p>" />)
-      fireEvent.click(screen.getByRole('button', { name: 'admin.emailPreview.mobile' }))
-      fireEvent.click(screen.getByRole('button', { name: 'admin.emailPreview.expand' }))
+      fireEvent.click(screen.getByRole('button', { name: 'ui.tpl.preview.mobile' }))
+      fireEvent.click(screen.getByRole('button', { name: 'ui.tpl.preview.expand' }))
       const frame = screen.getByRole('dialog').querySelector('iframe')!
       expect(frame).toHaveStyle({ width: '390px', height: '585px', transform: 'scale(0.8205128205128205)' })
       expect(frame.parentElement).toHaveStyle({ width: '320px' })
@@ -302,7 +302,7 @@ describe('EmailHtmlFrame fitting', () => {
     const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 320, height: 480 } as DOMRect)
     try {
       const { unmount } = render(<EmailHtmlFrame html="<p>Content</p>" />)
-      const frame = screen.getByTitle('admin.notif.editor.previewTitle')
+      const frame = screen.getByTitle('ui.tpl.preview.frame')
       expect(frame).toHaveStyle({ width: '1024px', height: '1536px', transform: 'scale(0.3125)' })
       expect(frame.parentElement).toHaveStyle({ width: '320px' })
       expect(frame.parentElement?.parentElement).toHaveClass('overflow-hidden')

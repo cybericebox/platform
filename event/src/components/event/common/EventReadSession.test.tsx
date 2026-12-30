@@ -180,8 +180,8 @@ describe("staff routes",()=>{
         expect(fetcher.mock.calls.some(([url,init])=>String(url)==="/api/event-session" && init?.method==="POST")).toBe(true);
     });
     it("renews on /manage/* 60 s before expiry and leaves a public event alone",async()=>{
-        vi.useFakeTimers();navigation.pathname="/manage/teams";const fetcher=browser();
-        render(<EventReadSession hasGrant expiresAt={Math.floor(Date.now()/1000)+300} serverPath="/manage/teams" revision={null} publicEvent={false} />);
+        vi.useFakeTimers();navigation.pathname="/manage/participants";const fetcher=browser();
+        render(<EventReadSession hasGrant expiresAt={Math.floor(Date.now()/1000)+300} serverPath="/manage/participants" revision={null} publicEvent={false} />);
         await act(async()=>{await vi.advanceTimersByTimeAsync(239_000);});
         expect(fetcher.mock.calls.filter(([url])=>String(url).endsWith("/render-grant"))).toHaveLength(0);
         await act(async()=>{await vi.advanceTimersByTimeAsync(1_000);});

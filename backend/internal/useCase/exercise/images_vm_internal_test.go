@@ -17,11 +17,7 @@ type imageConfigs struct {
 	services map[string]exerciseModel.ImageService
 }
 
-func (imageConfigs) ExerciseImageScope(context.Context, uuid.UUID) (imageRegistryUseCase.Scope, error) {
-	return imageRegistryUseCase.Scope{}, nil
-}
-
-func (c imageConfigs) ResolveImageServices(_ context.Context, _ imageRegistryUseCase.Scope, images []string) []imageRegistryUseCase.ImageServiceInfo {
+func (c imageConfigs) ResolveImageServices(_ context.Context, images []string) []imageRegistryUseCase.ImageServiceInfo {
 	out := make([]imageRegistryUseCase.ImageServiceInfo, 0, len(images))
 	for _, image := range images {
 		service, known := c.services[image]

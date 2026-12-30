@@ -3,7 +3,7 @@
 import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {useQueryClient} from "@tanstack/react-query";
-import {Clock, SlidersHorizontal, Unlink, X} from "lucide-react";
+import {Clock, SlidersHorizontal, Unlink} from "lucide-react";
 import {
     bulkDetachEventExercises, bulkSetEventExerciseScoring, getEventBoardChallenges,
     type BulkExerciseResult, type ChallengeScoringOverride,
@@ -19,6 +19,7 @@ import { tPlural } from "@/i18n/t";
 import {runBulk, type BulkOutcome} from "./bulkModel";
 import type {BoardSet} from "./challengeOrder";
 import {DEFAULT_PROFILE, decayOptions, decayProblem, dynamicErrors, dynamicValid, numberOf, type DynamicProfile, type ScoringMode} from "./scoringModel";
+import {DecayProblem, useDecayParts} from "./DecayProblem";
 import {RequiredNumber} from "./TaskRow";
 import {ScoringChangeConfirm, recomputesResults} from "./ScoringChangeConfirm";
 import {ShowingDialog} from "./ShowingDialog";
@@ -31,15 +32,16 @@ type Kind = "scoring" | "detach";
 type ScoringKind = "event" | "static" | "dynamic";
 const boardsKey = (eventID: string) => ["event-exercise-boards", eventID];
 
-// The selection bar of “Task”: the count and the bulk actions on the selected sets. Each set follows the single
+// The bulk actions of the selected modules, inside the table's selection bar. Each set follows the single
 // action's rules on the server; the bar shows the progress in the busy label, then “Changed N. Skipped M.” with the
 // reasons. The caches of the changed sets are updated in place (no broad invalidation).
-export function BulkSelectionBar({eventID, sets, selected, scoringForced, lifecycle, onClear, onRemoved}: {
+export function BulkSelectionBar({eventID, sets, selected, scoringForced, lifecycle, onRemoved}: {
     eventID: string; sets: BoardSet[]; selected: string[]; scoringForced: boolean; lifecycle: ManageLifecycle;
-    onClear: () => void; onRemoved: (ids: string[]) => void;
+    onRemoved: (ids: string[]) => void;
 }) {
     const t = useT()
     const queryClient = useQueryClient();
+    const parts = useDecayParts(eventID);
     const [busy, setBusy] = useState<{kind: Kind; done: number; total: number} | null>(null);
     const [dialog, setDialog] = useState<"showing" | "scoring" | "detach" | null>(null);
     const [savingShowing, setSavingShowing] = useState(false);
@@ -94,26 +96,20 @@ export function BulkSelectionBar({eventID, sets, selected, scoringForced, lifecy
 
     const label = (action: Kind) => busy?.kind === action ? t(`manage.exercises.bulk.busy.${action}`, {done: busy.done, total: busy.total}) : t("common.busy.saving");
     const errors = kind === "dynamic" ? dynamicErrors(profile) : {min: "", floor: ""};
-    const problem = kind === "dynamic" ? decayProblem(profile.Mode, lifecycle) : "";
+    const problem = kind === "dynamic" ? decayProblem(profile.Mode, lifecycle, parts.data) : "";
     const scoringValid = kind !== "dynamic" || (dynamicValid(profile) && !problem);
     const count = selected.length;
 
-    return <div className="event-bulk-bar" role="region" aria-label={t("manage.exercises.bulk.label")}>
-        <div className="event-bulk-bar__row">
-            <strong className="event-bulk-bar__count">{tPlural("manage.exercises.bulk.selected", count)}</strong>
-            <div className="event-bulk-bar__actions">
-                <button className="ib-btn ib-btn--sm" type="button" disabled={!!busy} onClick={() => setDialog("showing")}><Clock size={14} aria-hidden="true" />{t("manage.showing.label")}</button>
-                {!scoringForced && <button className="ib-btn ib-btn--sm" type="button" disabled={!!busy} onClick={() => setDialog("scoring")}><SlidersHorizontal size={14} aria-hidden="true" />{t("manage.exercises.bulk.scoring")}</button>}
-                <button className="ib-btn ib-btn--sm" type="button" disabled={!!busy} onClick={() => setDialog("detach")}><Unlink size={14} aria-hidden="true" />{t("manage.exercises.bulk.detach")}</button>
-                <button className="ib-icon-btn ib-icon-btn--sm" type="button" disabled={!!busy} aria-label={t("manage.exercises.bulk.clear")} onClick={() => {setOutcome(null); onClear();}}><X size={16} aria-hidden="true" /></button>
-            </div>
-        </div>
+    return <>
+        <button className="ib-btn" type="button" disabled={!!busy} onClick={() => setDialog("showing")}><Clock size={14} aria-hidden="true" />{t("manage.showing.label")}</button>
+        {!scoringForced && <button className="ib-btn" type="button" disabled={!!busy} onClick={() => setDialog("scoring")}><SlidersHorizontal size={14} aria-hidden="true" />{t("manage.exercises.bulk.scoring")}</button>}
+        <button className="ib-btn" type="button" disabled={!!busy} onClick={() => setDialog("detach")}><Unlink size={14} aria-hidden="true" />{t("manage.exercises.bulk.detach")}</button>
         {outcome && <div className="event-bulk-bar__result" role="status">
             <p>{t("manage.exercises.bulk.result", {changed: outcome.changed.length, skipped: outcome.skipped.length})}</p>
             {outcome.skipped.length > 0 && <ul>{outcome.skipped.map(skip => <li key={skip.id}>{t("manage.exercises.bulk.skippedItem", {name: names.get(skip.id) ?? t("manage.exercises.set"), reason: skip.reason})}</li>)}</ul>}
         </div>}
         {dialog === "showing" && <ShowingDialog initial={{OpenMode: SHOWING.atStart, OpenAt: null, OpenAfterSeconds: null, CloseAt: null, CloseAfterSeconds: null}}
-            subject={tPlural("manage.exercises.bulk.selected", count)} inPart={chosen.every(set => set.attachment.StageID !== null)} busy={savingShowing}
+            several subject={tPlural("manage.exercises.bulk.selected", count)} window={chosen.some(set => set.attachment.StageID !== null) ? undefined : {start: lifecycle.StartAt, end: lifecycle.FinishAt}} inPart={chosen.every(set => set.attachment.StageID !== null)} busy={savingShowing}
             onCancel={() => setDialog(null)} onSave={saveShowing} />}
         <ConfirmDialog open={dialog === "detach"} onCancel={() => setDialog(null)} tone="danger" busy={busy?.kind === "detach"} busyLabel={label("detach")}
             title={tPlural("manage.exercises.bulk.detachTitle", count)} confirmLabel={t("manage.exercises.bulk.detachConfirm")} onConfirm={() => void detach()}
@@ -136,15 +132,15 @@ export function BulkSelectionBar({eventID, sets, selected, scoringForced, lifecy
                 {kind === "static" && <p className="event-task__summary">{t("manage.exercises.bulk.staticNote")}</p>}
                 {kind === "dynamic" && <>
                     <div className="event-manage-field event-task__kind">{t("manage.challenges.scoring.decay")}
-                        <EventSelect ariaLabel={t("manage.challenges.scoring.decay")} value={String(profile.Mode)} options={decayOptions()} disabled={!!busy} onValueChange={mode => setProfile({...profile, Mode: Number(mode) as ScoringMode})} /></div>
+                        <EventSelect ariaLabel={t("manage.challenges.scoring.decay")} invalid={!!problem} describedBy={problem ? "bulk-decay-problem" : undefined} value={String(profile.Mode)} options={decayOptions()} disabled={!!busy} onValueChange={mode => setProfile({...profile, Mode: Number(mode) as ScoringMode})} />
+                        <DecayProblem id={"bulk-decay-problem"} text={problem} /></div>
                     <RequiredNumber id="bulk-scoring-min" title={t("manage.scoring.minPercent")} help={t("manage.scoring.minPercentHelp")} value={String(profile.MinPercent)} min={0} max={100}
                         error={errors.min} disabled={!!busy} onChange={value => setProfile({...profile, MinPercent: numberOf(value)})} />
                     {profile.Mode !== 3 && <RequiredNumber id="bulk-scoring-floor" title={t("manage.scoring.floor")} help={t("manage.scoring.floorHelp")} value={String(profile.FloorAtPercent)} min={1} max={100}
                         error={errors.floor} disabled={!!busy} onChange={value => setProfile({...profile, FloorAtPercent: numberOf(value)})} />}
                 </>}
             </div>
-            {problem && <p className="event-manage-feedback event-manage-feedback--error" role="alert">{problem}</p>}
             <ScoringChangeConfirm open={asking} onCancel={() => setAsking(false)} onConfirm={() => {setAsking(false); void applyScoring();}} />
         </DialogModal>
-    </div>;
+    </>;
 }

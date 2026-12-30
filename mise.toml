@@ -7,6 +7,7 @@ shellcheck = "0.11.0"   # actionlint checks the run: scripts with it; lint:ci ch
 python = "3.14.10"   # the release helpers of .github/scripts (standard library only; mise run test-scripts)
 gh = "2.104.0"     # dev-push
 "github:mokevnin/heavy" = "0.1.2"   # a machine-wide semaphore: heavy commands of every checkout and agent take turns (heavy --status)
+node = "26.15.1"   # lint:ui and test:ui: the shared components of ui/ (the same Node as the sites)
 
 [tasks."lint:ci"]
 description = "shellcheck: the release helpers, dev.sh and its tests"
@@ -16,21 +17,30 @@ run = "shellcheck -x -P SCRIPTDIR .github/scripts/*.sh scripts/dev.sh scripts/de
 description = "gitleaks over the whole history (.gitleaks.toml) and actionlint over the workflows"
 run = ["gitleaks git --redact --no-banner --log-level warn", "actionlint"]
 
+[tasks."lint:ui"]
+description = "eslint over the shared components (ui/), with the rules of the platform panel"
+run = "heavy -- node_modules/.bin/eslint -c admin/eslint.config.mjs ui/src"
+
+[tasks."test:ui"]
+description = "the tests of the shared components (ui/), run by the platform panel's vitest"
+dir = "{{config_root}}/admin"
+run = "heavy -- ../node_modules/.bin/vitest run ui/src"
+
 [tasks.build]
 description = "build of every part (or: cd <part> && mise run build)"
 run = ["mise -C backend run build", "mise -C id run build", "mise -C admin run build", "mise -C exercises run build", "mise -C event run build"]
 
 [tasks.lint]
 description = "lint of every part (or: cd <part> && mise run lint)"
-run = ["mise -C backend run lint", "mise -C id run lint", "mise -C admin run lint", "mise -C exercises run lint", "mise -C event run lint"]
+run = ["mise run lint:ui", "mise -C backend run lint", "mise -C id run lint", "mise -C admin run lint", "mise -C exercises run lint", "mise -C event run lint"]
 
 [tasks.test]
 description = "test of every part (or: cd <part> && mise run test)"
-run = ["mise -C backend run test", "mise -C id run test", "mise -C admin run test", "mise -C exercises run test", "mise -C event run test"]
+run = ["mise run test:ui", "mise -C backend run test", "mise -C id run test", "mise -C admin run test", "mise -C exercises run test", "mise -C event run test"]
 
 [tasks.check]
 description = "Everything the CI check runs"
-run = ["mise run test-scripts", "mise run lint:ci", "mise run lint:leaks", "mise -C backend run check", "mise -C id run check", "mise -C admin run check", "mise -C exercises run check", "mise -C event run check"]
+run = ["mise run test-scripts", "mise run lint:ci", "mise run lint:leaks", "mise run lint:ui", "mise -C backend run check", "mise -C id run check", "mise -C admin run check", "mise -C exercises run check", "mise -C event run check"]
 
 # Branch cycle (scripts/dev.sh, the same in every repository), see backend/CONTRIBUTING.md.
 [tasks.dev-start]

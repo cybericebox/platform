@@ -14,7 +14,6 @@ import (
 type RunPulseQueries interface {
 	ListRunPulseTeams(context.Context, postgres.ListRunPulseTeamsParams) ([]postgres.ListRunPulseTeamsRow, error)
 	GetRunPulseSolves(context.Context, postgres.GetRunPulseSolvesParams) (postgres.GetRunPulseSolvesRow, error)
-	ListRunPulseSameWrongAnswers(context.Context, postgres.ListRunPulseSameWrongAnswersParams) ([]postgres.ListRunPulseSameWrongAnswersRow, error)
 	ListRunPulseUnopened(context.Context, postgres.ListRunPulseUnopenedParams) ([]postgres.ListRunPulseUnopenedRow, error)
 	ListRunPulseFailedStands(context.Context, postgres.ListRunPulseFailedStandsParams) ([]postgres.ListRunPulseFailedStandsRow, error)
 	ListEventFormWaitingChecks(context.Context, uuid.UUID) ([]postgres.ListEventFormWaitingChecksRow, error)
@@ -38,14 +37,6 @@ type (
 	PulseSolves struct {
 		Solves      int64
 		LastSolveAt *time.Time
-	}
-
-	PulseWrongAnswer struct {
-		ChallengeID   uuid.UUID
-		ChallengeName string
-		Answer        string
-		Teams         int64
-		Attempts      int64
 	}
 
 	PulseUnopened struct {
@@ -94,19 +85,6 @@ func (r *Repository) PulseSolves(ctx context.Context, eventID uuid.UUID, asOf ti
 		return PulseSolves{}, err
 	}
 	return PulseSolves{Solves: row.Solves, LastSolveAt: epochToNil(row.LastSolveAt)}, nil
-}
-
-// PulseSameWrongAnswers lists the wrong answers given by at least minTeams counted teams to one task.
-func (r *Repository) PulseSameWrongAnswers(ctx context.Context, eventID uuid.UUID, asOf time.Time, minTeams int64, limit int32) ([]PulseWrongAnswer, error) {
-	rows, err := r.q.ListRunPulseSameWrongAnswers(ctx, postgres.ListRunPulseSameWrongAnswersParams{EventID: eventID, AsOf: asOf, MinTeams: minTeams, RowLimit: limit})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]PulseWrongAnswer, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, PulseWrongAnswer{ChallengeID: row.ChallengeID, ChallengeName: row.ChallengeName, Answer: row.Answer, Teams: row.Teams, Attempts: row.Attempts})
-	}
-	return out, nil
 }
 
 // PulseUnopened lists the published tasks open for at least minMinutes that no counted team has touched.

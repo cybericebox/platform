@@ -380,7 +380,7 @@ func newCatalogWorld(t *testing.T, db *testhelpers.TestDB) *catalogWorld {
 	// A participant of the own event: the only kind of person the sign-in code of an event lets in.
 	participant := caller("participant")
 	w.exec(`INSERT INTO event_participants (event_id, user_id, status, created_at) VALUES ($1, $2, 2, $3)`, w.events["own"], participant, now)
-	w.exec(`INSERT INTO event_configs (event_id, participation, registration, scoreboard_visibility, participants_visibility, created_at, updated_at, sign_in_code_enabled) VALUES ($1, 0, 0, 0, 0, $2, $2, true) ON CONFLICT (event_id) DO UPDATE SET sign_in_code_enabled = true`, w.events["own"], now)
+	w.exec(`INSERT INTO event_configs (event_id, participation, registration, scoreboard_visibility, participants_visibility, created_at, updated_at, sign_in_code_enabled, venue) VALUES ($1, 0, 0, 0, 0, $2, $2, true, 'onsite') ON CONFLICT (event_id) DO UPDATE SET sign_in_code_enabled = true, venue = 'onsite'`, w.events["own"], now)
 	w.other = person("somebody-else", userModel.UserStatusActive)
 	w.must(conns.QueryRow(ctx, `SELECT id FROM module_access_grants WHERE exercise_id = $1 AND role_key = $2 AND subject_type = 'user'`, w.modules[0].id, rights.RoleModuleReads).Scan(&w.grant))
 	// The sessions of the sign-in code of the own event.
@@ -477,7 +477,7 @@ func newCatalogWorld(t *testing.T, db *testhelpers.TestDB) *catalogWorld {
 	w.uc.SetArchiveExport(exerciseUseCase.ArchiveExportDependencies{Files: mediaUC, Sealer: key,
 		Queue: func(context.Context, jobsModel.ExerciseExportArgs) error { return nil }})
 
-	w.example, err = exerciseUseCase.ExampleArchive()
+	w.example, err = exerciseUseCase.ExampleArchive("uk")
 	w.must(err)
 	for _, owner := range owners {
 		upload, err := mediaUC.StartUpload(ctx, "tasks.zip", "application/zip", int64(len(w.example)), owner, mediaModel.UploadPurposeExerciseArchive)

@@ -25,7 +25,7 @@ export function DetailRecipient({item}: {item: MailJournalItem}) {
     const text = name && email ? t("manage.mail.journal.detail.recipientFull", {name, email}) : name || email;
     const id = item.RecipientUserID?.trim() ?? "";
     if (!id || id === nilUUID) return <>{text}</>;
-    return <Link className="ib-link" href={`/manage/people?person=${encodeURIComponent(id)}`}>{text}</Link>;
+    return <Link className="ib-link" href={`/manage/participants?person=${encodeURIComponent(id)}`}>{text}</Link>;
 }
 
 // A send failure or a reason for not sending: the text of a known platform reason or SMTP error kind with the raw

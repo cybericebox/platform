@@ -3,6 +3,7 @@ import {afterEach, describe, expect, it} from "vitest";
 import {useState} from "react";
 import {cleanup, fireEvent, render, screen} from "@testing-library/react";
 import type {FormBlock, FormField} from "@/api/manageParticipantForm";
+import {formBlockErrors} from "./participantFormEditor";
 import {FormConditionEditor, FormDateSettings, FormFileSettings, FormOptionsEditor} from "./FormFieldControls";
 
 afterEach(cleanup);
@@ -12,7 +13,7 @@ let latest: FormBlock[] = [];
 function Harness({initial, index, editor}: {initial: FormBlock[]; index: number; editor: "options" | "condition" | "file" | "date"}) {
     const [blocks, setBlocks] = useState(initial);
     const Editor = editor === "options" ? FormOptionsEditor : editor === "file" ? FormFileSettings : editor === "date" ? FormDateSettings : FormConditionEditor;
-    return <Editor blocks={blocks} index={index} disabled={false} onChange={next => {latest = next; setBlocks(next);}} />;
+    return <Editor blocks={blocks} index={index} disabled={false} errors={formBlockErrors(blocks, index)} onChange={next => {latest = next; setBlocks(next);}} />;
 }
 
 const field = (key: string, input: FormField["input"], extra: Partial<FormField> = {}): FormField => ({id: key, type: "field", key, input, label: key, ...extra});
@@ -39,30 +40,27 @@ describe("answer options editor", () => {
     });
 });
 
+const conditional = () => screen.getByRole("switch", {name: "Показувати за умовою"}) as HTMLButtonElement;
+
 describe("display condition editor", () => {
-    it("explains why a condition is unavailable without an earlier single-answer question", () => {
+    it("cannot be switched on without an earlier single-answer question", () => {
         render(<Harness initial={[field("a", "text"), field("b", "text")]} index={0} editor="condition" />);
-        fireEvent.click(screen.getByRole("button", {name: "Завжди"}));
-        expect((screen.getByRole("button", {name: "Додати умову"}) as HTMLButtonElement).disabled).toBe(true);
-        expect(screen.getByText("Умову можна додати, коли вище є питання з однією відповіддю.")).toBeTruthy();
+        expect(conditional().disabled).toBe(true);
     });
 
-    it("collapses to a one-line summary and expands to edit the rule", () => {
+    it("opens the rule under the switch and drops it when switched off", () => {
         render(<Harness initial={[field("a", "checkbox", {label: "Студент"}), field("b", "text")]} index={1} editor="condition" />);
-        const toggle = screen.getByRole("button", {name: "Завжди"});
-        expect(toggle.getAttribute("aria-expanded")).toBe("false");
-        fireEvent.click(toggle);
-        fireEvent.click(screen.getByRole("button", {name: "Додати умову"}));
+        fireEvent.click(conditional());
         expect((latest[1] as FormField).condition).toEqual({fieldKey: "a", operator: "equals", value: true});
-        expect(screen.getByRole("button", {name: "Якщо «Студент» = «Так»"}).getAttribute("aria-expanded")).toBe("true");
-        fireEvent.click(screen.getByRole("button", {name: "Видалити умову питання 2"}));
+        expect(screen.getByRole("button", {name: "Значення умови 2"})).toBeTruthy();
+        fireEvent.click(conditional());
         expect((latest[1] as FormField).condition).toBeUndefined();
-        expect(screen.getByRole("button", {name: "Завжди"})).toBeTruthy();
+        expect(screen.queryByRole("button", {name: "Значення умови 2"})).toBeNull();
     });
 
-    it("starts open with a summary for an existing rule and stores typed numbers", () => {
+    it("shows an existing rule and stores typed numbers", () => {
         render(<Harness initial={[field("a", "number", {label: "Курс"}), field("b", "text", {condition: {fieldKey: "a", operator: "not_equals", value: 3}})]} index={1} editor="condition" />);
-        expect(screen.getByRole("button", {name: "Якщо «Курс» ≠ «3»"}).getAttribute("aria-expanded")).toBe("true");
+        expect((conditional() as unknown as HTMLInputElement).checked).toBe(true);
         fireEvent.change(screen.getByRole("spinbutton", {name: "Значення умови 2"}), {target: {value: "5"}});
         expect((latest[1] as FormField).condition?.value).toBe(5);
     });
@@ -84,7 +82,6 @@ describe("file formats", () => {
 describe("date conditions in the editor", () => {
     it("offer before and after for a date source", async () => {
         render(<Harness initial={[field("born", "date", {dateMode: "date"}), field("b", "text", {condition: {fieldKey: "born", operator: "before", value: "2008-01-01"}})]} index={1} editor="condition" />);
-        expect(screen.getByRole("button", {name: /Якщо «born» раніше за 1 січня 2008/})).toBeTruthy();
         expect(screen.getByRole("button", {name: "Порівняння для умови 2"}).textContent).toContain("Раніше за");
     });
 });

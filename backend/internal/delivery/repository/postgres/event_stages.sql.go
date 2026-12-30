@@ -28,29 +28,27 @@ func (q *Queries) CountEventStageSets(ctx context.Context, stageID uuid.NullUUID
 }
 
 const createEventStage = `-- name: CreateEventStage :one
-INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, opens_with_event, closes_with_event, lab_retention_minutes,
+INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, lab_retention_minutes,
                           kind, start_mode, countdown_seconds, keep_readable, rating_weight, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
- $9, $10, $11, $12, $13, $14, $15)
-RETURNING id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail, rating_weight, closed_early_from
+VALUES ($1, $2, $3, $4, $5, $6,
+ $7, $8, $9, $10, $11, $12, $13)
+RETURNING id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail, rating_weight, closed_early_from
 `
 
 type CreateEventStageParams struct {
-	ID                  uuid.UUID   `json:"id"`
-	EventID             uuid.UUID   `json:"event_id"`
-	Name                string      `json:"name"`
-	OpensAt             time.Time   `json:"opens_at"`
-	ClosesAt            time.Time   `json:"closes_at"`
-	OpensWithEvent      bool        `json:"opens_with_event"`
-	ClosesWithEvent     bool        `json:"closes_with_event"`
-	LabRetentionMinutes pgtype.Int4 `json:"lab_retention_minutes"`
-	Kind                int16       `json:"kind"`
-	StartMode           int16       `json:"start_mode"`
-	CountdownSeconds    int32       `json:"countdown_seconds"`
-	KeepReadable        bool        `json:"keep_readable"`
-	RatingWeight        int16       `json:"rating_weight"`
-	CreatedAt           time.Time   `json:"created_at"`
-	UpdatedAt           time.Time   `json:"updated_at"`
+	ID                  uuid.UUID          `json:"id"`
+	EventID             uuid.UUID          `json:"event_id"`
+	Name                string             `json:"name"`
+	OpensAt             time.Time          `json:"opens_at"`
+	ClosesAt            pgtype.Timestamptz `json:"closes_at"`
+	LabRetentionMinutes pgtype.Int4        `json:"lab_retention_minutes"`
+	Kind                int16              `json:"kind"`
+	StartMode           int16              `json:"start_mode"`
+	CountdownSeconds    int32              `json:"countdown_seconds"`
+	KeepReadable        bool               `json:"keep_readable"`
+	RatingWeight        int16              `json:"rating_weight"`
+	CreatedAt           time.Time          `json:"created_at"`
+	UpdatedAt           time.Time          `json:"updated_at"`
 }
 
 func (q *Queries) CreateEventStage(ctx context.Context, arg CreateEventStageParams) (EventStage, error) {
@@ -60,8 +58,6 @@ func (q *Queries) CreateEventStage(ctx context.Context, arg CreateEventStagePara
 		arg.Name,
 		arg.OpensAt,
 		arg.ClosesAt,
-		arg.OpensWithEvent,
-		arg.ClosesWithEvent,
 		arg.LabRetentionMinutes,
 		arg.Kind,
 		arg.StartMode,
@@ -81,8 +77,6 @@ func (q *Queries) CreateEventStage(ctx context.Context, arg CreateEventStagePara
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LabRetentionMinutes,
-		&i.OpensWithEvent,
-		&i.ClosesWithEvent,
 		&i.Kind,
 		&i.StartMode,
 		&i.StartedAt,
@@ -133,7 +127,7 @@ func (q *Queries) GetEventPartNamesShown(ctx context.Context, eventID uuid.UUID)
 }
 
 const getEventStage = `-- name: GetEventStage :one
-SELECT id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail, rating_weight, closed_early_from
+SELECT id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail, rating_weight, closed_early_from
 FROM event_stages
 WHERE id = $1
   AND event_id = $2
@@ -156,8 +150,6 @@ func (q *Queries) GetEventStage(ctx context.Context, arg GetEventStageParams) (E
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LabRetentionMinutes,
-		&i.OpensWithEvent,
-		&i.ClosesWithEvent,
 		&i.Kind,
 		&i.StartMode,
 		&i.StartedAt,
@@ -176,7 +168,7 @@ func (q *Queries) GetEventStage(ctx context.Context, arg GetEventStageParams) (E
 }
 
 const listEventStages = `-- name: ListEventStages :many
-SELECT id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail, rating_weight, closed_early_from
+SELECT id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail, rating_weight, closed_early_from
 FROM event_stages
 WHERE event_id = $1
 ORDER BY opens_at ASC, id ASC
@@ -201,8 +193,6 @@ func (q *Queries) ListEventStages(ctx context.Context, eventID uuid.UUID) ([]Eve
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.LabRetentionMinutes,
-			&i.OpensWithEvent,
-			&i.ClosesWithEvent,
 			&i.Kind,
 			&i.StartMode,
 			&i.StartedAt,
@@ -233,7 +223,7 @@ SET stage_id = $1
 WHERE id = $2
   AND event_id = $3
   AND status = 0
-RETURNING id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id, sort_order, open_mode, open_at, close_at, opened_at, open_after_seconds, close_after_seconds
+RETURNING id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id, sort_order, open_mode, open_at, close_at, opened_at, open_after_seconds, close_after_seconds, shown_before_open, kept_after_close
 `
 
 type SetEventExerciseStageParams struct {
@@ -268,6 +258,8 @@ func (q *Queries) SetEventExerciseStage(ctx context.Context, arg SetEventExercis
 		&i.OpenedAt,
 		&i.OpenAfterSeconds,
 		&i.CloseAfterSeconds,
+		&i.ShownBeforeOpen,
+		&i.KeptAfterClose,
 	)
 	return i, err
 }
@@ -277,43 +269,39 @@ UPDATE event_stages
 SET lab_retention_minutes=$1,name       = $2,
     opens_at   = $3,
     closes_at  = $4,
-    opens_with_event = $5,
-    closes_with_event = $6,
-    kind = $7,
-    start_mode = $8,
-    started_at = $9,
-    planned_opens_at = $10,
-    planned_closes_at = $11,
-    closed_early_from = $12,
-    countdown_seconds = $13,
-    keep_readable = $14,
-    rating_weight = $15,
-    participants_mode = $16,
-    solves_visibility = $17,
-    show_own_points = $18,
-    team_detail = $19,
-    updated_at = $20
-WHERE id = $21
-  AND event_id = $22
+    kind = $5,
+    start_mode = $6,
+    started_at = $7,
+    planned_opens_at = $8,
+    planned_closes_at = $9,
+    closed_early_from = $10,
+    countdown_seconds = $11,
+    keep_readable = $12,
+    rating_weight = $13,
+    participants_mode = $14,
+    solves_visibility = $15,
+    show_own_points = $16,
+    team_detail = $17,
+    updated_at = $18
+WHERE id = $19
+  AND event_id = $20
   -- Taking the press back is a part of the statement: only while more than a second is left before T0 by the clock of
   -- the database, so a cancel and T0 cannot both happen.
-  AND (NOT $23::boolean
+  AND (NOT $21::boolean
        OR (started_at IS NOT NULL AND started_at > clock_timestamp() + interval '1 second'))
   -- The button of a part is written against what was read: the row must still be the one that was read (optimistic
   -- lock), a press needs the part still unpressed, an extension needs its end still ahead, all by the database.
-  AND ($24::timestamptz IS NULL OR updated_at = $24::timestamptz)
-  AND (NOT $25::boolean OR started_at IS NULL)
-  AND (NOT $26::boolean OR closes_at > clock_timestamp())
-RETURNING id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail, rating_weight, closed_early_from
+  AND ($22::timestamptz IS NULL OR updated_at = $22::timestamptz)
+  AND (NOT $23::boolean OR started_at IS NULL)
+  AND (NOT $24::boolean OR closes_at IS NULL OR closes_at > clock_timestamp())
+RETURNING id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail, rating_weight, closed_early_from
 `
 
 type UpdateEventStageParams struct {
 	LabRetentionMinutes pgtype.Int4        `json:"lab_retention_minutes"`
 	Name                string             `json:"name"`
 	OpensAt             time.Time          `json:"opens_at"`
-	ClosesAt            time.Time          `json:"closes_at"`
-	OpensWithEvent      bool               `json:"opens_with_event"`
-	ClosesWithEvent     bool               `json:"closes_with_event"`
+	ClosesAt            pgtype.Timestamptz `json:"closes_at"`
 	Kind                int16              `json:"kind"`
 	StartMode           int16              `json:"start_mode"`
 	StartedAt           pgtype.Timestamptz `json:"started_at"`
@@ -342,8 +330,6 @@ func (q *Queries) UpdateEventStage(ctx context.Context, arg UpdateEventStagePara
 		arg.Name,
 		arg.OpensAt,
 		arg.ClosesAt,
-		arg.OpensWithEvent,
-		arg.ClosesWithEvent,
 		arg.Kind,
 		arg.StartMode,
 		arg.StartedAt,
@@ -375,8 +361,6 @@ func (q *Queries) UpdateEventStage(ctx context.Context, arg UpdateEventStagePara
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LabRetentionMinutes,
-		&i.OpensWithEvent,
-		&i.ClosesWithEvent,
 		&i.Kind,
 		&i.StartMode,
 		&i.StartedAt,

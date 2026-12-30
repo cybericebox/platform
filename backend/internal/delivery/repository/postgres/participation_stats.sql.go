@@ -42,13 +42,16 @@ func (q *Queries) GetParticipationTeamTotals(ctx context.Context, arg GetPartici
 }
 
 const listModeratorsParticipationMembers = `-- name: ListModeratorsParticipationMembers :many
-WITH manager AS (SELECT h.user_id,
+WITH manager AS (SELECT member.user_id::uuid AS user_id,
                         (CASE WHEN bool_or(h.role_key = 'event_owner') THEN 0 ELSE 1 END)::smallint AS team_role,
-                        min(h.granted_at)::timestamptz                                             AS joined_at
-                 FROM access_granted h
-                 WHERE h.event_id = $1::uuid
-                   AND access_role_has(h.role_key, 'event.labs.modteam')
-                 GROUP BY h.user_id)
+                        -- A person of a platform role holds no role of the event: in the team since they first acted.
+                        COALESCE(min(h.granted_at),
+                                 (SELECT min(a.at) FROM event_activity a
+                                  WHERE a.event_id = $1::uuid AND a.team_id = $2::uuid AND a.user_id = member.user_id),
+                                 now())::timestamptz                                                AS joined_at
+                 FROM hidden_team_members($1::uuid) AS member(user_id)
+                          LEFT JOIN access_granted h ON h.event_id = $1::uuid AND h.user_id = member.user_id
+                 GROUP BY member.user_id)
 SELECT manager.user_id,
        manager.team_role,
        COALESCE(NULLIF(btrim(concat_ws(' ', person.first_name, person.last_name)), ''), person.email)::text AS display_name,
@@ -79,7 +82,7 @@ type ListModeratorsParticipationMembersRow struct {
 	Hints           int64     `json:"hints"`
 }
 
-// The roster of the moderators team: everyone who may play as it through a role at the event (owner first), each with
+// The roster of the moderators team: everyone who may play as it (the preview right) through a role at the event (owner first), each with
 // the counters of what they did as the team. Same shape as ListParticipationMembers; team_role 0 is the owner, 1
 // everyone else.
 func (q *Queries) ListModeratorsParticipationMembers(ctx context.Context, arg ListModeratorsParticipationMembersParams) ([]ListModeratorsParticipationMembersRow, error) {

@@ -29,7 +29,7 @@ import { ProfileTab } from "@/components/profile/ProfileTab"
 import { LoginSecurityTab } from "@/components/profile/LoginSecurityTab"
 import { sectionOf, type Section } from "@/components/profile/SecurityPage"
 import { PrivacyTab } from "@/components/profile/PrivacyTab"
-import { InboxButton } from "@/components/user-menus/InboxButton"
+import { InboxButton } from "@ui/user-menus/InboxButton"
 import { AccountMenu } from "@/components/profile/AccountMenu"
 import { useMediaQuery } from "@/lib/useMediaQuery"
 import { focusTab, nextTabIndex } from "@/lib/tablist"
@@ -223,15 +223,15 @@ function ProfileShell() {
   const heading = (
         <div className={placed ? "flex items-center gap-3" : "invisible flex items-center gap-3"}>
           {back && backKey ? (
-            <Tooltip content={t(backKey)} align="start">
+            <Tooltip content={t(backKey)}>
               <a href={back.href} aria-label={t(backKey)} className={BACK_ARROW_CLASS}><ArrowLeft size={18} aria-hidden="true" /></a>
             </Tooltip>
           ) : plainBack && (
-            <Tooltip content={t("common.back")} align="start">
+            <Tooltip content={t("common.back")}>
               <Link href={plainBack} aria-label={t("common.back")} className={BACK_ARROW_CLASS}><ArrowLeft size={18} aria-hidden="true" /></Link>
             </Tooltip>
           )}
-          <h1 className="text-2xl font-semibold">{t("profile.heading")}</h1>
+          <h1 className="text-xl font-semibold leading-8">{t("profile.heading")}</h1>
         </div>
   )
 

@@ -5,10 +5,10 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { listGroups, type Group } from "@/api/access"
 import { GroupWizard } from "@/components/access/GroupWizard"
-import { chosen, type FilterBag, type FilterDef } from "@/components/table/filters"
-import { IndexTable } from "@/components/table/IndexTable"
-import { localFacets, localPage, matchChoice, matchNumber, type LocalSpec } from "@/components/table/localList"
-import { useIndexList, type ColumnDef } from "@/components/table/useIndexList"
+import { chosen, type FilterBag, type FilterDef } from "@ui/table/filters"
+import { IndexTable } from "@ui/table/IndexTable"
+import { localFacets, localPage, matchChoice, matchNumber, type LocalSpec } from "@ui/table/localList"
+import { useIndexList, type ColumnDef } from "@ui/table/useIndexList"
 import { Button } from "@/components/ui/button"
 import { LoadingArea } from "@/components/ui/spinner"
 import { useAccess } from "@/lib/access"
@@ -56,9 +56,10 @@ function Groups() {
     <div className="ib-index">
       <IndexTable list={list} columns={columns} identity="name" title={t("admin.nav.groups")} rowId={(group) => group.ID} rowLabel={(group) => group.Name} defs={defs}
         facets={async (def, others) => localFacets(await read(others), def, others, spec)}
-        searchLabel={t("admin.access.groups.search")} emptyLabel={t("admin.table.nothingFound")} emptyInitialLabel={t("admin.access.groups.empty")} errorLabel={t("admin.access.groups.loadError")}
+        searchLabel={t("admin.access.groups.search")} emptyLabel={t("ui.table.nothingFound")} emptyInitialLabel={t("admin.access.groups.empty")} errorLabel={t("admin.access.groups.loadError")}
         actionsLabel={t("admin.users.col.actions")} exportName="groups"
-        actions={<Button className="shrink-0" onClick={() => act("groups.manage", () => setCreating(true))}>{t("admin.access.groups.create")}</Button>} />
+        actions={<Button className="shrink-0" onClick={() => act("groups.manage", () => setCreating(true))}>{t("admin.access.groups.create")}</Button>}
+        emptyAction={<Button type="button" onClick={() => act("groups.manage", () => setCreating(true))}>{t("admin.access.groups.create")}</Button>} />
       {creating && <GroupWizard onClose={() => setCreating(false)} onCreated={(id) => router.push(`/access/groups/detail?id=${encodeURIComponent(id)}`)} />}
     </div>
   )

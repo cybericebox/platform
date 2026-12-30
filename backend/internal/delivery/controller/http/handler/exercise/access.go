@@ -80,7 +80,7 @@ func applyVisibilityQuery(ctx *gin.Context, f *exerciseUseCase.ExercisesFilter) 
 	f.Fits = queryList(ctx, "suitability")
 	for _, fit := range f.Fits {
 		if !exerciseModel.Fit(fit).Valid() {
-			response.AbortWithBadRequest(ctx, errors.New("suitability must be competition, mixed or not_for_events"))
+			response.AbortWithBadRequest(ctx, errors.New("suitability must be competition or not_for_events"))
 			return false
 		}
 	}
@@ -182,6 +182,7 @@ func applyTableQuery(ctx *gin.Context, f *exerciseUseCase.ExercisesFilter) bool 
 // @Summary  What the caller may do in the exercises app
 // @Tags     exercises
 // @Produce  json
+// @Param    event  query  string  false  "the event the person came from: listed when they may create modules there"
 // @Success  200  {object}  response.Response{data=accessSummaryResponse}
 // @Router   /exercises/access [get]
 func (h *Handler) access(ctx *gin.Context) {
@@ -189,7 +190,12 @@ func (h *Handler) access(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	summary, err := h.useCase.GetAccessSummary(ctx, actor)
+	// ?event= is the event the person came from.
+	var asked []uuid.UUID
+	if id, parseErr := uuid.FromString(ctx.Query("event")); parseErr == nil {
+		asked = append(asked, id)
+	}
+	summary, err := h.useCase.GetAccessSummary(ctx, actor, asked...)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

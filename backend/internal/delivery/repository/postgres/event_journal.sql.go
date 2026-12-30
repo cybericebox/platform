@@ -13,6 +13,59 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countEventJournal = `-- name: CountEventJournal :one
+SELECT count(*)
+FROM event_journal j
+         LEFT JOIN users u ON u.id = j.actor_id
+WHERE j.event_id = $1
+  AND ($2::timestamptz IS NULL OR j.at >= $2::timestamptz)
+  AND ($3::timestamptz IS NULL OR j.at < $3::timestamptz)
+  AND (coalesce(cardinality($4::text[]), 0) = 0
+    OR EXISTS (SELECT 1 FROM unnest($4::text[]) AS a(code) WHERE j.action = a.code OR starts_with(j.action, a.code || '.')))
+  AND ($5::text IS NULL OR j.object_type = $5::text)
+  AND ($6::uuid IS NULL OR j.object_id = $6::uuid)
+  AND (coalesce(cardinality($7::uuid[]), 0) = 0 OR j.actor_id = ANY ($7::uuid[]))
+  AND ($8::text IS NULL
+    OR strpos(lower(concat_ws(' ', u.first_name, u.last_name)), lower($8::text)) > 0
+    OR strpos(lower(j.object_label), lower($8::text)) > 0
+    OR strpos(lower(j.reason), lower($8::text)) > 0
+    OR j.object_id = ANY ($9::uuid[])
+    OR EXISTS (SELECT 1
+               FROM (SELECT b.value FROM jsonb_each_text(j.before) AS b UNION ALL SELECT n.value FROM jsonb_each_text(j.after) AS n) AS fact
+               WHERE strpos(lower(fact.value), lower($8::text)) > 0
+                  OR EXISTS (SELECT 1 FROM unnest($9::uuid[]) AS m(id) WHERE strpos(fact.value, m.id::text) > 0)))
+`
+
+type CountEventJournalParams struct {
+	EventID    uuid.UUID          `json:"event_id"`
+	FromAt     pgtype.Timestamptz `json:"from_at"`
+	ToAt       pgtype.Timestamptz `json:"to_at"`
+	Actions    []string           `json:"actions"`
+	ObjectType pgtype.Text        `json:"object_type"`
+	ObjectID   uuid.NullUUID      `json:"object_id"`
+	ActorIds   []uuid.UUID        `json:"actor_ids"`
+	Search     pgtype.Text        `json:"search"`
+	NamedIds   []uuid.UUID        `json:"named_ids"`
+}
+
+// How many entries the filters of ListEventJournal match (no cursor, no limit).
+func (q *Queries) CountEventJournal(ctx context.Context, arg CountEventJournalParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countEventJournal,
+		arg.EventID,
+		arg.FromAt,
+		arg.ToAt,
+		arg.Actions,
+		arg.ObjectType,
+		arg.ObjectID,
+		arg.ActorIds,
+		arg.Search,
+		arg.NamedIds,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createEventJournalEntry = `-- name: CreateEventJournalEntry :exec
 
 INSERT INTO event_journal (id, event_id, at, actor_id, action, object_type, object_id, object_label, before, after, reason)
@@ -70,25 +123,38 @@ FROM event_journal j
 WHERE j.event_id = $1
   AND ($2::timestamptz IS NULL OR j.at >= $2::timestamptz)
   AND ($3::timestamptz IS NULL OR j.at < $3::timestamptz)
-  AND ($4::text IS NULL OR j.action = $4::text OR left(j.action, length($4::text) + 1) = $4::text || '.')
+  AND (coalesce(cardinality($4::text[]), 0) = 0
+    OR EXISTS (SELECT 1 FROM unnest($4::text[]) AS a(code) WHERE j.action = a.code OR starts_with(j.action, a.code || '.')))
   AND ($5::text IS NULL OR j.object_type = $5::text)
   AND ($6::uuid IS NULL OR j.object_id = $6::uuid)
-  AND ($7::uuid IS NULL OR j.actor_id = $7::uuid)
-  AND ($8::uuid IS NULL
-    OR (j.at, j.id) < (SELECT c.at, c.id FROM event_journal c WHERE c.id = $8::uuid AND c.event_id = $1))
+  AND (coalesce(cardinality($7::uuid[]), 0) = 0 OR j.actor_id = ANY ($7::uuid[]))
+  AND ($8::text IS NULL
+    OR strpos(lower(concat_ws(' ', u.first_name, u.last_name)), lower($8::text)) > 0
+    OR strpos(lower(j.object_label), lower($8::text)) > 0
+    OR strpos(lower(j.reason), lower($8::text)) > 0
+    OR j.object_id = ANY ($9::uuid[])
+    OR EXISTS (SELECT 1
+               FROM (SELECT b.value FROM jsonb_each_text(j.before) AS b UNION ALL SELECT n.value FROM jsonb_each_text(j.after) AS n) AS fact
+               WHERE strpos(lower(fact.value), lower($8::text)) > 0
+                  OR EXISTS (SELECT 1 FROM unnest($9::uuid[]) AS m(id) WHERE strpos(fact.value, m.id::text) > 0)))
+  AND ($10::uuid IS NULL
+    OR (j.at, j.id) < (SELECT c.at, c.id FROM event_journal c WHERE c.id = $10::uuid AND c.event_id = $1))
 ORDER BY j.at DESC, j.id DESC
-LIMIT $9
+LIMIT $12 OFFSET $11
 `
 
 type ListEventJournalParams struct {
 	EventID    uuid.UUID          `json:"event_id"`
 	FromAt     pgtype.Timestamptz `json:"from_at"`
 	ToAt       pgtype.Timestamptz `json:"to_at"`
-	Action     pgtype.Text        `json:"action"`
+	Actions    []string           `json:"actions"`
 	ObjectType pgtype.Text        `json:"object_type"`
 	ObjectID   uuid.NullUUID      `json:"object_id"`
-	ActorID    uuid.NullUUID      `json:"actor_id"`
+	ActorIds   []uuid.UUID        `json:"actor_ids"`
+	Search     pgtype.Text        `json:"search"`
+	NamedIds   []uuid.UUID        `json:"named_ids"`
 	AfterID    uuid.NullUUID      `json:"after_id"`
+	RowOffset  int32              `json:"row_offset"`
 	RowLimit   int32              `json:"row_limit"`
 }
 
@@ -106,18 +172,25 @@ type ListEventJournalRow struct {
 	Reason      string        `json:"reason"`
 }
 
-// Newest first, keyset by (at, id): after_id is the last row of the previous page. action matches the whole action or
-// its dotted prefix ("team" finds "team.hidden"); every filter is optional.
+// Newest first. Two ways to page over the stable order (at, id): keyset (after_id is the last row of the previous page,
+// row_offset 0) or numbered pages (row_offset, no after_id). Every filter is optional; actions and
+// actor_ids take several values (any of them matches), an action matches the whole action or its dotted prefix
+// ("team" finds "team.hidden"). search is a case-insensitive "contains" (strpos, so no LIKE escaping) on what the row
+// shows: the actor's name, the label, the reason, the values of the facts and, through named_ids, the current names of
+// the objects the entry refers to (SearchEventJournalNames).
 func (q *Queries) ListEventJournal(ctx context.Context, arg ListEventJournalParams) ([]ListEventJournalRow, error) {
 	rows, err := q.db.Query(ctx, listEventJournal,
 		arg.EventID,
 		arg.FromAt,
 		arg.ToAt,
-		arg.Action,
+		arg.Actions,
 		arg.ObjectType,
 		arg.ObjectID,
-		arg.ActorID,
+		arg.ActorIds,
+		arg.Search,
+		arg.NamedIds,
 		arg.AfterID,
+		arg.RowOffset,
 		arg.RowLimit,
 	)
 	if err != nil {
@@ -127,6 +200,152 @@ func (q *Queries) ListEventJournal(ctx context.Context, arg ListEventJournalPara
 	items := []ListEventJournalRow{}
 	for rows.Next() {
 		var i ListEventJournalRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.At,
+			&i.ActorID,
+			&i.ActorName,
+			&i.Action,
+			&i.ObjectType,
+			&i.ObjectID,
+			&i.ObjectLabel,
+			&i.Before,
+			&i.After,
+			&i.Reason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEventJournalActors = `-- name: ListEventJournalActors :many
+SELECT DISTINCT u.id::uuid AS id, concat_ws(' ', u.first_name, u.last_name)::text AS name
+FROM event_journal j
+         JOIN users u ON u.id = j.actor_id
+WHERE j.event_id = $1
+ORDER BY 2, 1
+`
+
+type ListEventJournalActorsRow struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+// The people who have acted in the event, each once, by name. The names are the ones the rows themselves show.
+func (q *Queries) ListEventJournalActors(ctx context.Context, eventID uuid.UUID) ([]ListEventJournalActorsRow, error) {
+	rows, err := q.db.Query(ctx, listEventJournalActors, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEventJournalActorsRow{}
+	for rows.Next() {
+		var i ListEventJournalActorsRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEventJournalOldestFirst = `-- name: ListEventJournalOldestFirst :many
+SELECT j.id,
+       j.at,
+       j.actor_id,
+       concat_ws(' ', u.first_name, u.last_name)::text AS actor_name,
+       j.action,
+       j.object_type,
+       j.object_id,
+       j.object_label,
+       j.before,
+       j.after,
+       j.reason
+FROM event_journal j
+         LEFT JOIN users u ON u.id = j.actor_id
+WHERE j.event_id = $1
+  AND ($2::timestamptz IS NULL OR j.at >= $2::timestamptz)
+  AND ($3::timestamptz IS NULL OR j.at < $3::timestamptz)
+  AND (coalesce(cardinality($4::text[]), 0) = 0
+    OR EXISTS (SELECT 1 FROM unnest($4::text[]) AS a(code) WHERE j.action = a.code OR starts_with(j.action, a.code || '.')))
+  AND ($5::text IS NULL OR j.object_type = $5::text)
+  AND ($6::uuid IS NULL OR j.object_id = $6::uuid)
+  AND (coalesce(cardinality($7::uuid[]), 0) = 0 OR j.actor_id = ANY ($7::uuid[]))
+  AND ($8::text IS NULL
+    OR strpos(lower(concat_ws(' ', u.first_name, u.last_name)), lower($8::text)) > 0
+    OR strpos(lower(j.object_label), lower($8::text)) > 0
+    OR strpos(lower(j.reason), lower($8::text)) > 0
+    OR j.object_id = ANY ($9::uuid[])
+    OR EXISTS (SELECT 1
+               FROM (SELECT b.value FROM jsonb_each_text(j.before) AS b UNION ALL SELECT n.value FROM jsonb_each_text(j.after) AS n) AS fact
+               WHERE strpos(lower(fact.value), lower($8::text)) > 0
+                  OR EXISTS (SELECT 1 FROM unnest($9::uuid[]) AS m(id) WHERE strpos(fact.value, m.id::text) > 0)))
+  AND ($10::uuid IS NULL
+    OR (j.at, j.id) > (SELECT c.at, c.id FROM event_journal c WHERE c.id = $10::uuid AND c.event_id = $1))
+ORDER BY j.at ASC, j.id ASC
+LIMIT $12 OFFSET $11
+`
+
+type ListEventJournalOldestFirstParams struct {
+	EventID    uuid.UUID          `json:"event_id"`
+	FromAt     pgtype.Timestamptz `json:"from_at"`
+	ToAt       pgtype.Timestamptz `json:"to_at"`
+	Actions    []string           `json:"actions"`
+	ObjectType pgtype.Text        `json:"object_type"`
+	ObjectID   uuid.NullUUID      `json:"object_id"`
+	ActorIds   []uuid.UUID        `json:"actor_ids"`
+	Search     pgtype.Text        `json:"search"`
+	NamedIds   []uuid.UUID        `json:"named_ids"`
+	AfterID    uuid.NullUUID      `json:"after_id"`
+	RowOffset  int32              `json:"row_offset"`
+	RowLimit   int32              `json:"row_limit"`
+}
+
+type ListEventJournalOldestFirstRow struct {
+	ID          uuid.UUID     `json:"id"`
+	At          time.Time     `json:"at"`
+	ActorID     uuid.NullUUID `json:"actor_id"`
+	ActorName   string        `json:"actor_name"`
+	Action      string        `json:"action"`
+	ObjectType  string        `json:"object_type"`
+	ObjectID    uuid.NullUUID `json:"object_id"`
+	ObjectLabel string        `json:"object_label"`
+	Before      []byte        `json:"before"`
+	After       []byte        `json:"after"`
+	Reason      string        `json:"reason"`
+}
+
+// The same read, oldest first (the index is read backwards).
+func (q *Queries) ListEventJournalOldestFirst(ctx context.Context, arg ListEventJournalOldestFirstParams) ([]ListEventJournalOldestFirstRow, error) {
+	rows, err := q.db.Query(ctx, listEventJournalOldestFirst,
+		arg.EventID,
+		arg.FromAt,
+		arg.ToAt,
+		arg.Actions,
+		arg.ObjectType,
+		arg.ObjectID,
+		arg.ActorIds,
+		arg.Search,
+		arg.NamedIds,
+		arg.AfterID,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEventJournalOldestFirstRow{}
+	for rows.Next() {
+		var i ListEventJournalOldestFirstRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.At,

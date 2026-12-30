@@ -1,6 +1,7 @@
 package seed
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"strings"
@@ -46,7 +47,7 @@ func (s *Seeder) seedEvent(ctx context.Context, opts Options, report Report, org
 	case repositoryTools.IsObjectNotFoundError(err):
 		allowed := opts.Infrastructure
 		created, createErr := s.eventUC.CreateEvent(ctx, eventUseCase.CreateEventInput{
-			Tag: opts.EventTag, Name: NamePrefix + "Live Check", AvailableFrom: now.Add(-time.Minute), CreatedBy: owner.ID, InfrastructureAllowed: &allowed,
+			Tag: opts.EventTag, Name: NamePrefix + cmp.Or(opts.EventName, "Live Check"), AvailableFrom: now.Add(-time.Minute), CreatedBy: owner.ID, InfrastructureAllowed: &allowed,
 		})
 		if createErr != nil {
 			return report, fmt.Errorf("create event: %w", createErr)
@@ -156,10 +157,26 @@ func (s *Seeder) scheduleEvent(ctx context.Context, eventID uuid.UUID, opts Opti
 	start := now.Add(opts.StartIn)
 	finish := start.Add(opts.Duration)
 	withdraw := finish.Add(24 * time.Hour)
-	if _, err := s.eventUC.UpdateEventLifecycle(ctx, eventID, eventUseCase.UpdateLifecycleInput{
-		JoinPolicy: eventModel.JoinPolicyLockedAtStart, PublishAt: publishAt, StartAt: start, FinishAt: &finish, WithdrawAt: &withdraw,
-	}, by); err != nil {
+	parts, err := s.eventUC.ListEventStages(ctx, eventID)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("list event parts: %w", err)
+	}
+	in := eventUseCase.UpdateLifecycleInput{JoinPolicy: eventModel.JoinPolicyLockedAtStart, PublishAt: publishAt, WithdrawAt: &withdraw}
+	if len(parts) == 0 {
+		in.FirstPart = &eventUseCase.FirstPartInput{OpensAt: start, ClosesAt: &finish}
+	}
+	if _, err = s.eventUC.UpdateEventLifecycle(ctx, eventID, in, by); err != nil {
 		return time.Time{}, fmt.Errorf("update event schedule: %w", err)
+	}
+	// A seeded event has one part: move it. One that has opened keeps its start.
+	if len(parts) == 1 && parts[0].State != eventModel.StageClosed {
+		move := eventUseCase.UpdateStageInput{ClosesAt: &finish}
+		if parts[0].State == eventModel.StageUpcoming {
+			move.OpensAt = &start
+		}
+		if _, err = s.eventUC.UpdateEventStage(ctx, eventID, parts[0].ID, move); err != nil {
+			return time.Time{}, fmt.Errorf("move the event part: %w", err)
+		}
 	}
 	return start, nil
 }

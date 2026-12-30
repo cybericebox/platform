@@ -6,13 +6,14 @@ import {EVENT_ID, FINISHED, REMINDER, customTemplate, emailTemplate, fakeServer,
 
 const manager = vi.hoisted(() => ({canManage: true}));
 const router = vi.hoisted(() => ({push: vi.fn(), replace: vi.fn()}));
-vi.mock("next/navigation", () => ({useRouter: () => router, usePathname: () => "/manage/email"}));
+vi.mock("next/navigation", () => ({useRouter: () => router, usePathname: () => "/manage/notifications/templates/email", useSearchParams: () => new URLSearchParams(window.location.search)}));
+vi.mock("@host/api/tablePrefs", () => ({getTablePrefs: () => Promise.resolve(null), putTablePrefs: vi.fn(), deleteTablePrefs: vi.fn()}));
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: EVENT_ID, Name: "CTF 2027", Participation: 0, LogoURL: null}, canManage: manager.canManage})}));
 vi.mock("@/utils/origins", async original => ({...(await original() as object), apiOrigin: "https://api.test", requireApiOrigin: () => "https://api.test"}));
 vi.mock("react-hot-toast", () => ({toast: {success: vi.fn(), error: vi.fn()}}));
 
-import ManageEmailPage from "@/app/manage/email/page";
-import ManageNotificationsPage from "@/app/manage/notifications/page";
+import ManageEmailPage from "@/app/manage/notifications/templates/email/page";
+import ManageNotificationsPage from "@/app/manage/notifications/templates/site/page";
 import {CustomTemplateEditor} from "./CustomTemplateEditor";
 import {templateInput, templateMessage} from "../broadcasts/broadcastModel";
 import {zoneOffset} from "@/utils/dateTime";
@@ -26,10 +27,10 @@ function wrap(node: React.ReactNode) {
     return render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}>{node}</QueryClientProvider>);
 }
 
-afterEach(() => {cleanup(); manager.canManage = true; router.push.mockClear(); router.replace.mockClear(); vi.restoreAllMocks();});
+afterEach(() => {cleanup(); window.localStorage.clear(); window.history.replaceState(null, "", "/"); manager.canManage = true; router.push.mockClear(); router.replace.mockClear(); vi.restoreAllMocks();});
 
 describe("Templates: triggered and custom in one list", () => {
-    it("lists the triggered templates unchanged and the custom ones of the channel, with a type column and filter", async () => {
+    it("lists the triggered templates unchanged and the custom ones of the channel, with a type column", async () => {
         const calls = fakeServer("email", [subscription(FINISHED, "email"), subscription(REMINDER, "email", {Enabled: false})], [emailTemplate(1, FINISHED), emailTemplate(2, REMINDER)],
             [customTemplate(70, {Name: "Технічна перерва"}), customTemplate(71, {Name: "Лише в застосунку", Channels: ["in_app"]})]);
         wrap(<ManageEmailPage />);
@@ -37,25 +38,16 @@ describe("Templates: triggered and custom in one list", () => {
         const custom = (await within(table).findByRole("link", {name: "Технічна перерва"})).closest("tr")!;
         expect(within(table).getAllByRole("columnheader").map(cell => cell.textContent)).toEqual(["Шаблон", "Тип", "Статус", `Оновлено (${zoneOffset()})`, "Надсилати"]);
         expect(within(custom).getByText("Власний")).toBeTruthy();
-        expect(within(custom).getByRole("link", {name: "Технічна перерва"}).getAttribute("href")).toBe(`/manage/email/custom/${uuid(70)}`);
+        expect(within(custom).getByRole("link", {name: "Технічна перерва"}).getAttribute("href")).toBe(`/manage/notifications/templates/email/custom/${uuid(70)}`);
         expect(within(custom).queryByRole("switch")).toBeNull();
         // An in-app-only custom template is not an email template.
         expect(within(table).queryByText("Лише в застосунку")).toBeNull();
         // The triggered rows keep their link, status and switch.
         const finished = within(table).getByRole("link", {name: "Захід завершено"}).closest("tr")!;
         expect(within(finished).getByText("За подією")).toBeTruthy();
-        expect(within(finished).getByRole("link", {name: "Захід завершено"}).getAttribute("href")).toBe(`/manage/email/${FINISHED}`);
+        expect(within(finished).getByRole("link", {name: "Захід завершено"}).getAttribute("href")).toBe(`/manage/notifications/templates/email/${FINISHED}`);
         expect((within(finished).getByRole("switch") as HTMLInputElement).checked).toBe(true);
-        expect(screen.getByRole("link", {name: /Створити шаблон/}).getAttribute("href")).toBe("/manage/email/custom/new");
-
-        fireEvent.pointerDown(screen.getByRole("button", {name: "Тип шаблону"}), {button: 0, ctrlKey: false});
-        fireEvent.click(await screen.findByRole("menuitemradio", {name: "Власні"}));
-        await waitFor(() => expect(within(table).queryByRole("link", {name: "Захід завершено"})).toBeNull());
-        expect(within(table).getByRole("link", {name: "Технічна перерва"})).toBeTruthy();
-        fireEvent.pointerDown(screen.getByRole("button", {name: "Тип шаблону"}), {button: 0, ctrlKey: false});
-        fireEvent.click(await screen.findByRole("menuitemradio", {name: "За подією"}));
-        await waitFor(() => expect(within(table).queryByRole("link", {name: "Технічна перерва"})).toBeNull());
-        expect(within(table).getByRole("link", {name: "Нагадування про старт"})).toBeTruthy();
+        expect(screen.getByRole("link", {name: /Створити шаблон/}).getAttribute("href")).toBe("/manage/notifications/templates/email/custom/new");
 
         // Toggling a triggered template sends exactly what it did before.
         fireEvent.click(within(table).getByRole("switch", {name: "Надсилати «Нагадування про старт» для цього заходу"}));
@@ -63,11 +55,19 @@ describe("Templates: triggered and custom in one list", () => {
         expect(calls.find((call: Call) => call.method === "PUT")!.body).toEqual({SignalType: REMINDER, Channel: "email", Enabled: true, Audience: {kind: "all_participants"}});
     });
 
+    it("keeps only the kind named by the filter", async () => {
+        window.history.replaceState(null, "", "/?f.kind=in%3Acustom");
+        fakeServer("email", [subscription(FINISHED, "email")], [emailTemplate(1, FINISHED)], [customTemplate(75, {Name: "Технічна перерва"})]);
+        wrap(<ManageEmailPage />);
+        expect(await screen.findByRole("link", {name: "Технічна перерва"})).toBeTruthy();
+        expect(screen.queryByRole("link", {name: "Захід завершено"})).toBeNull();
+    });
+
     it("shows the custom templates of the in-app channel on the in-app page", async () => {
         fakeServer("in_app", [subscription(FINISHED, "in_app")], [inAppTemplate(1)], [customTemplate(72, {Name: "Лише в застосунку", Channels: ["in_app"]}), customTemplate(73, {Name: "Лише лист", Channels: ["email"]})]);
         wrap(<ManageNotificationsPage />);
         const link = await screen.findByRole("link", {name: "Лише в застосунку"});
-        expect(link.getAttribute("href")).toBe(`/manage/notifications/custom/${uuid(72)}`);
+        expect(link.getAttribute("href")).toBe(`/manage/notifications/templates/site/custom/${uuid(72)}`);
         expect(screen.queryByText("Лише лист")).toBeNull();
         expect(screen.getByRole("link", {name: "Захід завершено"})).toBeTruthy();
     });
@@ -101,7 +101,7 @@ describe("Custom template: editor", () => {
         wrap(<CustomTemplateEditor channel="in_app" />);
         expect((screen.getByRole("checkbox", {name: "Електронна пошта"}) as HTMLInputElement).checked).toBe(false);
         expect((screen.getByRole("checkbox", {name: "У застосунку"}) as HTMLInputElement).checked).toBe(true);
-        expect(screen.getByRole("link", {name: /Шаблони на сайті/}).getAttribute("href")).toBe("/manage/notifications");
+        expect(screen.getByRole("link", {name: /Шаблони на сайті/}).getAttribute("href")).toBe("/manage/notifications/templates/site");
         const title = await screen.findByRole("textbox", {name: "Заголовок"});
         title.textContent = "Старт о 10:00";
         fireEvent.input(title);
@@ -113,7 +113,7 @@ describe("Custom template: editor", () => {
         expect(document.getElementById(name.getAttribute("aria-describedby")!)?.textContent).toBe("Вкажіть назву шаблону.");
         fireEvent.change(name, {target: {value: " Старт "}});
         fireEvent.click(save);
-        await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/manage/notifications/custom/${uuid(9)}`));
+        await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/manage/notifications/templates/site/custom/${uuid(9)}`));
         const posted = calls.find(call => call.method === "POST")!;
         expect(posted.path).toBe(`/api/events/${EVENT_ID}/manage/notification-templates/custom`);
         expect(posted.body).toEqual({Name: "Старт", Channels: ["in_app"], Subject: "", Preheader: "", EmailBody: [], EmailStyling: {}, InAppTitle: "Старт о 10:00", InAppBody: "", InAppLink: ""});
@@ -150,7 +150,7 @@ describe("Custom template: editor", () => {
         expect(confirm.className).toContain("ib-btn--danger-solid");
         expect(document.activeElement).toBe(within(dialog).getByRole("button", {name: "Скасувати"}));
         fireEvent.click(confirm);
-        await waitFor(() => expect(router.push).toHaveBeenCalledWith("/manage/email"));
+        await waitFor(() => expect(router.push).toHaveBeenCalledWith("/manage/notifications/templates/email"));
         expect(calls.some(call => call.method === "DELETE" && call.path.endsWith(`/notification-templates/custom/${uuid(4)}`))).toBe(true);
     });
 

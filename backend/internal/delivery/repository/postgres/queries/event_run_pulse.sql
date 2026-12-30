@@ -107,28 +107,6 @@ WHERE tc.event_id = sqlc.arg(event_id)
   AND NOT t.moderators
   AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count);
 
--- name: ListRunPulseSameWrongAnswers :many
--- The same wrong answer given by at least min_teams counted teams to one published task (sensitive: answer text, cut
--- to 200 characters; spelling of case and outer spaces is folded).
-SELECT ec.id AS challenge_id,
-       COALESCE(ec.snapshot ->> 'name', '')::text AS challenge_name,
-       min(left(a.answer, 200))::text AS answer,
-       count(DISTINCT a.event_team_id)::bigint AS teams,
-       count(*)::bigint AS attempts
-FROM effective_challenge_attempts a
-JOIN event_teams t ON t.id = a.event_team_id AND NOT t.moderators
-    AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
-JOIN team_challenges tc ON tc.id = a.team_challenge_id
-JOIN event_challenges ec ON ec.id = tc.event_challenge_id AND ec.published AND ec.task_type NOT IN (3, 4, 5)
-JOIN event_exercises ee ON ee.id = ec.event_exercise_id AND ee.event_id = sqlc.arg(event_id) AND ee.status <> 2
-WHERE a.event_id = sqlc.arg(event_id)
-  AND a.judged_wrong AND NOT a.automatic_correct
-  AND a.received_at <= sqlc.arg(as_of)::timestamptz
-GROUP BY ec.id, ec.snapshot ->> 'name', lower(btrim(left(a.answer, 200)))
-HAVING count(DISTINCT a.event_team_id) >= sqlc.arg(min_teams)::bigint
-ORDER BY count(DISTINCT a.event_team_id) DESC, count(*) DESC, ec.id
-LIMIT sqlc.arg(row_limit);
-
 -- name: ListRunPulseUnopened :many
 -- Published tasks that have been open for the teams of a running part for at least min_minutes and that no counted
 -- team has opened or tried. A task of a closed part, or of the break between parts, is not listed; a task behind

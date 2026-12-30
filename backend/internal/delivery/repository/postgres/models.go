@@ -98,6 +98,7 @@ type BrainConnection struct {
 	UpdatedAt           time.Time `json:"updated_at"`
 	OutboxSeq           int64     `json:"outbox_seq"`
 	GrpcEndpoint        string    `json:"grpc_endpoint"`
+	SpeaksV2            bool      `json:"speaks_v2"`
 }
 
 type ChallengeAttempt struct {
@@ -273,6 +274,8 @@ type Event struct {
 	FirstSolveBonus2      int16              `json:"first_solve_bonus_2"`
 	FirstSolveBonus3      int16              `json:"first_solve_bonus_3"`
 	PointsByDifficulty    []byte             `json:"points_by_difficulty"`
+	PublishHeldAt         pgtype.Timestamptz `json:"publish_held_at"`
+	PublishUnchecked      bool               `json:"publish_unchecked"`
 }
 
 type EventAnswerFile struct {
@@ -384,6 +387,10 @@ type EventConfig struct {
 	ResultsNoticeSentAt          pgtype.Timestamptz `json:"results_notice_sent_at"`
 	ResultsNoticeSentBy          uuid.NullUUID      `json:"results_notice_sent_by"`
 	ShowPartNamesBeforeOpen      bool               `json:"show_part_names_before_open"`
+	Venue                        string             `json:"venue"`
+	ShowTags                     bool               `json:"show_tags"`
+	ResultsFreezeStartMode       string             `json:"results_freeze_start_mode"`
+	ResultsFreezeAt              pgtype.Timestamptz `json:"results_freeze_at"`
 }
 
 type EventExercise struct {
@@ -409,6 +416,8 @@ type EventExercise struct {
 	OpenedAt                pgtype.Timestamptz `json:"opened_at"`
 	OpenAfterSeconds        pgtype.Int4        `json:"open_after_seconds"`
 	CloseAfterSeconds       pgtype.Int4        `json:"close_after_seconds"`
+	ShownBeforeOpen         bool               `json:"shown_before_open"`
+	KeptAfterClose          pgtype.Bool        `json:"kept_after_close"`
 }
 
 type EventFlagFilter struct {
@@ -554,14 +563,18 @@ type EventListColumn struct {
 }
 
 type EventLiveScreen struct {
-	ID          uuid.UUID `json:"id"`
-	EventID     uuid.UUID `json:"event_id"`
-	Position    int32     `json:"position"`
-	Name        string    `json:"name"`
-	Layout      []byte    `json:"layout"`
-	LayoutDraft []byte    `json:"layout_draft"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID                  uuid.UUID `json:"id"`
+	EventID             uuid.UUID `json:"event_id"`
+	Position            int32     `json:"position"`
+	Name                string    `json:"name"`
+	Layout              []byte    `json:"layout"`
+	LayoutDraft         []byte    `json:"layout_draft"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
+	Format              string    `json:"format"`
+	Standard            bool      `json:"standard"`
+	Published           bool      `json:"published"`
+	ShownToParticipants bool      `json:"shown_to_participants"`
 }
 
 type EventLiveScreenLink struct {
@@ -603,12 +616,15 @@ type EventPageConfirmation struct {
 }
 
 type EventPageGate struct {
-	PageID    uuid.UUID     `json:"page_id"`
-	EventID   uuid.UUID     `json:"event_id"`
-	Blocks    []byte        `json:"blocks"`
-	Version   int32         `json:"version"`
-	UpdatedBy uuid.NullUUID `json:"updated_by"`
-	UpdatedAt time.Time     `json:"updated_at"`
+	PageID     uuid.UUID     `json:"page_id"`
+	EventID    uuid.UUID     `json:"event_id"`
+	Blocks     []byte        `json:"blocks"`
+	Version    int32         `json:"version"`
+	UpdatedBy  uuid.NullUUID `json:"updated_by"`
+	UpdatedAt  time.Time     `json:"updated_at"`
+	AgreeText  string        `json:"agree_text"`
+	AgreeAlign string        `json:"agree_align"`
+	AgreedText string        `json:"agreed_text"`
 }
 
 type EventParticipant struct {
@@ -628,6 +644,7 @@ type EventParticipant struct {
 	InvitationSentAt            pgtype.Timestamptz `json:"invitation_sent_at"`
 	InvitationExpiredNotifiedAt pgtype.Timestamptz `json:"invitation_expired_notified_at"`
 	FieldsMissing               int32              `json:"fields_missing"`
+	ConfirmedAt                 pgtype.Timestamptz `json:"confirmed_at"`
 }
 
 type EventPreviewRun struct {
@@ -639,18 +656,6 @@ type EventPreviewRun struct {
 	State       []byte        `json:"state"`
 	CreatedAt   time.Time     `json:"created_at"`
 	ExpiresAt   time.Time     `json:"expires_at"`
-}
-
-type EventRegistrySecret struct {
-	ID               uuid.UUID `json:"id"`
-	EventID          uuid.UUID `json:"event_id"`
-	Host             string    `json:"host"`
-	RepositoryPrefix string    `json:"repository_prefix"`
-	Username         string    `json:"username"`
-	TokenCiphertext  string    `json:"token_ciphertext"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
-	CredentialCheck  []byte    `json:"credential_check"`
 }
 
 type EventResultChange struct {
@@ -672,12 +677,10 @@ type EventStage struct {
 	EventID             uuid.UUID          `json:"event_id"`
 	Name                string             `json:"name"`
 	OpensAt             time.Time          `json:"opens_at"`
-	ClosesAt            time.Time          `json:"closes_at"`
+	ClosesAt            pgtype.Timestamptz `json:"closes_at"`
 	CreatedAt           time.Time          `json:"created_at"`
 	UpdatedAt           time.Time          `json:"updated_at"`
 	LabRetentionMinutes pgtype.Int4        `json:"lab_retention_minutes"`
-	OpensWithEvent      bool               `json:"opens_with_event"`
-	ClosesWithEvent     bool               `json:"closes_with_event"`
 	Kind                int16              `json:"kind"`
 	StartMode           int16              `json:"start_mode"`
 	StartedAt           pgtype.Timestamptz `json:"started_at"`

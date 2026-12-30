@@ -66,9 +66,8 @@ type Capability string
 const (
 	CapabilityTeamJoinOrCreate Capability = "team.join_or_create"
 	CapabilityTeamManage       Capability = "team.manage"
-	CapabilityChallengeSubmit  Capability = "challenge.submit"
-	CapabilityLabAccess        Capability = "lab.access"
-	// CapabilityChallengeView holds back the tasks themselves: the board, their texts, files and hints.
+	// CapabilityChallengeView holds back the tasks themselves with everything in them: the board, texts, files, hints,
+	// answers and machines. There is no narrower gate on the tasks.
 	CapabilityChallengeView Capability = "challenge.view"
 )
 
@@ -199,7 +198,7 @@ func validPresentation(v Presentation) bool {
 
 func validCapability(v Capability) bool {
 	switch v {
-	case CapabilityTeamJoinOrCreate, CapabilityTeamManage, CapabilityChallengeSubmit, CapabilityLabAccess, CapabilityChallengeView:
+	case CapabilityTeamJoinOrCreate, CapabilityTeamManage, CapabilityChallengeView:
 		return true
 	default:
 		return false
@@ -254,6 +253,9 @@ func (f Form) Validate() error {
 			if err := validateDateQuestion(block); err != nil {
 				return err
 			}
+		}
+		if err := validateCheck(block); err != nil {
+			return err
 		}
 		if block.Condition != nil {
 			if err := validateCondition(*block.Condition, fields); err != nil {

@@ -18,6 +18,7 @@ import (
 	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
 	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
 	mailModel "github.com/cybericebox/platform/backend/internal/model/mail"
+	notificationModel "github.com/cybericebox/platform/backend/internal/model/notification"
 	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	mailUseCase "github.com/cybericebox/platform/backend/internal/useCase/mail"
@@ -45,7 +46,9 @@ type fakeUseCase struct {
 	testID       *uuid.UUID
 	settings     mailUseCase.EventSettingsView
 	journalRows  []dispatchModel.DispatchDetail
-	journalSort  dispatchModel.EventSort
+	facetField   string
+	resendIDs    []uuid.UUID
+	resendActor  uuid.UUID
 	// viewer: a read-only event moderator (RequireManageEvent answers like the real access check).
 	viewer bool
 }
@@ -109,9 +112,24 @@ func (f *fakeUseCase) ListEventMailJournal(_ context.Context, eventID uuid.UUID,
 	f.journalEvent, f.journalF = eventID, filter
 	return f.journalRows, int64(len(f.journalRows)), nil
 }
-func (f *fakeUseCase) ListEventMailJournalSorted(_ context.Context, eventID uuid.UUID, filter dispatchModel.ListDispatchesFilter, sort dispatchModel.EventSort) ([]dispatchModel.DispatchDetail, int64, string, error) {
-	f.journalEvent, f.journalF, f.journalSort = eventID, filter, sort
-	return f.journalRows, int64(len(f.journalRows)), "", nil
+func (f *fakeUseCase) EventMailJournalFacets(_ context.Context, eventID uuid.UUID, field string, filter dispatchModel.ListDispatchesFilter) (map[string]int64, error) {
+	if field == "event" {
+		return nil, mailUseCase.ErrUnknownFacetField
+	}
+	f.journalEvent, f.facetField, f.journalF = eventID, field, filter
+	return map[string]int64{"error": 2}, nil
+}
+func (f *fakeUseCase) ResendEventMail(_ context.Context, eventID, actorID uuid.UUID, ids []uuid.UUID) []mailUseCase.EventResendResult {
+	f.journalEvent, f.resendActor, f.resendIDs = eventID, actorID, ids
+	out := []mailUseCase.EventResendResult{}
+	for i, id := range ids {
+		result := mailUseCase.EventResendResult{DispatchID: id}
+		if i > 0 {
+			result.Err = notificationModel.ErrDispatchNotFound.Err()
+		}
+		out = append(out, result)
+	}
+	return out
 }
 func (f *fakeUseCase) RequireManageEvent(context.Context, uuid.UUID, uuid.UUID) error {
 	if f.manageDenied {
@@ -236,24 +254,79 @@ func TestEventJournal_ForcesEventAndKeepsFilters(t *testing.T) {
 	require.Equal(t, []string{"error", "done"}, uc.journalF.Results)
 }
 
-func TestEventJournal_SortsByTheListedColumnsOnly(t *testing.T) {
+func TestEventJournal_PageNumberMode(t *testing.T) {
 	uc := &fakeUseCase{}
 	eventID := uuid.Must(uuid.NewV7())
 	base := "/api/events/" + eventID.String() + "/manage/mail/journal?"
 
-	// The cursor of a sorted page is opaque: it is passed on as it is, not read as a dispatch id.
-	w := serve(uc, http.MethodGet, base+"sortBy=recipient&sortDir=asc&cursor=b3BhcXVl&channel=in_app", "")
+	w := serve(uc, http.MethodGet, base+"page=3&pageSize=20&sortBy=recipient&sortDir=asc&recipient=olena&type=smtp_test", "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	require.Equal(t, dispatchModel.EventSort{By: "recipient", Desc: false, Channel: "in_app", WithAddress: true, Cursor: "b3BhcXVl"}, uc.journalSort)
+	require.Equal(t, eventID, uc.journalEvent)
+	require.Equal(t, int32(20), uc.journalF.Limit)
+	require.Equal(t, int32(40), uc.journalF.Offset)
+	require.Equal(t, "recipient", uc.journalF.SortBy)
+	require.Equal(t, "olena", uc.journalF.Recipient)
+	require.Equal(t, []string{"smtp_test"}, uc.journalF.Types)
 
-	w = serve(uc, http.MethodGet, base+"sortBy=time", "")
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	require.True(t, uc.journalSort.Desc, "descending unless asked")
-	require.Equal(t, "email", uc.journalSort.Channel)
-
-	for _, query := range []string{"sortBy=password", "sortBy=time%3Bdrop", "sortBy=time&sortDir=up", "sortDir=asc"} {
+	for _, query := range []string{"page=1&sortBy=attempts", "page=1&sortDir=up", "page=1&pageSize=100000"} {
 		w = serve(uc, http.MethodGet, base+query, "")
 		require.Equal(t, http.StatusBadRequest, w.Code, query)
+	}
+
+	// Without the right to personal data the recipient cannot be searched or ordered by.
+	uc = &fakeUseCase{viewer: true}
+	w = serve(uc, http.MethodGet, base+"page=1&sortBy=recipient&recipient=olena", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Empty(t, uc.journalF.SortBy)
+	require.Empty(t, uc.journalF.Recipient)
+}
+
+// The old cursor modes are gone: a request without a page is the first page, and a reader without the right to personal
+// data cannot search by the recipient however the request is written.
+func TestEventJournal_NoCursorModeSearchesTheHiddenAddress(t *testing.T) {
+	eventID := uuid.Must(uuid.NewV7())
+	base := "/api/events/" + eventID.String() + "/manage/mail/journal?"
+	for _, query := range []string{"recipient=olena", "recipient=olena&limit=10", "recipient=olena&sortBy=recipient", "recipient=olena&cursor=" + uuid.Must(uuid.NewV7()).String()} {
+		uc := &fakeUseCase{viewer: true}
+		w := serve(uc, http.MethodGet, base+query, "")
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		require.Empty(t, uc.journalF.Recipient, query)
+		require.Empty(t, uc.journalF.SortBy, query)
+		require.Empty(t, uc.journalF.Cursor, query)
+	}
+}
+
+func TestEventJournalFacets_ForcedEventAndNoSearchOfHiddenAddresses(t *testing.T) {
+	eventID := uuid.Must(uuid.NewV7())
+	base := "/api/events/" + eventID.String() + "/manage/mail/journal/facets?"
+	uc := &fakeUseCase{viewer: true}
+	w := serve(uc, http.MethodGet, base+"field=result&recipient=olena&channel=email", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, eventID, uc.journalEvent)
+	require.Equal(t, "result", uc.facetField)
+	require.Empty(t, uc.journalF.Recipient)
+	require.Equal(t, []string{"email"}, uc.journalF.Channels)
+	require.Contains(t, w.Body.String(), `"error":2`)
+
+	require.Equal(t, http.StatusBadRequest, serve(&fakeUseCase{}, http.MethodGet, base+"field=event", "").Code)
+}
+
+func TestEventJournalResend_AnswersPerDispatch(t *testing.T) {
+	eventID, a, b := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	path := "/api/events/" + eventID.String() + "/manage/mail/journal/resend"
+	uc := &fakeUseCase{}
+	w := serve(uc, http.MethodPost, path, `{"DispatchIDs":["`+a.String()+`","`+b.String()+`"]}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, eventID, uc.journalEvent)
+	require.NotEqual(t, uuid.Nil, uc.resendActor)
+	require.Equal(t, []uuid.UUID{a, b}, uc.resendIDs)
+	require.Contains(t, w.Body.String(), `"Ok":true`)
+	require.Contains(t, w.Body.String(), `"Ok":false`)
+
+	for _, body := range []string{`{}`, `{"DispatchIDs":[]}`, `{"DispatchIDs":["x"]}`, `{"DispatchIDs":[` + strings.Repeat(`"`+a.String()+`",`, 50) + `"` + a.String() + `"]}`} {
+		uc = &fakeUseCase{}
+		require.Equal(t, http.StatusBadRequest, serve(uc, http.MethodPost, path, body).Code, body)
+		require.Nil(t, uc.resendIDs)
 	}
 }
 

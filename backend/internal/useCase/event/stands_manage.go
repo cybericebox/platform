@@ -15,7 +15,6 @@ import (
 	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/platform/backend/internal/model"
 	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
-	eventActivityModel "github.com/cybericebox/platform/backend/internal/model/eventActivity"
 	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
 	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
 	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
@@ -197,6 +196,7 @@ func (u *EventUseCase) GetEventStands(ctx context.Context, eventID uuid.UUID) (S
 		if item.Labs == nil {
 			item.Labs = []StandLabView{}
 		}
+		item.Status, item.Reason = standStatusAfterRemoval(item.Status, item.Reason, readinessOf(item.Labs))
 		view.Items = append(view.Items, item)
 		view.Summary.add(item.Status)
 	}
@@ -210,6 +210,28 @@ func toStandTeamView(team eventStandRepo.Team) StandTeamView {
 		item.TeamName = ""
 	}
 	return item
+}
+
+// standStatusAfterRemoval makes the stand of a team follow its labs once all of them are gone: after the end of an
+// event nothing assesses the stand again, and the stored status would keep saying it is being created.
+func standStatusAfterRemoval(status eventStandModel.Status, reason string, labs []labBindingModel.Readiness) (eventStandModel.Status, string) {
+	for _, lab := range labs {
+		if lab != labBindingModel.ReadinessDestroyed {
+			return status, reason
+		}
+	}
+	if len(labs) == 0 {
+		return status, reason
+	}
+	return eventStandModel.StatusRemoved, ""
+}
+
+func readinessOf(labs []StandLabView) []labBindingModel.Readiness {
+	out := make([]labBindingModel.Readiness, len(labs))
+	for i, lab := range labs {
+		out[i] = lab.Readiness
+	}
+	return out
 }
 
 func (s *StandSummaryView) add(status eventStandModel.Status) {
@@ -461,12 +483,20 @@ func (u *EventUseCase) ListModeratorsChallenges(ctx context.Context, eventID uui
 	if _, err := u.requireInfrastructureEvent(ctx, eventID); err != nil {
 		return nil, err
 	}
+	// Only the tasks the hidden team has open: the same as a participant sees.
+	board, err := u.ListModeratorsBoard(ctx, eventID)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := u.stands.ListModeratorsChallenges(ctx, eventID)
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list moderators team challenges").Err()
 	}
 	out := make([]ModeratorsChallengeView, 0, len(rows))
 	for _, row := range rows {
+		if view, found := boardChallenge(board, row.ChallengeID); !found || view.Locked {
+			continue
+		}
 		out = append(out, ModeratorsChallengeView{ChallengeID: row.ChallengeID, Name: row.Name, Readiness: row.Readiness, LabReadiness: row.LabReadiness})
 	}
 	return out, nil
@@ -475,6 +505,10 @@ func (u *EventUseCase) ListModeratorsChallenges(ctx context.Context, eventID uui
 // GetModeratorsChallengeLabStatus reads the live agent status (including
 // access links) of one moderators team Lab.
 func (u *EventUseCase) GetModeratorsChallengeLabStatus(ctx context.Context, eventID, challengeID uuid.UUID) (exerciseModel.LabDeployStatus, error) {
+	ctx, err := u.requireOpenOnBoard(ctx, eventID, challengeID)
+	if err != nil {
+		return exerciseModel.LabDeployStatus{}, err
+	}
 	team, err := u.moderatorsTeam(ctx, eventID)
 	if err != nil {
 		return exerciseModel.LabDeployStatus{}, err
@@ -512,45 +546,6 @@ func (u *EventUseCase) GetModeratorsChallengeLabStatus(ctx context.Context, even
 		}
 	}
 	return status, nil
-}
-
-// GetModeratorsVPNConfig issues the caller's own credential in the moderators
-// team LabGroup (one per manager and event, stored like participant ones).
-// The route gate admits owners and moderators only.
-func (u *EventUseCase) GetModeratorsVPNConfig(ctx context.Context, eventID, userID uuid.UUID) (string, error) {
-	if u.vpn == nil {
-		return "", model.ErrPlatform.WithMessage("VPN storage is not configured").Err()
-	}
-	if _, err := u.requireInfrastructureEvent(ctx, eventID); err != nil {
-		return "", err
-	}
-	team, err := u.stands.GetModeratorsTeam(ctx, eventID)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return "", eventStandModel.ErrStandModeratorsTeamUnavailable.Err()
-		}
-		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to get moderators team").Err()
-	}
-	teamID := team.ID
-	if err := u.requireReadyVPNGroup(ctx, eventID, teamID); err != nil {
-		return "", err
-	}
-	group, err := labBindingModel.GroupName(eventID, teamID)
-	if err != nil {
-		return "", err
-	}
-
-	config, err := ensureParticipantVPNConfig(ctx, u.vpn, u.infra, group, eventID, userID)
-	if err != nil {
-		return "", err
-	}
-	if u.supportsLabAccessPolicy() {
-		if err = u.RequestLabAccessSync(ctx, teamID); err != nil {
-			return "", err
-		}
-	}
-	u.recordVPNConfigDownload(ctx, eventID, userID, eventActivityModel.VPNConfigModerator)
-	return config, nil
 }
 
 // moderatorsTeam returns the hidden team of an infrastructure event, creating
@@ -602,7 +597,7 @@ func (u *EventUseCase) OwnStandVPNReady(ctx context.Context, eventID, userID uui
 		return false, err
 	}
 	// The same window and gates as the profile itself: a stand that cannot be reached is not "ready" for the person.
-	if !taskAccessModel.VPNWindow(access.Status) || access.Gates.Lab || access.Gates.View {
+	if !taskAccessModel.VPNWindow(access.Status) || access.Gates.View {
 		return false, nil
 	}
 	if _, err = u.requireInfrastructureEvent(ctx, eventID); err != nil {

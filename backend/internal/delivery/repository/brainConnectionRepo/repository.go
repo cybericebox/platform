@@ -16,6 +16,7 @@ type Queries interface {
 	CreateBrainConnection(context.Context, postgres.CreateBrainConnectionParams) (int64, error)
 	ReplaceBrainConnection(context.Context, postgres.ReplaceBrainConnectionParams) error
 	SetBrainConnectionCertificate(context.Context, postgres.SetBrainConnectionCertificateParams) (int64, error)
+	SetBrainConnectionSpeaksV2(context.Context, postgres.SetBrainConnectionSpeaksV2Params) error
 }
 
 type Repository struct{ q Queries }
@@ -34,7 +35,7 @@ func (r *Repository) Current(ctx context.Context) (c assistantModel.Connection, 
 	}
 	return assistantModel.Connection{
 		Endpoint: row.Endpoint, GRPCEndpoint: row.GrpcEndpoint, Tenant: row.Tenant, CertPEM: row.ClientCertPem, KeyCiphertext: row.ClientKeyCiphertext,
-		CAPEM: row.CaPem, CertNotAfter: row.CertNotAfter, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+		CAPEM: row.CaPem, CertNotAfter: row.CertNotAfter, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, SpeaksV2: row.SpeaksV2,
 	}, true, nil
 }
 
@@ -42,7 +43,7 @@ func (r *Repository) Current(ctx context.Context) (c assistantModel.Connection, 
 func (r *Repository) Create(ctx context.Context, c assistantModel.Connection) (bool, error) {
 	n, err := r.q.CreateBrainConnection(ctx, postgres.CreateBrainConnectionParams{
 		Endpoint: c.Endpoint, GrpcEndpoint: c.GRPCEndpoint, Tenant: c.Tenant, ClientCertPem: c.CertPEM, ClientKeyCiphertext: c.KeyCiphertext, CaPem: c.CAPEM,
-		CertNotAfter: c.CertNotAfter, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+		CertNotAfter: c.CertNotAfter, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, SpeaksV2: c.SpeaksV2,
 	})
 	return n > 0, err
 }
@@ -51,8 +52,13 @@ func (r *Repository) Create(ctx context.Context, c assistantModel.Connection) (b
 func (r *Repository) Replace(ctx context.Context, c assistantModel.Connection) error {
 	return r.q.ReplaceBrainConnection(ctx, postgres.ReplaceBrainConnectionParams{
 		Endpoint: c.Endpoint, GrpcEndpoint: c.GRPCEndpoint, Tenant: c.Tenant, ClientCertPem: c.CertPEM, ClientKeyCiphertext: c.KeyCiphertext, CaPem: c.CAPEM,
-		CertNotAfter: c.CertNotAfter, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+		CertNotAfter: c.CertNotAfter, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, SpeaksV2: c.SpeaksV2,
 	})
+}
+
+// MarkSpeaksV2 records that the brain of the connection c serves the protocol v2.
+func (r *Repository) MarkSpeaksV2(ctx context.Context, c assistantModel.Connection) error {
+	return r.q.SetBrainConnectionSpeaksV2(ctx, postgres.SetBrainConnectionSpeaksV2Params{Endpoint: c.Endpoint, CreatedAt: c.CreatedAt})
 }
 
 // SetCertificate stores a renewed certificate of the connection c with its new key. It reports false when that

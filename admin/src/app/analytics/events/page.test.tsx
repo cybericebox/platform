@@ -75,7 +75,7 @@ describe("platform analytics: events", () => {
     expect(within(table).getByText("80%")).toBeInTheDocument()
     expect(within(table).getByText("4 год")).toBeInTheDocument()
     const link = within(table).getByRole("link", { name: /spring\.cybericebox\.test/ })
-    expect(link.getAttribute("href")).toMatch(/^https:\/\/spring\.cybericebox\.test\/manage\/analytics\?from=/)
+    expect(link.getAttribute("href")).toMatch(/^https:\/\/spring\.cybericebox\.test\/manage\/results\/analytics\/tasks\?from=/)
     expect(screen.getByText("Усього: 250")).toBeInTheDocument()
     const upcoming = screen.getByRole("table", { name: "Найближчі заходи" })
     expect(within(upcoming).getByText("Autumn cup")).toBeInTheDocument()

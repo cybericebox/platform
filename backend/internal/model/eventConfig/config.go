@@ -50,6 +50,9 @@ const (
 	RegistrationOpen
 )
 
+// Valid says the value is one of the three: closed, with approval, open.
+func (r Registration) Valid() bool { return r.valid() }
+
 func (r Registration) valid() bool {
 	return r == RegistrationClose || r == RegistrationApproval || r == RegistrationOpen
 }
@@ -64,6 +67,27 @@ const (
 
 func (v Visibility) valid() bool {
 	return v == VisibilityHidden || v == VisibilityPrivate || v == VisibilityPublic
+}
+
+// Venue is where the event takes place. It may change at any time, also after publication; the sign-in by entry code
+// exists only for an event with people in the room.
+type Venue string
+
+const (
+	VenueOnline Venue = "online"
+	VenueOnSite Venue = "onsite"
+	VenueHybrid Venue = "hybrid"
+)
+
+// Valid reports whether the venue is one of the three.
+func (v Venue) Valid() bool { return v == VenueOnline || v == VenueOnSite || v == VenueHybrid }
+
+// OrDefault reads an unset venue as online.
+func (v Venue) OrDefault() Venue {
+	if v == "" {
+		return VenueOnline
+	}
+	return v
 }
 
 // EventConfig is the 1:1 configuration aggregate for a tenancy Event. The
@@ -81,8 +105,12 @@ type EventConfig struct {
 	MinTeamSize            *int32
 	MaxTeams               *int32
 	AllowPseudonyms        bool
+	// Venue: where the event takes place.
+	Venue Venue
 	// ShowDifficulty is a participant presentation toggle.
 	ShowDifficulty bool
+	// ShowTags gives participants the tags of the modules they see. Off unless the organiser turns it on.
+	ShowTags bool
 	// BoardView is read with the row; it is written by its own query, not by Update.
 	BoardView BoardView
 	// ShowPartNamesBeforeOpen names the parts that have not opened to participants, guests and hall screens.
@@ -139,6 +167,7 @@ type ConfigInput struct {
 	MaxTeams               *int32
 	AllowPseudonyms        bool
 	ShowDifficulty         bool
+	ShowTags               bool
 	HintChargeMode         HintChargeMode
 	MaxFlagAttempts        *int32
 	Countdown              CountdownSettings
@@ -162,16 +191,20 @@ func (m HintChargeMode) Valid() bool { return m == HintChargeReward || m == Hint
 type BoardView int16
 
 const (
-	BoardViewList BoardView = iota
-	BoardViewTiles
+	BoardViewList    BoardView = iota
+	BoardViewTiles             // tiles in rows: module under module
+	BoardViewColumns           // tiles in columns: up to four modules side by side
 )
 
-func (v BoardView) Valid() bool { return v == BoardViewList || v == BoardViewTiles }
+func (v BoardView) Valid() bool { return v >= BoardViewList && v <= BoardViewColumns }
 
 // String is the name the API uses.
 func (v BoardView) String() string {
-	if v == BoardViewTiles {
+	switch v {
+	case BoardViewTiles:
 		return "tiles"
+	case BoardViewColumns:
+		return "columns"
 	}
 	return "list"
 }
@@ -183,6 +216,8 @@ func ParseBoardView(name string) (BoardView, bool) {
 		return BoardViewList, true
 	case "tiles":
 		return BoardViewTiles, true
+	case "columns":
+		return BoardViewColumns, true
 	}
 	return BoardViewList, false
 }
@@ -196,10 +231,11 @@ func NewEventConfig(eventID uuid.UUID, now time.Time) EventConfig {
 		EventID:                eventID,
 		Participation:          nil,
 		Registration:           RegistrationClose,
-		ScoreboardVisibility:   VisibilityHidden,
+		ScoreboardVisibility:   VisibilityPrivate, // a new event shows its results to its participants
 		ParticipantsVisibility: VisibilityHidden,
 		MaxTeamSize:            defaultMaxTeamSize,
 		ShowDifficulty:         true,
+		Venue:                  VenueOnline,
 		Theme:                  DefaultTheme(),
 		StandTiming:            timing,
 		Results:                DefaultResultsSettings(),
@@ -272,6 +308,7 @@ func (c *EventConfig) Update(in ConfigInput, now time.Time, by uuid.UUID) error 
 	c.MaxTeams = cloneLimit(in.MaxTeams)
 	c.AllowPseudonyms = in.AllowPseudonyms
 	c.ShowDifficulty = in.ShowDifficulty
+	c.ShowTags = in.ShowTags
 	if !in.HintChargeMode.Valid() {
 		return ErrHintChargeModeInvalid.Err()
 	}
@@ -284,6 +321,19 @@ func (c *EventConfig) Update(in ConfigInput, now time.Time, by uuid.UUID) error 
 	c.HintChargeMode = in.HintChargeMode
 	c.MaxFlagAttempts = cloneLimit(in.MaxFlagAttempts)
 	c.Countdown = in.Countdown
+	c.touch(now, by)
+	return nil
+}
+
+// SetVenue changes where the event takes place.
+func (c *EventConfig) SetVenue(v Venue, now time.Time, by uuid.UUID) error {
+	if !v.Valid() {
+		return ErrVenueInvalid.Err()
+	}
+	if v == c.Venue.OrDefault() {
+		return nil
+	}
+	c.Venue = v
 	c.touch(now, by)
 	return nil
 }
@@ -332,7 +382,7 @@ func (c *EventConfig) SetResultsSettings(visibility Visibility, in ResultsSettin
 	in.FreezeBannerText = strings.TrimSpace(in.FreezeBannerText)
 	in.FreezeBannerLevel = FreezeBannerLevelOrDefault(in.FreezeBannerLevel)
 	in.SolvesVisibility = in.SolvesVisibility.OrDefault()
-	in.ResultsDetail = in.ResultsDetail.OrDefault()
+	in.FreezeStartMode = in.FreezeStartMode.OrDefault()
 	in.TeamDetail = in.TeamDetail.OrDefault()
 	c.ScoreboardVisibility = visibility
 	c.Results = in

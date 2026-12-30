@@ -4,11 +4,11 @@ import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {ManualDraftProvider} from "./manualDraft";
-import ParticipationSettingsPage from "@/app/manage/participation-settings/page";
+import ParticipationSettingsPage from "@/app/manage/participation/page";
 import {t} from "@/i18n/t";
 
 const server = vi.hoisted(() => ({config: {Participation: 0, Registration: 0, MaxTeamSize: 3, MinTeamSize: null}, save: vi.fn(), pending: false, push: vi.fn()}));
-vi.mock("next/navigation", () => ({usePathname: () => "/manage/participation-settings", useRouter: () => ({push: server.push, replace: vi.fn()})}));
+vi.mock("next/navigation", () => ({usePathname: () => "/manage/participation", useRouter: () => ({push: server.push, replace: vi.fn()})}));
 vi.mock("./ManagerShell", () => ({useManager: () => ({event: {EventID: "event-a", Name: "Event", LogoURL: ""}, canManage: true})}));
 vi.mock("@/api/manage", async original => ({...(await original() as object), getManageConfig: async () => server.pending ? new Promise(() => {}) : server.config, getManageLifecycle: async () => ({Configured: false}), putManageConfig: (...args: unknown[]) => server.save(...args)}));
 vi.mock("react-hot-toast", () => ({toast: {success: vi.fn(), error: vi.fn()}}));
@@ -18,9 +18,9 @@ HTMLDialogElement.prototype.close ??= function () {this.removeAttribute("open");
 function page() {
     return render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><ManualDraftProvider userID="user-a" eventID="event-a"><ParticipationSettingsPage /><a href="/manage/settings" onClick={event => event.preventDefault()}>next</a></ManualDraftProvider></QueryClientProvider>);
 }
-const team = () => screen.getByRole("radio", {name: new RegExp(t("manage.participation.team.title"))});
-const individual = () => screen.getByRole("radio", {name: new RegExp(t("manage.participation.individual.title"))});
-beforeEach(() => {sessionStorage.clear(); window.history.replaceState({}, "", "/manage/participation-settings"); server.pending = false; server.push.mockReset(); server.save.mockReset(); server.config = {Participation: 0, Registration: 0, MaxTeamSize: 3, MinTeamSize: null};});
+const team = () => screen.getByRole("radio", {name: new RegExp(`^${t("manage.format.teams")}`)});
+const individual = () => screen.getByRole("radio", {name: new RegExp(`^${t("manage.format.solo")}`)});
+beforeEach(() => {sessionStorage.clear(); window.history.replaceState({}, "", "/manage/participation"); server.pending = false; server.push.mockReset(); server.save.mockReset(); server.config = {Participation: 0, Registration: 0, MaxTeamSize: 3, MinTeamSize: null};});
 afterEach(cleanup);
 
 describe("real manual form recovery", () => {

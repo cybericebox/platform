@@ -40,10 +40,15 @@ var answerReaders = map[string]string{
 	"CountEventParticipants":                  "count over filters (filters refused on sensitive keys)",
 	"CountEventTeamsFiltered":                 "count over filters (filters refused on sensitive keys)",
 	"GetLatestEventRegistrationAnswerRow":     "staff-only fields of one person (handler redactStaffValues)",
+	"LockLatestEventRegistrationAnswerRow":    "the same row while an organizer changes it: handler updateParticipantAnswers refuses and drops the sensitive questions without the key",
 	"ListEventParticipantsDetailed":           "staff participant lists (handler redactSensitive; filters refused on sensitive keys)",
 	"UpdateEventFormAnswerValues":             "write of staff-only values",
 	"ListEventFormCompletion":                 "counts only",
 	"ListEventRegistrationErasedKeys":         "only the keys of erased answers, never a value",
+	"ListEventForms":                          "only whether a form has any answer",
+	"GetEventForm":                            "only whether the form has any answer",
+	"DeleteEventForm":                         "delete of a form without answers",
+	"ListEventFileFormAnswers":                "archive of an event: the forms right; sensitive questions only with the personal-data right (GetEventAnalyticsArchive)",
 }
 
 var queryName = regexp.MustCompile(`(?m)^-- name: (\w+)`)

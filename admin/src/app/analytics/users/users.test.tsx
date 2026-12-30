@@ -83,7 +83,9 @@ describe("analytics users page", () => {
     render(<Page />)
     const table = await screen.findByRole("table", { name: "Найактивніші користувачі" })
     expect(within(table).getByText("Ada Lovelace")).toBeInTheDocument()
-    expect(within(table).getByText("grace@example.test")).toBeInTheDocument()
+    // no name: a dash in the name column that still names the person for a screen reader; the address has its column
+    expect(within(table).getByRole("link", { name: "grace@example.test" })).toHaveTextContent("—")
+    expect(within(table).getByText("grace@example.test").tagName).toBe("TD")
     expect(mocks.apiGet.mock.calls.some(([path]) => String(path).startsWith("/api/analytics/users/people?") && String(path).includes("page=1") && String(path).includes("sortBy=eventsJoined"))).toBe(true)
     // all the accounts, not a top 100: the found total drives the paging
     expect(screen.getByText("Усього: 137")).toBeInTheDocument()

@@ -58,7 +58,7 @@ func TestRequirementStuck_OlderVersionOfTheSameForm(t *testing.T) {
 	newer := f.updateProof(t, formID, true, "link")
 	require.NoError(t, f.uc.AssignEventForm(ctx, f.eventID, formID, event.CreateEventFormAssignmentInput{Enabled: true, BlocksEnabled: yes(), Rule: eventFormModel.Assignment{
 		Trigger: eventFormModel.TriggerManual, Audience: eventFormModel.Audience{Kind: eventFormModel.AudienceSelectedUsers, UserIDs: []uuid.UUID{f.captainID}},
-		Presentation: eventFormModel.PresentationTask, Gates: []eventFormModel.Capability{eventFormModel.CapabilityChallengeSubmit}}}))
+		Presentation: eventFormModel.PresentationTask, Gates: []eventFormModel.Capability{eventFormModel.CapabilityChallengeView}}}))
 	require.True(t, f.blocked(t))
 	require.NoError(t, f.answer(formID, newer.CurrentVersionID))
 	require.False(t, f.blocked(t), "the answer to the newer version lets go of the older delivery too")

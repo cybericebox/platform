@@ -31,6 +31,23 @@ describe("useActiveDeploys", () => {
     expect(mocked.listDeploys).toHaveBeenCalledTimes(2)
   })
 
+  it("asks nothing in a hidden tab, and once on the two events of coming back", async () => {
+    mocked.listDeploys.mockResolvedValue([item("d1")])
+    renderHook(() => useActiveDeploys("ex"))
+    await act(async () => {})
+    mocked.listDeploys.mockClear()
+    const hidden = (value: boolean) => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => value })
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => value ? "hidden" : "visible" })
+    }
+    hidden(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(ACTIVE_DEPLOYS_POLL_MS * 3) })
+    expect(mocked.listDeploys).not.toHaveBeenCalled()
+    hidden(false)
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("focus")) })
+    expect(mocked.listDeploys).toHaveBeenCalledTimes(1)
+  })
+
   it("does not poll while nothing is running", async () => {
     mocked.listDeploys.mockResolvedValue([])
     renderHook(() => useActiveDeploys("ex"))

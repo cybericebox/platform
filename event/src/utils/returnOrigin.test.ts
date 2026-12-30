@@ -31,9 +31,9 @@ describe("admin return origin", () => {
     });
 
     it("adds the manage page and event name to an admin link", () => {
-        const href = withManageOrigin(ADMIN, "https://ctf.example.org/manage/labs", "CTF 2027");
+        const href = withManageOrigin(ADMIN, "https://ctf.example.org/manage/stands", "CTF 2027");
         const params = new URL(href).searchParams;
-        expect(params.get("from")).toBe("https://ctf.example.org/manage/labs");
+        expect(params.get("from")).toBe("https://ctf.example.org/manage/stands");
         expect(params.get("from_name")).toBe("CTF 2027");
     });
 });

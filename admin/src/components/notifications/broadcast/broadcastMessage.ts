@@ -1,4 +1,4 @@
-import type { EmailBodyBlock } from "@/components/notifications/editor/emailBlocks"
+import type { EmailBodyBlock } from "@ui/templates/editor/emailBlocks"
 import type { Broadcast, BroadcastChannel } from "@/api/notifications/broadcasts"
 import { TEMPLATE_NAME_MAX, type BroadcastTemplate, type BroadcastTemplateInput } from "@/api/notifications/broadcastTemplates"
 import { t } from "@/i18n/t"

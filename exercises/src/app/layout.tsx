@@ -24,7 +24,7 @@ export const metadata = { title: t("exercises.meta.title"), description: t("exer
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang={BUILD_LANG} className={`${GeistSans.variable} ${GeistMono.variable}`} data-scroll-behavior="smooth" {...settingsAttrs()} {...labDomainsAttrs()} suppressHydrationWarning>
+    <html data-ib-panel lang={BUILD_LANG} className={`${GeistSans.variable} ${GeistMono.variable}`} data-scroll-behavior="smooth" {...settingsAttrs()} {...labDomainsAttrs()} suppressHydrationWarning>
       {/* the language script runs first: a visitor who chose the other language leaves this page before anything else of it runs */}
       <head><script dangerouslySetInnerHTML={{ __html: LANGUAGE_BOOT_SCRIPT }} /><script dangerouslySetInnerHTML={{ __html: CHUNK_RECOVERY_BOOT_SCRIPT }} /><script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} /></head>
       {/* Browser extensions can add attributes to body before React hydrates. */}

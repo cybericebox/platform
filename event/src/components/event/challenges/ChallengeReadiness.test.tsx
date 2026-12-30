@@ -26,7 +26,7 @@ beforeAll(() => {
     HTMLDialogElement.prototype.showModal = function () {this.setAttribute("open", "");};
     HTMLDialogElement.prototype.close = function () {this.removeAttribute("open"); this.dispatchEvent(new Event("close"));};
 });
-afterEach(() => {cleanup(); api.runtime.mockReset(); api.start.mockReset(); api.opened.mockReset(); api.preview = false;});
+afterEach(() => {window.history.replaceState(null, "", "/"); cleanup(); api.runtime.mockReset(); api.start.mockReset(); api.opened.mockReset(); api.preview = false;});
 function mount(challenge: OwnChallenge = task, mode: BoardMode = "participant", finished = false) {
     api.preview = mode === "preview";
     const actual = mode === "preview" ? {...challenge, Lab: null, PreviewSelectionID: "selection", PreviewDynamic: true, PreviewCanStart: true, PreviewRunID: "run"} : challenge;
@@ -37,7 +37,7 @@ function mount(challenge: OwnChallenge = task, mode: BoardMode = "participant", 
     return {...view, client, key, actual, update: (value: OwnChallenge) => view.rerender(renderBoard(value)), tile: () => view.container.querySelector<HTMLButtonElement>("[data-challenge-id]")!};
 }
 function expectPreparing(container: HTMLElement, tile: HTMLElement) {
-    expect(container.querySelector("dialog[open]")).toBeNull();
+    expect(container.querySelector("dialog.ib-cmodal[open]")).toBeNull();
     expect(container.querySelector(".ib-cmodal__desc")).toBeNull();
     expect(tile.getAttribute("aria-busy")).toBe("true");
     expect(tile.querySelector(".ib-tile__loading-logo")).toBeTruthy();
@@ -51,7 +51,7 @@ it.each(["participant", "moderators", "preview"] as const)("keeps %s task unopen
     await act(async () => response.resolve(mode === "preview" ? {...ready, Lab: null} : ready));
     expect(await screen.findByRole("link", {name: "https://web.test"})).toBeTruthy();
     expect(view.tile().getAttribute("aria-busy")).toBeNull();
-    expect(view.container.querySelector("dialog[open]")).toBeTruthy();
+    expect(view.container.querySelector("dialog.ib-cmodal[open]")).toBeTruthy();
     expect(api.runtime).toHaveBeenCalledTimes(1);
 });
 it("waits for Ready and required late fields, but ignores irrelevant empty networks and unused definitions", async () => {
@@ -87,7 +87,7 @@ it("retains matching usable cached access after a refresh failure", async () => 
     fireEvent.click(view.tile());
     expect(await screen.findByRole("link", {name: "https://web.test"})).toBeTruthy();
     await waitFor(() => expect(view.client.getQueryState(view.key)?.status).toBe("error"));
-    expect(view.container.querySelector("dialog[open]")).toBeTruthy();
+    expect(view.container.querySelector("dialog.ib-cmodal[open]")).toBeTruthy();
     expect(screen.queryByRole("button", {name: "Спробувати ще раз"})).toBeNull();
 });
 it("rejects stale identity/revision and opens after the matching observation arrives", async () => {
@@ -104,7 +104,7 @@ it("renders terminal review and solved shared-running access without blocking on
     api.runtime.mockReturnValue(new Promise(() => {}));
     const view = mount({...task, SolvedAt: "2026-10-01T12:00:00Z", Lab: completedLab});
     fireEvent.click(view.tile());
-    expect(screen.getByText("Розвʼязано", {selector: "b"})).toBeTruthy();
+    expect(screen.getByText("Зараховано", {selector: "b"})).toBeTruthy();
     expect(api.runtime).not.toHaveBeenCalled();
 });
 it("keeps a failed fetch actionable and moves retry preparation back to the tile", async () => {
@@ -121,12 +121,12 @@ it("keeps preview manual start and length controls reachable without unresolved 
     const view = mount(task, "preview"); view.update({...view.actual, PreviewRunID: null});
     fireEvent.click(view.tile());
     expect(await screen.findByRole("button", {name: "Тривалість"})).toBeTruthy();
-    expect(screen.getByRole("button", {name: "Запустити середовище"})).toBeTruthy();
+    expect(screen.getByRole("button", {name: "Запустити стенд"})).toBeTruthy();
     expect(view.container.querySelector(".ib-cmodal__desc")).toBeNull();
     expect(screen.queryByLabelText("Відповідь")).toBeNull();
     const response = deferred<LabRuntime>(); api.runtime.mockReturnValue(response.promise);
     api.start.mockResolvedValue({ID: "new-run", ExpiresAt: "2099-01-01T00:00:00Z"});
-    fireEvent.click(screen.getByRole("button", {name: "Запустити середовище"}));
+    fireEvent.click(screen.getByRole("button", {name: "Запустити стенд"}));
     await waitFor(() => expect(view.tile().getAttribute("aria-busy")).toBe("true"));
     expectPreparing(view.container, view.tile());
     await act(async () => response.resolve({...ready, Lab: null}));
@@ -140,12 +140,12 @@ it("keeps an admitted task and entered flag mounted when a newly unlocked hint n
     fireEvent.click(view.tile());
     const flag = await screen.findByLabelText("Відповідь");
     fireEvent.change(flag, {target: {value: "ICE{typing}"}});
-    const dialog = view.container.querySelector("dialog");
+    const dialog = view.container.querySelector("dialog.ib-cmodal");
     view.update({...view.actual, Hints: [{...hint, Unlocked: true, Content: JSON.stringify(documentWith("later"))}]});
-    expect(view.container.querySelector("dialog[open]")).toBe(dialog);
+    expect(view.container.querySelector("dialog.ib-cmodal[open]")).toBe(dialog);
     expect(screen.getByLabelText("Відповідь")).toBe(flag);
     expect((flag as HTMLInputElement).value).toBe("ICE{typing}");
-    expect(screen.getByRole("status", {name: "Лабораторія запускається…"})).toBeTruthy();
+    expect(screen.getByRole("status", {name: "Стенд запускається…"})).toBeTruthy();
     expect(view.container.querySelector(".event-cmodal__hint-body")?.textContent).not.toContain("—");
     await act(async () => {view.client.setQueryData(view.key, {...ready, Gateways: [...ready.Gateways, {Name: "out", Kind: "internet", CIDR: "10.9.4.0/24", Ready: true}]});});
     await waitFor(() => expect(view.container.querySelector(".event-cmodal__hint-text")?.textContent).toContain("10.9.4.0/24"));
@@ -165,7 +165,7 @@ it("opens expired preview setup instead of waiting forever or displaying stale t
     api.runtime.mockResolvedValue({...ready, Lab: null});
     const view = mount(task, "preview"); view.update({...view.actual, PreviewExpiresAt: "2000-01-01T00:00:00Z"});
     fireEvent.click(view.tile());
-    expect(await screen.findByRole("button", {name: "Запустити середовище"})).toBeTruthy();
+    expect(await screen.findByRole("button", {name: "Запустити стенд"})).toBeTruthy();
     expect(view.container.querySelector(".ib-cmodal__desc")).toBeNull();
     expect(api.runtime).not.toHaveBeenCalled();
 });
@@ -187,7 +187,7 @@ it("keeps hidden paid hint dependencies out of initial readiness", async () => {
 it("exposes preview start after the runtime reports expiry before the board catches up", async () => {
     api.runtime.mockResolvedValue({...ready, Lab: null, Ready: false, Expired: true});
     const view = mount(task, "preview"); fireEvent.click(view.tile());
-    expect(await screen.findByRole("button", {name: "Запустити середовище"})).toBeTruthy();
+    expect(await screen.findByRole("button", {name: "Запустити стенд"})).toBeTruthy();
     expect(view.container.querySelector(".ib-cmodal__desc")).toBeNull();
 });
 
@@ -195,7 +195,7 @@ it("does not recreate preview runtime authority when a pending manual start reso
     const started = deferred<{ID: string; ExpiresAt: string}>(); api.start.mockReturnValue(started.promise);
     const view = mount(task, "preview"); view.update({...view.actual, PreviewRunID: null});
     fireEvent.click(view.tile());
-    fireEvent.click(await screen.findByRole("button", {name: "Запустити середовище"}));
+    fireEvent.click(await screen.findByRole("button", {name: "Запустити стенд"}));
     view.unmount(); view.client.clear();
     await act(async () => started.resolve({ID: "late-run", ExpiresAt: "2099-01-01T00:00:00Z"}));
     expect(view.client.getQueryCache().getAll()).toHaveLength(0);
@@ -211,7 +211,7 @@ it("a moderator's visible hint dependencies participate in initial readiness", a
 it.each(["Expired", "Removing"] as const)("replacement preview run ignores the previous run's %s observation", async flag => {
     api.runtime.mockResolvedValueOnce({...ready, Lab: null, Ready: false, [flag]: true});
     const view = mount(task, "preview"); fireEvent.click(view.tile());
-    await screen.findByRole("button", {name: "Запустити середовище"});
+    await screen.findByRole("button", {name: "Запустити стенд"});
     const next = deferred<LabRuntime>(); api.runtime.mockReturnValue(next.promise);
     view.update({...view.actual, PreviewRunID: "replacement-run"});
     expectPreparing(view.container, view.tile());
@@ -240,7 +240,7 @@ it("replacement preview run cancels an obsolete first GET before observing its o
     await act(async () => next.resolve({...ready, Lab: null}));
     await screen.findByRole("link", {name: "https://web.test"});
     await act(async () => old.resolve({...ready, Lab: null, Ready: false, Expired: true}));
-    expect(view.container.querySelector("dialog[open]")).toBeTruthy();
+    expect(view.container.querySelector("dialog.ib-cmodal[open]")).toBeTruthy();
     expect(screen.getByRole("link", {name: "https://web.test"})).toBeTruthy();
 });
 it("a solved task with a live shared lab waits for initial runtime admission", async () => {
@@ -250,6 +250,6 @@ it("a solved task with a live shared lab waits for initial runtime admission", a
     expectPreparing(view.container, view.tile());
     await act(async () => response.resolve(ready));
     expect(await screen.findByRole("link", {name: "https://web.test"})).toBeTruthy();
-    expect(screen.getByText("Розвʼязано", {selector: "b"})).toBeTruthy();
+    expect(screen.getByText("Зараховано", {selector: "b"})).toBeTruthy();
     expect(screen.queryByLabelText("Відповідь")).toBeNull();
 });

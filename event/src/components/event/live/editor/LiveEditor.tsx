@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useT } from "@/i18n/useT"
 import {useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type PointerEvent} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {toastFailure} from "@/components/ui/toastApiError";
-import {CircleHelp, ExternalLink, Eye, Info, LayoutTemplate, MonitorUp, Redo2, Send, TriangleAlert, Undo2, X} from "lucide-react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import {ChevronLeft, CircleHelp, ExternalLink, Eye, Info, LayoutTemplate, MonitorUp, MoreHorizontal, Redo2, Send, TriangleAlert, Undo2, X} from "lucide-react";
 import {getLiveScreenEditor, LiveDraftInvalidError, publishLiveScreen, saveLiveScreenDraft, type LiveEditor as LiveEditorData, type LiveScreens, type LiveLayout, type LiveWidget} from "@/api/manageLive";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {LiveCanvas, type LiveGhost} from "@/components/event/live/LiveCanvas";
@@ -23,11 +25,14 @@ import {useLiveResults} from "@/components/event/live/useLiveResults";
 import {LiveMiniature, usePaletteLayouts} from "./LiveMiniature";
 import {LiveTemplateDialog} from "./LiveTemplateDialog";
 import {LivePaletteDialog} from "./LivePaletteDialog";
-import {EmptyState} from "@/components/ui/EmptyState";
 import {LiveField, LiveNumberInput} from "./LiveFields";
-import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
+import {ManageFieldHelp, ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
 import {LiveScreenLinksDialog} from "./LiveScreenLinksDialog";
-import {LiveScreenPicker} from "./LiveScreenPicker";
+import {LiveScreenMenuItems} from "./LiveScreenMenuItems";
+import {useLiveScreenActions} from "./useLiveScreenActions";
+import {useMediaQuery} from "@/utils/useMediaQuery";
+import {useCompactMenu} from "@/components/event/manage/compactMenu";
+import {BusyMark} from "@/components/ui/EventButton";
 import {LiveScreenSettings} from "./LiveScreenSettings";
 import {LiveShowPreview, type LivePreviewData} from "./LiveShowPreview";
 import {LiveWidgetSettings, qrProblem, type LivePropValue} from "./LiveWidgetSettings";
@@ -37,10 +42,14 @@ import {t, tPlural} from "@/i18n/t";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventSelect} from "@/components/ui/EventSelect";
-import {EventTooltip, FloatingTooltips} from "@/components/ui/EventTooltip";
+import {EventTooltip} from "@/components/ui/EventTooltip";
+import {namedParts} from "@/utils/partLabel";
+import {Group} from "./Group";
+import {PanelSwitch} from "@/components/event/manage/SidePanel";
+import {PageAction} from "@/components/event/manage/PageLine";
 
 const dragMime = "application/x-live-widget";
-const paletteBox = {width: 72, height: 40};
+const paletteBox = {width: 88, height: 49};
 const historyLimit = 50;
 // Edits closer than this (typing, a slider drag) undo as one step.
 const historyMergeMs = 700;
@@ -98,12 +107,17 @@ function saveLabel(status: LiveSaveState, unpublished: boolean, version: number)
 
 // The editor of one screen; `screens` switches between the event's screens
 // (the same editor for each), the open one first saved.
-export function LiveEditor({event, canManage, data, screenID, screens, onScreenSwitch, onScreensChanged}: {
+export function LiveEditor({event, canManage, data, screenID, screens, onScreenSwitch, onScreensChanged, onBack}: {
     event: PublicEventInfo; canManage: boolean; data: LiveEditorData; screenID: string; screens: LiveScreens;
-    onScreenSwitch: (screenID: string) => void; onScreensChanged: (select?: string) => void;
+    onScreenSwitch: (screenID: string) => void; onScreensChanged: (select?: string) => void; onBack: () => void;
 }) {
     const t = useT()
     const eventID = event.EventID;
+    // The canvas needs the width: the panel menu folds while the editor is open.
+    useCompactMenu();
+    // A wide screen puts the choices of the screen into the line of the page; a phone keeps them over the canvas.
+    const wide = useMediaQuery("(min-width: 768px)", false);
+    const actions = useLiveScreenActions({eventID, screens: screens.Screens, onChanged: onScreensChanged});
     const queryClient = useQueryClient();
     const {results} = useLiveResults(eventID);
     // The whole layout (every scene); the canvas edits one scene of it.
@@ -142,12 +156,13 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
     const [chosenScene, setScene] = useState<LiveSceneKey>("running");
     const [format, setFormat] = useState<string>(() => (data.Draft ?? data.Published).aspect);
     const [preview, setPreview] = useState<LivePreviewKey>("layout");
-    // The palette: its search, and the block opened large before adding.
-    const [paletteQuery, setPaletteQuery] = useState("");
+    // The block of the palette opened large before adding.
     const [previewItem, setPreviewItem] = useState<LivePaletteItem | null>(null);
     // “Preview” over the window, and the data it shows: sample or the event's own.
     const [showing, setShowing] = useState(false);
     const [showData, setShowData] = useState<LivePreviewData | null>(null);
+    // The settings column: what the screen shows, or how it looks.
+    const [settingsPart, setSettingsPart] = useState<"screen" | "look">("screen");
     const lastEdit = useRef(0);
     useEffect(() => {queueMicrotask(() => setOrigin(window.location.origin));}, []);
     // One screen for all states edits that screen; separate screens edit the chosen state's.
@@ -155,7 +170,8 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
     const scene: LiveSceneKey = sceneMode === "single" ? "running" : chosenScene;
     const layout = useMemo(() => liveSceneLayout(doc, scene), [doc, scene]);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers inside read the language; t changes with it
-    const palette = useMemo(() => livePaletteItems(), [t]);
+    const boardFormat = screens.Screens.find(item => item.ID === screenID)?.Format ?? "rating";
+    const palette = useMemo(() => livePaletteItems(boardFormat), [t, boardFormat]);
     const paletteLayouts = usePaletteLayouts(palette, layout.theme, origin);
     const shape = liveFormatTabs(layout).includes(format) ? format : layout.aspect;
     const view = useMemo(() => liveFormatLayout(layout, shape), [layout, shape]);
@@ -173,7 +189,7 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
 
     const conflicts = useMemo(() => layoutConflicts(view), [view]);
     // The timer and the stage subtitle of the preview follow the real stages.
-    const stages = useQuery({queryKey: ["event-management-stages", eventID], queryFn: () => getManageStages(eventID), refetchOnWindowFocus: false});
+    const stages = useQuery({queryKey: ["event-management-stages", eventID], queryFn: () => getManageStages(eventID), refetchOnWindowFocus: false, select: namedParts});
     // “Apply the results freeze” off: the hall sees live results, so “Frozen” never shows.
     const resultsSettings = useQuery({queryKey: ["event-management-results-settings", eventID], queryFn: () => getResultsSettings(eventID), refetchOnWindowFocus: false});
     const stagesList = stages.data;
@@ -201,12 +217,7 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
     const locked = !canManage;
     const selected = view.widgets.find(item => item.id === selectedID) ?? null;
     const editable = !locked && mode !== "auto";
-    const paletteGroups = useMemo(() => {
-        const query = paletteQuery.trim().toLowerCase();
-        const shown = livePaletteItems().filter(item => !query || `${item.label} ${item.description}`.toLowerCase().includes(query));
-        return livePaletteGroups.map(group => ({group, items: shown.filter(item => item.group === group)})).filter(entry => entry.items.length);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers inside read the language; t changes with it
-    }, [t, paletteQuery]);
+    const paletteGroups = useMemo(() => livePaletteGroups.map(group => ({group, items: palette.filter(item => item.group === group)})).filter(entry => entry.items.length), [palette]);
 
     // Undo keeps the whole layout before each edit; bursts of edits merge into one.
     function remember() {
@@ -394,12 +405,18 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
 
     // Another screen opens only after this one's draft is saved.
     async function switchScreen(next: string) {
+        if (await leave()) onScreenSwitch(next);
+    }
+    async function back() {
+        if (await leave()) onBack();
+    }
+    async function leave(): Promise<boolean> {
         if (canManage && autosave.status !== "saved") {
             // Unsaved edits that can't be saved yet stay here until fixed.
-            if (validation) {toast.error(t("manage.live.screens.fixFirst")); return;}
-            if (!await autosave.flush()) {toast.error(t("manage.live.draftSaveError")); return;}
+            if (validation) {toast.error(t("manage.live.screens.fixFirst")); return false;}
+            if (!await autosave.flush()) {toast.error(t("manage.live.draftSaveError")); return false;}
         }
-        onScreenSwitch(next);
+        return true;
     }
     // “Apply to all screens”: the brand of this screen becomes the brand in the
     // drafts of the other screens (each is published on its own).
@@ -482,157 +499,169 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
     const status = autosave.status;
     const problem = error || canvasProblem(layout);
     const profile = t(liveTextProfile(shown.screen) === "led" ? "manage.live.preview.led" : "manage.live.preview.projector");
-    // Undo and redo sit in the header, next to the save status.
-    const historyButtons = <div className="event-live-editor__history">
-        <EventTooltip content={t("manage.live.undo")}>{id => <button className="ib-btn ib-btn--ghost event-live-editor__icon" type="button" aria-label={t("manage.live.undo")} aria-describedby={id} disabled={!history.past.length} onClick={undo}><Undo2 size={16} /></button>}</EventTooltip>
-        <EventTooltip content={t("manage.live.redo")}>{id => <button className="ib-btn ib-btn--ghost event-live-editor__icon" type="button" aria-label={t("manage.live.redo")} aria-describedby={id} disabled={!history.future.length} onClick={redo}><Redo2 size={16} /></button>}</EventTooltip>
-    </div>;
-    // The palette and the settings scroll on their own: their tooltips float above them.
-    return <FloatingTooltips.Provider value><div className="event-live-editor">
-        <header className="event-live-editor__heading">
-            {/* The introduction lives behind (?), so the screen keeps the height. */}
-            <div className="event-live-editor__title"><h1>{t("manage.live.title")}</h1>
-                <EventTooltip help content={<span className="event-brand-tooltip-copy">{t(canManage ? "manage.live.intro" : "manage.live.introViewer")}</span>}>{id => <button className="event-brand-help" type="button" aria-label={t("manage.fields.aboutField", {title: t("manage.live.title")})} aria-describedby={id}><CircleHelp size={16} /></button>}</EventTooltip>
-            </div>
-            <LiveScreenPicker eventID={eventID} screens={screens.Screens} max={screens.Max} currentID={screenID} disabled={locked}
-                onSwitch={next => void switchScreen(next)} onChanged={onScreensChanged} />
-            <div className="event-live-editor__actions">
-                {canManage && <span className={`event-live-editor__status${status === "error" || status === "invalid" ? " is-problem" : ""}`} role="status">
-                    {saveLabel(status, unpublished, published.version)}
-                    {status === "error" && <button type="button" onClick={autosave.retry}>{t("manage.live.status.retry")}</button>}
-                </span>}
-                {canManage && historyButtons}
-                {canManage && <EventTooltip content={t("manage.live.links.hint")}>{id => <button className="ib-btn event-live-editor__icon" type="button" aria-label={t("manage.live.links.open")} aria-describedby={id} onClick={() => setLinksOpen(true)}><MonitorUp size={16} /></button>}</EventTooltip>}
-                <EventTooltip content={t("manage.live.show.hint")}>{id => <button className="ib-btn event-live-editor__icon" type="button" aria-label={t("manage.live.show.open")} aria-describedby={id} onClick={() => setShowing(true)}><Eye size={16} /></button>}</EventTooltip>
-                <EventTooltip content={t("manage.live.openHint")}>{id => <a className="ib-btn event-live-editor__icon" href={`/live?screen=${encodeURIComponent(screenID)}`} target="_blank" rel="noreferrer" aria-label={t("manage.live.open")} aria-describedby={id}><ExternalLink size={16} /></a>}</EventTooltip>
-                {canManage && <EventTooltip content={t("manage.live.publishHint")}>{id => <EventButton className="ib-btn ib-btn--primary" type="button" aria-describedby={id} busy={publishing} busyLabel={t("manage.live.publishing")}
-                    disabled={!!validation || (!unpublished && status === "saved")} onClick={publishChecked}><Send size={16} /> {t("manage.live.publish")}</EventButton>}</EventTooltip>}
-            </div>
-        </header>
-        <div className="event-live-editor__toolbar">
-            {/* “Screen by event state”: one screen for all states, or one per state (then the state tabs). */}
-            <div className="event-live-editor__tool event-live-editor__tool--mode">
-                <ManageFieldLabel title={t("manage.live.scene.label")} help={t("manage.live.scene.help")} />
-                <EventSelect ariaLabel={t("manage.live.scene.label")} value={sceneMode} disabled={locked}
-                    options={(["single", "separate"] as const).map(value => ({value, label: t(`manage.live.scene.mode.${value}`)}))}
-                    onValueChange={value => {
-                        if (value === sceneMode) return;
-                        // Back to one screen: ask which state's screen stays.
-                        if (value === "single") {setKeepScene(scene); return;}
-                        if (liveWidgetsTotal(doc) * liveSceneKeys.length > liveWidgetLimits.total) {setError(t("manage.live.error.limit.total", liveWidgetLimits)); return;}
-                        mutateDoc(withLiveSceneMode(doc, "separate")); setSelectedID(null);
-                    }} />
-            </div>
-            {sceneMode === "separate" && <div className="event-live-scenes__tabs" role="tablist" aria-label={t("manage.live.scene.tabs")}>
-                {liveSceneKeys.map(key => {
-                    const tab = (described?: string) => <button type="button" role="tab" aria-selected={scene === key} aria-describedby={described} className="event-live-scene" onClick={() => switchScene(key)}>{sceneName(key)}</button>;
-                    // The live state: a dot by its name; “now” on hover, focus or a tap on the dot.
-                    return key === current
-                        ? <EventTooltip key={key} content={t("manage.live.scene.now")}>{id => <span className="event-live-scene-cell is-now">{tab(id)}<span className="event-live-scene__now" aria-hidden="true" /></span>}</EventTooltip>
-                        : <span key={key} className="event-live-scene-cell">{tab()}</span>;
-                })}
-            </div>}
-            <div className="event-live-editor__tool">
-                <ManageFieldLabel title={t("manage.live.templates.label")} help={t("manage.live.templates.help")} />
-                <button className="ib-btn event-live-editor__template" type="button" disabled={locked} onClick={() => setTemplatesOpen(true)}><LayoutTemplate size={16} /> {t("manage.live.templates.open")}</button>
-                {applied && <small className="event-live-editor__applied">{t(layoutKey(doc) === applied.layout ? "manage.live.templates.applied" : "manage.live.templates.appliedChanged", {name: liveTemplates()[applied.key].label})}</small>}
-            </div>
-            {sceneMode === "separate" && <div className="event-live-editor__tool">
-                <ManageFieldLabel title={t("manage.live.scene.copy")} help={t("manage.live.scene.copyHelp", {scene: sceneName(scene)})} />
-                <EventSelect ariaLabel={t("manage.live.scene.copy")} value="" placeholder={t("manage.live.scene.copyPlaceholder")} disabled={locked}
-                    options={liveSceneKeys.filter(key => key !== scene).map(key => ({value: key, label: sceneName(key)}))}
-                    onValueChange={value => {
-                        const source = value as LiveSceneKey;
-                        if (liveScenesEqual(doc, scene, source)) return;
-                        // A screen with blocks of its own is replaced only after a confirmation.
-                        if (layout.widgets.length) {setCopyFrom(source); return;}
-                        mutateDoc(withLiveSceneCopy(doc, scene, source)); setSelectedID(null);
-                    }} />
-            </div>}
-            <div className="event-live-editor__tool">
-                <ManageFieldLabel title={t("manage.live.grid")} help={t("manage.live.gridHelp")} required />
-                <EventSelect ariaLabel={t("manage.live.grid")} value={gridValue} disabled={!editable}
-                    options={[...liveGridPresets.map(item => ({value: `${item.cols}x${item.rows}`, label: t("manage.live.gridSize", item)})), {value: "custom", label: gridPreset ? t("manage.live.gridCustom") : t("manage.live.gridCustomValue", view.grid)}]}
-                    onValueChange={value => {
-                        if (value === "custom") {setCustomGrid({...view.grid}); return;}
-                        const [cols, rows] = value.split("x").map(Number);
-                        setCustomGrid(null);
-                        changeGrid(cols, rows);
-                    }} />
-            </div>
-            {customGrid && <div className="event-live-editor__tool event-live-editor__custom-grid">
-                <ManageFieldLabel title={t("manage.live.gridCells")} help={t("manage.live.gridCellsHelp", liveGridLimits)} required />
-                <div>
-                    <input className="event-manage-input" type="number" inputMode="numeric" aria-label={t("manage.live.cols")} aria-invalid={!liveGridValid(customGrid.cols, customGrid.rows) || undefined} aria-describedby={!liveGridValid(customGrid.cols, customGrid.rows) ? "live-custom-grid-error" : undefined} min={liveGridLimits.minCols} max={liveGridLimits.maxCols} value={customGrid.cols || ""} disabled={!editable}
-                        onChange={changeEvent => setCustomGrid({...customGrid, cols: changeEvent.target.valueAsNumber || 0})} onBlur={applyCustomGrid} onKeyDown={keyEvent => {if (keyEvent.key === "Enter") applyCustomGrid();}} />
-                    <span aria-hidden="true">×</span>
-                    <input className="event-manage-input" type="number" inputMode="numeric" aria-label={t("manage.live.rows")} aria-invalid={!liveGridValid(customGrid.cols, customGrid.rows) || undefined} aria-describedby={!liveGridValid(customGrid.cols, customGrid.rows) ? "live-custom-grid-error" : undefined} min={liveGridLimits.minRows} max={liveGridLimits.maxRows} value={customGrid.rows || ""} disabled={!editable}
-                        onChange={changeEvent => setCustomGrid({...customGrid, rows: changeEvent.target.valueAsNumber || 0})} onBlur={applyCustomGrid} onKeyDown={keyEvent => {if (keyEvent.key === "Enter") applyCustomGrid();}} />
-                </div>
-                {!liveGridValid(customGrid.cols, customGrid.rows) && <small id="live-custom-grid-error" className="event-manage-validation" role="alert">{t("manage.live.validation.grid", liveGridLimits)}</small>}
+    const openHref = `/live?screen=${encodeURIComponent(screenID)}`;
+    // The one «⋯» of the editor: looking, the link, the steps back and the screen itself.
+    const more = <DropdownMenu.Root modal={false}>
+        <DropdownMenu.Trigger className="ib-icon-btn" type="button" aria-label={t("manage.live.more")}><MoreHorizontal size={18} aria-hidden="true" /></DropdownMenu.Trigger>
+        <DropdownMenu.Portal><DropdownMenu.Content className="ib-listbox event-draft-menu event-live-screens__menu" sideOffset={4} align="end" collisionPadding={8}>
+            <DropdownMenu.Item className="ib-listbox__opt" onSelect={() => setShowing(true)}><Eye size={16} aria-hidden="true" />{t("manage.live.show.open")}</DropdownMenu.Item>
+            <DropdownMenu.Item asChild className="ib-listbox__opt"><a href={openHref} target="_blank" rel="noreferrer"><ExternalLink size={16} aria-hidden="true" />{t("manage.live.open")}</a></DropdownMenu.Item>
+            {canManage && <DropdownMenu.Item className="ib-listbox__opt" onSelect={() => setLinksOpen(true)}><MonitorUp size={16} aria-hidden="true" />{t("manage.live.links.open")}</DropdownMenu.Item>}
+            {canManage && <>
+                <DropdownMenu.Separator className="event-live-screens__separator" />
+                <DropdownMenu.Item className="ib-listbox__opt" disabled={!history.past.length} onSelect={undo}><Undo2 size={16} aria-hidden="true" />{t("manage.live.undo")}</DropdownMenu.Item>
+                <DropdownMenu.Item className="ib-listbox__opt" disabled={!history.future.length} onSelect={redo}><Redo2 size={16} aria-hidden="true" />{t("manage.live.redo")}</DropdownMenu.Item>
+                <DropdownMenu.Separator className="event-live-screens__separator" />
+                <LiveScreenMenuItems screens={screens.Screens} max={screens.Max} currentID={screenID} actions={actions} />
+            </>}
+        </DropdownMenu.Content></DropdownMenu.Portal>
+    </DropdownMenu.Root>;
+    // What is edited: the screen, its shape and the size of the picture.
+    const lead = <div className="event-live-editor__lead">
+        <button className="ib-btn ib-btn--ghost event-live-editor__icon" type="button" aria-label={t("manage.live.list.back")} onClick={() => void back()}><ChevronLeft size={18} aria-hidden="true" /></button>
+        <div className="event-live-editor__pick event-live-editor__pick--screen">
+            <EventSelect ariaLabel={t("manage.live.screens.label")} value={screenID} disabled={actions.busy !== null}
+                options={screens.Screens.map(item => ({value: item.ID, label: item.Name}))} onValueChange={value => {if (value !== screenID) void switchScreen(value);}} />
+        </div>
+        <div className="event-live-editor__pick event-live-editor__format">
+            <EventSelect ariaLabel={t("manage.live.format.tabs")} value={shape} options={liveFormatTabs(layout).map(key => ({value: key, label: tabLabel(key)}))}
+                onValueChange={value => {setFormat(value); setCustomGrid(null);}} />
+        </div>
+        <div className="event-live-editor__pick event-live-editor__preview">
+            <EventSelect ariaLabel={t("manage.live.preview.label")} value={preview} options={livePreviewKeys.map(key => ({value: key, label: t(`manage.live.preview.${key}`)}))}
+                onValueChange={value => setPreview(value as LivePreviewKey)} />
+        </div>
+        {/* The size the picture is drawn for, and what does not fit it. */}
+        <div className="event-live-editor__stage-meta">
+            <EventTooltip help content={t(canManage ? "manage.live.note" : "manage.live.noteViewer")}>{id => <button className="event-brand-help" type="button" aria-label={t("manage.live.noteLabel")} aria-describedby={id}><CircleHelp size={14} /></button>}</EventTooltip>
+            <span className="event-live-editor__stage-note">{t("manage.live.preview.size", {width: shown.screen.width, height: shown.screen.height, profile})}{sample ? ` ${t("manage.live.sampleShort")}` : ""}</span>
+            {warnings.length > 0 && <button type="button" className={`event-live-editor__warnings-toggle${fits.length ? "" : " is-quiet"}`} aria-expanded={warningsOpen} aria-controls="live-warnings" onClick={() => setWarningsOpen(value => !value)}>
+                {fits.length > 0 && <TriangleAlert size={14} aria-hidden="true" />}{fits.length ? tPlural("manage.live.warningsCount", fits.length) : tPlural("manage.live.floorsCount", warnings.length)}
+            </button>}
+            {warnings.length > 0 && warningsOpen && <div id="live-warnings" className={`event-live-editor__warnings${fits.length ? "" : " is-quiet"}`}>
+                {/* The legend once: a problem to fix, and a note on what the screen did by itself. */}
+                <dl className="event-live-editor__legend">
+                    <dt className="is-fit"><TriangleAlert size={14} aria-hidden="true" />{t("manage.live.legend.fit")}</dt><dd>{t("manage.live.legend.fitText")}</dd>
+                    <dt className="is-floor"><Info size={14} aria-hidden="true" />{t("manage.live.legend.floor")}</dt><dd>{t("manage.live.legend.floorText")}</dd>
+                </dl>
+                <ul aria-label={t("manage.live.warningsTitle", {width: shown.screen.width, height: shown.screen.height})}>
+                    {[...fits, ...warnings.filter(item => item.kind === "floor")].map((warning, index) => <li key={`${warning.id}-${index}`} className={warning.kind === "floor" ? "is-floor" : "is-fit"}>
+                        <button type="button" onClick={() => setSelectedID(warning.id)}>{warning.kind === "floor" ? <Info size={14} aria-label={t("manage.live.legend.floor")} /> : <TriangleAlert size={14} aria-label={t("manage.live.legend.fit")} />}{warning.text}</button>
+                    </li>)}
+                </ul>
             </div>}
         </div>
+        {(actions.busy === "create" || actions.busy === "duplicate") && <span className="event-live-screens__busy" role="status"><BusyMark />{t(actions.busy === "create" ? "manage.live.screens.creating" : "manage.live.screens.duplicating")}</span>}
+        {actions.error && <small className="event-manage-validation" role="alert">{actions.error}</small>}
+    </div>;
+    // The choices of the whole screen that decide what the canvas holds; they head the settings column.
+    const screenTools = <div className="event-live-editor__tools">
+        {/* “Screen by event state”: one screen for all states, or one per state (then the state tabs). */}
+        <div className="event-live-editor__tool event-live-editor__tool--mode">
+            <ManageFieldLabel title={t("manage.live.scene.label")} help={t("manage.live.scene.help")} />
+            <EventSelect ariaLabel={t("manage.live.scene.label")} value={sceneMode} disabled={locked}
+                options={(["single", "separate"] as const).map(value => ({value, label: t(`manage.live.scene.mode.${value}`)}))}
+                onValueChange={value => {
+                    if (value === sceneMode) return;
+                    // Back to one screen: ask which state's screen stays.
+                    if (value === "single") {setKeepScene(scene); return;}
+                    if (liveWidgetsTotal(doc) * liveSceneKeys.length > liveWidgetLimits.total) {setError(t("manage.live.error.limit.total", liveWidgetLimits)); return;}
+                    mutateDoc(withLiveSceneMode(doc, "separate")); setSelectedID(null);
+                }} />
+        </div>
+        <div className="event-live-editor__tool">
+            <ManageFieldLabel title={t("manage.live.templates.label")} help={t("manage.live.templates.help")} />
+            <button className="ib-btn event-live-editor__template" type="button" disabled={locked} onClick={() => setTemplatesOpen(true)}><LayoutTemplate size={16} /> {t("manage.live.templates.open")}</button>
+            {applied && <small className="event-live-editor__applied">{t(layoutKey(doc) === applied.layout ? "manage.live.templates.applied" : "manage.live.templates.appliedChanged", {name: liveTemplates()[applied.key].label})}</small>}
+        </div>
+        {sceneMode === "separate" && <div className="event-live-editor__tool">
+            <ManageFieldLabel title={t("manage.live.scene.copy")} help={t("manage.live.scene.copyHelp", {scene: sceneName(scene)})} />
+            <EventSelect ariaLabel={t("manage.live.scene.copy")} value="" placeholder={t("manage.live.scene.copyPlaceholder")} disabled={locked}
+                options={liveSceneKeys.filter(key => key !== scene).map(key => ({value: key, label: sceneName(key)}))}
+                onValueChange={value => {
+                    const source = value as LiveSceneKey;
+                    if (liveScenesEqual(doc, scene, source)) return;
+                    // A screen with blocks of its own is replaced only after a confirmation.
+                    if (layout.widgets.length) {setCopyFrom(source); return;}
+                    mutateDoc(withLiveSceneCopy(doc, scene, source)); setSelectedID(null);
+                }} />
+        </div>}
+        <div className="event-live-editor__tool">
+            <ManageFieldLabel title={t("manage.live.grid")} help={t("manage.live.gridHelp")} required />
+            <EventSelect ariaLabel={t("manage.live.grid")} value={gridValue} disabled={!editable}
+                options={[...liveGridPresets.map(item => ({value: `${item.cols}x${item.rows}`, label: t("manage.live.gridSize", item)})), {value: "custom", label: gridPreset ? t("manage.live.gridCustom") : t("manage.live.gridCustomValue", view.grid)}]}
+                onValueChange={value => {
+                    if (value === "custom") {setCustomGrid({...view.grid}); return;}
+                    const [cols, rows] = value.split("x").map(Number);
+                    setCustomGrid(null);
+                    changeGrid(cols, rows);
+                }} />
+        </div>
+        {customGrid && <div className="event-live-editor__tool event-live-editor__custom-grid">
+            <ManageFieldLabel title={t("manage.live.gridCells")} help={t("manage.live.gridCellsHelp", liveGridLimits)} required />
+            <div>
+                <input className="event-manage-input" type="number" inputMode="numeric" aria-label={t("manage.live.cols")} aria-invalid={!liveGridValid(customGrid.cols, customGrid.rows) || undefined} aria-describedby={!liveGridValid(customGrid.cols, customGrid.rows) ? "live-custom-grid-error" : undefined} min={liveGridLimits.minCols} max={liveGridLimits.maxCols} value={customGrid.cols || ""} disabled={!editable}
+                    onChange={changeEvent => setCustomGrid({...customGrid, cols: changeEvent.target.valueAsNumber || 0})} onBlur={applyCustomGrid} onKeyDown={keyEvent => {if (keyEvent.key === "Enter") applyCustomGrid();}} />
+                <span aria-hidden="true">×</span>
+                <input className="event-manage-input" type="number" inputMode="numeric" aria-label={t("manage.live.rows")} aria-invalid={!liveGridValid(customGrid.cols, customGrid.rows) || undefined} aria-describedby={!liveGridValid(customGrid.cols, customGrid.rows) ? "live-custom-grid-error" : undefined} min={liveGridLimits.minRows} max={liveGridLimits.maxRows} value={customGrid.rows || ""} disabled={!editable}
+                    onChange={changeEvent => setCustomGrid({...customGrid, rows: changeEvent.target.valueAsNumber || 0})} onBlur={applyCustomGrid} onKeyDown={keyEvent => {if (keyEvent.key === "Enter") applyCustomGrid();}} />
+            </div>
+            {!liveGridValid(customGrid.cols, customGrid.rows) && <small id="live-custom-grid-error" className="event-manage-validation" role="alert">{t("manage.live.validation.grid", liveGridLimits)}</small>}
+        </div>}
+    </div>;
+    const sceneTabs = sceneMode === "separate" && <div className="event-live-scenes__tabs" role="tablist" aria-label={t("manage.live.scene.tabs")}>
+        {liveSceneKeys.map(key => {
+            const tab = (described?: string) => <button type="button" role="tab" aria-selected={scene === key} aria-describedby={described} className="event-live-scene" onClick={() => switchScene(key)}>{sceneName(key)}</button>;
+            // The live state: a dot by its name; “now” on hover, focus or a tap on the dot.
+            return key === current
+                ? <EventTooltip key={key} content={t("manage.live.scene.now")}>{id => <span className="event-live-scene-cell is-now">{tab(id)}<span className="event-live-scene__now" aria-hidden="true" /></span>}</EventTooltip>
+                : <span key={key} className="event-live-scene-cell">{tab()}</span>;
+        })}
+    </div>;
+    // The palette and the settings scroll on their own: their tooltips float above them.
+    return <div className="event-live-editor event-page-full">
+        {/* One row: what is edited at the left, its state and what to do with it at the right. */}
+        <PageAction><div className="event-live-editor__actions">
+            {wide && lead}
+            {canManage && <span className={`event-live-editor__status${status === "error" || status === "invalid" ? " is-problem" : ""}`} role="status">
+                {saveLabel(status, unpublished, published.version)}
+                {status === "error" && <button type="button" onClick={autosave.retry}>{t("manage.live.status.retry")}</button>}
+            </span>}
+            {/* A phone only looks: the screen goes to a projector from here. */}
+            <a className="ib-btn ib-btn--primary event-live-editor__project" href={openHref} target="_blank" rel="noreferrer"><ExternalLink size={16} aria-hidden="true" /> {t("manage.live.open")}</a>
+            {canManage && <EventTooltip content={t("manage.live.publishHint")}>{id => <EventButton className="ib-btn ib-btn--primary event-live-editor__publish" type="button" aria-describedby={id} busy={publishing} busyLabel={t("manage.live.publishing")}
+                disabled={!!validation || (!unpublished && status === "saved")} onClick={publishChecked}><Send size={16} /> {t("manage.live.publish")}</EventButton>}</EventTooltip>}
+            {more}
+        </div></PageAction>
         <div className="event-live-editor__workspace">
             <aside className="event-live-editor__palette" aria-label={t("manage.live.widgets")}>
-                <h2>{t("manage.live.widgets")}</h2>
-                <p>{t(mode === "base" ? "manage.live.paletteHint" : "manage.live.paletteBaseOnly", {name: tabLabel(layout.aspect)})}</p>
-                <input className="event-manage-input event-live-palette-search" type="search" value={paletteQuery} onChange={change => setPaletteQuery(change.target.value)}
-                    placeholder={t("manage.live.paletteSearch")} aria-label={t("manage.live.paletteSearch")} />
-                {paletteGroups.map(({group, items}) => <section key={group} className="event-live-palette-group" aria-labelledby={`live-palette-group-${group}`}>
-                    <h3 id={`live-palette-group-${group}`}>{t(`manage.live.paletteGroup.${group}`)}</h3>
-                    {items.map(item => <button key={item.key} type="button" className="event-live-palette-item" draggable={editable && mode === "base"} aria-label={t("manage.live.paletteOpen", {name: item.label})}
-                        aria-describedby={`live-palette-${item.key}`}
+                <div className="event-live-editor__palette-head"><h2>{t("manage.live.widgets")}</h2><ManageFieldHelp title={t("manage.live.widgets")} help={t("manage.live.paletteHint")} placement="bottom" /></div>
+                {mode !== "base" && <p>{t("manage.live.paletteBaseOnly", {name: tabLabel(layout.aspect)})}</p>}
+                {paletteGroups.map(({group, items}) => <Group key={group} className="event-live-palette-group" title={t(`manage.live.paletteGroup.${group}`)}>
+                    {items.map(item => <EventTooltip key={item.key} className="event-live-palette-tip" placement="right" content={item.description}>{tip => <button type="button" className="event-live-palette-item" draggable={editable && mode === "base"} aria-label={t("manage.live.paletteOpen", {name: item.label})}
+                        aria-describedby={tip}
                         onDragStart={dragEvent => {setError(""); dragEvent.dataTransfer.setData(dragMime, item.key); dragEvent.dataTransfer.effectAllowed = "copy"; setDragItem(item);}}
                         onDragEnd={() => {setDragItem(null); setGhost(null);}}
                         onClick={() => setPreviewItem(item)}>
-                        <LiveMiniature layout={paletteLayouts.get(item.key)!} event={event} results={shownResults} sample={sample} box={paletteBox} crop={item.preview} />
-                        <span><b>{item.label}</b><small id={`live-palette-${item.key}`}>{item.description}</small></span>
-                    </button>)}
-                </section>)}
-                {!paletteGroups.length && <EmptyState compact message={t("manage.live.paletteNothing")} />}
+                        <LiveMiniature layout={paletteLayouts.get(item.key)!} event={event} results={shownResults} sample={sample || item.type === "logos"} box={paletteBox} crop={item.preview} />
+                        <b>{item.label}</b>
+                    </button>}</EventTooltip>)}
+                </Group>)}
             </aside>
             <div className="event-live-editor__stage">
                 <div className="event-live-editor__stage-head">
-                    <div className="event-live-editor__formats">
-                        <div className="ib-seg ib-seg--sm" role="tablist" aria-label={t("manage.live.format.tabs")}>
-                            {liveFormatTabs(layout).map(key => <button key={key} type="button" role="tab" aria-selected={shape === key} onClick={() => {setFormat(key); setCustomGrid(null);}}>{tabLabel(key)}</button>)}
-                        </div>
-                        {mode !== "base" && <div className="event-live-editor__format-mode">
+                    {!wide && lead}
+                    {sceneTabs}
+                    {mode !== "base" && <div className="event-live-editor__format-mode">
                             <div className="ib-seg ib-seg--sm" role="group" aria-label={t("manage.live.format.mode")}>
                                 {(["auto", "custom"] as const).map(value => <button key={value} type="button" aria-pressed={mode === value} disabled={locked} onClick={() => {if (mode !== value) mutate(withLiveFormatMode(layout, shape, value));}}>{t(`manage.live.format.mode.${value}`)}</button>)}
                             </div>
-                            <EventTooltip help content={<span className="event-brand-tooltip-copy">{t("manage.live.format.modeHelp", {name: tabLabel(layout.aspect)})}</span>}>{id => <button className="event-brand-help" type="button" aria-label={t("manage.fields.aboutField", {title: t("manage.live.format.mode")})} aria-describedby={id}><CircleHelp size={15} /></button>}</EventTooltip>
+                            <EventTooltip help content={t("manage.live.format.modeHelp", {name: tabLabel(layout.aspect)})}>{id => <button className="event-brand-help" type="button" aria-label={t("manage.fields.aboutField", {title: t("manage.live.format.mode")})} aria-describedby={id}><CircleHelp size={15} /></button>}</EventTooltip>
                         </div>}
-                    </div>
-                    <div className="event-live-editor__preview">
-                        <span id="live-preview-label">{t("manage.live.preview.label")}</span>
-                        <div className="ib-seg ib-seg--sm" role="group" aria-labelledby="live-preview-label">
-                            {livePreviewKeys.map(key => <button key={key} type="button" aria-pressed={preview === key} onClick={() => setPreview(key)}>{t(`manage.live.preview.${key}`)}</button>)}
-                        </div>
-                    </div>
-                </div>
-                <div className="event-live-editor__stage-meta">
-                    <EventTooltip help content={<span className="event-brand-tooltip-copy">{t(canManage ? "manage.live.note" : "manage.live.noteViewer")}</span>}>{id => <button className="event-brand-help" type="button" aria-label={t("manage.live.noteLabel")} aria-describedby={id}><CircleHelp size={14} /></button>}</EventTooltip>
-                    <span className="event-live-editor__stage-note">{t("manage.live.preview.size", {width: shown.screen.width, height: shown.screen.height, profile})}{sample ? ` ${t("manage.live.sampleShort")}` : ""}</span>
-                    {warnings.length > 0 && <button type="button" className={`event-live-editor__warnings-toggle${fits.length ? "" : " is-quiet"}`} aria-expanded={warningsOpen} aria-controls="live-warnings" onClick={() => setWarningsOpen(value => !value)}>
-                        {fits.length > 0 && <TriangleAlert size={14} aria-hidden="true" />}{fits.length ? tPlural("manage.live.warningsCount", fits.length) : tPlural("manage.live.floorsCount", warnings.length)}
-                    </button>}
-                    {warnings.length > 0 && warningsOpen && <div id="live-warnings" className={`event-live-editor__warnings${fits.length ? "" : " is-quiet"}`}>
-                        {/* The legend once: a problem to fix, and a note on what the screen did by itself. */}
-                        <dl className="event-live-editor__legend">
-                            <dt className="is-fit"><TriangleAlert size={14} aria-hidden="true" />{t("manage.live.legend.fit")}</dt><dd>{t("manage.live.legend.fitText")}</dd>
-                            <dt className="is-floor"><Info size={14} aria-hidden="true" />{t("manage.live.legend.floor")}</dt><dd>{t("manage.live.legend.floorText")}</dd>
-                        </dl>
-                        <ul aria-label={t("manage.live.warningsTitle", {width: shown.screen.width, height: shown.screen.height})}>
-                            {[...fits, ...warnings.filter(item => item.kind === "floor")].map((warning, index) => <li key={`${warning.id}-${index}`} className={warning.kind === "floor" ? "is-floor" : "is-fit"}>
-                                <button type="button" onClick={() => setSelectedID(warning.id)}>{warning.kind === "floor" ? <Info size={14} aria-label={t("manage.live.legend.floor")} /> : <TriangleAlert size={14} aria-label={t("manage.live.legend.fit")} />}{warning.text}</button>
-                            </li>)}
-                        </ul>
-                    </div>}
                 </div>
                 {mode === "auto" && <p className="event-live-editor__format-note">{t("manage.live.format.autoNote", {name: tabLabel(layout.aspect)})}</p>}
                 {scene === "frozen" && resultsSettings.data && !resultsSettings.data.LiveFreeze && <p className="event-live-editor__format-note">{t("manage.live.scene.frozenOff")}</p>}
-                {scene === "finished" && !event.FinishTime && <p className="event-live-editor__format-note">{t("manage.live.scene.noFinish")}</p>}
+                {scene === "finished" && !event.FinishTime && <p className="event-live-editor__format-note">{t("manage.live.scene.noFinish")}{canManage && <> <Link className="ib-link" href="/manage/schedule">{t("manage.link.finishTime")}</Link></>}</p>}
                 {mode === "base" && layout.aspect === "custom" && <div className="event-live-editor__custom-size">
                     <LiveField label={t("manage.live.screenWidth")} help={t("manage.live.screenWidthHelp")} required>
                         {id => <LiveNumberInput id={id} value={layout.screen.width} min={320} max={7680} disabled={locked} onChange={width => mutate({...layout, screen: {...layout.screen, width}})} />}
@@ -659,13 +688,17 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
                 {selected ? <>
                     <button className="event-live-editor__back" type="button" onClick={() => setSelectedID(null)}>{t("manage.live.backToScreen")}</button>
                     <LiveWidgetSettings event={event} layout={shown} widget={selected} disabled={!editable} placeDisabled={!editable} onPlace={updateWidget} onProp={updateProp} onProps={updateProps} onDistribute={distribute} onRemove={() => setConfirmRemove(true)} />
-                </> : <LiveScreenSettings eventID={eventID} event={event} layout={layout} results={previewResults} sample={sample} nowOffset={previewNow - openedAt} canManage={canManage} disabled={locked}
+                </> : <>
+                    <PanelSwitch className="event-live-editor__parts" label={t("manage.live.parts.label")} value={settingsPart} options={(["screen", "look"] as const).map(value => ({value, label: t(`manage.live.parts.${value}`)}))} onChange={setSettingsPart} />
+                    <LiveScreenSettings part={settingsPart} tools={screenTools} eventID={eventID} event={event} layout={layout} results={previewResults} sample={sample} nowOffset={previewNow - openedAt} canManage={canManage} disabled={locked}
                     onChange={next => {mutate(next); if (next.aspect !== layout.aspect && shape === layout.aspect) setFormat(next.aspect);}}
-                    canApplyAll={screens.Screens.length > 1} onApplyAll={applyBrandToAll} />}
+                    canApplyAll={screens.Screens.length > 1} onApplyAll={applyBrandToAll} />
+                </>}
             </aside>
         </div>
         {showing && <LiveShowPreview layout={shown} event={event} stages={stages.data} results={showResults} sample={showSample} nowOffset={previewNow - openedAt}
             data={showSample ? "sample" : "real"} realAvailable={!sample} onData={setShowData} onClose={() => setShowing(false)} />}
+        {actions.dialogs}
         {canManage && <LiveScreenLinksDialog open={linksOpen} event={event} screenID={screenID} onClose={() => setLinksOpen(false)} />}
         <LivePaletteDialog item={previewItem} layout={previewItem ? paletteLayouts.get(previewItem.key) ?? null : null} event={event} results={shownResults} sample={sample}
             canAdd={editable && mode === "base"} blocked={editable && mode === "base" ? null : t(locked ? "manage.live.palettePreview.locked" : "manage.live.paletteBaseOnly", {name: tabLabel(layout.aspect)})}
@@ -690,5 +723,5 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
         <ConfirmDialog open={confirmRemove && !!selected && editable} onCancel={() => setConfirmRemove(false)} tone="danger" title={t("manage.live.removeConfirm.title")} subject={selected ? liveWidgetName(selected) : undefined}
             description={t(selected?.type === "logos" ? "manage.live.removeConfirm.bodyLogos" : "manage.live.removeConfirm.body")} confirmLabel={t("manage.live.removeWidget")} busyLabel={t("common.busy.removing")}
             onConfirm={() => {if (selected) mutate({...layout, widgets: layout.widgets.filter(item => item.id !== selected.id)}); setSelectedID(null); setConfirmRemove(false);}} />
-    </div></FloatingTooltips.Provider>;
+    </div>;
 }

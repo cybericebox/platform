@@ -2,6 +2,8 @@ package event
 
 import (
 	"context"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -28,17 +30,19 @@ func (u *EventUseCase) GetEventLifecycle(ctx context.Context, id uuid.UUID) (Eve
 	if err != nil {
 		return EventLifecycleView{}, err
 	}
-	return toEventLifecycleView(e, time.Now(), plan), nil
+	view := toEventLifecycleView(e, time.Now(), plan)
+	if e.Lifecycle.PublishHeld {
+		if view.PublishMissing, err = u.publicationMissing(ctx, e); err != nil {
+			return EventLifecycleView{}, err
+		}
+	}
+	return view, nil
 }
 
 // UpdateEventLifecycle changes an event's runtime model. Authorization belongs
 // to the event-scoped delivery gate; this use case preserves optimistic locking
 // so two managers cannot silently overwrite each other's schedule.
 func (u *EventUseCase) UpdateEventLifecycle(ctx context.Context, id uuid.UUID, in UpdateLifecycleInput, updatedBy uuid.UUID) (EventLifecycleView, error) {
-	lifecycle, err := eventModel.NewLifecycle(in.JoinPolicy, in.PublishAt, in.StartAt, in.FinishAt, in.WithdrawAt, nil)
-	if err != nil {
-		return EventLifecycleView{}, err
-	}
 	e, err := u.events.GetByID(ctx, id)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
@@ -49,15 +53,47 @@ func (u *EventUseCase) UpdateEventLifecycle(ctx context.Context, id uuid.UUID, i
 	if err = eventModel.CheckExpectedVersion(ctx, e.UpdatedAt); err != nil {
 		return EventLifecycleView{}, err
 	}
-	if e.Lifecycle.ManualFinishAt != nil {
-		// Editing scheduled dates must retain an actual finish already recorded by a manager.
-		lifecycle, err = eventModel.NewLifecycle(in.JoinPolicy, in.PublishAt, in.StartAt, in.FinishAt, in.WithdrawAt, e.Lifecycle.ManualFinishAt)
-		if err != nil {
-			return EventLifecycleView{}, err
+	if err = requireEventRight(ctx, id, rights.EventSettingsEdit); err != nil {
+		return EventLifecycleView{}, err
+	}
+	now := time.Now()
+	stages, err := u.stages.List(ctx, id)
+	if err != nil {
+		return EventLifecycleView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
+	}
+	// The first save of the schedule brings the first part with it; afterwards the parts are edited on their own.
+	var first *eventModel.Stage
+	switch {
+	case len(stages) == 0 && in.FirstPart == nil:
+		return EventLifecycleView{}, eventModel.ErrEventLifecycleInvalid.Err()
+	case len(stages) > 0 && in.FirstPart != nil:
+		return EventLifecycleView{}, eventModel.ErrEventLifecycleInvalid.Err()
+	case in.FirstPart != nil:
+		part, partErr := newFirstPart(id, *in.FirstPart, now)
+		if partErr != nil {
+			return EventLifecycleView{}, partErr
+		}
+		first, stages = &part, []eventModel.Stage{part}
+		// A named part is more than the start and the end: naming parts goes with the tasks.
+		if part.Name != "" {
+			if err = requireEventRight(ctx, id, rights.EventTasksEdit); err != nil {
+				return EventLifecycleView{}, err
+			}
 		}
 	}
-	lifecycle, err = u.withRunSettings(e.Lifecycle, lifecycle, in)
-	if err != nil {
+	// The start and the end are the parts'. A finish already recorded by a manager is kept.
+	lifecycle := eventModel.Lifecycle{Configured: true, JoinPolicy: in.JoinPolicy, PublishAt: in.PublishAt, WithdrawAt: in.WithdrawAt,
+		ManualFinishAt: e.Lifecycle.ManualFinishAt, ReadyBy: e.Lifecycle.ReadyBy}
+	if in.ReadyBy.Set {
+		lifecycle.ReadyBy = in.ReadyBy.Value
+	}
+	if err = eventModel.ValidateStages(stages, lifecycle.PublishAt, lifecycle.WithdrawAt, e.ArchiveAt); err != nil {
+		return EventLifecycleView{}, err
+	}
+	if lifecycle, err = lifecycle.WithParts(stages); err != nil {
+		return EventLifecycleView{}, err
+	}
+	if err = e.ScoringProfile.ValidateParts(stages); err != nil {
 		return EventLifecycleView{}, err
 	}
 	if lifecycle.PublishAt.Before(e.AvailableFrom) ||
@@ -67,11 +103,10 @@ func (u *EventUseCase) UpdateEventLifecycle(ctx context.Context, id uuid.UUID, i
 		return EventLifecycleView{}, eventModel.ErrEventLifecycleInvalid.Err()
 	}
 	expected := e.UpdatedAt
-	now := time.Now()
 	// Once publication has happened, moving PublishAt into the future would
 	// make the participation format appear editable again and hide an already
 	// published event. Keep the original publication instant immutable.
-	if e.Lifecycle.Configured && !now.Before(e.Lifecycle.PublishAt) && !lifecycle.PublishAt.Equal(e.Lifecycle.PublishAt) {
+	if e.Lifecycle.Published(now) && !lifecycle.PublishAt.Equal(e.Lifecycle.PublishAt) {
 		return EventLifecycleView{}, eventModel.ErrEventLifecycleInvalid.Err()
 	}
 	config, err := u.configs.Get(ctx, id)
@@ -92,6 +127,14 @@ func (u *EventUseCase) UpdateEventLifecycle(ctx context.Context, id uuid.UUID, i
 	before := e.Lifecycle
 	e.UpdateLifecycle(lifecycle, updatedBy, now)
 	record := func(txCtx context.Context) error {
+		// Saving the schedule is the organiser's word on a copied one.
+		if before.PublishUnchecked {
+			if err := u.inUnit(txCtx, func(ctx context.Context, tx *EventUseCase) error {
+				return tx.events.ConfirmCopiedSchedule(ctx, id)
+			}); err != nil {
+				return model.ErrPlatform.WithError(err).WithMessage("Failed to record the check of a copied schedule").Err()
+			}
+		}
 		// Time decay runs from the start to the planned finish: moving them moves points already earned.
 		if !before.StartAt.Equal(e.Lifecycle.StartAt) || !sameInstantPointer(before.FinishAt, e.Lifecycle.FinishAt) {
 			if err := u.inUnit(txCtx, func(ctx context.Context, tx *EventUseCase) error {
@@ -107,7 +150,7 @@ func (u *EventUseCase) UpdateEventLifecycle(ctx context.Context, id uuid.UUID, i
 		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: id, ActorID: updatedBy, Action: eventJournalModel.ActionLifecycleUpdated,
 			ObjectType: eventJournalModel.ObjectEvent, ObjectID: id, Before: b, After: a})
 	}
-	affected, err := u.saveLifecycleWithStages(ctx, e, expected, now, guardNone, record)
+	affected, err := u.saveLifecycleWithStages(ctx, e, expected, now, first, record)
 	if err != nil {
 		return EventLifecycleView{}, err
 	}
@@ -133,52 +176,48 @@ func (u *EventUseCase) UpdateEventLifecycle(ctx context.Context, id uuid.UUID, i
 	if err != nil {
 		return EventLifecycleView{}, err
 	}
+	looked := u.gateAfterSchedule(ctx, id, before, lifecycle.PublishAt)
 	view := toEventLifecycleView(e, now, plan)
+	if looked {
+		if after, getErr := u.events.GetByID(ctx, id); getErr == nil && after.Lifecycle.PublishHeld {
+			view.PublishHeld, view.Status = true, eventModel.LifecycleNotPublished
+			if view.PublishMissing, err = u.publicationMissing(ctx, after); err != nil {
+				return EventLifecycleView{}, err
+			}
+		}
+	}
 	view.ReservationShortenedTo, view.RunningLabs = shortenedTo, runningLabs
 	return view, nil
 }
 
-// withRunSettings carries the start by the button over a schedule edit: the press and its plan stay, the mode, the
-// countdown and ready-by change only when sent. After the press the start cannot be moved by a schedule edit (the end
-// can; the extension has its own call).
-func (u *EventUseCase) withRunSettings(old, next eventModel.Lifecycle, in UpdateLifecycleInput) (eventModel.Lifecycle, error) {
-	next.StartMode, next.CountdownSeconds, next.ReadyBy = old.StartMode, old.CountdownSeconds, old.ReadyBy
-	next.StartedAt, next.PlannedStartAt, next.PlannedFinishAt = old.StartedAt, old.PlannedStartAt, old.PlannedFinishAt
-	if !old.Configured && next.CountdownSeconds == 0 {
-		next.CountdownSeconds = eventModel.DefaultCountdownSeconds
+// newFirstPart builds the first part of an event from the first save of its schedule.
+func newFirstPart(eventID uuid.UUID, in FirstPartInput, now time.Time) (eventModel.Stage, error) {
+	part, err := eventModel.NewStage(eventID, in.Name, in.OpensAt, in.ClosesAt, now)
+	if err != nil {
+		return eventModel.Stage{}, err
 	}
-	if in.StartMode != nil {
-		if old.Pressed() && *in.StartMode != old.StartMode {
-			return eventModel.Lifecycle{}, eventModel.ErrEventLifecycleInvalid.Err()
-		}
-		next.StartMode = *in.StartMode
-	}
+	countdown := eventModel.DefaultCountdownSeconds
 	if in.CountdownSeconds != nil {
-		next.CountdownSeconds = *in.CountdownSeconds
+		countdown = *in.CountdownSeconds
 	}
-	if in.ReadyBy.Set {
-		next.ReadyBy = in.ReadyBy.Value
+	if err = part.SetRun(eventModel.StageKindTasks, in.StartMode, countdown); err != nil {
+		return eventModel.Stage{}, err
 	}
-	if old.Pressed() && !next.StartAt.Equal(old.StartAt) {
-		return eventModel.Lifecycle{}, eventModel.ErrEventLifecycleInvalid.Err()
-	}
-	return eventModel.NewLifecycleWithRun(next)
+	return part, nil
 }
 
-// saveLifecycleWithStages writes the event schedule after validating the stages within its new bounds.
-// Only explicitly bound, future stage dates follow the event schedule.
-// guard says what the statement of the write demands of the database clock (see runGuard). record writes the journal entry on the
-// same transaction as the schedule.
-func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel.Event, expected, now time.Time, guard runGuard, record func(context.Context) error) (int64, error) {
+// saveLifecycleWithStages writes the event schedule in one transaction with what depends on it; first is the first part
+// of an event that has none yet.
+func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel.Event, expected, now time.Time, first *eventModel.Stage, record func(context.Context) error) (int64, error) {
 	stages, err := u.stages.List(ctx, e.ID)
 	if err != nil {
 		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
 	}
-	if len(stages) == 0 && !u.lifecycleControls {
+	if len(stages) == 0 && first == nil && !u.lifecycleControls {
 		var affected int64
 		err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
 			var updateErr error
-			if affected, updateErr = u.writeLifecycle(txCtx, tx.events, e, expected, guard); updateErr != nil {
+			if affected, updateErr = tx.events.UpdateLifecycle(txCtx, e, expected); updateErr != nil {
 				return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to update event lifecycle").Err()
 			}
 			if affected == 0 {
@@ -191,15 +230,12 @@ func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel
 	if u.uow == nil {
 		return 0, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
-	if _, err = eventModel.PlanStageLifecycle(stages, e.Lifecycle.StartAt, e.Lifecycle.FinishAt, e.ArchiveAt, now); err != nil {
-		return 0, err
-	}
 	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
 	if err != nil {
 		return 0, err
 	}
 	defer unit.Restore()
-	affected, err := u.saveLifecycleIn(txCtx, txRepo, e, expected, now, guard, record)
+	affected, err := u.saveLifecycleIn(txCtx, txRepo, e, expected, now, first, record)
 	if err != nil || affected == 0 {
 		return 0, err
 	}
@@ -209,40 +245,34 @@ func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel
 	return affected, nil
 }
 
-// saveLifecycleIn is the write of the schedule on a transaction the caller owns: the stages that follow it, the
-// lifecycle row (under guard) and the retention that depends on it. The caller commits.
-func (u *EventUseCase) saveLifecycleIn(txCtx context.Context, txRepo IRepository, e eventModel.Event, expected, now time.Time, guard runGuard, record func(context.Context) error) (int64, error) {
+// saveLifecycleIn is the write of the schedule on a transaction the caller owns: the first part when there is none, the
+// lifecycle row and the retention that depends on it. The start and the end of e must be those of the parts as they
+// are now; a part changed since they were computed is ErrEventModified. The caller commits.
+func (u *EventUseCase) saveLifecycleIn(txCtx context.Context, txRepo IRepository, e eventModel.Event, expected, now time.Time, first *eventModel.Stage, record func(context.Context) error) (int64, error) {
+	if u.lifecycleControls {
+		if _, err := txRepo.LockEventForLabSourceChange(txCtx, e.ID); err != nil {
+			return 0, err
+		}
+	}
 	stageRepo := eventStageRepo.New(txRepo)
+	if first != nil {
+		if _, err := stageRepo.Create(txCtx, *first); err != nil {
+			return 0, classifyStageWriteError(err, "create")
+		}
+	}
 	stages, err := stageRepo.List(txCtx, e.ID)
 	if err != nil {
 		return 0, err
 	}
-	changed, err := eventModel.PlanStageLifecycle(stages, e.Lifecycle.StartAt, e.Lifecycle.FinishAt, e.ArchiveAt, now)
+	derived, err := e.Lifecycle.WithParts(stages)
 	if err != nil {
 		return 0, err
 	}
-	if u.lifecycleControls {
-		if _, err = txRepo.LockEventForLabSourceChange(txCtx, e.ID); err != nil {
-			return 0, err
-		}
-		// Source/selection changes share this event lock. Re-read their stage
-		// windows before updating the schedule and its dependent retention.
-		stages, err = stageRepo.List(txCtx, e.ID)
-		if err != nil {
-			return 0, err
-		}
-		changed, err = eventModel.PlanStageLifecycle(stages, e.Lifecycle.StartAt, e.Lifecycle.FinishAt, e.ArchiveAt, now)
-		if err != nil {
-			return 0, err
-		}
-	}
-	for _, stage := range changed {
-		if _, err = stageRepo.Update(txCtx, stage); err != nil {
-			return 0, classifyStageWriteError(err, "update")
-		}
+	if !sameWindow(derived, e.Lifecycle) {
+		return 0, eventModel.ErrEventModified.Err()
 	}
 
-	affected, err := u.writeLifecycle(txCtx, u.eventsIn(txRepo), e, expected, guard)
+	affected, err := u.eventsIn(txRepo).UpdateLifecycle(txCtx, e, expected)
 	if err != nil {
 		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to update event lifecycle").Err()
 	}
@@ -263,14 +293,56 @@ func (u *EventUseCase) saveLifecycleIn(txCtx context.Context, txRepo IRepository
 	return affected, nil
 }
 
-func (u *EventUseCase) writeLifecycle(ctx context.Context, repo *eventRepo.Repository, e eventModel.Event, expected time.Time, guard runGuard) (int64, error) {
-	switch guard {
-	case guardCancel:
-		return repo.UpdateRun(ctx, e, expected, true, false)
-	case guardExtend:
-		return repo.UpdateRun(ctx, e, expected, false, true)
+// sameWindow says two lifecycles start and end at the same moments.
+func sameWindow(a, b eventModel.Lifecycle) bool {
+	return a.StartAt.Equal(b.StartAt) && sameInstantPointer(a.FinishAt, b.FinishAt)
+}
+
+// syncScheduleWithParts writes the start and the end of the event after its parts changed, on the transaction of that
+// change: the organizer who changed a part is the one who moved the schedule.
+// needed is the right a moved start or end asks for; empty when the caller has been asked already.
+func (u *EventUseCase) syncScheduleWithParts(txCtx context.Context, txRepo IRepository, e eventModel.Event, now time.Time, needed rights.Right) error {
+	stages, err := eventStageRepo.New(txRepo).List(txCtx, e.ID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
 	}
-	return repo.UpdateLifecycle(ctx, e, expected)
+	if err = e.ScoringProfile.ValidateParts(stages); err != nil {
+		return err
+	}
+	if err = checkTaskDecayHasEnd(txCtx, txRepo, e, stages); err != nil {
+		return err
+	}
+	next, err := e.Lifecycle.WithParts(stages)
+	if err != nil {
+		return err
+	}
+	if sameWindow(next, e.Lifecycle) && next.StartMode == e.Lifecycle.StartMode && next.CountdownSeconds == e.Lifecycle.CountdownSeconds {
+		return nil
+	}
+	if needed != "" {
+		if err = requireEventRight(txCtx, e.ID, needed); err != nil {
+			return err
+		}
+	}
+	actor := e.UpdatedBy.UUID
+	if claims, ok := rbac.CurrentUserSessionFromContext(txCtx); ok {
+		actor = claims.UserID
+	}
+	expected := e.UpdatedAt
+	e.UpdateLifecycle(next, actor, now)
+	affected, err := u.eventsIn(txRepo).UpdateLifecycle(txCtx, e, expected)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to update event lifecycle").Err()
+	}
+	if affected == 0 {
+		return eventModel.ErrEventModified.Err()
+	}
+	if u.lifecycleControls {
+		if err = u.refreshWholeEventRetentionInTransaction(txCtx, txRepo, e, now); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (u *EventUseCase) eventsIn(repo IRepository) *eventRepo.Repository { return eventRepo.New(repo) }

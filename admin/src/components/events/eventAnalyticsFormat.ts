@@ -2,6 +2,7 @@ import { integrityKinds, type IntegrityLevel, type IntegritySignal } from "@/api
 import { t } from "@/i18n/t"
 import { getLocale } from "@/lib/language"
 import { formatListDateTime } from "@/lib/locale"
+import {taskDifficultyKey} from "@ui/difficulty/difficulty"
 
 // Value formatting and the wording of the integrity signals. The wording is the event site's
 // own (same terms, same sentences), so an organizer reads the same thing in both places.
@@ -42,22 +43,13 @@ export const percent = (part: number, whole: number) => whole > 0 ? `${Math.roun
 
 export const kindLabel = (kind: string) => (integrityKinds as readonly string[]).includes(kind) ? t(`${P}.integrity.kind.${kind}`) : kind
 export const kindReason = (kind: string) => (integrityKinds as readonly string[]).includes(kind) ? t(`${P}.integrity.reason.${kind}`) : kind
-export const levelLabel = (level: IntegrityLevel) => t(`${P}.level.${level}`)
+export const levelLabel = (level: IntegrityLevel) => t(taskDifficultyKey(level))
 
-export const teamNames = (signal: IntegritySignal) => signal.Teams.map((team) => team.Name).join(", ") || none
-
-/** One sentence per signal; too_fast carries the level floor as Baseline. */
-export function signalEvidence(signal: IntegritySignal, level: IntegrityLevel): string {
+/** One sentence per signal. */
+export function signalEvidence(signal: IntegritySignal): string {
   const key = (name: string) => `${P}.integrity.evidence.${name}`
   switch (signal.Kind) {
-    case "no_access": return t(key("no_access"))
-    case "no_lab": return signal.Extra === 1 ? t(key("no_lab_knock"), { time: formatDateTime(signal.At) }) : t(key("no_lab"))
-    case "too_fast": return t(key("too_fast"), { time: formatDuration(signal.Seconds), level: levelLabel(level), floor: formatDuration(signal.Baseline) })
-    case "first_try_hard": return t(key("first_try_hard"), { teams: signal.Count, attempts: signal.Baseline })
-    case "shared_wrong": return t(key(signal.Answers.length > 0 ? "shared_wrong" : "shared_wrong_teams"), { count: signal.Count, teams: teamNames(signal) })
+    case "no_work": return t(key(signal.NoAccess && signal.NoLab ? "no_work_both" : signal.NoLab ? "no_lab" : "no_access"))
     case "cross_flag": return t(key(signal.Owner?.SameTask ? "cross_flag_same" : "cross_flag"), { team: signal.Owner?.TeamName ?? none, task: signal.Owner?.ChallengeName ?? none, count: signal.Count, time: formatDateTime(signal.At) })
-    case "burst": return t(key("burst"), { count: signal.Count, window: formatDuration(signal.Seconds), gap: formatDuration(signal.Baseline) })
-    case "brute_force": return t(key("brute_force"), { count: signal.Count, window: formatDuration(signal.Seconds), rejected: signal.Extra })
-    case "follows_solve": return t(key("follows_solve"), { gap: formatDuration(signal.Seconds), team: teamNames(signal), attempts: signal.Count })
   }
 }

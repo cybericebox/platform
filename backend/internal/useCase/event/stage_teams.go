@@ -189,6 +189,16 @@ func (u *EventUseCase) writeStageTeams(ctx context.Context, eventID, stageID, by
 	if err != nil {
 		return StageTeamsView{}, err
 	}
+	// The only part of an event is open to everybody: participants never learn that there is a part at all.
+	if choice.mode == eventModel.ParticipantsChosen {
+		parts, listErr := repo.List(txCtx, eventID)
+		if listErr != nil {
+			return StageTeamsView{}, model.ErrPlatform.WithError(listErr).WithMessage("Failed to list event stages").Err()
+		}
+		if len(parts) < 2 {
+			return StageTeamsView{}, eventModel.ErrEventStageChosenTeamsSingle.Err()
+		}
+	}
 	teams := slices.Compact(slices.SortedFunc(slices.Values(choice.teams), func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) }))
 	// Teams that lose a part that is open now lose its tasks and machines in the middle of the game: say who, ask first.
 	if state == eventModel.StageOpen && !choice.confirm {

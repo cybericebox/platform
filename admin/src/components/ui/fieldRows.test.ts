@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest"
 // the label stands 4px over its control.
 const SRC = join(process.cwd(), "src")
 const read = (name: string) => readFileSync(join(SRC, name), "utf8")
-const files = (readdirSync(SRC, { recursive: true }) as string[]).filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
+// The shared components of ui/ are held to the same rule.
+const under = (dir: string) => (readdirSync(join(SRC, dir), { recursive: true }) as string[]).map((name) => join(dir, name))
+const files = [...(readdirSync(SRC, { recursive: true }) as string[]), ...under("../../ui/src")].filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
 // A block with another spacing whose first child is a label standing over its field.
 const WIDE_GAP = /className="[^"]*(?<![\w-])(?:space-y-(?:1\.5|2|3)|flex-col gap-(?:1\.5|2))(?![\w.-])[^"]*"[^<>]*>\s*(?:<(label|Label|FieldLabel|FormLabel)\b[^<>]*>(?:[^<]|<span\b[^<]*<\/span>)*<\/\1>|<span className="[^"]*font-medium[^"]*">[^<]*<\/span>)/
 // A composed field (several parts in one frame) has the control height too.

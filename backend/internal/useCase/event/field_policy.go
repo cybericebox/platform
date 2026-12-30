@@ -11,8 +11,8 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventTeamRepo"
 	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/platform/backend/internal/model"
+	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
 	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
-	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 )
 
 // A required field added while people already answered can be asked from
@@ -96,21 +96,31 @@ func recountTeamFields(ctx context.Context, teams *eventTeamRepo.Repository, eve
 	return teams.SetFieldsMissing(ctx, eventID, counts)
 }
 
-// requireFieldsFilled rejects a solution submission while the participant (or
-// their team) has unfilled required fields and the form's policy blocks
-// submissions: the same form_required rejection as a required form delivery.
-func requireFieldsFilled(ctx context.Context, forms *eventFormRepo.Repository, teams *eventTeamRepo.Repository, eventID, userID, teamID uuid.UUID) error {
-	blocked, err := participantFieldsBlock(ctx, forms, eventID, userID)
-	if err == nil && !blocked {
-		blocked, err = teamFieldsBlock(ctx, teams, eventID, teamID)
+// fieldsBlocking says whose unfilled required fields close the tasks under the form's policy: the person's own, their
+// team's (teamID Nil: no team). Each is an item of what waits, like a page or a form to confirm.
+func fieldsBlocking(ctx context.Context, forms *eventFormRepo.Repository, teams *eventTeamRepo.Repository, eventID, userID, teamID uuid.UUID) ([]BlockingItem, error) {
+	var items []BlockingItem
+	item := func(slug string) BlockingItem {
+		return BlockingItem{Kind: BlockingFields, Slug: slug, Blocks: []string{string(eventContentModel.BlockTasks)}}
 	}
+	own, err := participantFieldsBlock(ctx, forms, eventID, userID)
 	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to check required fields").Err()
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to check required fields").Err()
 	}
-	if blocked {
-		return participantModel.ErrEventFormRequired.Err()
+	if own {
+		items = append(items, item(fieldsOfProfile))
 	}
-	return nil
+	if teamID == uuid.Nil {
+		return items, nil
+	}
+	team, err := teamFieldsBlock(ctx, teams, eventID, teamID)
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to check required fields").Err()
+	}
+	if team {
+		items = append(items, item(fieldsOfTeam))
+	}
+	return items, nil
 }
 
 // participantFieldsBlock: the number is checked first, so the form is read

@@ -13,7 +13,7 @@ import (
 	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 )
 
-// A page of an event can block things (tasks, answers, machines, joining a team) until a person confirms it. It extends
+// A page of an event can block things (the tasks with everything in them, joining a team) until a person confirms it. It extends
 // the required forms: the same capability names, the same blocking path (task access, requireTeamCapability). Nobody
 // confirms for another person: an organizer can only waive the confirmation, and a waiver keeps who, when and why.
 
@@ -21,20 +21,28 @@ import (
 type PageGateView struct {
 	Blocks []string
 	// Version counts the confirmations asked for; everybody confirms the current one.
-	Version   int32
-	UpdatedBy *uuid.UUID
-	UpdatedAt time.Time
-	// Confirmed and Waived count the people at the current version (Waived: waived and not confirmed).
+	Version int32
+	// AgreeText is the organiser's text of the button of agreement; empty: the default of the site.
+	AgreeText string
+	// AgreeAlign: left, center or right.
+	AgreeAlign string
+	// AgreedText: the organiser's text of the button once agreed; empty: the default of the site.
+	AgreedText string
+	UpdatedBy  *uuid.UUID
+	UpdatedAt  time.Time
+	// Total counts the people the page asks; Confirmed and Waived those of them at the current version (Waived: waived
+	// and not confirmed).
+	Total     int64
 	Confirmed int64
 	Waived    int64
 }
 
-func toPageGateView(g eventContentModel.PageGate, confirmed, waived int64) PageGateView {
+func toPageGateView(g eventContentModel.PageGate, total, confirmed, waived int64) PageGateView {
 	blocks := make([]string, 0, len(g.Blocks))
 	for _, block := range g.Blocks {
 		blocks = append(blocks, string(block))
 	}
-	return PageGateView{Blocks: blocks, Version: g.Version, UpdatedBy: g.UpdatedBy, UpdatedAt: g.UpdatedAt, Confirmed: confirmed, Waived: waived}
+	return PageGateView{Blocks: blocks, Version: g.Version, AgreeText: g.AgreeText, AgreeAlign: g.AgreeAlign, AgreedText: g.AgreedText, UpdatedBy: g.UpdatedBy, UpdatedAt: g.UpdatedAt, Total: total, Confirmed: confirmed, Waived: waived}
 }
 
 func (u *EventUseCase) eventPage(ctx context.Context, eventID, pageID uuid.UUID) (eventContentModel.Page, error) {
@@ -63,7 +71,7 @@ func (u *EventUseCase) ListManagedEventPages(ctx context.Context, eventID uuid.U
 	}
 	for i := range pages {
 		if gate, found := gates[pages[i].ID]; found && gate.Active() {
-			view := toPageGateView(gate, 0, 0)
+			view := toPageGateView(gate, 0, 0, 0)
 			pages[i].Gate = &view
 		}
 	}
@@ -78,21 +86,23 @@ func (u *EventUseCase) GetEventPageGate(ctx context.Context, eventID, pageID uui
 	gate, err := u.pageGates.Get(ctx, eventID, pageID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
-			return PageGateView{Blocks: []string{}, Version: 1}, nil
+			return PageGateView{Blocks: []string{}, Version: 1, AgreeAlign: eventContentModel.AgreeLeft}, nil
 		}
 		return PageGateView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get the page gate").Err()
 	}
-	confirmed, waived, err := u.pageGates.Counts(ctx, eventID, pageID)
+	total, confirmed, waived, err := u.pageGates.Counts(ctx, eventID, pageID)
 	if err != nil {
 		return PageGateView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count page confirmations").Err()
 	}
-	return toPageGateView(gate, confirmed, waived), nil
+	return toPageGateView(gate, total, confirmed, waived), nil
 }
 
 // SetEventPageGate sets what a page blocks until it is confirmed. It holds at once: it is not part of the page draft.
 // reconfirm asks everybody to confirm again (a new text of the rules); without it the confirmed stay confirmed.
-// An empty list switches the gate off.
-func (u *EventUseCase) SetEventPageGate(ctx context.Context, eventID, pageID uuid.UUID, blocks []string, reconfirm bool, by uuid.UUID) (PageGateView, error) {
+// An empty list switches the gate off. agreeText is the text of the button: nil keeps it, empty brings the default back;
+// changing it asks nobody again. agreeAlign, the place of the button, and agreedText, its text once agreed, follow the same
+// rule.
+func (u *EventUseCase) SetEventPageGate(ctx context.Context, eventID, pageID uuid.UUID, blocks []string, reconfirm bool, agreeText, agreeAlign, agreedText *string, by uuid.UUID) (PageGateView, error) {
 	page, err := u.eventPage(ctx, eventID, pageID)
 	if err != nil {
 		return PageGateView{}, err
@@ -105,21 +115,42 @@ func (u *EventUseCase) SetEventPageGate(ctx context.Context, eventID, pageID uui
 	if err != nil {
 		return PageGateView{}, err
 	}
+	if agreeText != nil {
+		text, textErr := eventContentModel.CleanAgreeText(*agreeText)
+		if textErr != nil {
+			return PageGateView{}, textErr
+		}
+		agreeText = &text
+	}
+	if agreedText != nil {
+		text, textErr := eventContentModel.CleanAgreedText(*agreedText)
+		if textErr != nil {
+			return PageGateView{}, textErr
+		}
+		agreedText = &text
+	}
+	if agreeAlign != nil {
+		align, alignErr := eventContentModel.CleanAgreeAlign(*agreeAlign)
+		if alignErr != nil {
+			return PageGateView{}, alignErr
+		}
+		agreeAlign = &align
+	}
 	var view PageGateView
 	err = u.inUnit(ctx, func(ctx context.Context, tx *EventUseCase) error {
 		before, beforeErr := tx.pageGates.Get(ctx, eventID, pageID)
 		if beforeErr != nil && !repositoryTools.IsObjectNotFoundError(beforeErr) {
 			return model.ErrPlatform.WithError(beforeErr).WithMessage("Failed to get the page gate").Err()
 		}
-		gate, saveErr := tx.pageGates.Save(ctx, eventID, pageID, clean, reconfirm, &by, time.Now().UTC())
+		gate, saveErr := tx.pageGates.Save(ctx, eventID, pageID, clean, reconfirm, agreeText, agreeAlign, agreedText, &by, time.Now().UTC())
 		if saveErr != nil {
 			return model.ErrPlatform.WithError(saveErr).WithMessage("Failed to save the page gate").Err()
 		}
-		confirmed, waived, countErr := tx.pageGates.Counts(ctx, eventID, pageID)
+		total, confirmed, waived, countErr := tx.pageGates.Counts(ctx, eventID, pageID)
 		if countErr != nil {
 			return model.ErrPlatform.WithError(countErr).WithMessage("Failed to count page confirmations").Err()
 		}
-		view = toPageGateView(gate, confirmed, waived)
+		view = toPageGateView(gate, total, confirmed, waived)
 		return tx.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionPageGateUpdated, ActorID: by,
 			ObjectType: eventJournalModel.ObjectPage, ObjectID: pageID, ObjectLabel: page.Title,
 			Before: gateFacts(before, beforeErr == nil), After: gateFacts(gate, true)})
@@ -133,13 +164,13 @@ func (u *EventUseCase) SetEventPageGate(ctx context.Context, eventID, pageID uui
 // gateFacts is the short form of a page gate for the journal: what it blocks and the version asked for.
 func gateFacts(g eventContentModel.PageGate, exists bool) eventJournalModel.Facts {
 	if !exists {
-		return eventJournalModel.Facts{"blocks": []string{}, "version": 0}
+		return eventJournalModel.Facts{"blocks": []string{}, "version": 0, "agree_text": "", "agree_align": eventContentModel.AgreeLeft, "agreed_text": ""}
 	}
 	blocks := make([]string, 0, len(g.Blocks))
 	for _, block := range g.Blocks {
 		blocks = append(blocks, string(block))
 	}
-	return eventJournalModel.Facts{"blocks": blocks, "version": int(g.Version)}
+	return eventJournalModel.Facts{"blocks": blocks, "version": int(g.Version), "agree_text": g.AgreeText, "agree_align": g.AgreeAlign, "agreed_text": g.AgreedText}
 }
 
 // ConfirmEventPage records that the caller confirmed the current version of a published page that blocks something.
@@ -172,7 +203,29 @@ func (u *EventUseCase) ConfirmEventPage(ctx context.Context, eventID, userID uui
 	if _, err = u.pageGates.Confirm(ctx, eventID, page.ID, userID, gate.Version, time.Now().UTC()); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to confirm the page").Err()
 	}
+	if p.Status == participantModel.StatusApproved && p.ConfirmedAt == nil {
+		_, err = u.markConfirmed(ctx, eventID, userID)
+		return err
+	}
 	return nil
+}
+
+// markConfirmed records the answer of an approved participant, not confirmed yet, unless something still waits for their
+// agreement: they confirmed the last page, or came in once the event runs. It tells whether the answer was recorded.
+func (u *EventUseCase) markConfirmed(ctx context.Context, eventID, userID uuid.UUID) (bool, error) {
+	if u.pageGates != nil {
+		pages, err := u.pageGates.Pending(ctx, eventID, userID)
+		if err != nil {
+			return false, model.ErrPlatform.WithError(err).WithMessage("Failed to check pages to confirm").Err()
+		}
+		if len(pages) > 0 {
+			return false, nil
+		}
+	}
+	if err := u.participants.MarkConfirmed(ctx, eventID, userID, time.Now().UTC()); err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to record the agreement").Err()
+	}
+	return true, nil
 }
 
 // WaiveEventPage lets an organizer release one person from a page they have not confirmed (they do not confirm for the

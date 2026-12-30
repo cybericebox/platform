@@ -21,7 +21,7 @@ func (f *flagAttemptFixture) bigTaskID(t *testing.T) uuid.UUID {
 
 func (f *flagAttemptFixture) openedEntries(t *testing.T) int {
 	t.Helper()
-	journal, err := f.uc.ListEventJournal(context.Background(), f.eventID, event.JournalFilter{Action: "tasks.opened"}, uuid.Nil, 50)
+	journal, err := f.uc.ListEventJournal(context.Background(), f.eventID, event.JournalFilter{Actions: []string{"tasks.opened"}}, uuid.Nil, 50)
 	require.NoError(t, err)
 	return len(journal.Items)
 }
@@ -84,7 +84,7 @@ func TestOpenBigTask_NeedsTheEventAndThePartRunning(t *testing.T) {
 
 	f.shiftLifecycle(t, -10*time.Minute, 6*time.Hour)
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	stage, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Later", OpensAt: now.Add(2 * time.Hour), ClosesAt: now.Add(3 * time.Hour)})
+	stage, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Later", OpensAt: now.Add(2 * time.Hour), ClosesAt: partEnd(now.Add(3 * time.Hour))})
 	require.NoError(t, err)
 	_, err = f.uc.SetEventExerciseStage(ctx, f.eventID, id, &stage.ID)
 	require.NoError(t, err)

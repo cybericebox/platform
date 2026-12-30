@@ -3,23 +3,14 @@ import eslintReact from "@eslint-react/eslint-plugin"
 import nextPlugin from "@next/eslint-plugin-next"
 import globals from "globals"
 import tseslint from "typescript-eslint"
+import { noNativeTitle } from "../eslint.base.mjs"
 
 // ESLint 10 flat config. eslint-config-next is not used: its bundled plugins
 // (eslint-plugin-react / import / jsx-a11y) still cap at ESLint 9.
 // typescript-eslint needs the TS 6 API — `typescript` is aliased to
 // @typescript/typescript6, TS 7 lives in @typescript/native (see package.json).
 
-// The browser's own tooltip (the `title` attribute) is not ours. It is banned on HTML elements (an iframe needs its
-// title for accessibility) and on the components that pass it on to the DOM.
-const NATIVE_TITLE_MESSAGE =
-  "No native title tooltips. For text cut off by an ellipsis use data-overflow-tip={text}; for a hint use <Tooltip> (and keep aria-label on icon buttons)."
-const DOM_COMPONENTS =
-  "Link|Button|Input|PasswordInput|Label|Checkbox|DialogTrigger|DialogContent|DropdownMenu(Trigger|Content|Item|Label|CheckboxItem|RadioItem|SubTrigger)|Popover(Trigger|Content)"
-const noNativeTitle = [
-  "error",
-  { selector: "JSXOpeningElement[name.name=/^[a-z]/][name.name!='iframe'] > JSXAttribute[name.name='title']", message: NATIVE_TITLE_MESSAGE },
-  { selector: `JSXOpeningElement[name.name=/^(${DOM_COMPONENTS})$/] > JSXAttribute[name.name='title']`, message: NATIVE_TITLE_MESSAGE },
-]
+const noTitle = noNativeTitle("<Tooltip>", "Link|Button|Input|PasswordInput|Label|Checkbox|DialogTrigger|DialogContent|DropdownMenu(Trigger|Content|Item|Label|CheckboxItem|RadioItem|SubTrigger)|Popover(Trigger|Content)")
 
 // A component takes t from useT(), so a switch of language renders it again; the t of the module is for helpers, which
 // run while such a component renders. This reports the module's t called in the body of a component or a hook.
@@ -60,7 +51,7 @@ const eslintConfig = tseslint.config(
       reportUnusedDisableDirectives: "off",
     },
     rules: {
-      "no-restricted-syntax": noNativeTitle,
+      "no-restricted-syntax": noTitle,
 
       // setState-in-effect idiom is pre-existing (data loading in effects).
       // Tracked for a follow-up cleanup.

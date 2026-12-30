@@ -72,7 +72,7 @@ export function DataExportCard({ account }: { account: Account }) {
       </CardHeader>
       <CardContent className="space-y-4">
         <FormError message={error} />
-        <Button type="button" variant="outline" busy={busy} busyLabel={t("common.busy.preparing")} onClick={() => void download()}>
+        <Button type="button" variant="outline" busy={busy} busyLabel={t("profile.privacy.exporting")} onClick={() => void download()}>
           <Download aria-hidden="true" />
           {t("profile.privacy.exportButton")}
         </Button>

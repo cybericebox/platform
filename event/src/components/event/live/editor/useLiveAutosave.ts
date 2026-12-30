@@ -1,6 +1,7 @@
 "use client";
 
 import {useCallback, useEffect, useRef, useState} from "react";
+import {addLeaveSource, noteLeaveWarning} from "@/utils/leaveGuards";
 import {saveLiveScreenDraft, type LiveLayout} from "@/api/manageLive";
 
 export type LiveSaveState = "saved" | "pending" | "saving" | "error" | "invalid";
@@ -62,10 +63,12 @@ export function useLiveAutosave({eventID, screenID, layout, savedJSON, valid, en
     const dirty = json !== savedBody;
     useEffect(() => {
         if (!dirty) return;
-        const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+        const owners = () => [{page: window.location.pathname, block: `live-screen-${screenID} (autosave)`}];
+        const forget = addLeaveSource(owners);
+        const warn = (event: BeforeUnloadEvent) => {noteLeaveWarning(owners()); event.preventDefault();};
         window.addEventListener("beforeunload", warn);
-        return () => window.removeEventListener("beforeunload", warn);
-    }, [dirty]);
+        return () => {forget(); window.removeEventListener("beforeunload", warn);};
+    }, [dirty, screenID]);
 
     const status: LiveSaveState = !dirty ? "saved" : !valid ? "invalid" : state.json === json && state.status === "error" ? "error" : state.json === json && state.status === "saving" ? "saving" : "pending";
     // Saves pending edits now (before publishing); false when saving failed.

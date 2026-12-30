@@ -32,7 +32,7 @@ export function useSubscriptionToggle(eventID: string, canManage: boolean, messa
                 const shown = queryClient.getQueryData<ManageNotificationSubscription[]>(key)?.find(item => item.SignalType === signal && item.Channel === channel);
                 // Apply the answer only when no newer change waits and it differs from what is shown.
                 if (pending.current === 0 && shown && JSON.stringify(saved) !== JSON.stringify(shown)) queryClient.setQueryData<ManageNotificationSubscription[]>(key, current => patch(current, saved));
-                toast.success(messages.success);
+                toast.success(messages.success, {id: "saved"});
             } catch (caught) {
                 pending.current -= 1;
                 if (pending.current === 0) await queryClient.invalidateQueries({queryKey: key});

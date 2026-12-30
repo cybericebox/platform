@@ -53,7 +53,10 @@ SELECT t.id AS team_id,
        event_team_admitted(t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count) AS admitted,
        event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS public_name,
        (CASE WHEN t.individual
-                 THEN COALESCE(NULLIF(btrim(concat_ws(' ', person.first_name, person.last_name)), ''), t.name)
+                 THEN COALESCE(NULLIF(btrim(concat_ws(' ', event_shown_name(t.event_id, t.captain_id, person.first_name), event_shown_name(t.event_id, t.captain_id, person.last_name))), ''),
+                               CASE WHEN event_shown_name(t.event_id, t.captain_id, 'named') = ''
+                                    THEN event_participant_public_name(t.event_id, t.captain_id)
+                                ELSE t.name END)
              ELSE t.name END)::text AS real_name,
        (CASE WHEN t.individual THEN COALESCE(NULLIF(btrim(participant.pseudonym), ''), '') ELSE '' END)::text AS pseudonym,
        COALESCE(SUM(score.points), 0)::bigint AS points,
@@ -116,6 +119,8 @@ SELECT ee.id AS event_exercise_id,
        ee.sort_order,
        ec.id AS event_challenge_id,
        ee.open_mode,
+       ee.shown_before_open,
+       COALESCE(ee.kept_after_close, stage.keep_readable, true)::boolean AS kept_after_close,
        COALESCE(event_exercise_opens_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds), 'epoch')::timestamptz AS open_at,
        COALESCE(event_exercise_closes_at(ee.close_at, ee.close_after_seconds,
            event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at)), 'epoch')::timestamptz AS close_at,
@@ -131,3 +136,23 @@ FROM event_exercises ee
 WHERE ee.event_id = sqlc.arg(event_id)
   AND ee.status <> 2
 ORDER BY ee.sort_order, ee.created_at, ee.id, ec.id;
+
+-- name: ListEventHidingModules :many
+-- The modules whose settings may hide them from participants, with the facts of the one rule at the database clock and
+-- their tasks: what is hidden now is not named in any list a participant reads.
+SELECT ee.id AS event_exercise_id,
+       ee.open_mode,
+       ee.shown_before_open,
+       COALESCE(ee.kept_after_close, stage.keep_readable, true)::boolean AS kept_after_close,
+       COALESCE(event_exercise_opens_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds), 'epoch')::timestamptz AS open_at,
+       COALESCE(event_exercise_closes_at(ee.close_at, ee.close_after_seconds,
+           event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at)), 'epoch')::timestamptz AS close_at,
+       ee.opened_at,
+       event_team_part_phase(stage.id, NULL::uuid, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, now()) AS stage_phase,
+       now()::timestamptz AS at,
+       COALESCE(ARRAY(SELECT ec.id FROM event_challenges ec WHERE ec.event_exercise_id = ee.id ORDER BY ec.id), '{}')::uuid[] AS challenge_ids
+FROM event_exercises ee
+         LEFT JOIN event_stages stage ON stage.id = ee.stage_id
+WHERE ee.event_id = sqlc.arg(event_id)
+  AND ee.status <> 2
+  AND (NOT ee.shown_before_open OR NOT COALESCE(ee.kept_after_close, stage.keep_readable, true));

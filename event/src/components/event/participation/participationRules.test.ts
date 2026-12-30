@@ -4,7 +4,7 @@ import {reasonText, simulatedNeedsConfirmation} from "./participationRules";
 
 describe("reasonText", () => {
     it("has a message for every team formation reason", () => {
-        for (const code of ["team_formed", "team_switch_locked", "forms_at_start", "team_not_formed", "below_minimum"]) {
+        for (const code of ["team_formed", "team_switch_locked", "forms_at_start", "team_not_formed", "below_minimum", "above_maximum"]) {
             expect(reasonText(code)).not.toBe("");
             expect(reasonText(code)).not.toContain("participation.reason");
         }

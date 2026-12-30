@@ -4,19 +4,20 @@ import Link from "next/link"
 import { useCachedState } from "@/lib/pageCache"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { bulkErrorGroups, listErrorGroups, parseReference, setErrorGroupStatus, type BulkErrorAction, ERROR_KINDS, ERROR_STATUSES, type ErrorFilters, type ErrorKind, type ErrorStatus } from "@/api/errorJournal"
-import { SortTh, TableState, TableWrap, TimeText } from "@/components/common/DsTable"
+import { SortTh, TableState, TableWrap, TimeText } from "@ui/table/DsTable"
+import { useFittedWidths } from "@ui/table/useFittedWidths"
 import { useUrlState } from "@/lib/useUrlState"
-import { TablePagination } from "@/components/ui/table-pagination"
+import { TablePagination } from "@ui/table/table-pagination"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { ColumnsMenu } from "@/components/table/ColumnsMenu"
-import { useTableView } from "@/components/table/view"
-import { FilterBar } from "@/components/table/FilterBar"
-import { ResetFilters } from "@/components/table/ResetFilters"
-import type { FilterBag, FilterDef } from "@/components/table/filters"
-import { SearchInput } from "@/components/ui/search-input"
-import { SelectionBar } from "@/components/table/SelectionBar"
+import { ColumnsMenu } from "@ui/table/ColumnsMenu"
+import { useTableView } from "@ui/table/view"
+import { FilterBar } from "@ui/table/FilterBar"
+import { ResetFilters } from "@ui/table/ResetFilters"
+import type { FilterBag, FilterDef } from "@ui/table/filters"
+import { SearchInput } from "@ui/table/search-input"
+import { SelectionBar } from "@ui/table/SelectionBar"
 import { tPlural } from "@/i18n/plural"
 import { toast } from "@/components/ui/toast"
 import { errorOr } from "@/i18n/apiError"
@@ -32,6 +33,8 @@ export const PERIODS = { hour: 3_600_000, day: 86_400_000, week: 7 * 86_400_000,
 const PERIOD_KEYS = Object.keys(PERIODS) as (keyof typeof PERIODS)[]
 const COLUMNS = ["title", "kind", "status", "occurrences", "lastSeen", "firstSeen"] as const
 const WIDTHS: Record<string, number> = { title: 460, kind: 170, status: 160, occurrences: 120, lastSeen: 180, firstSeen: 180 }
+// What, where, how often and the last time; the rest is off until asked for, so the default set fits a 1440 screen.
+const DEFAULT_COLUMNS = ["title", "kind", "occurrences", "lastSeen"] as const
 const cap = (value: string) => value[0].toUpperCase() + value.slice(1)
 
 export function ErrorGroupsList() {
@@ -144,7 +147,9 @@ export function ErrorGroupsList() {
       setBulk(null); setSelected(new Set()); setReload((value) => value + 1)
     } catch (err) { setBulkError(errorOr(err, t("admin.errors.bulk.error"))) } finally { setBulkBusy(false) }
   }
-  const { cols, update: updateView, reset: resetView, changed: viewChanged } = useTableView({ table: "admin.errors", allKeys: COLUMNS, identity: "title", defaultCols: COLUMNS, remote: false })
+  const { cols, update: updateView, reset: resetView, changed: viewChanged } = useTableView({ table: "admin.errors", allKeys: COLUMNS, identity: "title", defaultCols: DEFAULT_COLUMNS, remote: false })
+  const box = useRef<HTMLDivElement>(null)
+  const drawn = useFittedWidths(box, cols, { widthOf: (column) => WIDTHS[column as keyof typeof WIDTHS], identity: "title", fixed: canWrite ? 44 : 0 })
   const cell = (group: (typeof items)[number], column: string) => {
     switch (column) {
       case "title": return <span className="block min-w-0">
@@ -196,13 +201,13 @@ export function ErrorGroupsList() {
 
   return (
     <div className="ib-index">
-      <TableWrap fill label={t("admin.errors.table")} rows={10} className="min-h-0" toolbar={toolbar}
-        footer={data && !failed ? <TablePagination page={page} pageSize={pageSize} total={data.page.total} busy={refreshing} onPage={setPage} onPageSize={(size) => setUrl({ size: String(size), page: "1" })} /> : null}>
-        <table aria-label={t("admin.errors.table")} aria-busy={refreshing} className="ib-table ib-table--fixed" style={{ width: cols.reduce((sum, column) => sum + WIDTHS[column], canWrite ? 44 : 0), minWidth: "100%" }}>
-          <colgroup>{canWrite && <col style={{ width: 44 }} />}{cols.map((column) => <col key={column} style={{ width: WIDTHS[column] }} />)}</colgroup>
+      <TableWrap fill scrollRef={box} label={t("admin.errors.table")} rows={10} className="min-h-0" toolbar={toolbar}
+        footer={<TablePagination page={page} pageSize={pageSize} total={data?.page.total ?? 0} unknown={!data || !!failed} busy={refreshing} onPage={setPage} onPageSize={(size) => setUrl({ size: String(size), page: "1" })} />}>
+        <table aria-label={t("admin.errors.table")} aria-busy={refreshing} className={`ib-table ib-table--cards ib-table--rows ib-table--fixed${canWrite ? " ib-table--selectable" : ""}`} style={{ width: cols.reduce((sum, column) => sum + drawn(column), canWrite ? 44 : 0), minWidth: "100%" }}>
+          <colgroup>{canWrite && <col style={{ width: 44 }} />}{cols.map((column) => <col key={column} style={{ width: drawn(column) }} />)}</colgroup>
           <thead>
             <tr>
-              {canWrite && <th scope="col" className="w-10"><Checkbox aria-label={t("admin.table.selectAll")} checked={allSelected} disabled={allIds.length === 0} onChange={() => setSelected(allSelected ? new Set() : new Set(allIds))} /></th>}
+              {canWrite && <th scope="col" className="w-10"><Checkbox aria-label={t("ui.table.selectAll")} checked={allSelected} disabled={allIds.length === 0} onChange={() => setSelected(allSelected ? new Set() : new Set(allIds))} /></th>}
               {cols.map((column) => <SortTh key={column} label={t(`admin.errors.col.${column}`)} field={column} activeField={sortField} direction={sortDir} onSort={sort} />)}
             </tr>
           </thead>
@@ -212,8 +217,8 @@ export function ErrorGroupsList() {
             <tbody>
               {rows.map((group) => (
                 <tr key={group.ID} aria-selected={selected.has(group.ID) || undefined}>
-                  {canWrite && <td><Checkbox aria-label={t("admin.table.selectRow", { name: group.Title })} checked={selected.has(group.ID)} onChange={() => toggleOne(group.ID)} /></td>}
-                  {cols.map((column) => <td key={column} className={column === "title" ? "ib-table__primary" : column === "lastSeen" || column === "firstSeen" ? "ib-table__dim" : undefined}>{cell(group, column)}</td>)}
+                  {canWrite && <td className="ib-table__select"><Checkbox aria-label={t("ui.table.selectRow", { name: group.Title })} checked={selected.has(group.ID)} onChange={() => toggleOne(group.ID)} /></td>}
+                  {cols.map((column) => <td key={column} className={column === "title" ? "ib-table__primary" : column === "lastSeen" || column === "firstSeen" ? "ib-table__dim" : undefined} data-label={column === "title" ? undefined : t(`admin.errors.col.${column}`)} data-phone={column === "title" ? "main" : column === "status" ? "end" : undefined}>{cell(group, column)}</td>)}
                 </tr>
               ))}
             </tbody>

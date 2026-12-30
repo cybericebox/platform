@@ -2,6 +2,9 @@ package event
 
 import (
 	"context"
+	"errors"
+	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
+	libError "github.com/cybericebox/platform/backend/pkg/err"
 	"strings"
 	"time"
 
@@ -103,6 +106,9 @@ func validateTeamFieldAnswersKeeping(ctx context.Context, repo IRepository, even
 		if err := form.ValidatePartialAnswers(answers); err != nil {
 			return boundAnswers{}, eventTeamModel.ErrEventTeamFieldsInvalid.WithMessage(err.Error()).Err()
 		}
+		if err := form.CheckValues(answers, stored); err != nil {
+			return boundAnswers{}, teamAnswersError(err)
+		}
 		unchanged.missing = int32(len(withoutErased(missingRequired(form, answers), erased)))
 		return unchanged, nil
 	}
@@ -115,7 +121,10 @@ func validateTeamFieldAnswersKeeping(ctx context.Context, repo IRepository, even
 		validate = func(values map[string]any) error { return form.ValidateAnswersKeepingGaps(values, stored) }
 	}
 	if err := validate(bound.values); err != nil {
-		return boundAnswers{}, eventTeamModel.ErrEventTeamFieldsInvalid.WithMessage(err.Error()).Err()
+		return boundAnswers{}, teamAnswersError(err)
+	}
+	if err := form.CheckAnswers(bound.values, stored); err != nil {
+		return boundAnswers{}, teamAnswersError(err)
 	}
 	bound.missing = int32(len(withoutErased(missingRequired(form, bound.values), erased)))
 	return bound, nil
@@ -183,4 +192,27 @@ func (u *EventUseCase) ConfigureTeamFields(ctx context.Context, eventID uuid.UUI
 	}
 	return ParticipantFormView{UpdatedAt: at, Version: created.Version, Enabled: created.Enabled, Required: created.Required, Document: created.Document,
 		RequireExisting: created.RequireExisting, BlockSubmissions: created.BlockSubmissions, Answered: answered, SensitiveRetentionDays: sensitiveDays(created.Document)}, nil
+}
+
+// teamAnswersError names the field an answer check refused.
+func teamAnswersError(err error) error {
+	var failed *eventFormModel.CheckFailedError
+	if errors.As(err, &failed) {
+		return eventTeamModel.ErrEventTeamAnswerCheck.WithDetail(participantModel.DetailField, failed.Key).WithPublicContext(participantModel.DetailField, failed.Key).Err()
+	}
+	var required *eventFormModel.RequiredFieldError
+	if errors.As(err, &required) {
+		return eventTeamModel.ErrEventTeamFieldsInvalid.WithMessage(err.Error()).WithPublicContext(participantModel.DetailField, required.Key).Err()
+	}
+	return eventTeamModel.ErrEventTeamFieldsInvalid.WithMessage(err.Error()).Err()
+}
+
+// refusedQuestion is the question the error of an answer names, empty when it names none.
+func refusedQuestion(failure error) string {
+	var coded libError.Error
+	if !errors.As(failure, &coded) {
+		return ""
+	}
+	field, _ := coded.PublicContext()[participantModel.DetailField].(string)
+	return field
 }

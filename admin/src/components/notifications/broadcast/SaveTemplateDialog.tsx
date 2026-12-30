@@ -5,7 +5,7 @@ import { ApiError } from "@/api/client"
 import { createBroadcastTemplate, TEMPLATE_NAME_MAX, TEMPLATE_NAME_TAKEN } from "@/api/notifications/broadcastTemplates"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
+import { TemplateNameField as SharedNameField } from "@ui/templates/message/TemplateNameField"
 import { toast } from "@/components/ui/toast"
 import { localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
@@ -17,17 +17,9 @@ export function templateSaveError(cause: unknown): { name?: string; form?: strin
   return { form: localizedError(cause) }
 }
 
-// The template name field with its error beside it.
-export function TemplateNameField({ id, value, onChange, onBlur, error }: { id: string; value: string; onChange: (value: string) => void; onBlur?: () => void; error: string }) {
-  const t = useT()
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium text-foreground">{t("admin.notif.customTpl.field.name")}</label>
-      <Input id={id} value={value} maxLength={TEMPLATE_NAME_MAX} autoComplete="off" aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined}
-        onChange={(event) => onChange(event.target.value)} onBlur={onBlur} />
-      {error && <p id={`${id}-error`} role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
-    </div>
-  )
+// The shared name field with the platform's limit.
+export function TemplateNameField(props: { id: string; value: string; onChange: (value: string) => void; onBlur?: () => void; error: string }) {
+  return <SharedNameField {...props} max={TEMPLATE_NAME_MAX} />
 }
 
 // "Save as template" in the composer: asks for a name and stores the message (not the audience) as a template.
@@ -69,7 +61,7 @@ export function SaveTemplateDialog({ open, message, onClose }: { open: boolean; 
           <DialogTitle>{t("admin.notif.customTpl.saveAs.title")}</DialogTitle>
           <DialogDescription>{t("admin.notif.customTpl.saveAs.body")}</DialogDescription>
         </DialogHeader>
-        <form onSubmit={(event) => { event.preventDefault(); void save() }}>
+        <form method="post" onSubmit={(event) => { event.preventDefault(); void save() }}>
           <TemplateNameField id="bc-save-template-name" value={name} onChange={setName} onBlur={() => setLeft(true)} error={nameError} />
         </form>
         {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}

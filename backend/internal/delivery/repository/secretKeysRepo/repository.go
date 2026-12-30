@@ -121,19 +121,6 @@ func (r *Repository) RegistrySettings(ctx context.Context, visit func(push, pull
 		})
 }
 
-// EventRegistryTokens visits the sealed registry tokens of the events (event_registry_secrets.token_ciphertext).
-func (r *Repository) EventRegistryTokens(ctx context.Context, visit func(id uuid.UUID, ciphertext string) error) error {
-	return r.each(ctx, `SELECT id, token_ciphertext FROM event_registry_secrets WHERE token_ciphertext <> ''`,
-		func(row interface{ Scan(...any) error }) error {
-			var id uuid.UUID
-			var ct string
-			if err := row.Scan(&id, &ct); err != nil {
-				return err
-			}
-			return visit(id, ct)
-		})
-}
-
 // VPNConfigs visits the sealed VPN client configs (user_vpn_configs.config).
 func (r *Repository) VPNConfigs(ctx context.Context, visit func(userID uuid.UUID, scope string, scopeRef uuid.NullUUID, ciphertext string) error) error {
 	return r.each(ctx, `SELECT user_id, scope, scope_ref, config FROM user_vpn_configs WHERE config <> ''`,

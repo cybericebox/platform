@@ -187,8 +187,8 @@ func DefaultLiveLayout() LiveLayout {
 	}
 }
 
-// BuiltinResultsLayout is the screen of the built-in results page: the table and, when the results settings show it, the
-// chart of the first places. It follows the settings; nothing of it is stored.
+// BuiltinResultsLayout is what the standard results screen starts as (migration 0350 stores it): the chart of the
+// first places and the table.
 func BuiltinResultsLayout(chart bool, chartTeams int) LiveLayout {
 	widgets := []LiveWidget{{ID: "table", Type: "table", X: 1, Y: 1, W: 12, H: 8, Props: map[string]json.RawMessage{}}}
 	if chart {

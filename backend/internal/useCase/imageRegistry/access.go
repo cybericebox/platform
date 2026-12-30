@@ -12,7 +12,6 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
 
-	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/platform/backend/internal/model"
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
@@ -33,20 +32,14 @@ const (
 )
 
 type (
-	// Scope says whose credentials a check may use. EventID set: that event's
-	// organizer secrets (and only that event's); nil: platform and anonymous only.
-	Scope struct{ EventID *uuid.UUID }
-
 	// DeployImages is what one lab deploy needs from the image registry.
 	DeployImages struct {
 		// Topology is a copy of the input with platform references rewritten to
 		// <registry host>/<repository>@sha256:<digest>; other images unchanged.
 		Topology exerciseModel.Topology
 		// Credentials are exactly the pull credentials the images need, one per
-		// registry host (imageRegistryModel.CredentialHost, at most
-		// MaxDeployCredentials): the platform pull credential when a platform
-		// image is present, the event secret(s) matching organizer images
-		// present. Nil on a refusal.
+		// registry host (imageRegistryModel.CredentialHost): the platform pull credential when a platform
+		// image is present. Nil on a refusal.
 		Credentials []infraModel.RegistryCredential
 		// Unavailable lists the images that cannot be pulled (one per image).
 		Unavailable []imageRegistryModel.Availability
@@ -61,36 +54,17 @@ type (
 	}
 )
 
-// ExerciseImageScope is the scope an exercise's images are checked and pulled
-// with outside an event (the editor check, test and preview labs): the owner
-// event for an event-owned exercise, none for a catalog exercise.
-func (u *ImageRegistryUseCase) ExerciseImageScope(ctx context.Context, exerciseID uuid.UUID) (Scope, error) {
-	owner, err := u.settings.ExerciseOwnerEvent(ctx, exerciseID)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return Scope{}, exerciseModel.ErrExerciseNotFound.Err()
-		}
-		return Scope{}, model.ErrPlatform.WithError(err).WithMessage("Failed to load the exercise").Err()
-	}
-	if !owner.Valid {
-		return Scope{}, nil
-	}
-	id := owner.UUID
-	return Scope{EventID: &id}, nil
-}
-
 // CheckImageAvailability checks each distinct non-empty image (results in the
-// order given) with the credentials scope allows.
-func (u *ImageRegistryUseCase) CheckImageAvailability(ctx context.Context, scope Scope, images []string) ([]imageRegistryModel.Availability, error) {
-	checked, err := u.checkImages(ctx, scope, images)
+// order given).
+func (u *ImageRegistryUseCase) CheckImageAvailability(ctx context.Context, images []string) ([]imageRegistryModel.Availability, error) {
+	checked, err := u.checkImages(ctx, images)
 	if err != nil {
 		return nil, err
 	}
-	results := agentCredentialRules(checked, images)
-	out := make([]imageRegistryModel.Availability, 0, len(results))
-	seen := make(map[string]bool, len(results))
+	out := make([]imageRegistryModel.Availability, 0, len(checked))
+	seen := make(map[string]bool, len(checked))
 	for _, image := range images {
-		if r, ok := results[image]; ok && !seen[image] {
+		if r, ok := checked[image]; ok && !seen[image] {
 			seen[image] = true
 			out = append(out, r.availability)
 		}
@@ -143,9 +117,9 @@ func (u *ImageRegistryUseCase) ImageServices(ctx context.Context, images []strin
 			}
 		}
 	}
-	// An external image whose configuration was read when an exercise with it was published (the public ones only: there
-	// is no credential scope here).
-	external := u.storedExternalServices(ctx, Scope{}, images)
+	// An external image whose configuration was read when an exercise with it was published (it is read
+	// anonymously, so only public images have one).
+	external := u.storedExternalServices(ctx, images)
 	for i := range out {
 		if service, found := external[out[i].Image]; found && !out[i].Known {
 			out[i].Known, out[i].Service = true, service
@@ -157,23 +131,21 @@ func (u *ImageRegistryUseCase) ImageServices(ctx context.Context, images []strin
 // PrepareDeployImages checks every device image of a lab topology right before
 // the deploy (forwarding devices and empty images are skipped), rewrites the
 // platform references and collects the pull credentials, one per registry
-// host. Two different credentials for one host, or more hosts than the agent
-// takes, make the images concerned unavailable (credential_conflict). Any
+// host. Any
 // unavailable image refuses the deploy with ErrImagesUnavailable, whose public
 // context "images" carries the list (also in DeployImages.Unavailable);
 // nothing else is returned then.
-func (u *ImageRegistryUseCase) PrepareDeployImages(ctx context.Context, scope Scope, topo exerciseModel.Topology) (DeployImages, error) {
+func (u *ImageRegistryUseCase) PrepareDeployImages(ctx context.Context, topo exerciseModel.Topology) (DeployImages, error) {
 	var images []string
 	for _, d := range topo.Devices {
 		if !d.Type.IsForwarding() && d.Image != "" {
 			images = append(images, d.Image)
 		}
 	}
-	checked, err := u.checkImages(ctx, scope, images)
+	checked, err := u.checkImages(ctx, images)
 	if err != nil {
 		return DeployImages{}, err
 	}
-	results := agentCredentialRules(checked, images)
 
 	out := topo
 	out.Devices = slices.Clone(topo.Devices)
@@ -187,7 +159,7 @@ func (u *ImageRegistryUseCase) PrepareDeployImages(ctx context.Context, scope Sc
 		if d.Type.IsForwarding() || d.Image == "" {
 			continue
 		}
-		r := results[d.Image]
+		r := checked[d.Image]
 		var host string
 		if r.credential != nil {
 			host = imageRegistryModel.CredentialHost(r.credential.Registry)
@@ -213,16 +185,16 @@ func (u *ImageRegistryUseCase) PrepareDeployImages(ctx context.Context, scope Sc
 		return DeployImages{Unavailable: unavailable}, imageRegistryModel.ErrImagesUnavailable.
 			WithPublicContext(imageRegistryModel.ContextImages, unavailable).Err()
 	}
-	u.fillImageServices(ctx, scope, topo, &out)
+	u.fillImageServices(ctx, topo, &out)
 	return DeployImages{Topology: out, Credentials: creds}, nil
 }
 
 // fillImageServices gives every device the start configuration stored for its image (what the image runs and as whom), so the
 // laboratory can be told what to start after a bootstrap and as which user: the platform image's by digest, and an external
-// image's as it was read from its registry when the exercise was published (by reference, in this scope or the public one).
+// image's as it was read from its registry when the exercise was published (by reference).
 // No registry is asked here. A device whose image has none cannot be started through the launcher (the deploy refuses with
 // the device named). A failed read leaves the devices without one.
-func (u *ImageRegistryUseCase) fillImageServices(ctx context.Context, scope Scope, original exerciseModel.Topology, out *exerciseModel.Topology) {
+func (u *ImageRegistryUseCase) fillImageServices(ctx context.Context, original exerciseModel.Topology, out *exerciseModel.Topology) {
 	digests := map[string]struct{}{}
 	var external []string
 	for _, d := range original.Devices {
@@ -245,7 +217,7 @@ func (u *ImageRegistryUseCase) fillImageServices(ctx context.Context, scope Scop
 			platform = configs
 		}
 	}
-	stored := u.storedExternalServices(ctx, scope, external)
+	stored := u.storedExternalServices(ctx, external)
 	for i, d := range original.Devices {
 		if ref, ok := imageRegistryModel.ParsePlatformRef(d.Image); ok {
 			if service, found := platform[ref.Digest]; found {
@@ -262,7 +234,7 @@ func (u *ImageRegistryUseCase) fillImageServices(ctx context.Context, scope Scop
 }
 
 // EventImagesAvailability checks the images of every active attachment of the
-// event (its pinned version, all variants) with the event's own credentials and
+// event (its pinned version, all variants) and
 // returns the attachments that have unavailable images; none means all can be
 // pulled.
 func (u *ImageRegistryUseCase) EventImagesAvailability(ctx context.Context, eventID uuid.UUID) ([]EventExerciseImages, error) {
@@ -274,17 +246,15 @@ func (u *ImageRegistryUseCase) EventImagesAvailability(ctx context.Context, even
 	for _, row := range rows {
 		images = append(images, row.Images...)
 	}
-	checked, err := u.checkImages(ctx, Scope{EventID: &eventID}, images)
+	checked, err := u.checkImages(ctx, images)
 	if err != nil {
 		return nil, err
 	}
 	out := []EventExerciseImages{}
 	for _, row := range rows {
-		// an attachment's images deploy together: the credential rules apply to them as one set
-		results := agentCredentialRules(checked, row.Images)
 		var bad []imageRegistryModel.Availability
 		for _, image := range row.Images {
-			if r, ok := results[image]; ok && r.availability.Status != imageRegistryModel.StatusAvailable {
+			if r, ok := checked[image]; ok && r.availability.Status != imageRegistryModel.StatusAvailable {
 				bad = append(bad, r.availability)
 			}
 		}
@@ -298,42 +268,6 @@ func (u *ImageRegistryUseCase) EventImagesAvailability(ctx context.Context, even
 	return out, nil
 }
 
-// agentCredentialRules applies the laboratory agent's credential rules to the
-// checked images that are deployed (or shown) together: it takes one credential
-// per registry host (imageRegistryModel.CredentialHost) and at most
-// MaxDeployCredentials of them. Two different credential identities for one
-// host, or more hosts than that, make every available image that needs a
-// credential on them unavailable with credential_conflict. Anonymous images
-// never count. The result holds the given images only; checked is not changed.
-func agentCredentialRules(checked map[string]checkResult, images []string) map[string]checkResult {
-	out := make(map[string]checkResult, len(images))
-	hosts := map[string]map[string]bool{}
-	for _, image := range images {
-		r, ok := checked[image]
-		if !ok {
-			continue
-		}
-		out[image] = r
-		if r.credential != nil && r.availability.Status == imageRegistryModel.StatusAvailable {
-			h := imageRegistryModel.CredentialHost(r.credential.Registry)
-			if hosts[h] == nil {
-				hosts[h] = map[string]bool{}
-			}
-			hosts[h][r.identity] = true
-		}
-	}
-	tooMany := len(hosts) > imageRegistryModel.MaxDeployCredentials
-	for image, r := range out {
-		if r.credential == nil || r.availability.Status != imageRegistryModel.StatusAvailable {
-			continue
-		}
-		if tooMany || len(hosts[imageRegistryModel.CredentialHost(r.credential.Registry)]) > 1 {
-			out[image] = unavailableResult(image, imageRegistryModel.ReasonCredentialConflict)
-		}
-	}
-	return out
-}
-
 // agentRefuses is true for a credential the laboratory agent rejects (it would
 // refuse the whole deploy): an empty password or a username with ':'.
 func agentRefuses(username, password string) bool {
@@ -341,16 +275,15 @@ func agentRefuses(username, password string) bool {
 }
 
 // checkImages checks the distinct non-empty images, at most parallelChecks at
-// once, within the call timeout. The error is a failure to read the settings
-// or the secrets, or the caller's own context error; registry answers
+// once, within the call timeout. The error is a failure to read the settings, or the caller's own context error; registry answers
 // (including running out of time) are results.
-func (u *ImageRegistryUseCase) checkImages(parent context.Context, scope Scope, images []string) (map[string]checkResult, error) {
+func (u *ImageRegistryUseCase) checkImages(parent context.Context, images []string) (map[string]checkResult, error) {
 	ctx, cancel := context.WithTimeout(parent, u.callTimeout)
 	defer cancel()
 
 	var distinct []string
 	seen := map[string]bool{}
-	needPlatform, needSecrets := false, false
+	needPlatform := false
 	for _, image := range images {
 		if image == "" || seen[image] {
 			continue
@@ -359,11 +292,9 @@ func (u *ImageRegistryUseCase) checkImages(parent context.Context, scope Scope, 
 		distinct = append(distinct, image)
 		if strings.HasPrefix(image, "platform:") {
 			needPlatform = true
-		} else {
-			needSecrets = true
 		}
 	}
-	c := &imageChecker{u: u, scope: scope}
+	c := &imageChecker{u: u}
 	if needPlatform {
 		s, token, err := u.platformToken(ctx, false)
 		if err != nil {
@@ -371,14 +302,6 @@ func (u *ImageRegistryUseCase) checkImages(parent context.Context, scope Scope, 
 		}
 		c.platform, c.platformToken = s, token
 	}
-	if needSecrets && scope.EventID != nil {
-		secrets, tokens, err := u.EventRegistrySecretsForDeploy(ctx, *scope.EventID)
-		if err != nil {
-			return nil, contextErr(parent, err)
-		}
-		c.secrets, c.tokens = secrets, tokens
-	}
-
 	results := make([]checkResult, len(distinct))
 	sem := make(chan struct{}, parallelChecks)
 	var wg sync.WaitGroup
@@ -410,17 +333,12 @@ func contextErr(parent context.Context, err error) error {
 	return err
 }
 
-// imageChecker checks images for one scope with the settings and secrets
-// read up front; check is safe for concurrent use.
+// imageChecker checks images with the settings read up front; check is safe for concurrent use.
 type imageChecker struct {
-	u     *ImageRegistryUseCase
-	scope Scope
+	u *ImageRegistryUseCase
 
 	platform      imageRegistryModel.Settings
 	platformToken string
-
-	secrets []imageRegistryModel.EventSecret
-	tokens  map[uuid.UUID]string
 }
 
 type checkResult struct {
@@ -451,31 +369,9 @@ func (c *imageChecker) check(ctx context.Context, image string) checkResult {
 	if reference == "" {
 		reference = ref.Tag
 	}
-	anonymous := func() checkResult {
-		r := c.manifest(ctx, image, "anon", reference, c.u.external(ref.Host, ref.Repository, "", ""), true)
-		r.identity = ""
-		return r
-	}
-	if kind, secret := imageRegistryModel.Classify(image, c.secrets); kind == imageRegistryModel.KindOrganizer && secret != nil {
-		// A secret matches by host and optional prefix, so it may cover public
-		// images too (a host-only docker.io secret covers docker.io/library/*).
-		// Those stay public: no credential is attached, so they never count in
-		// the one-credential-per-host rule. The secret is used only when the
-		// anonymous check fails (unauthorized, not found, or unreachable — a
-		// rate-limited anonymous pull may still pass with the credential).
-		if r := anonymous(); r.availability.Status == imageRegistryModel.StatusAvailable {
-			return r
-		}
-		token := c.tokens[secret.ID]
-		if agentRefuses(secret.Username, token) {
-			return unavailableResult(image, imageRegistryModel.ReasonUnauthorized)
-		}
-		identity := "secret:" + secret.ID.String() + "@" + strconv.FormatInt(secret.UpdatedAt.UnixNano(), 10)
-		r := c.manifest(ctx, image, identity, reference, c.u.external(ref.Host, ref.Repository, secret.Username, token), false)
-		r.credential = &infraModel.RegistryCredential{Registry: secret.Host, Username: secret.Username, Password: token}
-		return r
-	}
-	return anonymous()
+	r := c.manifest(ctx, image, "anon", reference, c.u.external(ref.Host, ref.Repository, "", ""), true)
+	r.identity = ""
+	return r
 }
 
 func (c *imageChecker) checkPlatform(ctx context.Context, image string, ref imageRegistryModel.PlatformRef) checkResult {
@@ -511,8 +407,8 @@ func (c *imageChecker) manifest(ctx context.Context, image, identity, reference 
 			switch {
 			case errors.Is(err, ociregistry.ErrUnauthorized):
 				reason = imageRegistryModel.ReasonUnauthorized
-				if public && c.scope.EventID == nil {
-					reason = imageRegistryModel.ReasonNeedsEventSecret
+				if public {
+					reason = imageRegistryModel.ReasonNeedsKey
 				}
 			case errors.Is(err, ociregistry.ErrNotFound):
 				reason = imageRegistryModel.ReasonNotFound

@@ -12,6 +12,10 @@ export const PublicEventInfoSchema = z.object({
     Status: z.number().int(),
     Participation: z.number().int().nullable(),
     Registration: z.number().int(),
+    // Whether one may register right now (the join period counted); absent from a backend that has not learnt it yet.
+    RegistrationOpen: z.boolean().optional(),
+    // When the event appeared: the wait before the start is counted from it.
+    PublishTime: z.string().optional(),
     CanViewResults: z.boolean(),
     ResultsAvailability: ResultsAvailabilitySchema.optional(),
     CanViewParticipants: z.boolean(),

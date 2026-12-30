@@ -11,7 +11,7 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { FieldLabel } from "@/components/ui/field-label"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Input } from "@/components/ui/input"
-import type { SelectMenuOption } from "@/components/ui/select-menu"
+import type { SelectMenuOption } from "@ui/controls/select-menu"
 import { type NetworkIPRefDTO, type NetworkSubnetRefDTO } from "@/api/exercises/versions"
 import { isGatewayType } from "@/lib/gatewayTypes"
 import { emptyInterface, interfaceNameError, isConsoleCable } from "@/lib/editor/schemas/infra"
@@ -288,7 +288,7 @@ function StaticFields({ path, disabled, gateways }: { path: `Variants.${number}.
     <div className="min-w-0 space-y-2">
       <FieldLabel as="span" text={t("admin.exTopo.routes")} help={{ intro: t("ed.c.h.routes"), default: t("ed.c.h.optional") }} className="min-h-0" labelClassName="font-semibold" />
       {fields.map((route, index) => <RouteRow key={route.id} path={path} index={index} disabled={disabled} gateways={gateways} onRemove={() => remove(index)} />)}
-      {!disabled && <div><Button type="button" variant="outline" onClick={() => append({ Dst: "", Via: "" })}><Plus aria-hidden="true" className="mr-1 h-4 w-4" />{t("admin.exTopo.addRoute")}</Button></div>}
+      {!disabled && <div><Button type="button" variant="outline" onClick={() => append({ Dst: "", Via: "" })}><Plus aria-hidden="true" className="h-4 w-4" />{t("admin.exTopo.addRoute")}</Button></div>}
     </div>
   </div>
 }
@@ -322,6 +322,6 @@ function RouteRow({ path, index, disabled, gateways, onRemove }: { path: string;
       </div>
     </div>
     {!disabled && <HoverTooltip text={t("admin.exTopo.removeRoute")}><Button type="button" variant="ghost" size="icon" aria-label={t("admin.exTopo.removeRoute")} onClick={onRemove}
-      className="mt-6 h-8 w-8 text-destructive opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"><Trash2 aria-hidden="true" className="h-4 w-4" /></Button></HoverTooltip>}
+      className="ib-btn--danger-icon mt-6 h-8 w-8 text-destructive opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"><Trash2 aria-hidden="true" className="h-4 w-4" /></Button></HoverTooltip>}
   </div>
 }

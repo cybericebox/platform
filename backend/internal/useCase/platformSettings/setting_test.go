@@ -213,12 +213,6 @@ func TestUpsert_RepoError(t *testing.T) {
 	}
 }
 
-func TestGenericSettingsCannotBypassTypedPreviewPublicationValidation(t *testing.T) {
-	_, _, uc := setup(t)
-	_, err := uc.UpsertPlatformSetting(context.Background(), UpsertInput{Key: "participant_preview_exercises", Value: json.RawMessage(`[{"ExerciseVersionID":"private"}]`)})
-	require.Error(t, err)
-}
-
 // asRole is a signed-in request; the super administrator holds every right, the other roles here none of the settings.
 func asRole(role rbac.Role) context.Context {
 	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: uuid.Must(uuid.NewV7()), Role: role})

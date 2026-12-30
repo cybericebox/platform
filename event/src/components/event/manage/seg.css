@@ -1,0 +1,8 @@
+/* The whole control is one control high (32px; 44px on touch) with the 14px letters of every control. */
+.ib-seg.event-seg{padding:2px}
+.event-seg__option{display:flex;flex:1;align-items:center;justify-content:center;height:26px;padding:0 var(--ib-3);border-radius:var(--ib-r);color:var(--ib-dim);font-size:var(--ib-fs-14);line-height:20px;text-align:center;white-space:nowrap;cursor:pointer}
+.event-seg__option b{font-weight:var(--ib-w-medium)}
+.event-seg__option:has(input:checked){background:var(--ib-action);color:var(--ib-on-action)}
+.event-seg__option:has(input:focus-visible){outline:2px solid var(--ib-action);outline-offset:1px}
+.event-seg__option:has(input:disabled){cursor:not-allowed;opacity:.6}
+@media(pointer:coarse){.event-seg__option{height:38px}}

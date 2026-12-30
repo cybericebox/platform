@@ -49,7 +49,8 @@ func newBigTaskFixture() bigTaskFixture {
 
 // row is a question of a big task that is open with its part, at the database clock `at`.
 func (f bigTaskFixture) row(task uuid.UUID, name string, order int32, challenge uuid.UUID) postgres.ListEventBigTaskQuestionsRow {
-	return postgres.ListEventBigTaskQuestionsRow{EventExerciseID: task, Name: name, SortOrder: order, EventChallengeID: challenge, StagePhase: int16(eventModel.StagePhaseOpen), At: f.base}
+	return postgres.ListEventBigTaskQuestionsRow{EventExerciseID: task, Name: name, SortOrder: order, EventChallengeID: challenge, StagePhase: int16(eventModel.StagePhaseOpen), At: f.base,
+		ShownBeforeOpen: true, KeptAfterClose: true}
 }
 
 func (f bigTaskFixture) solve(team, challenge uuid.UUID, minutes int) EventScoreTimelineEntryView {
@@ -116,23 +117,11 @@ func TestBigTaskProgressIsWithheldWhenSolvesAreAnonymous(t *testing.T) {
 	if f.view.BigTasks != nil || f.view.Scoreboard[0].TaskDone != nil {
 		t.Fatalf("progress shown for anonymous solves: %+v", f.view)
 	}
-	if (participantVisibility{solves: eventConfigModel.SolvesNames, ownPoints: true, detail: eventConfigModel.DetailFull}).showsTaskProgress() != true {
-		t.Fatal("names and full detail show the progress")
+	if !(participantVisibility{solves: eventConfigModel.SolvesNames}).showsTaskProgress() {
+		t.Fatal("solves with names show the progress")
 	}
-	if (participantVisibility{solves: eventConfigModel.SolvesNames, detail: eventConfigModel.DetailTotals}).showsTaskProgress() {
-		t.Fatal("totals only detail hides the progress")
-	}
-}
-
-func TestBigTaskProgressHidesTheOwnTeamWhenItsPointsAreHidden(t *testing.T) {
-	f := newBigTaskFixture()
-	vis := everything
-	vis.ownPoints = false
-	timeline := []EventScoreTimelineEntryView{f.solve(f.team1, f.a1, 1)}
-	own := f.team1
-	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, vis, &own, eventModel.LifecycleStarted, true)
-	if got := f.view.Scoreboard[0].TaskDone; got[0] != 0 {
-		t.Fatalf("own solves must stay hidden: %v", got)
+	if (participantVisibility{solves: eventConfigModel.SolvesCount}).showsTaskProgress() {
+		t.Fatal("counted solves hide the progress")
 	}
 }
 

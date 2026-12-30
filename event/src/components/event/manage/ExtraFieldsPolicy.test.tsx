@@ -36,7 +36,8 @@ async function renderEditor(scope: "participant" | "team") {
 
 // Adds a question called “Club” and makes it required.
 function addRequiredClub() {
-    fireEvent.click(screen.getByRole("button", {name: /^Поле$/}));
+    fireEvent.keyDown(screen.getByRole("button", {name: "Додати поле"}), {key: "ArrowDown"});
+    fireEvent.click(screen.getByRole("menuitem", {name: "Поле"}));
     const added = screen.getByRole("region", {name: "Питання 2"});
     fireEvent.change(within(added).getByPlaceholderText(t("manage.fields.editor.questionPlaceholder")), {target: {value: "Клуб"}});
     fireEvent.click(within(added).getByRole("switch", {name: "Відповідь обовʼязкова"}));
@@ -47,7 +48,7 @@ describe.each(["participant", "team"] as const)("a new required field while answ
     it("asks first and defaults to new registrations only", async () => {
         await renderEditor(scope);
         addRequiredClub();
-        fireEvent.click(screen.getByRole("button", {name: "Зберегти додаткові поля"}));
+        fireEvent.click(screen.getByRole("button", {name: "Зберегти"}));
         const dialog = await screen.findByRole("alertdialog");
         expect(within(dialog).getByText("Нове обовʼязкове поле")).toBeTruthy();
         expect(within(dialog).getByText("Нові обовʼязкові поля: Клуб")).toBeTruthy();
@@ -62,10 +63,10 @@ describe.each(["participant", "team"] as const)("a new required field while answ
     it("requires it from everyone, with the blocking opt-in off until chosen", async () => {
         await renderEditor(scope);
         addRequiredClub();
-        fireEvent.click(screen.getByRole("button", {name: "Зберегти додаткові поля"}));
+        fireEvent.click(screen.getByRole("button", {name: "Зберегти"}));
         const dialog = await screen.findByRole("alertdialog");
         fireEvent.click(within(dialog).getByRole("radio", {name: scope === "team" ? /Вимагати від усіх команд/ : /Вимагати від усіх учасників/}));
-        const block = within(dialog).getByRole("switch", {name: /Блокувати відправку рішень, доки не заповнено/}) as HTMLInputElement;
+        const block = within(dialog).getByRole("switch", {name: /Закрити завдання, доки не заповнені нові обовʼязкові поля/}) as HTMLInputElement;
         expect(block.checked).toBe(false);
         fireEvent.click(block);
         fireEvent.click(within(dialog).getByRole("button", {name: "Зберегти додаткові поля"}));
@@ -76,7 +77,7 @@ describe.each(["participant", "team"] as const)("a new required field while answ
     it("cancelling the question saves nothing", async () => {
         await renderEditor(scope);
         addRequiredClub();
-        fireEvent.click(screen.getByRole("button", {name: "Зберегти додаткові поля"}));
+        fireEvent.click(screen.getByRole("button", {name: "Зберегти"}));
         const dialog = await screen.findByRole("alertdialog");
         fireEvent.click(within(dialog).getByRole("button", {name: "Скасувати"}));
         expect(put).not.toHaveBeenCalled();
@@ -86,7 +87,7 @@ describe.each(["participant", "team"] as const)("a new required field while answ
         form = {...form, Answered: 0};
         await renderEditor(scope);
         addRequiredClub();
-        fireEvent.click(screen.getByRole("button", {name: "Зберегти додаткові поля"}));
+        fireEvent.click(screen.getByRole("button", {name: "Зберегти"}));
         await waitFor(() => expect(put).toHaveBeenCalledOnce());
         expect(screen.queryByRole("alertdialog")).toBeNull();
         expect(put.mock.calls[0][1]).not.toHaveProperty("RequireExisting");
@@ -94,10 +95,11 @@ describe.each(["participant", "team"] as const)("a new required field while answ
 
     it("does not ask for an optional field", async () => {
         await renderEditor(scope);
-        fireEvent.click(screen.getByRole("button", {name: /^Поле$/}));
+        fireEvent.keyDown(screen.getByRole("button", {name: "Додати поле"}), {key: "ArrowDown"});
+    fireEvent.click(screen.getByRole("menuitem", {name: "Поле"}));
         const added = screen.getByRole("region", {name: "Питання 2"});
         fireEvent.change(within(added).getByPlaceholderText(t("manage.fields.editor.questionPlaceholder")), {target: {value: "Клуб"}});
-        fireEvent.click(screen.getByRole("button", {name: "Зберегти додаткові поля"}));
+        fireEvent.click(screen.getByRole("button", {name: "Зберегти"}));
         await waitFor(() => expect(put).toHaveBeenCalledOnce());
         expect(screen.queryByRole("alertdialog")).toBeNull();
     });
@@ -107,7 +109,7 @@ describe.each(["participant", "team"] as const)("a new required field while answ
         await renderEditor(scope);
         const notice = screen.getByText(/Нові обовʼязкові поля вимагаються від усіх/);
         expect(notice.textContent).toContain(scope === "team" ? "від усіх команд" : "від усіх учасників");
-        expect(notice.textContent).toContain("надсилати відповіді на завдання не можна");
+        expect(notice.textContent).toContain("завдання закриті");
     });
 });
 
@@ -120,8 +122,7 @@ describe("a staff-only field", () => {
         fireEvent.click(within(first).getByRole("switch", {name: /Службове поле/}));
         expect(within(first).queryByRole("switch", {name: "Відповідь обовʼязкова"})).toBeNull();
         expect(within(first).queryByRole("switch", {name: /Учасник може змінити/})).toBeNull();
-        expect(within(first).getByRole("img", {name: "Службове поле: бачать лише організатори"})).toBeTruthy();
-        fireEvent.click(screen.getByRole("button", {name: "Зберегти додаткові поля"}));
+        fireEvent.click(screen.getByRole("button", {name: "Зберегти"}));
         await waitFor(() => expect(put).toHaveBeenCalledOnce());
         const saved = put.mock.calls[0][1].Document.blocks[0];
         expect(saved).toMatchObject({staffOnly: true, required: false});
@@ -132,6 +133,10 @@ describe("a staff-only field", () => {
     it("refuses to save while a participant question depends on it", async () => {
         form = {...form, Document: {blocks: [question("a", {label: "Курс", input: "checkbox", staffOnly: true}), question("b", {label: "Група", condition: {fieldKey: "a", operator: "equals", value: true}})]}};
         await renderEditor("participant");
+        fireEvent.click(screen.getByText("Курс"));
+        fireEvent.change(screen.getByDisplayValue("Курс"), {target: {value: "Курси"}});
+        fireEvent.click(screen.getByRole("button", {name: "Зберегти"}));
         expect(screen.getByRole("alert").textContent).toMatch(/службового поля/);
+        expect(put).not.toHaveBeenCalled();
     });
 });

@@ -2,6 +2,8 @@
 import {afterEach, describe, expect, it, vi} from "vitest";
 import {act, cleanup, renderHook} from "@testing-library/react";
 import {useBrandDraft} from "./BrandDraftField";
+import * as manage from "@/api/manage";
+import {t as translate} from "@/i18n/t";
 
 const eventID = "01900000-0000-7000-8000-000000000001";
 const fileID = "01900000-0000-7000-8000-000000000002";
@@ -18,7 +20,16 @@ describe("favicon draft", () => {
             expect((init.body as FormData).get("file")).toBe(file);
             return new Response(JSON.stringify({Data: {FileID: fileID}}), {status: 200});
         });
-        vi.stubGlobal("fetch", upload);
+        // The upload reports its progress, so it goes over XMLHttpRequest.
+        vi.stubGlobal("XMLHttpRequest", class {
+            upload = {}; status = 0; responseText = ""; withCredentials = false; url = "";
+            onload = () => {}; onerror = () => {};
+            open(_method: string, url: string) {this.url = url;}
+            getAllResponseHeaders() {return "";}
+            send(body: FormData) {
+                void upload(this.url, {credentials: this.withCredentials ? "include" : "omit", body}).then(async response => {this.status = response.status; this.responseText = await response.text(); this.onload();});
+            }
+        });
         const OriginalURL = URL;
         vi.stubGlobal("URL", class extends OriginalURL {
             static createObjectURL() {return "blob:uploaded-favicon";}
@@ -57,5 +68,19 @@ describe("favicon draft", () => {
             const {result} = renderHook(() => useBrandDraft(eventID, "favicon", url, maxBytes));
             expect(result.current.source, url).toBe("");
         }
+    });
+});
+
+describe("a refused upload", () => {
+    it.each([
+        ["a type the server does not take", new manage.ManageApiError(400), "manage.appearance.brand.onlyImage"],
+        ["a file the server finds too big", new manage.ManageApiError(413), "manage.appearance.brand.tooBig"],
+        ["a failed server", new manage.ManageApiError(500), "manage.appearance.brand.uploadFailed"],
+        ["a failed network", new TypeError("Failed to fetch"), "manage.appearance.brand.uploadFailed"],
+    ] as const)("says why at the field: %s", async (_name, error, key) => {
+        vi.spyOn(manage, "uploadManageBrandDraft").mockRejectedValueOnce(error);
+        const {result} = renderHook(() => useBrandDraft(eventID, "logo", "", maxBytes));
+        await act(async () => {await result.current.select(new File(["image"], "logo.png", {type: "image/png"}));});
+        expect(result.current.error).toBe(translate(key, {size: "512 КБ"}));
     });
 });

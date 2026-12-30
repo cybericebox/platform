@@ -9,7 +9,7 @@ import (
 // A duplicate import of a long Cyrillic name gets a suffix; the cut must not split a letter.
 func TestImportedName_CutsCharactersNotBytes(t *testing.T) {
 	base := "Тест доступу: VPN і проксі " + strings.Repeat("ш", 30)
-	got := importedName(base, 1)
+	got := importedName("uk", base, 1)
 	if !utf8.ValidString(got) {
 		t.Fatalf("invalid UTF-8: %q", got)
 	}
@@ -19,7 +19,10 @@ func TestImportedName_CutsCharactersNotBytes(t *testing.T) {
 	if !strings.HasSuffix(got, " (імпорт 1)") {
 		t.Fatalf("suffix missing: %q", got)
 	}
-	if importedName("Короткий", 0) != "Короткий" {
+	if importedName("uk", "Короткий", 0) != "Короткий" {
 		t.Fatal("the first attempt keeps the name")
+	}
+	if got := importedName("en", "Short", 2); got != "Short (import 2)" {
+		t.Fatalf("English suffix: %q", got)
 	}
 }

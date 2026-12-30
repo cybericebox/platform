@@ -3,6 +3,7 @@ package event
 import (
 	"context"
 	"errors"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
 	"net/mail"
 	"strings"
 	"time"
@@ -73,7 +74,10 @@ func (u *EventUseCase) ReplaceTeamMember(ctx context.Context, eventID, teamID, o
 		if form, err = prefillForm(ctx, u.forms, eventID); err != nil {
 			return ReplaceMemberResult{}, err
 		}
-		if !validatePrefill(form, in.Fields) {
+		if field, ok := validatePrefill(form, in.Fields); !ok {
+			if field != "" {
+				return ReplaceMemberResult{}, participantAnswersError(&eventFormModel.CheckFailedError{Key: field})
+			}
 			return ReplaceMemberResult{}, participantModel.ErrParticipantAnswersInvalid.Err()
 		}
 	}
@@ -159,9 +163,14 @@ func (u *EventUseCase) ReplaceTeamMember(ctx context.Context, eventID, teamID, o
 	} else if staff {
 		return ReplaceMemberResult{}, registerError(ReasonStaff)
 	}
-	if _, ok, inviteErr := participants.Invite(txCtx, eventID, user.ID, by, uuid.NullUUID{UUID: teamID, Valid: true}, time.Now().UTC()); inviteErr != nil {
-		return ReplaceMemberResult{}, model.ErrPlatform.WithError(inviteErr).WithMessage("Failed to create participant invitation").Err()
-	} else if !ok {
+	added, ok, inviteErr := participants.Invite(txCtx, eventID, user.ID, by, uuid.NullUUID{UUID: teamID, Valid: true}, time.Now().UTC())
+	if inviteErr == nil && !ok {
+		added, ok, inviteErr = participants.Readd(txCtx, eventID, user.ID, by, uuid.NullUUID{UUID: teamID, Valid: true})
+	}
+	if inviteErr != nil {
+		return ReplaceMemberResult{}, model.ErrPlatform.WithError(inviteErr).WithMessage("Failed to add the participant").Err()
+	}
+	if !ok {
 		return ReplaceMemberResult{}, participantModel.ErrAlreadyParticipant.Err()
 	}
 	if len(in.Fields) > 0 && form != nil {
@@ -174,7 +183,7 @@ func (u *EventUseCase) ReplaceTeamMember(ctx context.Context, eventID, teamID, o
 			return ReplaceMemberResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to record invitation").Err()
 		}
 	}
-	// The captain's place goes to the new person, who takes the seat on accepting (joinInvitedTeam reads it from the team).
+	// The captain's place goes to the new person before they are seated (joinInvitedTeam reads it from the team).
 	if wasCaptain {
 		fresh, getErr := teams.GetByID(txCtx, eventID, teamID)
 		if getErr != nil {
@@ -183,6 +192,9 @@ func (u *EventUseCase) ReplaceTeamMember(ctx context.Context, eventID, teamID, o
 		if err = moveCaptaincy(txCtx, txRepo, fresh, oldUserID, user.ID); err != nil {
 			return ReplaceMemberResult{}, err
 		}
+	}
+	if err = u.seatAdded(txCtx, txRepo, e, added, by); err != nil {
+		return ReplaceMemberResult{}, err
 	}
 	if err = u.requestLabAccessSyncInTransaction(txCtx, txRepo, teamID, time.Now()); err != nil {
 		return ReplaceMemberResult{}, err
@@ -203,17 +215,9 @@ func (u *EventUseCase) ReplaceTeamMember(ctx context.Context, eventID, teamID, o
 	// send the link again or hand it over.
 	u.dropMemberLabClient(ctx, eventID, teamID, oldUserID)
 	u.revokeSetupLink(ctx, eventID, oldUserID)
-	result := ReplaceMemberResult{UserID: user.ID, Captain: wasCaptain}
-	if !in.NoEmail {
-		if _, err = u.sendParticipantInvitation(ctx, e, user, true, team.Name, by); err != nil {
-			return result, err
-		}
-	}
-	if in.AcceptNow {
-		if _, err = u.acceptParticipantInvitation(ctx, eventID, user.ID, by); err != nil {
-			return result, err
-		}
-		result.Accepted = true
+	result := ReplaceMemberResult{UserID: user.ID, Captain: wasCaptain, Accepted: true}
+	if _, err = u.sendParticipantInvitation(ctx, e, user, true, team.Name, by, !in.NoEmail); err != nil && !in.NoEmail {
+		return result, err
 	}
 	return result, nil
 }

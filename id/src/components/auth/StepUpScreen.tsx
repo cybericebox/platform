@@ -129,7 +129,7 @@ export function StepUpScreen() {
         ) : data === null ? (
           <LoadError message={t("stepUp.loadError")} error={loadError} onRetry={() => { setLoadError(null); void load() }} />
         ) : (
-          <form className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); void submit() }}>
+          <form method="post" className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); void submit() }}>
             <ConfirmFields idPrefix="step-up" methods={methods} form={form} hasPassword={data.hasPassword} disabled={busy} returnTo={inWindow ? backHere() : returnTo || undefined} />
             <FormError message={formError} />
             {methods.length > 0 && (

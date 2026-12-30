@@ -8,6 +8,6 @@ export function BroadcastDelivery({ broadcast }: { broadcast: Pick<Broadcast, "S
   const t = useT()
   return <span>
     {broadcast.SentCount} / <span className={broadcast.FailedCount > 0 ? "text-destructive" : undefined}>{broadcast.FailedCount}</span>
-    {!!broadcast.SkippedCount && <span className="block text-xs text-muted-foreground">{t("admin.notif.broadcast.skipped", { count: broadcast.SkippedCount })}</span>}
+    {!!broadcast.SkippedCount && <span className="block text-xs text-muted-foreground">{t("ui.notif.broadcast.skipped", { count: broadcast.SkippedCount })}</span>}
   </span>
 }

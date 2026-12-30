@@ -97,6 +97,10 @@ func newReplaceFixture(t *testing.T, formed bool, captainIsOld bool) *replaceFix
 	q.EXPECT().LockEventUserAccess(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	q.EXPECT().HasLiveEventAccessGrant(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
 	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.GetEventManagerRow{}, pgx.ErrNoRows).AnyTimes()
+	// The new person is approved and seated at once.
+	q.EXPECT().UpdateEventParticipant(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
+	q.EXPECT().TryAddEventTeamMember(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
+	q.EXPECT().AssignEventParticipantTeam(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
 	return f
 }
 
@@ -223,6 +227,8 @@ func TestReplaceTeamMember_RefusesWhatItCannotDo(t *testing.T) {
 		f := newReplaceFixture(t, false, false)
 		f.expectNewAccount(t, "in@example.test", &postgres.User{ID: uuid.Must(uuid.NewV7()), Email: "in@example.test", Status: "active"})
 		f.expectInvite(t, nil, false)
+		// Not somebody who was removed: nothing to bring back.
+		f.q.EXPECT().ReaddEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows)
 		_, err := f.uc.ReplaceTeamMember(context.Background(), f.eventID, f.teamID, f.oldID, f.byID, event.ReplaceMemberInput{Email: "in@example.test", NoEmail: true})
 		require.ErrorIs(t, err, participantModel.ErrAlreadyParticipant.Err())
 		require.False(t, f.unit.saved, "nothing of it is kept: the old person is still in the team")

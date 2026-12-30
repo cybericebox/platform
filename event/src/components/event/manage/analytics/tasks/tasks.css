@@ -1,4 +1,7 @@
 /* “Task” and “Progress”: block heads, constant-size tables, the task drawer, the matrix and the team chips. */
+/* Seven measures with their «?» on a small screen: a head takes a second line rather than losing its words. */
+.ib-table:has(.event-analytics-tasks__name) th{height:auto;min-height:36px;padding-block:var(--ib-1);white-space:normal;line-height:1.25;text-overflow:clip}
+.ib-table:has(.event-analytics-tasks__name) th :is(span,button){min-width:0;overflow:visible;text-overflow:clip;white-space:normal}
 .event-analytics-tasks__title{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--ib-2)}
 .event-analytics-tasks__title p{flex-basis:100%;color:var(--ib-dim);font-size:var(--ib-fs-13)}
 .event-analytics-tasks__actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--ib-2)}

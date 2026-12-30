@@ -13,7 +13,7 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { keepOwnScroll } from "@/components/ui/keep-own-scroll";
+import { keepOwnScroll } from "@ui/controls/keep-own-scroll";
 import {
   $createParagraphNode,
   $createTextNode,
@@ -143,7 +143,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@ui/controls/dropdown-menu";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -480,7 +480,7 @@ function Tooltip({
       {children}
       <div
         role="tooltip"
-        className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-30 rounded-md bg-foreground px-2 py-1 text-2xs leading-none text-background whitespace-nowrap opacity-0 group-hover/format-tip:opacity-100 group-focus-within/format-tip:opacity-100 transition-opacity"
+        className="pointer-events-none max-md:hidden absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-30 rounded-md bg-foreground px-2 py-1 text-2xs leading-none text-background whitespace-nowrap opacity-0 group-hover/format-tip:opacity-100 group-focus-within/format-tip:opacity-100 transition-opacity"
       >
         {label}
       </div>

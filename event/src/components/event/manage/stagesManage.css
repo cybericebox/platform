@@ -1,41 +1,33 @@
-/* “Stages” on the schedule page: one bordered card per stage, no shadows. */
-.event-stage-list{display:grid;gap:var(--ib-3);margin:0;padding:0;list-style:none}
-.event-stage{display:grid;gap:var(--ib-3);padding:var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface)}
-.event-stage.is-closed{background:var(--ib-solved)}
-.event-stage__form{display:grid;gap:var(--ib-3)}
-.event-stage__head{display:flex;align-items:flex-end;gap:var(--ib-3)}
-.event-stage__name{flex:1;min-width:0}
-.event-stage__foot{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--ib-3)}
-.event-stage__boundary{display:grid;gap:var(--ib-2);align-content:start}
+/* The teams of a part of the event: the line, the dialog that chooses them and the dialog that extends it. */
 .event-stage__date-source{display:flex;flex-wrap:wrap;gap:var(--ib-3);font-size:var(--ib-fs-13)}
 .event-stage__date-source label{display:flex;align-items:center;gap:var(--ib-2);cursor:pointer}
 .event-stage__date-source input{accent-color:var(--ib-action);margin:0}
 .event-stage__date-source label:has(input:disabled){color:var(--ib-dim);cursor:default}
 .event-stage__lead{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
-.event-stage__actions{display:flex;flex-wrap:wrap;gap:var(--ib-2);margin-left:auto}
-.event-stage--new{border-style:dashed}
-.event-stages__add{display:flex}
-.event-stages__add .ib-btn{display:inline-flex;align-items:center;gap:var(--ib-2)}
-.event-stage__start{display:grid;gap:var(--ib-2)}
-.event-stage__start-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2) var(--ib-5)}
-.event-stage__countdown{display:flex;align-items:center;gap:var(--ib-2);font-size:var(--ib-fs-13)}
-.event-stage__countdown .event-manage-input{width:76px;min-height:32px;padding-block:4px}
 .event-stage__teams{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2);font-size:var(--ib-fs-13);min-height:32px}
-.event-stage__team-pick{display:grid;gap:var(--ib-3)}
-.event-stage__team-list{display:grid;gap:var(--ib-2);margin:0;padding:0;list-style:none;max-height:min(260px,40vh);overflow:auto}
-.event-stage__copy{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-3)}
-.event-stage__sources{display:flex;flex-wrap:wrap;gap:var(--ib-2)}
-.event-stage__sources .ib-btn[aria-expanded="true"]{background:var(--ib-tile,transparent);border-color:var(--ib-accent,currentColor)}
-.event-stage__rating{display:grid;gap:var(--ib-3);margin:0;padding:var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r-sm)}
-.event-stage__rating legend{padding-inline:var(--ib-2);font-size:var(--ib-fs-13);color:var(--ib-dim)}
-.event-stage__rating-value{width:96px}
-.event-stage__rating-list{display:grid;gap:var(--ib-3)}
-.event-stage__rating-list ol{display:grid;gap:var(--ib-1);margin:0;padding:0;list-style:none;max-height:min(220px,32vh);overflow:auto}
-.event-stage__rating-list ol li{display:grid;grid-template-columns:2.5em minmax(0,1fr) auto;gap:var(--ib-2);font-size:var(--ib-fs-13)}
-.event-stage__rating-list ol li span:first-child{color:var(--ib-dim);font-variant-numeric:tabular-nums}
-.event-stage__rating-list b{font-variant-numeric:tabular-nums;font-weight:600}
-.event-stage--closed{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2) var(--ib-4);padding-block:var(--ib-3)}
-.event-stage__title{min-width:0;overflow-wrap:anywhere}
-.event-stage__when{color:var(--ib-dim);font-size:var(--ib-fs-13)}
 .event-modal .event-confirm .ib-modal__foot{padding-top:var(--ib-5)}
 .event-modal .event-confirm .ib-modal__body{padding-bottom:var(--ib-2)}
+/* «Команди частини»: the way of choosing, its condition, then the list in a box that keeps its size. */
+.event-stage__label{font-size:var(--ib-fs-13);font-weight:var(--ib-w-medium);color:var(--ib-ink)}
+.event-stage__condition{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--ib-3);align-items:start}
+.event-stage__condition .event-manage-field{margin:0;min-width:0}
+.event-stage__condition .event-select{width:100%}
+.event-stage__unit{display:flex;align-items:center;gap:var(--ib-2);color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-stage__unit .event-stage__number{width:88px}
+.event-stage__took{align-self:end;min-height:var(--ib-control-h);align-items:center;grid-column:span 2}
+.event-stage__window{display:flex;flex-direction:column;gap:var(--ib-3);height:min(480px,calc(100dvh - 260px));min-height:300px;overflow-y:auto;margin:-4px;padding:4px}
+.event-stage__window>*{flex:none}
+.event-stage__window>.event-stage__team-pick{flex:1 0 180px;display:flex;flex-direction:column}
+.event-stage__team-pick{gap:var(--ib-2);min-width:0}
+.event-stage__team-pick>*{flex:none}
+.event-stage__team-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ib-2)}
+.event-stage__count{color:var(--ib-dim);font-size:var(--ib-fs-13);font-variant-numeric:tabular-nums}
+.event-stage__team-box{display:flex;flex:1 1 0!important;flex-direction:column;min-height:96px;overflow:auto;border:1px solid var(--ib-line);border-radius:var(--ib-r-sm);padding:var(--ib-2) var(--ib-3)}
+.event-stage__team-box[aria-invalid="true"]{border-color:var(--ib-danger)}
+.event-stage__team-box>:not(ul){margin:auto}
+.event-stage__team-list{display:grid;gap:var(--ib-1);margin:0;padding:0;list-style:none}
+.event-stage__team-list li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 var(--ib-3);min-height:28px}
+.event-stage__team-list li .ib-check{min-width:0}
+.event-stage__team-rank{color:var(--ib-dim);font-size:var(--ib-fs-12);font-variant-numeric:tabular-nums}
+@media (pointer:coarse){.event-stage__team-list li,.event-stage__team-head .ib-check{min-height:44px}.event-stage__team-list li .ib-check{min-height:44px;align-items:center}}
+@media (max-width:560px){.event-stage__took{grid-column:auto}}

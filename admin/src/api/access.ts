@@ -31,7 +31,7 @@ export type JournalEntry = {
   /** The rights a change of a role added and took away. */
   AddedRights: string[] | null; RemovedRights: string[] | null
 }
-export type JournalFilter = { eventID?: string; moduleID?: string; personIDs?: string[]; roles?: string[]; before?: number }
+export type JournalFilter = { eventID?: string; moduleID?: string; personIDs?: string[]; roles?: string[]; before?: number; pageSize?: number }
 
 const id = encodeURIComponent
 
@@ -68,6 +68,7 @@ export function listJournal(filter: JournalFilter) {
   for (const person of filter.personIDs ?? []) p.append("personID", person)
   for (const role of filter.roles ?? []) p.append("role", role)
   if (filter.before) p.set("before", String(filter.before))
+  if (filter.pageSize) p.set("pageSize", String(filter.pageSize))
   const q = p.toString()
   return apiGet<{ Entries: JournalEntry[]; More: boolean }>(`/api/access/journal${q ? `?${q}` : ""}`)
 }

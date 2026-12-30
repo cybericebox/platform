@@ -3,6 +3,7 @@ package event
 import (
 	"context"
 	"errors"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabAllocationRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventLabRetentionRepo"
@@ -28,7 +29,7 @@ type EventStageView struct {
 	ID                  uuid.UUID
 	Name                string
 	OpensAt             time.Time
-	ClosesAt            time.Time
+	ClosesAt            *time.Time
 	Kind                eventModel.StageKind
 	StartMode           eventModel.StartMode
 	StartedAt           *time.Time
@@ -37,23 +38,21 @@ type EventStageView struct {
 	CountdownSeconds    int
 	KeepReadable        bool
 	// RatingWeight is the weight of the part in the overall rating (0 keeps it out).
-	RatingWeight    int
-	OpensWithEvent  bool
-	ClosesWithEvent bool
-	State           eventModel.StageState
-	First           bool
-	Last            bool
+	RatingWeight int
+	State        eventModel.StageState
+	First        bool
+	Last         bool
 	// DeployLeadMinutes is the lead before this stage's own opening. A stage that opens with the event shares
 	// its initial deployment workload. 0 when the workload cannot be read.
 	DeployLeadMinutes int
 }
 
-// CreateStageInput is a stage creation request with both dates required.
+// CreateStageInput is a stage creation request; only the last part may be without an end.
 type CreateStageInput struct {
 	LabRetentionMinutes *int32
 	Name                string
 	OpensAt             time.Time
-	ClosesAt            time.Time
+	ClosesAt            *time.Time
 	// Kind, StartMode, CountdownSeconds and KeepReadable are optional: the zero values are a tasks part started by
 	// the schedule that keeps finished tasks readable.
 	Kind             eventModel.StageKind
@@ -61,9 +60,7 @@ type CreateStageInput struct {
 	CountdownSeconds *int
 	KeepReadable     *bool
 	// RatingWeight is optional: left out it is 1.
-	RatingWeight    *int
-	OpensWithEvent  bool
-	ClosesWithEvent bool
+	RatingWeight *int
 }
 
 // UpdateStageInput is a partial update; nil fields keep their value.
@@ -72,13 +69,12 @@ type UpdateStageInput struct {
 	Name                *string
 	OpensAt             *time.Time
 	ClosesAt            *time.Time
+	NoEnd               bool
 	Kind                *eventModel.StageKind
 	StartMode           *eventModel.StartMode
 	CountdownSeconds    *int
 	KeepReadable        *bool
 	RatingWeight        *int
-	OpensWithEvent      *bool
-	ClosesWithEvent     *bool
 	// CloseNow is "close now": an open stage ends now.
 	CloseNow bool
 	// ConfirmRating accepts that a new weight changes the places of the teams of a part that has begun.
@@ -90,7 +86,7 @@ func toStageViews(stages []eventModel.Stage, now time.Time) []EventStageView {
 	for i, stage := range stages {
 		out = append(out, EventStageView{LabRetentionMinutes: stage.LabRetentionMinutes, ID: stage.ID, Name: stage.Name, OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt,
 			Kind: stage.Kind, StartMode: stage.StartMode, StartedAt: stage.StartedAt, PlannedOpensAt: stage.PlannedOpensAt, PlannedClosesAt: stage.PlannedClosesAt,
-			CountdownSeconds: stage.CountdownSeconds, KeepReadable: stage.KeepReadable, RatingWeight: stage.RatingWeight, OpensWithEvent: stage.OpensWithEvent, ClosesWithEvent: stage.ClosesWithEvent, State: stage.State(now), First: i == 0, Last: i == len(stages)-1})
+			CountdownSeconds: stage.CountdownSeconds, KeepReadable: stage.KeepReadable, RatingWeight: stage.RatingWeight, State: stage.State(now), First: i == 0, Last: i == len(stages)-1})
 	}
 	return out
 }
@@ -191,6 +187,10 @@ func (u *EventUseCase) CreateEventStage(ctx context.Context, eventID uuid.UUID, 
 	if u.uow == nil {
 		return EventStageView{}, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
+	ctx, err := withEventRights(ctx, eventID)
+	if err != nil {
+		return EventStageView{}, err
+	}
 	now := time.Now()
 	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
 	if err != nil {
@@ -206,7 +206,7 @@ func (u *EventUseCase) CreateEventStage(ctx context.Context, eventID uuid.UUID, 
 	if err != nil {
 		return EventStageView{}, err
 	}
-	candidate, err := eventModel.NewStage(eventID, in.Name, eventModel.StageDates{OpensAt: in.OpensAt, ClosesAt: in.ClosesAt, OpensWithEvent: in.OpensWithEvent, ClosesWithEvent: in.ClosesWithEvent}, e.Lifecycle.StartAt, e.Lifecycle.FinishAt, now)
+	candidate, err := eventModel.NewStage(eventID, in.Name, in.OpensAt, in.ClosesAt, now)
 	if err != nil {
 		return EventStageView{}, err
 	}
@@ -235,7 +235,7 @@ func (u *EventUseCase) CreateEventStage(ctx context.Context, eventID uuid.UUID, 
 	if err != nil {
 		return EventStageView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
 	}
-	plan, err := eventModel.PlanCreateStage(existing, candidate, e.Lifecycle.StartAt, e.Lifecycle.FinishAt, e.ArchiveAt, now)
+	plan, err := eventModel.PlanCreateStage(existing, candidate, e.Lifecycle.PublishAt, e.Lifecycle.WithdrawAt, e.ArchiveAt, now)
 	if err != nil {
 		return EventStageView{}, err
 	}
@@ -244,6 +244,9 @@ func (u *EventUseCase) CreateEventStage(ctx context.Context, eventID uuid.UUID, 
 	}
 	if _, err = repo.Create(txCtx, plan.Created); err != nil {
 		return EventStageView{}, classifyStageWriteError(err, "create")
+	}
+	if err = u.syncScheduleWithParts(txCtx, txRepo, e, now, rights.EventSettingsEdit); err != nil {
+		return EventStageView{}, err
 	}
 	if u.lifecycleControls {
 		if err = u.recomputeRetentionPinsInTransaction(txCtx, txRepo, eventID, now); err != nil {
@@ -284,6 +287,10 @@ func (u *EventUseCase) UpdateEventStage(ctx context.Context, eventID, stageID uu
 	if u.uow == nil {
 		return EventStageView{}, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
+	ctx, err := withEventRights(ctx, eventID)
+	if err != nil {
+		return EventStageView{}, err
+	}
 	now := time.Now()
 	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
 	if err != nil {
@@ -319,8 +326,8 @@ func (u *EventUseCase) UpdateEventStage(ctx context.Context, eventID, stageID uu
 	if in.Kind != nil && *in.Kind == eventModel.StageKindAttackDefense {
 		return EventStageView{}, eventModel.ErrEventStageKindUnsupported.Err()
 	}
-	edited, err := stages[index].Apply(eventModel.StageEdit{Name: in.Name, OpensAt: in.OpensAt, ClosesAt: in.ClosesAt, Kind: in.Kind, StartMode: in.StartMode, CountdownSeconds: in.CountdownSeconds, KeepReadable: in.KeepReadable, RatingWeight: in.RatingWeight, OpensWithEvent: in.OpensWithEvent, ClosesWithEvent: in.ClosesWithEvent, CloseNow: in.CloseNow},
-		now, e.Lifecycle.StartAt, e.Lifecycle.FinishAt)
+	edited, err := stages[index].Apply(eventModel.StageEdit{Name: in.Name, OpensAt: in.OpensAt, ClosesAt: in.ClosesAt, Kind: in.Kind, StartMode: in.StartMode, CountdownSeconds: in.CountdownSeconds, KeepReadable: in.KeepReadable, RatingWeight: in.RatingWeight, CloseNow: in.CloseNow, NoEnd: in.NoEnd},
+		now)
 	if err != nil {
 		return EventStageView{}, err
 	}
@@ -328,9 +335,23 @@ func (u *EventUseCase) UpdateEventStage(ctx context.Context, eventID, stageID uu
 	if edited.RatingWeight != stages[index].RatingWeight && stages[index].State(now) != eventModel.StageUpcoming && !in.ConfirmRating {
 		return EventStageView{}, eventModel.ErrEventStageRatingConfirm.Err()
 	}
+	// A change of a time needs the right of the schedule, "close now" the right to run the event; the rest of the part
+	// stays with the right of its tasks.
+	needed := rights.EventSettingsEdit
+	switch {
+	case in.CloseNow:
+		needed = ""
+		if err = requireEventRight(ctx, eventID, rights.EventRun); err != nil {
+			return EventStageView{}, err
+		}
+	case !sameTimes(stages[index], edited):
+		if err = requireEventRight(ctx, eventID, rights.EventSettingsEdit); err != nil {
+			return EventStageView{}, err
+		}
+	}
 	next := append([]eventModel.Stage(nil), stages...)
 	next[index] = edited
-	if err = eventModel.ValidateStages(next, e.Lifecycle.StartAt, e.Lifecycle.FinishAt, e.ArchiveAt); err != nil {
+	if err = eventModel.ValidateStages(next, e.Lifecycle.PublishAt, e.Lifecycle.WithdrawAt, e.ArchiveAt); err != nil {
 		return EventStageView{}, err
 	}
 	if in.LabRetentionMinutes.Set {
@@ -340,6 +361,9 @@ func (u *EventUseCase) UpdateEventStage(ctx context.Context, eventID, stageID uu
 	}
 	if _, err = repo.Update(txCtx, edited); err != nil {
 		return EventStageView{}, classifyStageWriteError(err, "update")
+	}
+	if err = u.syncScheduleWithParts(txCtx, txRepo, e, now, needed); err != nil {
+		return EventStageView{}, err
 	}
 	if u.lifecycleControls {
 		if err = u.recomputeRetentionPinsInTransaction(txCtx, txRepo, eventID, now); err != nil {
@@ -352,7 +376,7 @@ func (u *EventUseCase) UpdateEventStage(ctx context.Context, eventID, stageID uu
 		return EventStageView{}, err
 	}
 	// Time decay runs over the window of the part: moving it moves points already earned.
-	if !edited.OpensAt.Equal(stages[index].OpensAt) || !edited.ClosesAt.Equal(stages[index].ClosesAt) {
+	if !edited.OpensAt.Equal(stages[index].OpensAt) || !sameInstantPointer(edited.ClosesAt, stages[index].ClosesAt) {
 		if err = u.announceScoreboardReloadIn(txCtx, txRepo, eventID, now); err != nil {
 			return EventStageView{}, err
 		}
@@ -371,6 +395,10 @@ func (u *EventUseCase) DeleteEventStage(ctx context.Context, eventID, stageID uu
 	if u.uow == nil {
 		return model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
+	ctx, err := withEventRights(ctx, eventID)
+	if err != nil {
+		return err
+	}
 	now := time.Now()
 	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
 	if err != nil {
@@ -382,7 +410,7 @@ func (u *EventUseCase) DeleteEventStage(ctx context.Context, eventID, stageID uu
 			return err
 		}
 	}
-	_, err = eventRepo.New(txRepo).GetByID(txCtx, eventID)
+	e, err := eventRepo.New(txRepo).GetByID(txCtx, eventID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
 			return eventModel.ErrEventNotFound.Err()
@@ -401,7 +429,11 @@ func (u *EventUseCase) DeleteEventStage(ctx context.Context, eventID, stageID uu
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to count stage sets").Err()
 	}
-	if err = eventModel.CheckStageDelete(stage, sets, now); err != nil {
+	stages, err := repo.List(txCtx, eventID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
+	}
+	if err = eventModel.CheckStageDelete(stage, stages, sets, now); err != nil {
 		return err
 	}
 	if u.lifecycleControls {
@@ -411,6 +443,9 @@ func (u *EventUseCase) DeleteEventStage(ctx context.Context, eventID, stageID uu
 	}
 	if _, err = repo.Delete(txCtx, eventID, stageID); err != nil {
 		return classifyStageWriteError(err, "delete")
+	}
+	if err = u.syncScheduleWithParts(txCtx, txRepo, e, now, rights.EventSettingsEdit); err != nil {
+		return err
 	}
 	if u.lifecycleControls {
 		if err = u.recomputeRetentionPinsInTransaction(txCtx, txRepo, eventID, now); err != nil {
@@ -588,6 +623,9 @@ func (u *EventUseCase) invalidateLeadPlan(eventID uuid.UUID) {
 
 // stageFacts is the short state of a stage as the event journal keeps it.
 func stageFacts(s eventModel.Stage) eventJournalModel.Facts {
-	return eventJournalModel.Facts{"opens_at": s.OpensAt.UTC(), "closes_at": s.ClosesAt.UTC(), "kind": int(s.Kind), "start_mode": int(s.StartMode), "keep_readable": s.KeepReadable, "rating_weight": s.RatingWeight,
-		"opens_with_event": s.OpensWithEvent, "closes_with_event": s.ClosesWithEvent}
+	facts := eventJournalModel.Facts{"opens_at": s.OpensAt.UTC(), "kind": int(s.Kind), "start_mode": int(s.StartMode), "keep_readable": s.KeepReadable, "rating_weight": s.RatingWeight}
+	if s.ClosesAt != nil {
+		facts["closes_at"] = s.ClosesAt.UTC()
+	}
+	return facts
 }

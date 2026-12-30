@@ -51,12 +51,16 @@ describe("a module whose connector lost access", () => {
         Object.assign(attachment, {AccessLost: true, AttachedByName: "Olena Koval"});
         try {
             setup();
-            expect((await screen.findByText(/Olena Koval/)).textContent).toContain("працює далі");
+            expect((await screen.findAllByText(/Olena Koval/))[0].textContent).toContain("працює далі");
+            expect(screen.getByText("доступ втрачено")).toBeTruthy();
         } finally {
             Object.assign(attachment, {AccessLost: false, AttachedByName: ""});
         }
     });
 });
+
+// The rest of a module stands in the details beside the list.
+const openModule = async () => fireEvent.click(await screen.findByRole("button", {name: "Web"}));
 
 function setup() {
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
@@ -67,7 +71,8 @@ function setup() {
 async function openStandsDialog() {
     api.update.mockRejectedValueOnce(running());
     setup();
-    fireEvent.click(await screen.findByRole("button", {name: "Оновити до нової версії"}));
+    fireEvent.keyDown(await screen.findByRole("button", {name: "Дії з модулем Web"}), {key: "Enter"});
+    fireEvent.click(await screen.findByRole("menuitem", {name: "Оновити до нової версії"}));
     await screen.findByText("Оновити до версії 2?");
     const dialog = document.querySelector("dialog")!;
     fireEvent.click(within(dialog).getByRole("button", {name: "Оновити"}));
@@ -79,7 +84,7 @@ describe("running stage confirmation", () => {
     it("turns a 409 into the stand dialog with the teams, then retries with RecreateStands", async () => {
         const dialog = await openStandsDialog();
         expect(api.update).toHaveBeenCalledWith("e1", "a1", undefined, false);
-        expect(dialog.textContent).toContain("Команди: Red, Команда модераторів");
+        expect(dialog.textContent).toContain("Команди: Red, Команда організаторів");
         api.update.mockResolvedValueOnce(attachment);
         fireEvent.click(within(dialog).getByRole("button", {name: "Перестворити стенди"}));
         await waitFor(() => expect(api.update).toHaveBeenLastCalledWith("e1", "a1", undefined, true));
@@ -98,26 +103,22 @@ describe("running stage confirmation", () => {
 describe("compact set card", () => {
     const MIB = 1024 ** 2;
     const res = (cpu: number, mib: number, devices: number) => ({Blocks: devices * 4, CPUMillicores: cpu, MemoryBytes: mib * MIB, Devices: devices});
-    it("keeps one header row: name and marks with the lab popover on the left; difficulty, subtasks and scoring on the right", async () => {
+    it("keeps one row per module: name with the lab popover, the count, the points and when it shows; the rest is inside", async () => {
         const saved = {...attachment};
-        Object.assign(attachment, {ChallengeCount: 3, Infrastructure: true, Resources: {Min: res(500, 512, 2), Max: res(1000, 1024, 3)}, AvgDifficulty: 4, TaskCount: 3, TaskNames: ["A", "B", "C"]});
+        Object.assign(attachment, {ChallengeCount: 3, Infrastructure: true, Resources: {Min: res(500, 512, 2), Max: res(1000, 1024, 3)}, AvgDifficulty: 4, TaskCount: 3, TaskNames: ["A", "B", "C"], OpenMode: 2});
         try {
             setup();
-            const heading = await screen.findByRole("heading", {name: "Web"});
-            const head = heading.closest(".event-exercise-set__head") as HTMLElement;
-            const title = head.querySelector(".event-exercise-set__title") as HTMLElement;
-            const side = head.querySelector(".event-exercise-set__side") as HTMLElement;
-            // The lab mark sits with the name and opens the resources; the right side no longer repeats them.
-            expect(within(title).getByRole("button", {name: "Модуль з лабораторією: ресурси"})).toBeTruthy();
-            expect(side.textContent).not.toContain("vCPU");
-            expect(side.querySelector("[data-resources-short]")).toBeNull();
-            expect(within(side).getByLabelText("Складний, 4,0")).toBeTruthy();
-            expect(within(side).getByRole("button", {name: "Завдання: 3. Показати назви"}).textContent).toBe("3 завдання");
-            expect(within(side).getByRole("button", {name: "Оцінювання: Як у заходу. Показати подробиці"})).toBeTruthy();
-            // The long resource line and the meta line live in the open details, not in the header.
-            expect(head.querySelector("[data-resources-total]")).toBeNull();
-            expect(head.querySelector(".event-exercise-set__meta")).toBeNull();
-            expect(document.getElementById("set-tasks-a1")!.querySelector("[data-resources-total]")).not.toBeNull();
+            const row = (await screen.findByRole("button", {name: "Web"})).closest("tr")!;
+            expect(document.getElementById("set-tasks-a1")).toBeNull();
+            expect(within(row).getByRole("img", {name: "Є стенд"}).querySelector("svg.lucide-server")).not.toBeNull();
+            expect(within(row).getByRole("button", {name: "Завдання: 3. Показати назви"}).textContent).toBe("3");
+            expect(within(row).getByText("Складний")).toBeTruthy();
+            expect(within(row).getByRole("button", {name: "Показ модуля «Web»: Вручну"})).toBeTruthy();
+            await openModule();
+            const body = document.getElementById("set-tasks-a1")!;
+            expect(within(body).getByText("Складний")).toBeTruthy();
+            expect(within(body).getByRole("button", {name: "Оцінювання: Як у заходу. Показати подробиці"})).toBeTruthy();
+            expect(body.querySelector("[data-resources-total]")).not.toBeNull();
         } finally {
             Object.assign(attachment, saved);
         }
@@ -125,60 +126,53 @@ describe("compact set card", () => {
 });
 
 describe("flag repeat warning", () => {
-    const limitText = "Модуль «Web» має 15 різних прапорів, а в заході може бути до 40 команд: після 15-ї команди прапори почнуть повторюватися.";
+    const limitText = "15 різних прапорів, а в заході може бути до 40 команд: після 15-ї команди прапори почнуть повторюватися.";
     function withRepeat(repeat: unknown, run: () => Promise<void>) {
         Object.assign(attachment, {FlagsRepeat: repeat});
         return run().finally(() => Object.assign(attachment, {FlagsRepeat: null}));
     }
 
-    it("says how many flags and teams, once, as a warning (not an error) while the set is open", () => withRepeat({Flags: 15, Teams: 40, Reason: "limit"}, async () => {
+    it("marks the row and says how many flags and teams, once, as a warning (not an error) in the details", () => withRepeat({Flags: 15, Teams: 40, Reason: "limit"}, async () => {
         setup();
-        const text = await screen.findByText(limitText);
-        const block = text.closest(".event-exercise-set__warning")!;
-        expect(block.closest(".event-exercise-set__head")).toBeNull();
-        expect(block.className).toContain("event-exercise-set__warning--warn");
-        expect(screen.getAllByText(limitText)).toHaveLength(1);
-        expect(screen.queryByRole("img", {name: limitText})).toBeNull();
-    }));
-
-    it("shrinks to a warning mark with the text in its tooltip when the set is collapsed", () => withRepeat({Flags: 15, Teams: 40, Reason: "limit"}, async () => {
-        setup();
-        await screen.findByText(limitText);
-        fireEvent.click(screen.getByRole("button", {name: /Згорнути/}));
-        expect(document.querySelector(".event-exercise-set__warning")).toBeNull();
+        await screen.findByRole("button", {name: "Web"});
         expect(screen.getByRole("img", {name: limitText})).toBeTruthy();
+        expect(screen.queryByText(limitText, {selector: "span:not([role=tooltip])"})).toBeNull();
+        await openModule();
+        const text = await within(screen.getByRole("complementary")).findByText(limitText);
+        const block = text.closest(".event-exercise-set__warning")!;
+        expect(block.closest("table")).toBeNull();
+        expect(block.className).toContain("event-exercise-set__warning--warn");
     }));
 
     it("names the teams that exist now when the event has no team limit, and a pool already used up", async () => {
         await withRepeat({Flags: 15, Teams: 16, Reason: "teams"}, async () => {
             setup();
-            expect(await screen.findByText("Модуль «Web» має 15 різних прапорів, а команд уже 16: прапори повторюватимуться.")).toBeTruthy();
+            expect(await screen.findByText("15 різних прапорів, а команд уже 16: прапори повторюватимуться.")).toBeTruthy();
         });
         cleanup();
         await withRepeat({Flags: 15, Teams: 3, Reason: "repeated"}, async () => {
             setup();
-            expect(await screen.findByText("Прапори модуля «Web» уже повторюються: усі 15 видано.")).toBeTruthy();
+            expect(await screen.findByText("Прапори вже повторюються: усі 15 видано.")).toBeTruthy();
         });
     });
 
     it("is hidden otherwise", async () => {
         setup();
-        await screen.findByRole("heading", {name: "Web"});
+        await openModule();
         expect(document.querySelector(".event-exercise-set__warning")).toBeNull();
     });
 });
 
 describe("the set's pinned stats", () => {
-    it("shows the average difficulty and the subtask count; the count opens the names and never toggles the set", async () => {
+    it("shows the average difficulty and the subtask count; the count opens the names and never opens the module", async () => {
         setup();
-        const set = (await screen.findByRole("heading", {name: "Web"})).closest("article")!;
-        expect(within(set).getByLabelText("Експертний, 4,5")).toBeTruthy();
-        const count = within(set).getByRole("button", {name: "Завдання: 2. Показати назви"});
+        const row = (await screen.findByRole("button", {name: "Web"})).closest("tr")!;
+        const count = within(row).getByRole("button", {name: "Завдання: 2. Показати назви"});
         const panel = document.getElementById(count.getAttribute("popovertarget")!)!;
         expect([...panel.querySelectorAll("li")].map(item => item.textContent)).toEqual(["Pinned one", "Pinned two"]);
-        const toggle = set.querySelector(".event-exercise-set__toggle")!;
-        const before = toggle.getAttribute("aria-expanded");
         fireEvent.click(count);
-        expect(toggle.getAttribute("aria-expanded")).toBe(before);
+        expect(screen.queryByRole("complementary")).toBeNull();
+        await openModule();
+        expect(within(screen.getByRole("complementary")).getByText("Експертний")).toBeTruthy();
     });
 });

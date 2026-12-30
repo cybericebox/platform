@@ -40,14 +40,6 @@
       "ciphertext": "v1:k1:AVIteVJHGHjsZDmn8m9Xdi/yi+c+3LBKJLfA9XoWV0v/oMu3TZI="
     },
     {
-      "name": "event-registry",
-      "inputs": {
-        "id": "00000000-0000-4000-8000-000000000003"
-      },
-      "plaintext": "plain-event-registry",
-      "ciphertext": "v1:k1:z+jNTKdYxl+L1OoLMItRDlQvvrt8UeOsNYs43xWBWxHhkxAAGOYCHsYen6TlBJNZ"
-    },
-    {
       "name": "vpn-event",
       "inputs": {
         "ref": "00000000-0000-4000-8000-000000000005",

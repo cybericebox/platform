@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import {afterEach, describe, expect, it, vi} from "vitest";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {cleanup, render, screen} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
@@ -12,16 +12,20 @@ vi.mock("../GuestShell", async importOriginal => ({...await importOriginal<objec
 vi.mock("@/api/clientAuth", () => ({getCurrentUser: vi.fn(async () => ({ID: "u1", Email: "mod@b.test"}))}));
 vi.mock("@/api/authAPI", () => ({signOut: vi.fn()}));
 const getManageAccess = vi.fn();
+const lifecycle = vi.hoisted(() => ({status: "published"}));
+vi.mock("./ManagerTopBar", async original => ({...await original<object>(), EventState: () => <span data-testid="state" />}));
 vi.mock("@/api/manage", () => ({
     getManageAccess: (...args: unknown[]) => getManageAccess(...args),
     getManagePages: vi.fn(async () => []),
+    getManageLifecycle: vi.fn(async () => ({Status: lifecycle.status})),
     ManageApiError: class extends Error {constructor(readonly status: number) {super(`x${status}`);}},
 }));
 
 vi.mock("./analytics/useAnalyticsAccess", () => ({useAnalyticsAccess: vi.fn(() => ({data: undefined}))}));
-vi.mock("./setup/SetupChip", () => ({SetupChip: () => <span data-testid="setup-chip" />}));
+vi.mock("./setup/SetupChip", () => ({SetupCount: () => <span data-testid="setup-chip" />}));
 vi.mock("../SiteBanners", () => ({SiteBannerBar: () => null}));
-vi.mock("../ParticipantPreview", () => ({ParticipantPreviewEntry: () => <span data-testid="preview" />}));
+vi.mock("../ViewAsEntry", () => ({ViewEventEntry: () => <span data-testid="preview" />}));
+vi.mock("./ManagerSideAccount", () => ({ManagerSideAccount: ({inbox}: {inbox: boolean}) => <span data-testid="account" data-inbox={String(inbox)} />}));
 vi.mock("../EventNavigation", () => ({EventHeaderActions: ({inbox = true}: {inbox?: boolean}) => <span data-testid="header" data-inbox={String(inbox)} />}));
 import {ManageApiError} from "@/api/manage";
 import {ManagerShell} from "./ManagerShell";
@@ -44,6 +48,8 @@ afterEach(() => {
     Object.defineProperty(window, "location", {configurable: true, value: original});
 });
 
+// jsdom is 1024 wide, a tablet, where the menu starts as icons: these cases are of a wide screen.
+beforeEach(() => {vi.stubGlobal("matchMedia", (query: string) => ({matches: query.includes("min-width"), addEventListener: () => {}, removeEventListener: () => {}}));});
 describe("ManagerShell access errors", () => {
     it.each([["pending", () => new Promise(() => {})], ["refused", () => Promise.reject(new ManageApiError(401))]])("shows the given fallback, with no loader or redirect, while the access check is %s", async (_, answer) => {
         getManageAccess.mockImplementation(answer);
@@ -74,6 +80,29 @@ describe("ManagerShell access errors", () => {
     });
 });
 
+describe("ManagerShell when the access read does not answer", () => {
+    it("shows the error with «try again», not an empty frame", async () => {
+        getManageAccess.mockRejectedValue(new TypeError("Failed to fetch"));
+        renderShell();
+        expect(await screen.findByRole("button", {name: "Спробувати ще раз"})).toBeTruthy();
+    });
+});
+
+describe("ManagerShell draws its menu whole", () => {
+    it("keeps the loader while the analytics right and the state of the event are on their way", async () => {
+        getManageAccess.mockResolvedValue({CanManage: true, CanExport: true, InfrastructureAllowed: false, Keys: ["event.read"]});
+        const {getManageLifecycle} = await import("@/api/manage");
+        let answer: (value: never) => void = () => {};
+        vi.mocked(getManageLifecycle).mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
+        renderShell();
+        await vi.waitFor(() => expect(getManageLifecycle).toHaveBeenCalled());
+        expect(screen.getByRole("status")).toBeTruthy();
+        expect(screen.queryByRole("navigation")).toBeNull();
+        answer({Status: "published"} as never);
+        expect(await screen.findByText("page")).toBeTruthy();
+    });
+});
+
 describe("ManagerShell for a juror who is no organiser", () => {
     const juryAccess = {CanManage: false, CanExport: false, InfrastructureAllowed: false, Keys: ["event.read", "event.stats.sensitive.read", "event.verdicts.decide"]};
     it("leads the entry of the panel straight to fair play", async () => {
@@ -88,17 +117,17 @@ describe("ManagerShell for a juror who is no organiser", () => {
         nav.path = "/manage/fairplay";
         renderShell();
         expect(await screen.findByText("page")).toBeTruthy();
-        expect(screen.getAllByText("Чесна гра").length).toBeGreaterThan(0);
+        expect(screen.getAllByText("Порушення").length).toBeGreaterThan(0);
         for (const name of ["Підготовка заходу", "Загальне", "Журнал дій", "Люди й команди", "Персонал"]) expect(screen.queryByText(name)).toBeNull();
         expect(screen.queryByText("Лише перегляд")).toBeNull();
         // The controls that would answer 403 are not shown: the setup chip, the preview and the bell.
         expect(screen.queryByTestId("setup-chip")).toBeNull();
         expect(screen.queryByTestId("preview")).toBeNull();
-        expect(screen.getByTestId("header").getAttribute("data-inbox")).toBe("false");
+        expect(screen.getByTestId("account").getAttribute("data-inbox")).toBe("false");
     });
     it("shows the calm no-access screen on a direct address of another page", async () => {
         getManageAccess.mockResolvedValue(juryAccess);
-        nav.path = "/manage/people";
+        nav.path = "/manage/participants";
         renderShell();
         expect(await screen.findByRole("heading", {name: "Немає доступу до цієї сторінки"})).toBeTruthy();
         expect(screen.getByRole("link", {name: "До чесної гри"}).getAttribute("href")).toBe("/manage/fairplay");
@@ -119,10 +148,32 @@ describe("ManagerShell for a juror who is no organiser", () => {
         nav.path = "/manage/staff";
         renderShell();
         expect(await screen.findByText("page")).toBeTruthy();
-        expect(screen.getByText("Підготовка заходу")).toBeTruthy();
-        expect(screen.getAllByText("Персонал").length).toBeGreaterThan(1);
-        expect(screen.getByTestId("header").getAttribute("data-inbox")).toBe("true");
+        // the preparation is an item of the menu; the preview is an entry of its head
+        expect(await screen.findByRole("link", {name: "Підготовка"})).toBeTruthy();
+        expect(screen.getByTestId("preview")).toBeTruthy();
+        expect(screen.getByRole("link", {name: "Персонал", hidden: true}).getAttribute("aria-current")).toBe("page");
+        expect(screen.getByTestId("account").getAttribute("data-inbox")).toBe("true");
         expect(screen.getByTestId("setup-chip")).toBeTruthy();
         expect(nav.replace).not.toHaveBeenCalled();
+    });
+    it("counts nothing beside the preparation once the event is over", async () => {
+        lifecycle.status = "finished";
+        getManageAccess.mockResolvedValue({CanManage: true, CanExport: true, InfrastructureAllowed: false, Keys: ["event.settings.read"]});
+        nav.path = "/manage";
+        renderShell();
+        expect(await screen.findByRole("link", {name: "Підготовка"})).toBeTruthy();
+        expect(screen.queryByTestId("setup-chip")).toBeNull();
+        lifecycle.status = "published";
+    });
+    it("keeps the preparation in the menu while the event runs", async () => {
+        lifecycle.status = "started";
+        getManageAccess.mockResolvedValue({CanManage: true, CanExport: true, InfrastructureAllowed: false, Keys: ["event.settings.read"]});
+        nav.path = "/manage";
+        renderShell();
+        await screen.findByText("page");
+        const {getManageLifecycle} = await import("@/api/manage");
+        await vi.waitFor(() => expect(getManageLifecycle).toHaveBeenCalled());
+        expect(await screen.findByRole("link", {name: "Підготовка"})).toBeTruthy();
+        lifecycle.status = "published";
     });
 });

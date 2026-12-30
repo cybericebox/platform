@@ -1,7 +1,7 @@
 import {describe, expect, it} from "vitest";
 import {
-    emptyMailJournalFilters, identityError, identityForm, identityInput, journalTarget, mailJournalQueryParams,
-    mailJournalTypeLabel, mailJournalTypes, mailTestType, mailTransportLabel, mailTransportLabels, withSource, smtpError, smtpForm, smtpInput, type MailJournalItem,
+    identityError, identityForm, identityInput,
+    mailJournalTypeLabel, mailJournalTypes, mailTestType, mailTransportLabel, mailTransportLabels, withSource, smtpError, smtpForm, smtpInput,
 } from "./manageMail";
 
 describe("event mail identity form", () => {
@@ -65,19 +65,6 @@ describe("event SMTP form", () => {
 });
 
 describe("mail journal", () => {
-    it("maps filters to query parameters", () => {
-        expect(mailJournalQueryParams(emptyMailJournalFilters).toString()).toBe("limit=25&channel=email");
-        expect(mailJournalQueryParams({type: "participant.event.finished", status: "pending", result: "error", transport: "event", channel: "email"}, "c1", 10).toString())
-            .toBe("limit=10&channel=email&type=participant.event.finished&status=pending&result=error&transport=event&cursor=c1");
-    });
-
-    it("picks the target of the shown channel", () => {
-        const target = {Channel: "email", Status: "done", Error: "", Attempts: 2, Transport: "platform", Recipient: "a@b.c", FallbackError: "timeout", ErrorKind: "", ErrorCode: "", FallbackErrorKind: "", FallbackErrorCode: "", ReasonCode: "", FallbackReasonCode: "", RecipientName: "", UpdatedAt: "2026-09-29T08:00:00Z"};
-        const item: MailJournalItem = {ID: "1", NotificationType: "t", Status: "done", CreatedAt: "", UpdatedAt: "", RecipientEmail: "", RecipientName: "", Targets: [{...target, Channel: "in_app"}, target]};
-        expect(journalTarget(item, "email")).toBe(target);
-        expect(journalTarget({...item, Targets: []}, "email")).toBeNull();
-    });
-
     it("labels transports in Ukrainian", () => {
         expect(mailTransportLabel("event")).toBe("SMTP заходу");
         expect(mailTransportLabel("platform")).toBe("За замовчуванням");
@@ -95,8 +82,8 @@ describe("event mail transports", () => {
 
 describe("placeholder sources", () => {
     it("appends where the inherited value comes from to the field help", () => {
-        expect(withSource("Help.", "derived")).toBe("Help. Зараз: тег заходу та домен відправлення за замовчуванням.");
-        expect(withSource("Help.", "platform")).toBe("Help. Зараз: значення за замовчуванням.");
+        expect(withSource("Help.", "derived")).toBe("Help.\nЗараз: тег заходу та домен відправлення за замовчуванням.");
+        expect(withSource("Help.", "platform")).toBe("Help.\nЗараз: значення за замовчуванням.");
     });
 });
 
@@ -108,7 +95,4 @@ describe("SMTP test journal kind", () => {
         expect(mailJournalTypeLabel("flag_accepted", () => "signal")).toBe("signal");
     });
 
-    it("filters the journal by the test type", () => {
-        expect(mailJournalQueryParams({...emptyMailJournalFilters, type: mailTestType}).get("type")).toBe("smtp_test");
-    });
 });

@@ -11,7 +11,7 @@ import { FieldError } from "@/components/exercises/editor/fieldErrors"
 import { NarrativeFields } from "@/components/exercises/NarrativeFields"
 import { TagInput } from "@/components/exercises/TagInput"
 import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
+import { Textarea } from "@ui/controls/textarea"
 import type { DraftFormValues, IdentityFormValues } from "@/lib/exerciseSchemas"
 
 type FieldKey = "name" | "description" | "tags" | "note"
@@ -21,15 +21,15 @@ function helpOf(key: FieldKey): HelpContent {
   return { intro: t(`ed.a.general.${key}.helpIntro`), ...(key === "note" ? {} : { items: [{ term: t("ed.a.general.limit"), text: t(`ed.a.general.${key}.helpLimit`) }] }), default: t(`ed.a.general.${key}.helpDefault`) }
 }
 
-/** Read sections participate in heading navigation; edit fields use the one label rule. */
+/** A read value is named, not a field: a small heading, no «?». */
 function GeneralSectionHeading({ field }: { field: FieldKey }) {
   const t = useT()
-  return <FieldLabel as="h3" text={t(`ed.a.general.${field}.label`)} help={helpOf(field)} />
+  return <h3 className="general-read-label">{t(`ed.a.general.${field}.label`)}</h3>
 }
 
 /**
- * The General tab: in read mode every field is the same outlined box as in edit (border, 6px radius, padding,
- * control height), its text read-only; the forms in edit/new.
+ * The General tab: in read mode the values are plain text under their names and an empty one is not there at all;
+ * the forms in edit/new.
  * showNotes: the internal notes are for full access only (admins, the owner event's owners/managers); the API
  * blanks them for everyone else, and the field is left out rather than shown empty.
  */
@@ -45,8 +45,8 @@ export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoF
   const tags = useWatch({ control: identityForm.control, name: "Tags" })
   const description = useWatch({ control: identityForm.control, name: "Description" })
   const adminNote = useWatch({ control: draftForm.control, name: "AdminNote" })
-  // Read mode leaves empty fields out; one line stands for the whole part when nothing is filled in.
-  const nothing = !description && !tags.length && !(showNotes && adminNote)
+  // Read mode leaves empty fields out, and the whole part when nothing of it is filled in.
+  const nothing = readOnly && !description && !tags.length && !(showNotes && adminNote)
   const { errors } = useFormState({ control: identityForm.control })
   const [pendingTag, setPendingTag] = useState("")
   const [tagSuggestions, setTagSuggestions] = useState<ExerciseTagSuggestion[]>([])
@@ -74,23 +74,23 @@ export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoF
 
   return <div className="exercise-general-fields">
     {/* Two parts, by who it is for: the authors' own and what the participant reads. The cover stands beside them (GeneralView). */}
-    <section className="general-section" aria-labelledby="general-authors">
+    {!nothing && <section className="general-section" aria-labelledby="general-authors">
     <h2 id="general-authors" className="general-section-title">{t("ed.a.general.section.authors")}</h2>
     {!readOnly && <div className="general-field">
       <FieldLabel text={t("ed.a.general.name.label")} htmlFor="exercise-name" required help={helpOf("name")} />
       <Input disabled={disabled} id="exercise-name" autoFocus={autoFocusName} aria-invalid={Boolean(errors.Name)} aria-describedby={errors.Name ? "fe-Name-error" : undefined} {...identityForm.register("Name", { onChange: () => { if (errors.Name?.type === "server") identityForm.clearErrors("Name") } })} />
       <FieldError path="Name" message={errors.Name?.message} />
     </div>}
-    {(!readOnly || description || nothing) && <div className="general-field">
+    {(!readOnly || description) && <div className="general-field">
       {readOnly ? <GeneralSectionHeading field="description" /> : <FieldLabel text={t("ed.a.general.description.label")} htmlFor="exercise-description" help={helpOf("description")} />}
-      {readOnly ? <p className="general-read-value general-read-box" data-read-field>{description || <span className="text-muted-foreground">{t("ed.a.general.description.empty")}</span>}</p> : <>
+      {readOnly ? <p className="general-read-value" data-read-field>{description}</p> : <>
         <Textarea disabled={disabled} id="exercise-description" rows={4} className="general-editor" aria-invalid={Boolean(errors.Description)} aria-describedby={errors.Description ? "fe-Description-error" : undefined} {...identityForm.register("Description", { onChange: () => { if (errors.Description?.type === "server") identityForm.clearErrors("Description") } })} />
         <FieldError path="Description" message={errors.Description?.message} />
       </>}
     </div>}
     {(!readOnly || tags.length > 0) && <div className="general-field">
       {readOnly ? <GeneralSectionHeading field="tags" /> : <FieldLabel text={t("ed.a.general.tags.label")} htmlFor="exercise-tags" help={helpOf("tags")} />}
-      {readOnly ? <div className="general-read-box general-read-tags" data-read-field>{tags.map((tag) => <span key={tag} className="general-tag">{tag}</span>)}</div> : <>
+      {readOnly ? <div className="general-read-tags" data-read-field>{tags.map((tag) => <span key={tag} className="general-tag">{tag}</span>)}</div> : <>
         <TagInput disabled={disabled} id="exercise-tags" value={tags} onChange={(nextTags) => identityForm.setValue("Tags", nextTags, { shouldValidate: true })} aria-invalid={Boolean(tagErrorMessage)} aria-describedby={tagErrorMessage ? "fe-Tags-error" : undefined}
           draftValue={pendingTag} serverMatched suggestions={tagSuggestions} onDraftValueChange={setPendingTag}
           createLabel={(tag) => t("ed.a.general.tags.create", { tag })} onFocusChange={(focused) => { if (focused) setTagsTouched(true) }} />
@@ -99,9 +99,9 @@ export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoF
     </div>}
     {showNotes && (!readOnly || adminNote) && <div className="general-field">
       {readOnly ? <GeneralSectionHeading field="note" /> : <FieldLabel text={t("ed.a.general.note.label")} htmlFor="draft-admin-note" help={helpOf("note")} />}
-      {readOnly ? <p className="general-read-value general-read-box" data-read-field>{adminNote}</p> : <Textarea disabled={disabled} id="draft-admin-note" rows={3} className="general-editor general-editor-notes" {...draftForm.register("AdminNote")} />}
+      {readOnly ? <p className="general-read-value" data-read-field>{adminNote}</p> : <Textarea disabled={disabled} id="draft-admin-note" rows={3} className="general-editor general-editor-notes" {...draftForm.register("AdminNote")} />}
     </div>}
-    </section>
+    </section>}
     <NarrativeFields draftForm={draftForm} disabled={disabled} readOnly={readOnly} />
   </div>
 }

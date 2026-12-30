@@ -90,6 +90,12 @@ WHERE ca.event_id = sqlc.arg(event_id)::uuid
   AND (sqlc.narg(correct)::bool IS NULL OR ca.effective_correct = sqlc.narg(correct)::bool)
   AND (sqlc.narg(from_at)::timestamptz IS NULL OR ca.received_at >= sqlc.narg(from_at)::timestamptz)
   AND (sqlc.narg(to_at)::timestamptz IS NULL OR ca.received_at < sqlc.narg(to_at)::timestamptz)
+  -- search: a part of the team's, the person's or the task's name, and of the answer for who may read answers
+  AND (sqlc.arg(search)::text = ''
+    OR strpos(lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)), lower(sqlc.arg(search)::text)) > 0
+    OR strpos(lower(concat_ws(' ', u.first_name, u.last_name)), lower(sqlc.arg(search)::text)) > 0
+    OR strpos(lower(COALESCE(ec.snapshot->>'name', '')), lower(sqlc.arg(search)::text)) > 0
+    OR (sqlc.arg(search_answers)::bool AND strpos(lower(ca.answer), lower(sqlc.arg(search)::text)) > 0))
   AND (ca.received_at, ca.id) < (sqlc.arg(cursor_received_at)::timestamptz, sqlc.arg(cursor_id)::uuid)
   -- the rows of one sorted page (ListEventSolutionAttemptSortKeys chose them)
   AND (sqlc.narg(ids)::uuid[] IS NULL OR ca.id = ANY(sqlc.narg(ids)::uuid[]))
@@ -128,6 +134,12 @@ FROM (
       AND (sqlc.narg(correct)::bool IS NULL OR ca.effective_correct = sqlc.narg(correct)::bool)
           AND (sqlc.narg(from_at)::timestamptz IS NULL OR ca.received_at >= sqlc.narg(from_at)::timestamptz)
       AND (sqlc.narg(to_at)::timestamptz IS NULL OR ca.received_at < sqlc.narg(to_at)::timestamptz)
+      -- search: a part of the team's, the person's or the task's name, and of the answer for who may read answers
+      AND (sqlc.arg(search)::text = ''
+        OR strpos(lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)), lower(sqlc.arg(search)::text)) > 0
+        OR strpos(lower(concat_ws(' ', u.first_name, u.last_name)), lower(sqlc.arg(search)::text)) > 0
+        OR strpos(lower(COALESCE(ec.snapshot->>'name', '')), lower(sqlc.arg(search)::text)) > 0
+        OR (sqlc.arg(search_answers)::bool AND strpos(lower(ca.answer), lower(sqlc.arg(search)::text)) > 0))
 ) page
 WHERE sqlc.arg(first_page)::bool
    OR (sqlc.arg(descending)::bool AND (page.sort_key, page.id) < (sqlc.arg(after_key)::text, sqlc.arg(after_id)::uuid))
@@ -142,6 +154,8 @@ LIMIT sqlc.arg(limit_val);
 SELECT count(*)
 FROM effective_challenge_attempts ca
 JOIN challenge_attempts raw ON raw.id = ca.id
+JOIN event_teams t ON t.id = ca.event_team_id
+JOIN users u ON u.id = ca.user_id
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 WHERE ca.event_id = sqlc.arg(event_id)::uuid
@@ -150,30 +164,13 @@ WHERE ca.event_id = sqlc.arg(event_id)::uuid
   AND (sqlc.narg(challenge_id)::uuid IS NULL OR ec.id = sqlc.narg(challenge_id)::uuid)
   AND (sqlc.narg(correct)::bool IS NULL OR ca.effective_correct = sqlc.narg(correct)::bool)
   AND (sqlc.narg(from_at)::timestamptz IS NULL OR ca.received_at >= sqlc.narg(from_at)::timestamptz)
-  AND (sqlc.narg(to_at)::timestamptz IS NULL OR ca.received_at < sqlc.narg(to_at)::timestamptz);
-
--- name: ListTeamResultAttempts :many
-SELECT ca.id,
-       ca.event_team_id,
-       ca.user_id,
-       event_participant_public_name(ca.event_id, ca.user_id)::text AS participant_name,
-       ca.team_challenge_id,
-       ec.id AS event_challenge_id,
-       ca.answer,
-       ca.automatic_correct,
-       ca.effective_correct AS correct,
-       ca.decision,
-       ca.decision_reason,
-       ca.decided_by,
-       ca.decided_at,
-       ca.received_at
-FROM effective_challenge_attempts ca
-JOIN users u ON u.id = ca.user_id
-JOIN team_challenges tc ON tc.id = ca.team_challenge_id
-JOIN event_challenges ec ON ec.id = tc.event_challenge_id
-WHERE ca.event_id = sqlc.arg(event_id)
-  AND ca.event_team_id = sqlc.arg(event_team_id)
-ORDER BY ca.received_at DESC, ca.id DESC;
+  AND (sqlc.narg(to_at)::timestamptz IS NULL OR ca.received_at < sqlc.narg(to_at)::timestamptz)
+  -- search: a part of the team's, the person's or the task's name, and of the answer for who may read answers
+  AND (sqlc.arg(search)::text = ''
+    OR strpos(lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)), lower(sqlc.arg(search)::text)) > 0
+    OR strpos(lower(concat_ws(' ', u.first_name, u.last_name)), lower(sqlc.arg(search)::text)) > 0
+    OR strpos(lower(COALESCE(ec.snapshot->>'name', '')), lower(sqlc.arg(search)::text)) > 0
+    OR (sqlc.arg(search_answers)::bool AND strpos(lower(ca.answer), lower(sqlc.arg(search)::text)) > 0));
 
 -- name: ListTeamLastAnswers :many
 -- The newest answer of one team to each of its tasks.
@@ -188,20 +185,6 @@ JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 WHERE ca.event_id = sqlc.arg(event_id)
   AND ca.event_team_id = sqlc.arg(event_team_id)
 ORDER BY tc.event_challenge_id, ca.received_at DESC, ca.id DESC;
-
--- name: ListTeamChallengeAttempts :many
--- The answers of one team to one task, newest first (the caller asks for one row more than it shows).
-SELECT ca.answer,
-       ca.effective_correct AS correct,
-       ca.received_at,
-       event_participant_public_name(ca.event_id, ca.user_id)::text AS participant_name
-FROM effective_challenge_attempts ca
-JOIN team_challenges tc ON tc.id = ca.team_challenge_id
-WHERE ca.event_id = sqlc.arg(event_id)
-  AND ca.event_team_id = sqlc.arg(event_team_id)
-  AND tc.event_challenge_id = sqlc.arg(event_challenge_id)
-ORDER BY ca.received_at DESC, ca.id DESC
-LIMIT sqlc.arg(row_limit);
 
 -- name: GetEffectiveTeamChallengeSolvedAt :one
 SELECT EXISTS(

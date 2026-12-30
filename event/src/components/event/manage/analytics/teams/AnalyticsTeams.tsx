@@ -1,117 +1,86 @@
 "use client";
 
-import { useT } from "@/i18n/useT"
-import {getLocale} from "@/utils/language";
-import {Fragment, useState} from "react";
-import {keepPreviousData, useQuery} from "@tanstack/react-query";
-import {ChevronDown, ChevronRight} from "lucide-react";
-import {getAnalyticsInactive, getAnalyticsMatrix, type AnalyticsMatrix} from "@/api/manageAnalyticsTasks";
-import {getAnalyticsStands, type StandStatus} from "@/api/manageAnalyticsStands";
-import {getAnalyticsUsage} from "@/api/manageAnalyticsUsage";
+import {HiddenMark} from "@/components/event/manage/HiddenMark";
+import {useEffect, useState} from "react";
+import {keepPreviousData, useQuery, useQueryClient} from "@tanstack/react-query";
+import type {FilterDef} from "@ui/table/filters";
+import {IndexTable} from "@ui/table/IndexTable";
+import {localPage, type LocalSpec} from "@ui/table/localList";
+import {useIndexList, type ColumnDef} from "@ui/table/useIndexList";
+import {downloadManageCSV, csvFileName} from "@/api/csvDownload";
+import {analyticsExportPath} from "@/api/manageAnalytics";
+import {getAnalyticsTeams, type AnalyticsTeamRow} from "@/api/manageAnalyticsTeams";
+import {useAnalyticsFreshness} from "@/components/event/manage/analytics/useAnalyticsFreshness";
+import {ExportMenu} from "@/components/event/manage/ExportMenu";
+import {LastActivity} from "@/components/event/manage/LastActivity";
 import {LiveStatus} from "@/components/event/manage/LiveStatus";
 import {useManager} from "@/components/event/manage/ManagerShell";
-import {ManageTable, type ManageTableState} from "@/components/event/manage/ManageTable";
-import {SortHeader, TableToolbar} from "../../TableFilters";
-import type {FilterSpec} from "../../tableFilterModel";
-import {useTableState} from "../../useTableState";
-import {AnalyticsChart} from "../AnalyticsChart";
-import {AnalyticsExportButton} from "../AnalyticsExportButton";
-import {AnalyticsFilterRow} from "../AnalyticsFilterRow";
-import {formatCount, noValue} from "../analyticsFormat";
-import {AnalyticsPage} from "../AnalyticsPage";
-import {LastActivity} from "../../LastActivity";
+import {tPlural} from "@/i18n/t";
+import {useT} from "@/i18n/useT";
+import {getLocale} from "@/utils/language";
 import {useModeText} from "../modeText";
-import {standsChartOption} from "../standsChart";
-import {useAnalyticsFilters} from "../useAnalyticsFilters";
-import {TeamDetail} from "./TeamDetail";
-import {RECENT_MINUTES, selectTeams, teamRows, type TeamRow} from "./teamsModel";
-import {StandsTiles, UsageTiles} from "./Tiles";
-import "../analyticsStands.css";
+import {AnalyticsPage} from "../AnalyticsPage";
+import {HelpButton} from "../tasks/SectionBlock";
+import {TeamPanel} from "./TeamPanel";
 import "./teams.css";
 
-export const TEAMS_POLL_SECONDS = 15;
+export const TEAMS_POLL_SECONDS = 30;
+const NO_DEFS: FilterDef[] = [];
 
 const number = () => new Intl.NumberFormat(getLocale());
-const statuses: StandStatus[] = ["failed", "creating", "not_deployed", "ready", "removed"];
-const statusTone: Record<StandStatus, string> = {ready: "ib-tag--ok", failed: "ib-tag--danger", creating: "ib-tag--warn", not_deployed: "", removed: ""};
-const noMatrix: AnalyticsMatrix = {Tasks: [], Teams: [], Cells: [], Period: {From: "", To: ""}};
+// The longest idle first; one that never did anything before all.
+const idle = (row: AnalyticsTeamRow) => row.LastActionAt ? Date.parse(row.LastActionAt) : 0;
 
-// «Команди» (in an individual event «Учасники»): the stands and the usage of the old pages, one row per team. The table
-// comes first: on the day it is what one looks for; the totals follow.
+// «Команди» (in an individual event «Учасники»): who is stuck or has given up.
 export function AnalyticsTeams() {
-    const t = useT()
+    const t = useT();
+    const {teamMode, tm} = useModeText();
     const {event} = useManager();
     const eventID = event.EventID;
-    const {teamMode, tm} = useModeText();
-    const filter = useAnalyticsFilters();
-    const [open, setOpen] = useState<string | null>(null);
-    const {from, to} = filter.period;
-    const poll = {refetchInterval: TEAMS_POLL_SECONDS * 1000, refetchOnWindowFocus: false, placeholderData: keepPreviousData} as const;
-    const matrix = useQuery({queryKey: ["event-analytics-matrix", eventID, from, to], queryFn: () => getAnalyticsMatrix(eventID, filter.period), ...poll});
-    const stands = useQuery({queryKey: ["event-analytics-stands", eventID, from, to], queryFn: () => getAnalyticsStands(eventID, filter.period), ...poll});
-    const usage = useQuery({queryKey: ["event-analytics-usage", eventID, from, to], queryFn: () => getAnalyticsUsage(eventID, filter.period), ...poll});
-    const inactive = useQuery({queryKey: ["event-analytics-inactive", eventID, RECENT_MINUTES], queryFn: () => getAnalyticsInactive(eventID, RECENT_MINUTES), ...poll});
-    const infrastructure = !!stands.data?.Available;
-    const specs: FilterSpec[] = infrastructure ? [{key: "status", param: "status", kind: "any", label: t("manage.analytics.teams.col.stand"), options: statuses.map(value => ({value, label: t(`manage.analytics.stands.status.${value}`)}))}] : [];
-    const table = useTableState(specs, {key: "order", desc: false});
-    const all = teamRows({matrix: matrix.data ?? noMatrix, stands: stands.data, users: usage.data?.Users, inactive: inactive.data, task: filter.task});
-    const rows = selectTeams(all, filter.team, table.search, table.filters, table.sort);
-    const state: ManageTableState = matrix.isPending ? "loading" : !matrix.data ? "error" : rows.length === 0 ? "empty" : "ready";
-    const columns = 5 + (filter.task ? 1 : 0) + (infrastructure ? 2 : 0);
-    const head = (column: string, label: string, numeric = false) => <SortHeader columnKey={column} label={label} numeric={numeric} sort={table.sort} onSort={table.setSort} />;
-
-    const activity = (row: TeamRow) => row.recent ? t("manage.analytics.teams.recent", {minutes: RECENT_MINUTES})
-        : row.never ? <span className="event-manage-table__dim">{t("manage.analytics.progress.inactive.never")}</span>
-        : row.lastAt !== null ? <LastActivity at={new Date(row.lastAt).toISOString()} /> : <span className="event-manage-table__dim">{noValue}</span>;
+    const [openID, setOpenID] = useState<string | null>(null);
+    const {over, read: freshness} = useAnalyticsFreshness(TEAMS_POLL_SECONDS);
+    const query = {queryKey: ["event-analytics-teams", eventID], queryFn: () => getAnalyticsTeams(eventID)};
+    const teams = useQuery({...query, ...freshness, placeholderData: keepPreviousData});
+    const queryClient = useQueryClient();
+    const spec: LocalSpec<AnalyticsTeamRow> = {
+        search: row => row.Name,
+        sort: {order: idle, name: row => row.Name, last: idle, solved: row => row.Solved, wrong: row => row.Wrong, hints: row => row.Hints},
+    };
+    const count = (value: number) => <span className="ib-num">{number().format(value)}</span>;
+    const column = (key: string, width: number, cell: (row: AnalyticsTeamRow) => React.ReactNode, firstDesc = false): ColumnDef<AnalyticsTeamRow> => {
+        const label = key === "name" ? tm("manage.analytics.progress.matrix.col.team") : t(`manage.analytics.teams.col.${key}`);
+        return {key, label, sort: key, width, firstDesc, cell, help: <HelpButton label={label} hint={tm(`manage.analytics.teams.col.${key}Hint`)} size={12} />};
+    };
+    const solved = (row: AnalyticsTeamRow) => t("manage.analytics.teams.of", {solved: row.Solved, total: row.Tasks});
+    const columns: ColumnDef<AnalyticsTeamRow>[] = [
+        column("name", 320, row => <span className="event-analytics-teams__who"><button type="button" className="event-analytics-teams__name" onClick={() => setOpenID(row.TeamID)}><strong>{row.Name}</strong></button>{row.Hidden && <HiddenMark moderators={row.Moderators} />}</span>),
+        column("last", 220, row => <LastActivity at={row.LastActionAt} />),
+        {...column("solved", 180, solved, true), beside: true},
+        column("wrong", 140, row => count(row.Wrong), true),
+        column("hints", 140, row => row.Hints > 0 ? count(row.Hints) : "—", true),
+    ];
+    const list = useIndexList<AnalyticsTeamRow>({
+        table: "event.analytics.teams", scope: eventID, columns, identity: "name", defs: NO_DEFS, defaultSort: {key: "order", dir: "asc"}, rowId: row => row.TeamID,
+        fetch: async request => localPage((await queryClient.fetchQuery({...query, staleTime: 2000})).Teams, request, spec),
+    });
+    const updated = teams.dataUpdatedAt;
+    const {reload} = list;
+    useEffect(() => {if (updated) reload();}, [updated]); // eslint-disable-line react-hooks/exhaustive-deps
+    const open = teams.data?.Teams.find(row => row.TeamID === openID);
+    const meta = (row: AnalyticsTeamRow) => {
+        const days = row.LastActionAt ? Math.floor((updated - Date.parse(row.LastActionAt)) / 86_400_000) : 0;
+        return days > 0 ? `${solved(row)} · ${tPlural("manage.analytics.teams.idleDays", days)}` : solved(row);
+    };
     const actions = <>
-        <LiveStatus freshness={{kind: "polling", seconds: TEAMS_POLL_SECONDS, failing: matrix.isError}} updatedAt={matrix.dataUpdatedAt} />
-        {infrastructure && <AnalyticsExportButton eventID={eventID} section="stands" period={filter.period} label={t("manage.analytics.teams.exportStands")} />}
-        {usage.data?.Available && !usage.data.PeopleHidden && <AnalyticsExportButton eventID={eventID} section="usage" period={filter.period} label={t("manage.analytics.teams.exportUsage")} />}
+        {!over && <LiveStatus freshness={{kind: "polling", seconds: TEAMS_POLL_SECONDS, failing: teams.isError}} updatedAt={updated} />}
+        <ExportMenu disabled={list.total === 0} run={() => downloadManageCSV(eventID, analyticsExportPath("teams"), csvFileName("analytics-teams"))} />
     </>;
+    const title = t(teamMode ? "manage.analytics.teams.title" : "manage.analytics.teams.titleSolo");
 
-    return <AnalyticsPage title={tm("manage.analytics.teams.title")} description={tm("manage.analytics.teams.description")} actions={actions} filter={<AnalyticsFilterRow filters={filter} team task />}>
-        <ManageTable cards fit event={event} state={state} busy={matrix.isPlaceholderData} label={tm("manage.analytics.teams.title")}
-            loadingLabel={t("manage.analytics.progress.loading")} errorMessage={t("manage.analytics.progress.loadFailed")} onRetry={() => void matrix.refetch()} error={matrix.error}
-            emptyMessage={tm(all.length ? "manage.analytics.progress.matrix.emptyFiltered" : "manage.analytics.progress.scores.noTeams")} emptyPicture={all.length ? "search" : "table"} onReset={all.length ? table.reset : undefined}
-            toolbar={<TableToolbar table={table} specs={specs} searchLabel={tm("manage.analytics.progress.matrix.search")} />}
-            head={<tr>
-                <th scope="col" className="event-manage-table__actions-col"><span className="sr-only">{t("manage.results.detail.toggleColumn")}</span></th>
-                {head("name", tm("manage.analytics.progress.matrix.col.team"))}
-                {head("points", t("manage.analytics.progress.matrix.col.points"), true)}
-                {head("solved", t("manage.analytics.teams.col.solved"), true)}
-                {filter.task && head("task", t("manage.attempts.challenge"))}
-                {head("activity", t("manage.analytics.progress.inactive.col.last"))}
-                {infrastructure && head("stand", t("manage.analytics.teams.col.stand"))}
-                {infrastructure && head("failures", t("manage.analytics.stands.col.failures"), true)}
-            </tr>}>
-            <tbody>{rows.map(row => {
-                const expanded = open === row.id;
-                const Chevron = expanded ? ChevronDown : ChevronRight;
-                return <Fragment key={row.id}>
-                    <tr>
-                        <td><button className="ib-icon-btn ib-icon-btn--sm" type="button" aria-expanded={expanded} aria-label={t("manage.analytics.usage.toggle", {name: row.name})} onClick={() => setOpen(expanded ? null : row.id)}><Chevron size={16} aria-hidden="true" /></button></td>
-                        <td><strong>{row.name}</strong></td>
-                        <td className="ib-num">{row.points === null ? noValue : number().format(row.points)}</td>
-                        <td className="ib-num">{row.solved === null ? noValue : number().format(row.solved)}</td>
-                        {filter.task && <td>{row.task === "untouched" || !row.task ? <span className="event-manage-table__dim">{t("manage.analytics.progress.matrix.untouched")}</span>
-                            : <span className={`ib-tag ib-tag--sm ${row.task === "solved" ? "ib-tag--ok" : "ib-tag--warn"}`}>{t(`manage.analytics.teams.task.${row.task}`)}</span>}</td>}
-                        <td className="event-manage-table__nowrap">{activity(row)}</td>
-                        {infrastructure && <td>{row.stand ? <span className={`ib-tag ib-tag--sm ${statusTone[row.stand.Status]}`.trim()}>{t(`manage.analytics.stands.status.${row.stand.Status}`)}</span> : noValue}</td>}
-                        {infrastructure && <td className="ib-num">{!row.stand || row.stand.FailureCount === 0 ? noValue : <>{formatCount(row.stand.FailureCount)}
-                            {row.stand.Unresolved > 0 && <> <span className="ib-tag ib-tag--sm ib-tag--danger">{t("manage.analytics.stands.unresolved", {count: row.stand.Unresolved})}</span></>}</>}</td>}
-                    </tr>
-                    {expanded && <tr className="event-analytics-teams__row"><td colSpan={columns}><TeamDetail row={row} period={filter.period} infrastructure={infrastructure} /></td></tr>}
-                </Fragment>;
-            })}</tbody>
-        </ManageTable>
-        {usage.data?.Available && <UsageTiles usage={usage.data} />}
-        {usage.data?.PeopleHidden && <p className="event-manage-notice" role="note">{t("manage.analytics.usage.peopleHidden")}</p>}
-        {infrastructure && stands.data && <StandsTiles stands={stands.data} teamMode={teamMode} />}
-        {infrastructure && stands.data && <section className="event-analytics__block" aria-label={t("manage.analytics.stands.chart.title")}>
-            <div className="event-analytics__block-head"><h2>{t("manage.analytics.stands.chart.title")}</h2><p>{tm("manage.analytics.stands.chart.subtitle")}</p></div>
-            <AnalyticsChart event={event} state={stands.data.Teams.some(item => item.DeploySeconds !== null) ? "ready" : "empty"} option={standsChartOption(stands.data)}
-                emptyPicture="columns" ariaLabel={t("manage.analytics.stands.chart.title")} loadingLabel={t("manage.analytics.stands.loading")} errorMessage={t("manage.analytics.stands.loadFailed")}
-                emptyMessage={t("manage.analytics.stands.chart.empty")} onRetry={() => void stands.refetch()} />
-        </section>}
+    return <AnalyticsPage table title={title} actions={actions}>
+        <IndexTable<AnalyticsTeamRow> bare list={list} columns={columns} identity="name" title={title} rowId={row => row.TeamID} rowLabel={row => row.Name} defs={NO_DEFS}
+            searchLabel={tm("manage.analytics.teams.search")} emptyLabel={tm("manage.analytics.teams.emptyFiltered")} emptyInitialLabel={tm("manage.analytics.teams.empty")} errorLabel={t("manage.analytics.teams.loadFailed")} actionsLabel={tm("manage.analytics.progress.matrix.col.team")}
+            onRowClick={row => setOpenID(row.TeamID)} current={openID ?? undefined}
+            details={open ? <TeamPanel key={open.TeamID} eventID={eventID} team={open} meta={meta(open)} onClose={() => setOpenID(null)} /> : null} />
     </AnalyticsPage>;
 }

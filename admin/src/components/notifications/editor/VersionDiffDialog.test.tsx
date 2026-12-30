@@ -22,11 +22,11 @@ describe("VersionDiffDialog", () => {
   it("says so when the two versions are the same", async () => {
     api.inApp.mockResolvedValue({ Title: "T", Body: "B", Link: "" })
     render(<VersionDiffDialog channel="in-app" versionId="old" currentId="cur" onClose={() => undefined} />)
-    expect(await screen.findByText("admin.notif.diff.same")).toBeInTheDocument()
+    expect(await screen.findByText("ui.tpl.versions.same")).toBeInTheDocument()
   })
   it("offers a retry when a version cannot be loaded", async () => {
     api.email.mockRejectedValue(new Error("offline"))
     render(<VersionDiffDialog channel="email" versionId="old" currentId="cur" onClose={() => undefined} />)
-    expect(await screen.findByText("admin.notif.diff.loadError")).toBeInTheDocument()
+    expect(await screen.findByText("ui.tpl.versions.diffLoadError")).toBeInTheDocument()
   })
 })

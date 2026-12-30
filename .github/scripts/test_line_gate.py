@@ -36,7 +36,7 @@ class SizeTests(unittest.TestCase):
             f("internal/delivery/controller/http/handler/apidocs/docs.go", 500),
             f("internal/delivery/controller/http/handler/apidocs/swagger.json", 500),
             f("internal/delivery/controller/http/handler/apidocs/swagger.yaml", 500),
-            f("error-catalog/errors.en.json", 500),
+            f("ui/errors/en.json", 500),
             f("main.go", 10),
         ]
         self.assertEqual(lg.changed_lines(files), 10)
@@ -111,11 +111,11 @@ class DependencyTests(unittest.TestCase):
 
     def test_generated_trees_are_not_counted_and_lookalikes_are(self):
         for name in ["internal/delivery/repository/postgres/users.sql.go", "internal/delivery/repository/postgres/db.go",
-                     "internal/delivery/controller/http/handler/apidocs/swagger.yaml", "error-catalog/errors.en.json"]:
+                     "internal/delivery/controller/http/handler/apidocs/swagger.yaml", "ui/errors/en.json"]:
             self.assertEqual(lg.changed_lines([f(name, 500)]), 0, name)
         for name in ["internal/delivery/repository/postgres/acquire.go", "internal/delivery/repository/postgres/queries/users.sql",
                      "internal/delivery/repository/postgres/sub/users.sql.go", "internal/delivery/controller/http/handler/apidocs/x.go",
-                     "error-catalog/errors.uk.json", "src/error-catalog/errors.en.json", "x/models.go"]:
+                     "ui/errors/uk.json", "src/ui/errors/en.json", "x/models.go"]:
             self.assertEqual(lg.changed_lines([f(name, 7)]), 7, name)
 
 
@@ -146,7 +146,7 @@ class BypassTests(unittest.TestCase):
 
     def test_a_name_alone_does_not_lower_the_count(self):
         for name in ["internal/go.sum", "docs/package-lock.json", "src/package-lock.json", "internal/delivery/repository/postgres/evil.sql.go.txt",
-                     "internal/delivery/repository/postgres/models.go.bak", "error-catalog/errors.en.json.tmp"]:
+                     "internal/delivery/repository/postgres/models.go.bak", "ui/errors/en.json.tmp"]:
             self.assertEqual(lg.changed_lines([f(name, 500)]), 500, name)
 
     def test_the_real_generated_paths_are_still_not_counted(self):

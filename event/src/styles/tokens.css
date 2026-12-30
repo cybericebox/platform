@@ -4,8 +4,6 @@
    Platform fronts (landing, ID, admin) keep the defaults; the event front overrides the inputs
    on :root per event. The same CSS renders both. */
 
-@font-face{font-family:"Geist";src:url("fonts/Geist-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
-@font-face{font-family:"Geist Mono";src:url("fonts/GeistMono-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
 
 /* ── 1. INPUTS ───────────────────────────────────────────────────────────────
    --ev-brand         base brand (dark; white text on it ≥ 4.5:1)
@@ -38,9 +36,11 @@
   /* action — from brand */
   --ib-action:var(--ev-brand);
   --ib-action-hover:color-mix(in srgb,var(--ev-brand),#FFFFFF 8%);
-  --ib-on-action:#FFFFFF;
-  /* highlight — from accent */
+  --ib-on-action:var(--ev-on-brand,#FFFFFF);
+  /* highlight — from accent: links, and the line or edge of what is chosen */
   --ib-accent:var(--ev-accent-light);
+  --ib-link:var(--ib-accent);
+  --ib-mark:var(--ib-accent);
   --ib-soft:color-mix(in srgb,#FFFFFF,var(--ib-accent) 8%);
   --ib-hover:color-mix(in srgb,var(--ib-ink) 6%,transparent);
   /* states — fixed */
@@ -55,7 +55,7 @@
   --ib-backdrop:rgba(22,21,43,.45);
   --ib-shadow-overlay:0 12px 32px -8px rgba(22,21,43,.28);
   /* button on the brand mass — fixed */
-  --ib-mass-btn:#FFFFFF;
+  --ib-mass-btn:var(--ev-on-brand,#FFFFFF);
   /* wave texture */
   --ib-wave-filter:invert(1) grayscale(1);
   --ib-wave-opacity:.22;
@@ -71,11 +71,11 @@
    «Сутінки» values exactly for brand #211A52 (#383645, #413F4E, #4A4858, #53515F). */
 [data-theme="dark"]{
   color-scheme:dark;
-  --ib-paper:color-mix(in srgb,#403F41,var(--ev-brand) 25%);
-  --ib-surface:color-mix(in srgb,#4C4B4D,var(--ev-brand) 25%);
-  --ib-raised:color-mix(in srgb,#58575A,var(--ev-brand) 25%);
+  --ib-paper:color-mix(in srgb,#403F41,var(--ev-brand-shade,var(--ev-brand)) 25%);
+  --ib-surface:color-mix(in srgb,#4C4B4D,var(--ev-brand-shade,var(--ev-brand)) 25%);
+  --ib-raised:color-mix(in srgb,#58575A,var(--ev-brand-shade,var(--ev-brand)) 25%);
   --ib-hero:var(--ib-paper);
-  --ib-line:color-mix(in srgb,#646363,var(--ev-brand) 25%);
+  --ib-line:color-mix(in srgb,#646363,var(--ev-brand-shade,var(--ev-brand)) 25%);
   --ib-control:#9896A6;
   --ib-ink:#EEEDF6;
   --ib-body:#DAD9E5;
@@ -83,18 +83,20 @@
   --ib-faint:#C8C6D6;
   --ib-action:#E6E6EE;
   --ib-action-hover:#F5F5F9;
-  --ib-on-action:var(--ev-brand);
+  --ib-on-action:var(--ev-brand-ink,var(--ev-brand));
   --ib-accent:var(--ev-accent-dark);
+  --ib-link:var(--ib-accent);
+  --ib-mark:var(--ib-accent);
   --ib-soft:color-mix(in srgb,var(--ib-surface),var(--ib-accent) 12%);
   --ib-hover:color-mix(in srgb,var(--ib-ink) 6%,transparent);
-  --ib-ok:#7CE7AC;  --ib-ok-bg:color-mix(in srgb,#607167,var(--ev-brand) 25%);
-  --ib-danger:#FDA69E; --ib-danger-bg:color-mix(in srgb,#5D4F4F,var(--ev-brand) 25%);
-  --ib-warn:#E8B45E; --ib-warn-bg:color-mix(in srgb,#544E4A,var(--ev-brand) 25%);
-  --ib-info:#8DB9F5; --ib-info-bg:color-mix(in srgb,#4C5668,var(--ev-brand) 25%);
+  --ib-ok:#7CE7AC;  --ib-ok-bg:color-mix(in srgb,#607167,var(--ev-brand-shade,var(--ev-brand)) 25%);
+  --ib-danger:#FDA69E; --ib-danger-bg:color-mix(in srgb,#5D4F4F,var(--ev-brand-shade,var(--ev-brand)) 25%);
+  --ib-warn:#E8B45E; --ib-warn-bg:color-mix(in srgb,#544E4A,var(--ev-brand-shade,var(--ev-brand)) 25%);
+  --ib-info:#8DB9F5; --ib-info-bg:color-mix(in srgb,#4C5668,var(--ev-brand-shade,var(--ev-brand)) 25%);
   --ib-solved:var(--ib-paper); --ib-solved-line:var(--ib-line);
   --ib-backdrop:rgba(6,5,14,.62);
   --ib-shadow-overlay:0 18px 44px -10px rgba(0,0,0,.55);
-  --ib-mass-btn:#E6E6EE;
+  --ib-mass-btn:var(--ev-on-brand,#E6E6EE);
   --ib-wave-opacity:.16;
   --ib-s1:#3987e5;--ib-s2:#d95926;--ib-s3:#199e70;--ib-s4:#b55fd6;--ib-s5:#c98500;
   --ib-s6:#1a94ad;--ib-s7:#d55181;--ib-s8:#2f9a2f;--ib-s9:#e66767;--ib-s10:#a0671f;
@@ -102,23 +104,25 @@
   --ib-grid:var(--ib-line);
 }
 
+/* The organiser's panel stays as it was: its links and marks are the brand's. A preview of the site inside it takes
+   the accent again through its own data-theme. */
+html:has(.event-manage-shell){--ib-link:var(--ib-action);--ib-mark:var(--ib-action)}
+
 /* ── 4. BRAND MASS — same in both themes ─────────────────────────────────────
    sidebar (tower / admin), dark constructor blocks, footer, toasts, mass tiles */
 :root{
   --ib-brand:var(--ev-brand);
-  --ib-brand-hover:color-mix(in srgb,var(--ev-brand),#FFFFFF 5%);
-  --ib-brand-active:color-mix(in srgb,var(--ev-brand),#FFFFFF 13%);
-  --ib-brand-line:color-mix(in srgb,var(--ev-brand),#FFFFFF 17%);
-  --ib-on-brand:#FFFFFF;
-  --ib-on-brand-2:color-mix(in srgb,var(--ev-brand),#FFFFFF 86%);
+  --ib-brand-hover:color-mix(in srgb,var(--ev-brand),var(--ev-on-brand,#FFFFFF) 5%);
+  --ib-brand-active:color-mix(in srgb,var(--ev-brand),var(--ev-on-brand,#FFFFFF) 13%);
+  --ib-brand-line:color-mix(in srgb,var(--ev-brand),var(--ev-on-brand,#FFFFFF) 17%);
+  --ib-on-brand:var(--ev-on-brand,#FFFFFF);
+  --ib-on-brand-2:color-mix(in srgb,var(--ev-brand),var(--ev-on-brand,#FFFFFF) 86%);
   /* on-brand-3: 66% white keeps >=5:1 on the active row for the default brand. A light custom brand can
      lift it: the event front precomputes --ev-on-brand-3 on save (contrast floor 4.5:1 on --ib-brand-active). */
-  --ib-on-brand-3:var(--ev-on-brand-3,color-mix(in srgb,var(--ev-brand),#FFFFFF 66%));
-  --ib-brand-points:color-mix(in srgb,var(--ev-brand),#FFFFFF 84%);
+  --ib-on-brand-3:var(--ev-on-brand-3,color-mix(in srgb,var(--ev-brand),var(--ev-on-brand,#FFFFFF) 66%));
+  --ib-brand-points:color-mix(in srgb,var(--ev-brand),var(--ev-on-brand,#FFFFFF) 84%);
 
   /* type */
-  --ib-font:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --ib-mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
   --ib-fs-12:12px;--ib-fs-13:13px;--ib-fs-14:14px;--ib-fs-15:15px;--ib-fs-16:16px;
   --ib-fs-11:var(--ib-fs-12);   /* alias: nothing in the product is set under 12px */
   --ib-fs-20:20px;--ib-fs-24:24px;--ib-fs-32:32px;--ib-fs-48:48px;--ib-fs-72:72px;
@@ -155,13 +159,13 @@
 }
 [data-live="dark"]{
   --ib-live-bg:var(--ev-brand);--ib-live-panel:var(--ev-brand);
-  --ib-live-line:color-mix(in srgb,var(--ev-brand),#FFFFFF 17%);
-  --ib-live-ink:#FFFFFF;
-  --ib-live-dim:color-mix(in srgb,var(--ev-brand),#FFFFFF 86%);
-  --ib-live-faint:color-mix(in srgb,var(--ev-brand),#FFFFFF 60%);
-  --ib-live-lead:color-mix(in srgb,var(--ev-brand),#FFFFFF 3%);
+  --ib-live-line:color-mix(in srgb,var(--ev-brand),var(--ev-on-brand,#FFFFFF) 17%);
+  --ib-live-ink:var(--ev-on-brand,#FFFFFF);
+  --ib-live-dim:color-mix(in srgb,var(--ev-brand),var(--ev-on-brand,#FFFFFF) 86%);
+  --ib-live-faint:color-mix(in srgb,var(--ev-brand),var(--ev-on-brand,#FFFFFF) 60%);
+  --ib-live-lead:color-mix(in srgb,var(--ev-brand),var(--ev-on-brand,#FFFFFF) 3%);
   --ib-live-grid:var(--ib-live-line);--ib-live-axis:var(--ib-live-faint);
-  --ib-live-other:color-mix(in srgb,var(--ev-brand),#FFFFFF 50%);--ib-live-grip:var(--ib-live-other);
+  --ib-live-other:color-mix(in srgb,var(--ev-brand),var(--ev-on-brand,#FFFFFF) 50%);--ib-live-grip:var(--ib-live-other);
   --ib-s1:#3987e5;--ib-s2:#d95926;--ib-s3:#199e70;--ib-s4:#b55fd6;--ib-s5:#c98500;
   --ib-s6:#1a94ad;--ib-s7:#d55181;--ib-s8:#2f9a2f;--ib-s9:#e66767;--ib-s10:#a0671f;
   --ib-s-own:var(--ev-accent-live);color-scheme:dark;

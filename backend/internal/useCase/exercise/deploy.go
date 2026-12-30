@@ -493,7 +493,7 @@ func (u *ExerciseUseCase) deployVariantTest(ctx context.Context, eventID *uuid.U
 		topo = withDeviceImages(topo, brainImages, true)
 	}
 	// Every image must be pullable before anything is created; the agent gets exactly the credentials they need.
-	topo, pullCredentials, err := u.prepareLabImages(ctx, eventID, exerciseID, topo)
+	topo, pullCredentials, err := u.prepareLabImages(ctx, topo)
 	if err != nil {
 		return exerciseModel.DeployHandle{}, err
 	}

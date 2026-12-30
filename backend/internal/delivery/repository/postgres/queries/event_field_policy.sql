@@ -37,6 +37,19 @@ WHERE answer.event_id = sqlc.arg(event_id)
 ORDER BY answer.submitted_at DESC
 LIMIT 1;
 
+-- name: LockLatestEventRegistrationAnswerRow :one
+-- The same row held until the transaction ends: two edits of one person take turns.
+SELECT answer.form_version_id, answer.answers
+FROM event_form_answers answer
+         JOIN event_form_versions version ON version.id = answer.form_version_id
+         JOIN event_forms form ON form.id = version.form_id
+WHERE answer.event_id = sqlc.arg(event_id)
+  AND answer.user_id = sqlc.arg(user_id)
+  AND form.purpose = 'registration'
+ORDER BY answer.submitted_at DESC
+LIMIT 1
+FOR UPDATE OF answer;
+
 -- name: UpdateEventFormAnswerValues :execrows
 -- Staff-only edits change the values only: submitted_at stays the moment the
 -- participant answered.

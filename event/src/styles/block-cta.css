@@ -18,4 +18,6 @@
 /* Join action states: the status replaces the button without an action; while the
    visitor's status loads, an invisible copy keeps the button's space (B5). */
 .ib-block-cta__status{cursor:default;pointer-events:none;opacity:.7}
-.ib-block-cta__reserved{visibility:hidden;pointer-events:none}
+.ib-block-cta__reserved{position:relative;visibility:hidden;pointer-events:none}
+/* Only the loader is seen in the held place. */
+.ib-block-cta__reserved .ib-busy-mark{position:absolute;inset:0;margin:auto;visibility:visible}

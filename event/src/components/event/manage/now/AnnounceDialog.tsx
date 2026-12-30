@@ -25,8 +25,9 @@ export function AnnounceDialog({eventID, initialText, onClose, onDone}: {eventID
     }
     return <DialogModal open onClose={onClose} title={t("manage.now.announce")}
         footer={<><button type="button" className="ib-btn" onClick={onClose}>{t("common.cancel")}</button><EventButton type="submit" form="now-announce" className="ib-btn ib-btn--primary" disabled={empty} busy={busy} busyLabel={t("common.busy.saving")}>{t("manage.now.announceConfirm")}</EventButton></>}>
-        <form id="now-announce" className="event-now__extend" onSubmit={event => void submit(event)} noValidate>
-            <label><span className="ib-sr">{t("manage.now.announceText")}</span><textarea className="ib-input" rows={4} maxLength={BANNER_TEXT_MAX} value={text} placeholder={t("manage.now.announceText")} onChange={event => setText(event.target.value)} /></label>
+        <form method="post" id="now-announce" className="event-now__extend" onSubmit={event => void submit(event)} noValidate>
+            <label><span>{t("manage.now.announceText")}</span><textarea className="ib-input" rows={4} maxLength={BANNER_TEXT_MAX} value={text} aria-describedby="now-announce-who" onChange={event => setText(event.target.value)} /></label>
+            <p className="ib-field__hint" id="now-announce-who">{t("manage.now.announceWho")}</p>
         </form>
     </DialogModal>;
 }

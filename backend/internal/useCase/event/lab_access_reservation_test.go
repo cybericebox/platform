@@ -118,6 +118,9 @@ func newLabAccessReservationFixture(t *testing.T, accounting, exists bool) *labA
 }
 
 func (f *labAccessReservationFixture) expectSync(vpn, runtime bool, passes int) {
+	f.q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Nobody of these clients takes part with something to confirm.
+	f.q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	f.q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return([]postgres.ListDirtyEventLabAccessSyncsRow{
 		{EventTeamID: f.teamID, EventID: f.eventID, DesiredRevision: 2, AppliedRevision: 1, VpnEnabled: vpn, RuntimeOpen: runtime},
 	}, nil).Times(passes)
@@ -158,6 +161,9 @@ func TestReconcilePendingLabAccess_MissingReservationStillRevokesExistingGroup(t
 	for _, vpn := range []bool{true, false} {
 		t.Run(map[bool]string{true: "revoke", false: "stop"}[vpn], func(t *testing.T) {
 			f := newLabAccessReservationFixture(t, true, true)
+			f.q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+			// Nobody of these clients takes part with something to confirm.
+			f.q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 			f.q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return([]postgres.ListDirtyEventLabAccessSyncsRow{
 				{EventTeamID: f.teamID, EventID: f.eventID, DesiredRevision: 3, AppliedRevision: 2, VpnEnabled: vpn, RuntimeOpen: false},
 			}, nil)
@@ -189,6 +195,9 @@ func TestReconcilePendingLabAccess_ReservationWaitKeepsRevisionDirtyAfterRevocat
 	var operation uuid.UUID
 	var fingerprint string
 	var applied int64
+	f.q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Nobody of these clients takes part with something to confirm.
+	f.q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	f.q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).DoAndReturn(
 		func(context.Context, int32) ([]postgres.ListDirtyEventLabAccessSyncsRow, error) {
 			if applied == 2 {
@@ -333,6 +342,9 @@ func TestReconcilePendingLabAccess_ReservationWindowInTheFutureIsAWait(t *testin
 	// The window opens: the same sync is admitted.
 	f.budget.StartsAt = time.Now().UTC().Add(-time.Minute)
 	f.gate.startsAt = f.budget.StartsAt
+	f.q.EXPECT().RequestLabAccessForPassedFormDeadlines(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	// Nobody of these clients takes part with something to confirm.
+	f.q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).AnyTimes()
 	f.q.EXPECT().ListDirtyEventLabAccessSyncs(gomock.Any(), int32(100)).Return([]postgres.ListDirtyEventLabAccessSyncsRow{
 		{EventTeamID: f.teamID, EventID: f.eventID, DesiredRevision: 2, AppliedRevision: 1, VpnEnabled: true, RuntimeOpen: true},
 	}, nil)

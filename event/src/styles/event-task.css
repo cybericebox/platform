@@ -1,41 +1,112 @@
-/* The page of one big task: the questions with their points on the left, the open question on the right. */
-.event-task{padding-top:var(--ib-3);display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:var(--ib-8);align-items:start}
-.event-task__list{position:sticky;top:var(--ib-4);display:flex;flex-direction:column;gap:var(--ib-2);min-width:0}
-.event-task__list ol{margin:0;padding:0;list-style:none}
-.event-task__back,.event-task__list-btn{display:inline-flex;align-items:center;gap:var(--ib-2);margin:0 0 var(--ib-2) calc(var(--ib-2) * -1);padding:var(--ib-2);border:0;border-radius:var(--ib-r);background:none;color:var(--ib-body);font:var(--ib-w-medium) var(--ib-fs-14)/1.3 var(--ib-font);text-align:left;cursor:pointer}
-.event-task__back:hover,.event-task__list-btn:hover{background:var(--ib-hover);color:var(--ib-ink)}
-.event-task__back svg,.event-task__list-btn svg{width:16px;height:16px;flex:none}
-.event-task__list-btn{display:none}
-.event-task__row{display:grid;grid-template-columns:24px minmax(0,1fr) 16px auto;align-items:baseline;gap:var(--ib-2);width:100%;padding:var(--ib-2) var(--ib-3);border:0;border-radius:var(--ib-r);background:none;color:var(--ib-body);font:var(--ib-fs-14)/1.35 var(--ib-font);text-align:left;cursor:pointer}
+/* The list view: the tasks on the left, the open one in a column beside them; two screens only on a phone. */
+.event-task{display:grid;grid-template-columns:296px minmax(0,1fr);grid-template-rows:auto 1fr;gap:var(--ib-6);align-items:start}
+.event-task__bar{position:relative;display:flex;grid-column:1/-1;flex-wrap:wrap;align-items:center;gap:var(--ib-2) var(--ib-3);min-width:0;min-height:56px;padding:var(--ib-2) var(--ib-4);background:var(--ib-surface)}
+.event-task__bar h2{min-width:0;margin:0;font-size:var(--ib-fs-16);font-weight:var(--ib-w-semibold);color:var(--ib-ink);overflow-wrap:anywhere}
+.event-task__facts{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--ib-4);margin-left:auto;color:var(--ib-dim);font-size:var(--ib-fs-13);font-variant-numeric:tabular-nums}
+.event-task__facts b{color:var(--ib-ink);font-size:var(--ib-fs-16);font-weight:var(--ib-w-semibold)}
+.event-task__meter{position:absolute;right:0;bottom:0;left:0;height:3px;background:var(--ib-line)}
+.event-task__meter>span{display:block;height:100%;background:var(--ib-ok)}
+.event-task[data-folded]{grid-template-columns:calc(var(--ib-control-h) + 2 * var(--ib-3)) minmax(0,1fr)}
+/* Folded: the numbers of the tasks one under another, each on the colour of its state. A phone has no folding. */
+@media(min-width:601px){
+  .event-task[data-folded] .event-task__list>:not(.event-task__fold-row,.event-task__module){display:none}
+  .event-task[data-folded] .event-task__module{max-height:calc(100dvh - 14rem);overflow-y:auto;scrollbar-width:none;align-items:center;padding-block:2px}
+  .event-task[data-folded] .event-task__module>.ib-empty{display:none}
+  .event-task[data-folded] .event-task__module ol{display:grid;gap:var(--ib-1)}
+  .event-task[data-folded] .event-task__row{display:grid;grid-template-columns:none;place-content:center;width:var(--ib-control-h);height:var(--ib-control-h);padding:0;background:var(--ib-soft);color:var(--ib-ink)}
+  .event-task[data-folded] .event-task__row::before{content:none}
+  .event-task[data-folded] .event-task__row.is-intro{background:none}
+  .event-task[data-folded] .event-task__row.is-solved{background:var(--ib-ok-bg)}
+  .event-task[data-folded] .event-task__row.is-wrong{background:var(--ib-danger-bg)}
+  .event-task[data-folded] .event-task__row .event-task__num{color:inherit;font-weight:var(--ib-w-semibold)}
+  .event-task[data-folded] .event-task__row.is-solved{color:var(--ib-ok)}
+  .event-task[data-folded] .event-task__row.is-wrong{color:var(--ib-danger)}
+  .event-task[data-folded] .event-task__row[aria-current="true"]{outline:2px solid var(--ib-ink);outline-offset:-2px}
+  .event-task[data-folded] .event-task__name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .event-task[data-folded] .event-task__pts{display:none}
+}
+/* At the foot of the list, in sight however long the page is. */
+.event-task__fold-row{position:sticky;bottom:0;display:flex;margin-top:auto;padding-block:var(--ib-2);background:var(--ib-surface)}
+/* In the participant frame the two columns reach the edges and the foot of the page. */
+.event-participant-shell .event-task{flex:1 0 auto;align-items:stretch;gap:0;margin:calc(-1 * var(--ib-6))}
+.event-participant-shell .event-line+.event-task,.event-participant-shell .event-line+.event-challenges__timers:empty+.event-task{margin-top:calc(-1 * var(--ib-6))}
+/* A break's clock or a notice above the task page keeps its place: the page does not slide over it. */
+.event-participant-shell .event-challenges__timers:not(:empty)+.event-task,.event-participant-shell .event-challenges__banners+.event-task{margin-top:0}
+.event-participant-shell .event-task__list{padding:var(--ib-3);background:var(--ib-surface);border-right:1px solid var(--ib-line)}
+.event-participant-shell .event-task__body{display:flex;flex-direction:column;background:var(--ib-surface)}
+/* A task reads from the same left line as a page: no column centred in the pane. */
+.event-participant-shell .event-task__body>.event-intro,.event-participant-shell .event-task__body>.event-task__panel.ib-cmodal{width:100%;max-width:880px;margin-inline:0}
+.event-participant-shell .event-task__body>.event-intro{padding:var(--ib-6)}
+/* With the padding of the parts inside, the words start 40px from the list, as in the approved layout. */
+@media(min-width:601px){.event-participant-shell .event-task__body>.event-task__panel.ib-cmodal{padding-inline:var(--ib-4)}}
+.event-participant-shell .event-task__body>.event-task__panel.ib-cmodal{display:flex;flex:1 0 auto;flex-direction:column;max-height:none;margin-block:0;overflow:visible;border:0;border-radius:0;background:transparent}
+.event-task__panel>.ib-cmodal__head{padding-top:var(--ib-6)}
+.event-task__panel .ib-cmodal__title{font-size:var(--ib-fs-20);line-height:32px;letter-spacing:0}
+.event-task__panel>.ib-cmodal__body{flex:1 0 auto;overflow:visible}
+/* The status filter keeps its word, the parts take what is left. */
+/* The whole row folds the list, on the left line of the rows above it. */
+.event-task__fold-row>.ib-tip{display:flex;flex:1;min-width:0}
+.event-task[data-folded] .event-task__fold-row>.ib-tip{flex:none}
+/* The button only: the panel's task blocks (details.event-task__fold) are not this. */
+button.event-task__fold{display:flex;align-items:center;gap:var(--ib-2);width:100%;height:var(--ib-control-h);padding:0 var(--ib-3);border:0;border-radius:var(--ib-r);background:none;color:var(--ib-dim);font:var(--ib-fs-14)/1.35 var(--ib-font);text-align:left;cursor:pointer}
+button.event-task__fold:hover{background:var(--ib-hover);color:var(--ib-ink)}
+.event-task[data-folded] button.event-task__fold{justify-content:center;width:var(--ib-control-h);padding:0}
+button.event-task__fold svg{flex:none;width:16px;height:16px}
+.event-task__list{display:flex;flex-direction:column;gap:var(--ib-3);min-width:0}
+.event-task__list ol{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.event-task__module{display:flex;flex-direction:column;gap:var(--ib-1);min-width:0}
+/* The way back to the modules stands over the name of the one that is open. */
+.event-task__back{display:inline-flex;align-items:center;gap:var(--ib-2);height:var(--ib-control-h);padding:0 var(--ib-3);border:0;background:none;color:var(--ib-dim);font:var(--ib-w-medium) var(--ib-fs-13)/1 var(--ib-font);cursor:pointer}
+.event-task__back:hover{color:var(--ib-ink)}
+.event-task__back svg{width:16px;height:16px;flex:none}
+.event-task__note,.event-task__plan{color:var(--ib-dim);font-size:var(--ib-fs-12);font-variant-numeric:tabular-nums}
+.event-task__list-btn{display:none;align-items:center;gap:var(--ib-2);padding:var(--ib-2) 0;border:0;background:none;color:var(--ib-body);font:var(--ib-w-medium) var(--ib-fs-14)/1.3 var(--ib-font);cursor:pointer}
+.event-task__list-btn svg{width:16px;height:16px;flex:none}
+.event-task__row{position:relative;display:grid;grid-template-columns:16px minmax(0,1fr) auto auto;align-items:start;gap:var(--ib-2);width:100%;padding:var(--ib-2) var(--ib-3);border:0;border-radius:var(--ib-r);background:none;color:var(--ib-body);font:var(--ib-fs-14)/1.35 var(--ib-font);text-align:left;cursor:pointer}
 .event-task__row:hover:not(:disabled){background:var(--ib-hover)}
 .event-task__row[aria-current="true"]{background:var(--ib-soft);color:var(--ib-ink);font-weight:var(--ib-w-semibold)}
 .event-task__row:disabled{color:var(--ib-dim);cursor:default}
 .event-task__row .ib-sr{position:absolute}
-.event-task__row{position:relative}
-.event-task__idx{color:var(--ib-dim);font-size:var(--ib-fs-13)}
-.event-task__ok{width:16px;height:16px;align-self:center;color:var(--ib-ok)}
-.event-task__pts{justify-self:end;color:var(--ib-dim);font-size:var(--ib-fs-13)}
-.event-task__body{min-width:0;max-width:760px}
-.event-task__pane.ib-cmodal{position:static;display:block;width:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
-.event-task__pane .ib-cmodal__head{padding:0 0 var(--ib-3);border:0}
-.event-task__pane .ib-cmodal__body{padding:0;overflow:visible;max-height:none}
-.event-task__pane .ib-cmodal__flag{padding:var(--ib-4) 0 0;border:0;background:none}
-.event-task__pane .ib-cmodal__flag .ib-cmodal__row{display:flex;flex-direction:row;gap:var(--ib-3);align-items:flex-start}
-.event-task__pane .ib-cmodal__flag .ib-cmodal__field{flex:1 1 0;width:auto;min-width:0}
-.event-task__pane .ib-cmodal__flag .ib-cmodal__row>.ib-btn{flex:none;width:auto}
-.event-task__attempts{margin-top:var(--ib-2)}
-.event-task__solves{margin:0 0 var(--ib-3);font-size:var(--ib-fs-14);color:var(--ib-dim)}
-.event-task__solves>summary{cursor:pointer;list-style:none}
-.event-task__solves>summary::-webkit-details-marker{display:none}
-.event-task__solves>summary:hover{color:var(--ib-ink)}
+.event-task__name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.event-task__locked,.event-task__legend{width:16px;height:16px;color:var(--ib-dim)}
+.event-task__row::before{position:absolute;top:4px;bottom:4px;left:0;width:3px;border-radius:2px;background:var(--ib-line);content:""}
+.event-task__row.is-intro{grid-template-columns:16px minmax(0,1fr)}
+.event-task__row.is-solved::before{background:var(--ib-ok)}
+.event-task__row.is-wrong::before{background:var(--ib-danger)}
+.event-task__num{color:var(--ib-dim);font-size:var(--ib-fs-13);text-align:center}
+.event-task__pts{justify-self:end;min-width:36px;padding:1px var(--ib-2);border-radius:999px;background:var(--ib-soft);color:var(--ib-dim);font-size:var(--ib-fs-12);text-align:center}
+.event-task__pts:empty{background:none}
+.event-task__row.is-solved .event-task__pts{background:var(--ib-ok-bg);color:var(--ib-ok)}
+.event-task__row.is-wrong .event-task__pts{background:var(--ib-danger-bg);color:var(--ib-danger)}
+.event-task__body{min-width:0}
+.event-task__panel.ib-cmodal{width:auto;border:1px solid var(--ib-line);box-shadow:none}
+@media(min-width:601px) and (max-width:1100px){
+  /* Wide enough for both filters in words. */
+  .event-task{grid-template-columns:280px minmax(0,1fr)}
+}
+@media(max-width:600px){
+  .event-task,.event-task[data-folded]{grid-template-columns:minmax(0,1fr);gap:0}
+  .event-task[data-pane="question"] .event-task__list,.event-task[data-pane="list"] .event-task__body{display:none}
+  .event-task__fold-row{display:none}
+  /* The back link starts the row: its text stands on the page edge. */
+  .event-task__bar .event-task__back{margin-left:calc(-1 * var(--ib-3))}
+  .event-task__facts{margin-left:0}
+  .event-task__list-btn{display:inline-flex}
+  .event-participant-shell .event-task__list-btn{align-self:flex-start;padding-inline:var(--ib-4)}
+  .event-task__panel>.ib-cmodal__head{padding-top:var(--ib-2)}
+}
+@media(max-width:760px){
+  .event-participant-shell .event-task{margin:calc(-1 * var(--ib-4))}
+  .event-participant-shell .event-line+.event-task,.event-participant-shell .event-line+.event-challenges__timers:empty+.event-task{margin-top:calc(-1 * var(--ib-4))}
+  .event-participant-shell .event-task__body>.event-intro{padding:var(--ib-4)}
+}
+/* The legend stands in the column of a task: the same left line and width as the words of a task. */
+@media(min-width:601px){.event-participant-shell .event-task__body>.event-intro{padding-inline:calc(var(--ib-4) + var(--ib-6))}}
+
 .event-intro{display:flex;flex-direction:column;align-items:stretch;gap:var(--ib-5)}
 .event-intro>*{margin:0;min-width:0}
-.event-intro__cover{display:block;width:100%;aspect-ratio:3/1;object-fit:cover;border-radius:var(--ib-r)}
-.event-intro__drawn{display:block;width:100%;max-width:360px;border-radius:var(--ib-r);overflow:hidden}
 .event-intro__lab.ib-cmodal .ib-cmodal__body{padding:0}
 .event-intro__lab .event-machines{margin-top:var(--ib-3)}
-.event-intro__start{align-self:flex-start}
-.event-cmodal__report+.event-cmodal__report{margin-left:var(--ib-3)}
 .event-machines{margin:var(--ib-6) 0 0}
 .event-machines>ul{margin:0;padding:0;list-style:none;border-top:1px solid var(--ib-line)}
 .event-machines__head{display:flex;justify-content:flex-end;margin-bottom:var(--ib-2)}
@@ -46,23 +117,113 @@
 .event-machine__value{display:inline-flex;align-items:center;gap:var(--ib-1);min-width:0;overflow-wrap:anywhere}
 .event-machine__value .ib-icon-btn svg{width:14px;height:14px}
 @media (max-width:760px){
-  .event-task{display:block}
-  .event-task[data-pane="question"] .event-task__list{display:none}
-  .event-task[data-pane="list"] .event-task__body{display:none}
-  .event-task__list{position:static}
-  .event-task__list-btn{display:inline-flex}
   .event-machine{grid-template-columns:minmax(0,1fr) minmax(0,1fr);row-gap:0;padding:var(--ib-2) 0}
   .event-machine__name{grid-column:1/-1}
   .event-machine>:last-child:not(:empty){grid-column:1/-1;justify-self:stretch}
 }
-.event-task__last{overflow-wrap:anywhere}
 .ib-cmodal__text{display:block;width:100%;min-height:96px;resize:vertical;height:auto;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
 .ib-cmodal__flag .ib-input.ib-cmodal__text{height:auto;padding-block:var(--ib-2)}
 .ib-cmodal__count{margin-top:var(--ib-1);align-self:flex-end;font-size:var(--ib-fs-12);color:var(--ib-dim)}
 .ib-cmodal__count.is-over{color:var(--ib-danger)}
-.event-task__answer-state{margin-bottom:var(--ib-3)}
-.event-task__last-answer{margin:0 0 var(--ib-2);padding:var(--ib-2) var(--ib-3);border-radius:var(--ib-r);background:var(--ib-hover)}
-.event-task__last-answer figcaption{margin:0 0 var(--ib-1);font-size:var(--ib-fs-12);color:var(--ib-dim)}
-.event-task__last-answer p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.event-task__pane .ib-cmodal__flag .ib-cmodal__row:has(.ib-cmodal__text),.ib-cmodal__flag .ib-cmodal__row:has(.ib-cmodal__text){flex-direction:column;align-items:stretch}
-.event-task__pane .ib-cmodal__flag .ib-cmodal__row:has(.ib-cmodal__text)>.ib-btn,.ib-cmodal__flag .ib-cmodal__row:has(.ib-cmodal__text)>.ib-btn{align-self:flex-end;width:auto;min-width:160px}
+/* The team's last answer: one grey line under the field. */
+.event-task__last-answer{margin:var(--ib-1) 0 0;overflow-wrap:anywhere;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-task__last-answer span{white-space:pre-wrap}
+.event-task__tabs{display:flex;gap:var(--ib-5);margin-top:var(--ib-2);border-bottom:1px solid var(--ib-line)}
+.event-task__tabs>button{padding:var(--ib-2) 0;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--ib-dim);font:var(--ib-w-semibold) var(--ib-fs-14)/1.3 var(--ib-font);cursor:pointer}
+.event-task__tabs>button[aria-selected="true"]{border-bottom-color:var(--ib-brand);color:var(--ib-ink)}
+[data-theme="dark"] .event-task__tabs>button[aria-selected="true"]{border-bottom-color:var(--ib-ink)}
+.event-task__answerhead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--ib-2);margin-bottom:var(--ib-1)}
+.event-task__answerhead>span{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-task__actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-3);margin-top:var(--ib-2)}
+.event-task__actions>.event-cmodal__next,.event-task__done~.event-cmodal__next{margin-left:auto;align-self:flex-end}
+/* A text button with no frame: its arrow ends on the edge of the answer field. */
+.event-task__actions>.event-cmodal__next,.event-task__done~.event-cmodal__next{padding-right:0}
+.event-cmodal__next svg{width:16px;height:16px}
+.event-module-tags{display:inline-flex;flex-wrap:wrap;gap:var(--ib-2);min-width:0}
+.event-task__locked-field{display:flex;position:relative;align-items:center}
+.event-task__locked-field>.ib-input.ib-input,.event-task__locked-field>.ib-input[readonly]{width:100%;padding-right:36px;border-color:var(--ib-ok);background:var(--ib-ok-bg);color:var(--ib-ok)}
+.event-task__locked-field>svg{position:absolute;right:12px;width:16px;height:16px;color:var(--ib-ok)}
+.event-cmodal__hints-fold>summary{list-style:none}
+.event-cmodal__hints-fold>summary::-webkit-details-marker{display:none}
+.event-cmodal__hints-fold[open]>summary{margin-bottom:var(--ib-3)}
+/* The filters over the tasks are quiet words, not framed fields. */
+.event-line .event-board-filters__select.event-select{width:auto;min-width:0;border-color:transparent;background:transparent;font-weight:var(--ib-w-semibold);color:var(--ib-dim)}
+.event-line .event-board-filters__select.event-select:hover{color:var(--ib-ink)}
+
+/* A module participants do not see yet, as whoever plans it reads it: pale, with when it opens. */
+.event-task__bar.is-planned h2,.event-task__module.is-planned :is(.event-task__name,.event-task__pts),.ib-board__sec.is-planned>:not(header){opacity:.85}
+.event-modules__item.is-planned .event-modules__body>:not(.event-modules__plan),.event-modules__item.is-planned .event-modules__art{opacity:.85}
+
+/* The first level of the list view: the modules alone, one airy line each. */
+/* The filters stand in a row under the head, or at the right of the state line over the board. */
+.event-challenges>.ib-page-header~.event-line{margin-top:0;margin-inline:0;padding-inline:0;background:none}
+.event-challenges>.ib-page-header~.event-line .event-board-filters{margin-left:calc(-1 * var(--ib-3))}
+.event-state-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-4);margin-bottom:var(--ib-4);padding-bottom:var(--ib-4);border-bottom:1px solid var(--ib-line)}
+.event-state-row>.event-board-filters{width:auto;flex:none}
+.event-state-row>.event-scene:has(~*){flex:1 1 0;min-width:min(100%,280px);margin:0;padding:0;border:0}
+/* The names of the modules start on the page's left line; the hover ground reaches a little past it. */
+.event-participant-shell .ib-admin-shell__main:has(.event-modules,.event-challenges.is-modules){background:var(--ib-paper)}
+.event-modules{display:flex;flex-direction:column;gap:var(--ib-3);margin:0;padding:0;list-style:none}
+.event-modules__item{overflow:hidden;border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-surface)}
+.event-modules__item:has(.event-modules__open:not(:disabled):hover){border-color:var(--ib-line-strong,var(--ib-dim))}
+.event-modules__row{position:relative;display:flex;align-items:stretch}
+.event-modules__open{display:flex;flex:1;align-items:stretch;min-width:0;min-height:130px;padding:0;border:0;background:none;color:var(--ib-ink);font:var(--ib-fs-14)/1.35 var(--ib-font);text-align:left;cursor:pointer}
+.event-modules__open:disabled{color:var(--ib-dim);cursor:default}
+.event-modules__open.is-bare{min-height:0}
+.event-modules__body{display:flex;flex:1;flex-direction:column;justify-content:center;gap:var(--ib-2);min-width:0;padding:var(--ib-4)}
+.event-modules__head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2)}
+.event-modules__name{overflow-wrap:anywhere;font-size:var(--ib-fs-16);font-weight:var(--ib-w-semibold)}
+.event-modules__mark,.event-modules__machines{width:16px;height:16px;flex:none;color:var(--ib-dim)}
+.event-modules__facts{display:flex;flex-wrap:wrap;column-gap:var(--ib-4);color:var(--ib-dim);font-size:var(--ib-fs-13);font-variant-numeric:tabular-nums}
+.event-modules__state{display:inline-flex;align-items:center;gap:var(--ib-1)}
+.event-modules__state svg{width:14px;height:14px}
+.event-modules__item.is-done .event-modules__state{color:var(--ib-ok)}
+.event-modules__meter{display:block;max-width:320px;height:4px;overflow:hidden;border-radius:2px;background:var(--ib-line)}
+.event-modules__meter>span{display:block;height:100%;background:var(--ib-ok)}
+.event-modules__time,.event-modules__plan{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-modules__art{display:flex;flex:none;align-items:center;justify-content:center;width:240px;overflow:hidden;background:var(--ib-soft)}
+.event-modules__art img{width:100%;height:100%;object-fit:cover}
+.event-modules__art .ib-cover{width:180px;max-width:100%;border:0;border-radius:0;background:transparent}
+.event-modules__art .ib-cover__title{display:none}
+/* A module nobody will get until its showing is chosen: framed and worded as a warning, the way out under it. */
+.event-modules__item.is-problem{border-color:var(--ib-warn)}
+.event-modules__item.is-problem .event-modules__plan{color:var(--ib-warn)}
+/* It stands on the line of the texts, inside the text column: the picture keeps the whole height of the card. */
+.event-modules__item{position:relative}
+.event-modules__item.is-problem .event-modules__body{padding-bottom:calc(var(--ib-control-h) + var(--ib-3) + var(--ib-2))}
+.event-modules__setup{position:absolute;bottom:var(--ib-3);left:var(--ib-4);margin:0}
+.event-modules__item.is-sortable .event-modules__setup{left:calc(28px + var(--ib-4))}
+/* For whoever plans the event: what participants do not have is grey; a module is dragged by its grip, on a phone moved from its menu. */
+.event-modules__item.is-planned .event-modules__art,.ib-board__sec.is-planned>.ib-tiles{filter:grayscale(1)}
+.ib-board__sec.is-planned h3{cursor:pointer}
+.ib-board__sec.is-problem .event-board__note{color:var(--ib-warn)}
+.event-board__setup{margin:0 0 var(--ib-2)}
+.event-module-grip{display:flex;flex:none;align-items:center;justify-content:center;align-self:stretch;width:28px;padding:0;border:0;background:none;color:var(--ib-dim);cursor:grab;touch-action:none}
+.event-module-grip:active{cursor:grabbing}
+/* The organiser's tools of a module come with the pointer or the keyboard; their room stays, nothing jumps. A screen
+   without a pointer always has the menu. */
+@media(hover:hover){
+  :is(.event-modules__item,.ib-board__sec):not(:hover,:focus-within) :is(.event-module-grip,.event-set-menu:not([data-state="open"])){opacity:0}
+}
+.ib-board__cat .ib-tip:has(.event-module-grip){flex:none;min-width:0;align-self:center}
+.ib-board__cat .event-module-grip{width:20px;height:24px}
+[data-sortable-source]{opacity:.4}
+@media (max-width:720px){.event-modules__item.is-sortable .event-modules__setup{left:var(--ib-4)}.event-module-grip,.ib-tip:has(.event-module-grip){display:none!important}}
+/* The «⋯» lies over the text part, so the picture reaches the edge of the card for everyone. */
+.event-modules__menu{position:absolute;top:var(--ib-2);right:calc(240px + var(--ib-2));display:flex;align-items:center;justify-content:center}
+.event-modules__open.is-bare~.event-modules__menu{right:var(--ib-2)}
+.event-modules__row:has(>.event-modules__menu>*) .event-modules__body{padding-right:calc(var(--ib-control-h) + var(--ib-4))}
+.event-modules__menu:empty{display:none}
+.event-modules__blocked{margin:0;padding:0 var(--ib-4) var(--ib-3);color:var(--ib-dim);font-size:var(--ib-fs-13)}
+@media(max-width:600px){
+  /* Two lines: the name, under it the state at the left and what is done with the points always at the right end. */
+  .event-modules__art{width:112px}
+  .event-modules__menu{right:calc(112px + var(--ib-2))}
+  .event-modules__body{padding:var(--ib-3)}
+  .event-modules__item .event-modules__setup,.event-modules__item.is-sortable .event-modules__setup{left:var(--ib-3)}
+}
+/* Over the modules the filters start where their names do. */
+@media(min-width:601px){
+}
+/* A little air between the name of the module and its first task. */
+.event-task__module>.is-intro,.event-task__module>:not(.is-intro)+ol{margin-top:var(--ib-1)}

@@ -9,7 +9,7 @@ import {consumeJoinIntent} from "@/utils/joinIntent";
 const path = vi.hoisted(() => ({value: "/"}));
 vi.mock("next/navigation", () => ({usePathname: () => path.value, useRouter: () => ({refresh: () => {}})}));
 const user = vi.hoisted(() => ({current: (() => new Promise(() => {})) as () => Promise<unknown>}));
-vi.mock("@/api/clientAuth", () => ({getCurrentUser: () => user.current(), getJoinStatus: () => new Promise(() => {}), getOwnTeam: () => new Promise(() => {})}));
+vi.mock("@/api/clientAuth", () => ({getCurrentUser: () => user.current(), getJoinStatus: () => new Promise(() => {}), getOwnTeam: () => new Promise(() => {}), getParticipation: () => new Promise(() => {})}));
 vi.mock("@/api/participantEventInfo", () => ({getParticipantEventInfo: () => new Promise(() => {})}));
 vi.mock("./GuestShell", () => ({GuestShell: ({children}: {children: React.ReactNode}) => <main>{children}</main>}));
 vi.mock("./ParticipantShell", () => ({ParticipantShell: ({children}: {children: React.ReactNode}) => <main>{children}</main>}));
@@ -27,7 +27,33 @@ it("keeps server-rendered public content visible during browser-only auth checks
     expect(screen.queryByText("Завантаження події")).toBeNull();
 });
 
-it.each(["/challenges", "/participation", "/join", "/invite", "/forms", "/p/rules", "/team"])("retries %s in the browser when the server had no event", route => {
+// With the sign-in hint nothing public is drawn until it is known who reads; without it the page is a guest's at once.
+it("draws no public frame on an organisers' page while a signed-in person is unknown", () => {
+    path.value = "/rules";
+    const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
+    const {container} = render(<QueryClientProvider client={client}><AppShell event={{EventID: "event-1", Name: "Захід"} as never} signedIn unavailable={false}><h1>Правила</h1></AppShell></QueryClientProvider>);
+    expect(screen.queryByRole("heading", {name: "Правила"})).toBeNull();
+    expect(screen.getByText("Завантаження події")).toBeTruthy();
+    expect(container.querySelector(".event-frame-pending")).toBeTruthy();
+});
+
+it.each(["/", "/rules", "/scoreboard"])("writes %s for a visitor with no session into the first HTML, with no loader", route => {
+    path.value = route;
+    const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
+    const html = renderToString(<QueryClientProvider client={client}><AppShell event={{EventID: "event-1", Name: "Захід"} as never} unavailable={false}><h1>Сторінка</h1></AppShell></QueryClientProvider>);
+    expect(html).toContain("Сторінка");
+    expect(html).not.toContain("Завантаження події");
+    expect(html).not.toContain("hidden");
+});
+
+it.each(["/", "/rules"])("shows nothing of %s for an event the server may not read", route => {
+    path.value = route;
+    const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
+    render(<QueryClientProvider client={client}><AppShell event={null} unavailable={false}><h1>Сторінка</h1></AppShell></QueryClientProvider>);
+    expect(screen.getByTestId("private-bootstrap")).toBeTruthy();
+});
+
+it.each(["/challenges", "/profile", "/join", "/invite", "/forms", "/rules", "/team"])("retries %s in the browser when the server had no event", route => {
     path.value = route;
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
     render(<QueryClientProvider client={client}><AppShell event={null} unavailable={false}><h1>Сторінка</h1></AppShell></QueryClientProvider>);
@@ -83,7 +109,7 @@ describe("session pages of a visible event", () => {
         Object.defineProperty(window, "location", {configurable: true, value: original});
     });
 
-    it.each(["/challenges", "/participation", "/team", "/forms"])("sends an anonymous visitor of %s straight to the ID sign-in with return_to", async route => {
+    it.each(["/challenges", "/profile", "/team", "/forms"])("sends an anonymous visitor of %s straight to the ID sign-in with return_to", async route => {
         user.current = async () => null;
         mount(route);
         await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(1));

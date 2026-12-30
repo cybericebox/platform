@@ -16,7 +16,8 @@ describe("touch targets", () => {
   })
 
   it("buttons are 44 px themselves; the password toggle and inline links carry it", () => {
-    expect(renderToStaticMarkup(<Button>x</Button>)).toContain("pointer-coarse:h-11")
+    expect(renderToStaticMarkup(<Button>x</Button>)).toContain("ib-btn")
+    expect(src("../../../../ui/src/button/button.css")).toContain("@media (pointer:coarse){.ib-btn{height:44px}}")
     expect(renderToStaticMarkup(<PasswordInput />)).toMatch(/<button[^>]*class="[^"]*ib-tap/)
     expect(inlineLinkClass).toContain("ib-tap")
     expect(authLinkClass).toContain("ib-tap")

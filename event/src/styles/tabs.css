@@ -26,7 +26,7 @@
   transition:color var(--ib-dur-fast) var(--ib-ease),border-color var(--ib-dur-fast) var(--ib-ease)}
 .ib-tabs>[role="tab"]:hover,.ib-tabs>[role="tab"].is-hover{color:var(--ib-ink);border-bottom-color:var(--ib-line)}
 .ib-tabs>[role="tab"]:focus-visible,.ib-tabs>[role="tab"].is-focus{outline:2px solid var(--ib-action);outline-offset:2px;border-radius:var(--ib-r-sm)}
-.ib-tabs>[role="tab"][aria-selected="true"]{color:var(--ib-ink);font-weight:var(--ib-w-semibold);border-bottom-color:var(--ib-action)}
+.ib-tabs>[role="tab"][aria-selected="true"]{color:var(--ib-ink);font-weight:var(--ib-w-semibold);border-bottom-color:var(--ib-mark)}
 .ib-tabs>[role="tab"]:disabled,.ib-tabs>[role="tab"][aria-disabled="true"]{color:var(--ib-faint);cursor:not-allowed;border-bottom-color:transparent;opacity:.7}
 .ib-tabs>[role="tab"] .ib-num{font-size:var(--ib-fs-12);color:var(--ib-faint);font-weight:var(--ib-w-regular)}
 .ib-tabs>[role="tab"]>svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

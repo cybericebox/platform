@@ -165,7 +165,7 @@ func (s *LiveResultsStream) Replay(ctx context.Context, afterRevision int64) (Li
 		return LiveResultsReplay{}, err
 	}
 	reload := false
-	vis, own := policy.visibility(), policy.ownTeam()
+	vis := policy.visibility()
 	for _, change := range changes {
 		replay.LastRevision = change.Revision
 		if rated && movesScore(change.Kind) {
@@ -173,18 +173,12 @@ func (s *LiveResultsStream) Replay(ctx context.Context, afterRevision int64) (Li
 			reload = true
 			continue
 		}
-		if vis != everything && restrictedSolveChange(vis, own, change) {
-			// The change names a team and a task (or moves the own total): this reader gets a reload instead.
+		if vis != everything && restrictedSolveChange(vis, change) {
+			// The change names a team and a task this reader gets a reload instead.
 			reload = true
 			continue
 		}
-		switch shown.verdict(change) {
-		case changeDropped:
-			continue
-		case changeBelowTheRows:
-			// A team below the shown rows may move into them: tell the client to reload instead of
-			// handing it a row it does not display.
-			reload = true
+		if !shown.keeps(change) {
 			continue
 		}
 		replay.Changes = append(replay.Changes, liveResultChangeView(change))
@@ -201,7 +195,7 @@ func (s *LiveResultsStream) Replay(ctx context.Context, afterRevision int64) (Li
 }
 
 // restrictedSolveChange: a solve or an annulled solve this reader may not be told about as a delta.
-func restrictedSolveChange(vis participantVisibility, own *uuid.UUID, change eventResultRepo.Change) bool {
+func restrictedSolveChange(vis participantVisibility, change eventResultRepo.Change) bool {
 	if change.Kind != eventResultRepo.ChangeTeamChallengeSolved && change.Kind != eventResultRepo.ChangeTeamChallengeUnsolved {
 		return false
 	}
@@ -209,42 +203,27 @@ func restrictedSolveChange(vis participantVisibility, own *uuid.UUID, change eve
 	if err := json.Unmarshal(change.Payload, &payload); err != nil {
 		return true
 	}
-	return vis.restrictsSolveChange(own, &payload.TeamID)
+	return vis.restrictsSolveChange()
 }
 
-// shownTeams is who a viewer's board shows: the visible teams, the top RowsLimit of them, and the viewer's own
-// team. A moderator sees every change; for anyone else a change about a team the board does not show is not
-// sent (a hidden team's solve, a verdict on it, a team below the row limit).
+// shownTeams is who a viewer's board shows: the visible teams and the viewer's own team. A moderator sees every
+// change; for anyone else a change about a team the board does not show is not sent (a hidden team's solve, a
+// verdict on it).
 type shownTeams struct {
 	all     bool
 	visible map[uuid.UUID]bool
-	shown   map[uuid.UUID]bool
 }
 
-type changeVerdict int
-
-const (
-	changeKept changeVerdict = iota
-	changeDropped
-	changeBelowTheRows
-)
-
-// verdict decides one change. A change that names no team, or whose team cannot be read, is kept.
-func (t shownTeams) verdict(change eventResultRepo.Change) changeVerdict {
+// keeps reports whether a change is sent. A change that names no team, or whose team cannot be read, is.
+func (t shownTeams) keeps(change eventResultRepo.Change) bool {
 	if t.all || (change.Kind != eventResultRepo.ChangeTeamChallengeSolved && change.Kind != eventResultRepo.ChangeTeamChallengeUnsolved) {
-		return changeKept
+		return true
 	}
 	var payload teamChallengeResultChange
 	if err := json.Unmarshal(change.Payload, &payload); err != nil {
-		return changeKept
+		return true
 	}
-	switch {
-	case t.shown[payload.TeamID]:
-		return changeKept
-	case t.visible[payload.TeamID]:
-		return changeBelowTheRows
-	}
-	return changeDropped
+	return t.visible[payload.TeamID]
 }
 
 func (s *LiveResultsStream) shownTeams(ctx context.Context, policy resultsPolicy, revision int64, changes []eventResultRepo.Change) (shownTeams, error) {
@@ -256,16 +235,9 @@ func (s *LiveResultsStream) shownTeams(ctx context.Context, policy resultsPolicy
 	if err != nil {
 		return shownTeams{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the scoreboard").Err()
 	}
-	out := shownTeams{visible: make(map[uuid.UUID]bool, len(entries)), shown: make(map[uuid.UUID]bool, len(entries))}
-	limit := len(entries)
-	if rows := policy.cfg.Results.RowsLimit; rows != nil && int(*rows) < limit {
-		limit = int(*rows)
-	}
-	for i, entry := range entries {
+	out := shownTeams{visible: make(map[uuid.UUID]bool, len(entries))}
+	for _, entry := range entries {
 		out.visible[entry.TeamID] = true
-		if i < limit || (own != nil && entry.TeamID == *own) {
-			out.shown[entry.TeamID] = true
-		}
 	}
 	return out, nil
 }

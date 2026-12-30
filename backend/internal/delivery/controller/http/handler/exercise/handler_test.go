@@ -77,14 +77,12 @@ type fakeUC struct {
 	testDeploys           []exerciseModel.TestDeploy
 	listDeploysExercise   uuid.UUID
 	checked               string
-	imageScope            imageRegistryUseCase.Scope
 	checkedImages         []string
 	services              []imageRegistryUseCase.ImageServiceInfo
 	consoleDevice         string
 	documentFlags         bool
 	capabilities          exerciseUseCase.LabCapabilitiesView
 	availability          []imageRegistryModel.Availability
-	scopeAsked            bool
 	// access overrides what AuthorizeExercise grants (nil: full, flags included).
 	access *exerciseUseCase.Access
 	// managedEvent is the event the caller owns/manages (uuid.Nil: none); exportable are the tasks of it.
@@ -291,7 +289,7 @@ func (f *fakeUC) KernelLogAvailable() bool                                { retu
 func (f *fakeUC) TestDeployDossier(context.Context, exerciseUseCase.Actor, uuid.UUID) (exerciseUseCase.DossierView, error) {
 	return exerciseUseCase.DossierView{}, nil
 }
-func (f *fakeUC) DraftDocument(_ context.Context, _ uuid.UUID, withFlags bool) ([]byte, error) {
+func (f *fakeUC) DraftDocument(_ context.Context, _ uuid.UUID, withFlags, _ bool) ([]byte, error) {
 	f.documentFlags = withFlags
 	return []byte("schema: cib-exercise/1.0\n"), f.err
 }
@@ -972,6 +970,34 @@ func TestGetVersion_Returns200(t *testing.T) {
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("want 200, got %d body=%s", w.Code, w.Body.String())
+	}
+}
+
+// The reading of the tasks is open to exactly those who open the version: refused with it, and a reader without full
+// access gets the published version only, without a solution.
+func TestReadVersion_SharesTheAccessOfTheVersion(t *testing.T) {
+	exID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	view := exerciseUseCase.VersionView{ID: versionID, ExerciseID: exID, Status: "published", Variants: []exerciseModel.Variant{
+		{Tasks: []exerciseModel.Task{{ID: uuid.Must(uuid.NewV7()), Name: "find it", Check: exerciseModel.FlagCheck("ICE{kept-back}")}}},
+	}}
+	url := "/api/exercises/" + exID.String() + "/versions/" + versionID.String() + "/reading"
+	get := func(uc *fakeUC) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		newEngine(uc, uuid.Must(uuid.NewV7())).ServeHTTP(w, httptest.NewRequest(http.MethodGet, url, nil))
+		return w
+	}
+
+	open := get(&fakeUC{versionView: view, access: &exerciseUseCase.Access{}})
+	if open.Code != http.StatusOK || !strings.Contains(open.Body.String(), "find it") || strings.Contains(open.Body.String(), "kept-back") {
+		t.Fatalf("want the task without its solution, got %d body=%s", open.Code, open.Body.String())
+	}
+	if refused := get(&fakeUC{versionView: view, authErr: exerciseModel.ErrExerciseForbidden.Err()}); refused.Code != http.StatusForbidden {
+		t.Fatalf("want 403, got %d", refused.Code)
+	}
+	draft := view
+	draft.Status = "draft"
+	if hidden := get(&fakeUC{versionView: draft, access: &exerciseUseCase.Access{}}); hidden.Code != http.StatusNotFound {
+		t.Fatalf("want 404 for an unpublished version, got %d", hidden.Code)
 	}
 }
 
@@ -1932,7 +1958,7 @@ func (f *fakeUC) AuthorizeExercise(ctx context.Context, actor exerciseUseCase.Ac
 	if !roleHolds(roleOf(ctx), fakeActionPermission(action)) {
 		return exerciseUseCase.Access{}, exerciseModel.ErrExerciseForbidden.Err()
 	}
-	return exerciseUseCase.Access{Full: true, Flags: true}, nil
+	return exerciseUseCase.Access{Full: true, Flags: true, Stand: true}, nil
 }
 func (f *fakeUC) AuthorizeFileUpload(ctx context.Context, actor exerciseUseCase.Actor) error {
 	if !roleHolds(roleOf(ctx), rbac.PermExercisesWrite) {
@@ -1987,7 +2013,7 @@ func (f *fakeUC) AuthorizeTestDeploy(ctx context.Context, actor exerciseUseCase.
 func (f *fakeUC) RedactFlags(_ context.Context, _ exerciseUseCase.Actor, v exerciseUseCase.VersionView) (exerciseUseCase.VersionView, error) {
 	return v, nil
 }
-func (f *fakeUC) GetAccessSummary(ctx context.Context, actor exerciseUseCase.Actor) (exerciseUseCase.AccessSummary, error) {
+func (f *fakeUC) GetAccessSummary(ctx context.Context, actor exerciseUseCase.Actor, asked ...uuid.UUID) (exerciseUseCase.AccessSummary, error) {
 	return exerciseUseCase.AccessSummary{IsAdmin: roleHolds(roleOf(ctx), rbac.PermExercisesRead)}, f.err
 }
 func (f *fakeUC) DuplicateExercise(context.Context, exerciseUseCase.Actor, uuid.UUID, string) (exerciseUseCase.ExerciseView, error) {

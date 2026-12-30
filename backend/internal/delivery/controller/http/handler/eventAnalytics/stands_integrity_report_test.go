@@ -16,7 +16,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
-	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 	eventAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/eventAnalytics"
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	eventAnalyticsUseCase "github.com/cybericebox/platform/backend/internal/useCase/eventAnalytics"
@@ -26,53 +25,24 @@ import (
 // calls panic on the nil embedded interface.
 type sectionsUseCase struct {
 	IUseCase
-	thresholds eventAnalyticsModel.IntegrityThresholds
-	filter     eventAnalyticsUseCase.IntegrityFilter
-	integrity  eventAnalyticsUseCase.IntegrityView
-	flags      []eventAnalyticsUseCase.IntegrityFlag
-	reviewed   []string
-	unreviewed []uuid.UUID
-	dismissed  []string
-	removed    []uuid.UUID
-	report     eventAnalyticsUseCase.ReportView
-	stands     eventAnalyticsUseCase.StandsView
+	filter    eventAnalyticsUseCase.IntegrityFilter
+	integrity eventAnalyticsUseCase.IntegrityView
+	flags     []eventAnalyticsUseCase.IntegrityFlag
+	report    eventAnalyticsUseCase.ReportView
+	stands    eventAnalyticsUseCase.StandsView
 }
 
 func (f *sectionsUseCase) EventAnalyticsAccess(context.Context, uuid.UUID, rbac.Claims) (eventAnalyticsModel.Access, error) {
 	return eventAnalyticsModel.Access{Sections: true, Sensitive: true, Export: true, People: true, Traffic: true}, nil
 }
 
-func (f *sectionsUseCase) GetEventAnalyticsIntegrity(_ context.Context, _ uuid.UUID, _, _ *time.Time, th eventAnalyticsModel.IntegrityThresholds, filter eventAnalyticsUseCase.IntegrityFilter) (eventAnalyticsUseCase.IntegrityView, error) {
-	f.thresholds, f.filter = th, filter
+func (f *sectionsUseCase) GetEventAnalyticsIntegrity(_ context.Context, _ uuid.UUID, _, _ *time.Time, filter eventAnalyticsUseCase.IntegrityFilter) (eventAnalyticsUseCase.IntegrityView, error) {
+	f.filter = filter
 	return f.integrity, nil
 }
 
 func (f *sectionsUseCase) GetEventAnalyticsIntegrityFlags(context.Context, uuid.UUID) ([]eventAnalyticsUseCase.IntegrityFlag, error) {
 	return f.flags, nil
-}
-
-func (f *sectionsUseCase) ReviewEventSolve(_ context.Context, _, tc, reviewer uuid.UUID, note string) error {
-	f.reviewed = append(f.reviewed, tc.String()+"|"+reviewer.String()+"|"+note)
-	return nil
-}
-
-func (f *sectionsUseCase) DismissIntegrityPattern(_ context.Context, _, tc, _ uuid.UUID, scope eventAnalyticsModel.DismissScope, kind eventAnalyticsModel.IntegrityKind, key, note string) error {
-	f.dismissed = append(f.dismissed, strings.Join([]string{tc.String(), string(scope), string(kind), key, note}, "|"))
-	return nil
-}
-
-func (f *sectionsUseCase) ListIntegrityDismissals(context.Context, uuid.UUID) ([]eventAnalyticsUseCase.DismissalView, error) {
-	return []eventAnalyticsUseCase.DismissalView{{ID: uuid.UUID{15: 5}, Scope: eventAnalyticsModel.DismissExercise, Kind: eventAnalyticsModel.IntegritySharedWrong, Key: "ice{x}"}}, nil
-}
-
-func (f *sectionsUseCase) RemoveIntegrityDismissal(_ context.Context, _, id uuid.UUID) error {
-	f.removed = append(f.removed, id)
-	return nil
-}
-
-func (f *sectionsUseCase) UnreviewEventSolve(_ context.Context, _, tc uuid.UUID) error {
-	f.unreviewed = append(f.unreviewed, tc)
-	return nil
 }
 
 func (f *sectionsUseCase) GetEventAnalyticsReport(context.Context, uuid.UUID) (eventAnalyticsUseCase.ReportView, error) {
@@ -107,82 +77,51 @@ func sectionsURL(route string) string {
 	return "/api/events/" + uuid.Must(uuid.NewV7()).String() + "/manage/analytics/" + route
 }
 
-func TestIntegrityIsSensitiveAndReadsThresholdsAndFilter(t *testing.T) {
+func TestIntegrityIsSensitiveAndReadsFilter(t *testing.T) {
 	uc := &sectionsUseCase{}
 	team, task := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	w := serveSections(t, uc, sectionsURL("integrity?floorElementary=3&floorHard=200&bruteForceAttempts=9&bruteForceWindow=45&followGap=20&signal=too_fast&reviewed=no&teamId="+team.String()+"&challengeId="+task.String()))
+	w := serveSections(t, uc, sectionsURL("integrity?signal=no_work&teamId="+team.String()+"&challengeId="+task.String()))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	want := eventAnalyticsModel.DefaultIntegrityThresholds()
-	want.Floors["elementary"], want.Floors["hard"] = 3*time.Second, 200*time.Second
-	want.BruteForceAttempts, want.BruteForceWindow, want.FollowGap = 9, 45*time.Second, 20*time.Second
-	require.Equal(t, want, uc.thresholds)
 	require.Equal(t, eventAnalyticsUseCase.IntegrityFilter{
-		Signals: []eventAnalyticsModel.IntegrityKind{eventAnalyticsModel.IntegrityTooFast}, TeamIDs: []uuid.UUID{team}, ChallengeIDs: []uuid.UUID{task}, Reviewed: eventAnalyticsUseCase.ReviewedNotYet,
+		Signals: []eventAnalyticsModel.IntegrityKind{eventAnalyticsModel.IntegrityNoWork}, TeamIDs: []uuid.UUID{team}, ChallengeIDs: []uuid.UUID{task},
 	}, uc.filter)
 
 	uc = &sectionsUseCase{}
-	require.Equal(t, http.StatusOK, serveSections(t, uc, sectionsURL("integrity?signal=too_fast&signal=no_access")).Code)
-	require.Equal(t, []eventAnalyticsModel.IntegrityKind{eventAnalyticsModel.IntegrityTooFast, eventAnalyticsModel.IntegrityNoAccess}, uc.filter.Signals)
+	require.Equal(t, http.StatusOK, serveSections(t, uc, sectionsURL("integrity?signal=cross_flag&signal=no_work")).Code)
+	require.Equal(t, []eventAnalyticsModel.IntegrityKind{eventAnalyticsModel.IntegrityCrossFlag, eventAnalyticsModel.IntegrityNoWork}, uc.filter.Signals)
 
-	// No parameters: the defaults and no filter.
+	// No parameters: no filter.
 	uc = &sectionsUseCase{}
 	require.Equal(t, http.StatusOK, serveSections(t, uc, sectionsURL("integrity")).Code)
-	require.Equal(t, eventAnalyticsModel.DefaultIntegrityThresholds(), uc.thresholds)
 	require.Equal(t, eventAnalyticsUseCase.IntegrityFilter{}, uc.filter)
 
-	for _, bad := range []string{"floorHard=slow", "signal=same_answer", "reviewed=maybe", "teamId=nope", "challengeId=1"} {
+	for _, bad := range []string{"signal=too_fast", "teamId=nope", "challengeId=1"} {
 		require.Equal(t, http.StatusBadRequest, serveSections(t, &sectionsUseCase{}, sectionsURL("integrity?"+bad)).Code, bad)
 	}
 }
 
 func TestIntegrityResponseCarriesEvidence(t *testing.T) {
-	item := eventAnalyticsUseCase.IntegrityItem{FlaggedSolve: eventAnalyticsModel.FlaggedSolve{
+	item := eventAnalyticsModel.FlaggedSolve{
 		Team: eventAnalyticsModel.IntegrityTeam{Name: "A"}, ChallengeName: "Web", Level: "easy",
-		Signals: []eventAnalyticsModel.IntegritySignal{{Kind: eventAnalyticsModel.IntegrityTooFast, Seconds: 3, Baseline: 20}},
-	}}
-	uc := &sectionsUseCase{integrity: eventAnalyticsUseCase.IntegrityView{Items: []eventAnalyticsUseCase.IntegrityItem{item}, Total: 1,
-		Counts: map[eventAnalyticsModel.IntegrityKind]int{eventAnalyticsModel.IntegrityTooFast: 1}}}
+		Signals: []eventAnalyticsModel.IntegritySignal{{Kind: eventAnalyticsModel.IntegrityNoWork, NoLab: true}},
+	}
+	uc := &sectionsUseCase{integrity: eventAnalyticsUseCase.IntegrityView{Items: []eventAnalyticsModel.FlaggedSolve{item}, Total: 1,
+		Counts: map[eventAnalyticsModel.IntegrityKind]int{eventAnalyticsModel.IntegrityNoWork: 1}}}
 	w := serveSections(t, uc, sectionsURL("integrity"))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	require.Contains(t, w.Body.String(), `"Kind":"too_fast"`)
-	require.Contains(t, w.Body.String(), `"Seconds":3`)
-	require.Contains(t, w.Body.String(), `"Baseline":20`)
-	require.Contains(t, w.Body.String(), `"no_access":0`, "every kind has a count")
-	require.Contains(t, w.Body.String(), `"Review":null`)
+	require.Contains(t, w.Body.String(), `"Kind":"no_work"`)
+	require.Contains(t, w.Body.String(), `"NoAccess":false,"NoLab":true`)
+	require.Contains(t, w.Body.String(), `"cross_flag":0`, "every kind has a count")
 }
 
-func TestIntegrityExportIsSensitiveToo(t *testing.T) {
-	uc := &sectionsUseCase{integrity: eventAnalyticsUseCase.IntegrityView{Items: []eventAnalyticsUseCase.IntegrityItem{{
-		FlaggedSolve: eventAnalyticsModel.FlaggedSolve{
-			Team: eventAnalyticsModel.IntegrityTeam{Name: "=cmd()"}, ChallengeName: "Web", Level: "easy",
-			Signals: []eventAnalyticsModel.IntegritySignal{{Kind: eventAnalyticsModel.IntegrityNoAccess}, {Kind: eventAnalyticsModel.IntegrityTooFast}},
-		},
-	}}}}
-	w := serveSections(t, uc, sectionsURL("integrity/export.csv"))
-	require.Equal(t, http.StatusOK, w.Code)
-	require.Contains(t, w.Body.String(), "'=cmd()", "formulas in cells are neutralized")
-	require.Contains(t, w.Body.String(), "no_access; too_fast")
-}
-
-func TestIntegrityFlagsAndReviewsAreSensitive(t *testing.T) {
+func TestIntegrityFlagsAreSensitive(t *testing.T) {
 	tc := uuid.Must(uuid.NewV7())
-	uc := &sectionsUseCase{flags: []eventAnalyticsUseCase.IntegrityFlag{{TeamChallengeID: tc, Signals: []eventAnalyticsModel.IntegrityKind{eventAnalyticsModel.IntegrityNoAccess, eventAnalyticsModel.IntegrityBurst}}}}
+	uc := &sectionsUseCase{flags: []eventAnalyticsUseCase.IntegrityFlag{{TeamChallengeID: tc, Signals: []eventAnalyticsModel.IntegrityKind{eventAnalyticsModel.IntegrityCrossFlag, eventAnalyticsModel.IntegrityNoWork}}}}
 	w := serveSections(t, uc, sectionsURL("integrity/flags"))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.Contains(t, w.Body.String(), `"Count":2`)
 	require.NotContains(t, w.Body.String(), "Name", "the journal marker carries no names")
 
-	url := sectionsURL("integrity/solves/" + tc.String() + "/review")
-	w = serveSectionsWith(t, uc, http.MethodPut, url, `{"Note":"checked"}`)
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	require.Len(t, uc.reviewed, 1)
-	require.True(t, strings.HasPrefix(uc.reviewed[0], tc.String()+"|"))
-	require.True(t, strings.HasSuffix(uc.reviewed[0], "|checked"))
-
-	require.Equal(t, http.StatusOK, serveSectionsWith(t, uc, http.MethodDelete, url, "").Code)
-	require.Equal(t, []uuid.UUID{tc}, uc.unreviewed)
-	require.Equal(t, http.StatusBadRequest, serveSectionsWith(t, uc, http.MethodPut, sectionsURL("integrity/solves/nope/review"), `{}`).Code)
-	require.Equal(t, http.StatusBadRequest, serveSectionsWith(t, uc, http.MethodPut, url, `{`).Code)
 }
 
 func TestStandsNeedSectionAccess(t *testing.T) {
@@ -228,75 +167,20 @@ func TestReportZipHoldsTheTablesAfterTheFinish(t *testing.T) {
 func TestReportZipBeforeTheFinishIsConflict(t *testing.T) {
 	w := serveSections(t, &sectionsUseCase{}, sectionsURL("report/export.zip"))
 	require.Equal(t, http.StatusConflict, w.Code, w.Body.String())
-
-	w = serveSections(t, &sectionsUseCase{}, sectionsURL("report"))
-	require.Equal(t, http.StatusOK, w.Code)
-	require.Contains(t, w.Body.String(), `"Available":false`)
 }
 
-func TestIntegrityDismissalsAreSensitive(t *testing.T) {
-	tc := uuid.Must(uuid.NewV7())
-	uc := &sectionsUseCase{}
-	w := serveSections(t, uc, sectionsURL("integrity/dismissals"))
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	require.Contains(t, w.Body.String(), `"Scope":"exercise"`)
-
-	url := sectionsURL("integrity/dismissals")
-	body := `{"TeamChallengeID":"` + tc.String() + `","Kind":"shared_wrong","Key":"ICE{x}","Scope":"event","Note":"decoy"}`
-	require.Equal(t, http.StatusOK, serveSectionsWith(t, uc, http.MethodPost, url, body).Code)
-	require.Equal(t, []string{tc.String() + "|event|shared_wrong|ICE{x}|decoy"}, uc.dismissed)
-	require.Equal(t, http.StatusBadRequest, serveSectionsWith(t, uc, http.MethodPost, url, `{`).Code)
-
-	id := uuid.Must(uuid.NewV7())
-	require.Equal(t, http.StatusOK, serveSectionsWith(t, uc, http.MethodDelete, sectionsURL("integrity/dismissals/"+id.String()), "").Code)
-	require.Equal(t, []uuid.UUID{id}, uc.removed)
-	require.Equal(t, http.StatusBadRequest, serveSectionsWith(t, uc, http.MethodDelete, sectionsURL("integrity/dismissals/nope"), "").Code)
-}
-
-func TestIntegrityResponseCarriesCrossFlagAndAnswers(t *testing.T) {
+func TestIntegrityResponseCarriesCrossFlag(t *testing.T) {
 	at := time.Date(2026, 9, 29, 12, 0, 0, 0, time.UTC)
-	item := eventAnalyticsUseCase.IntegrityItem{FlaggedSolve: eventAnalyticsModel.FlaggedSolve{
+	item := eventAnalyticsModel.FlaggedSolve{
 		Team: eventAnalyticsModel.IntegrityTeam{Name: "Thief"}, ChallengeName: "Web", Level: "hard", At: at,
 		Signals: []eventAnalyticsModel.IntegritySignal{
 			{Kind: eventAnalyticsModel.IntegrityCrossFlag, Count: 2, At: at, Owner: &eventAnalyticsModel.IntegrityCrossOwner{
 				Team: eventAnalyticsModel.IntegrityTeam{Name: "Victim"}, ChallengeName: "Crypto"}},
-			{Kind: eventAnalyticsModel.IntegritySharedWrong, Info: true, Count: 1, Answers: []eventAnalyticsModel.SharedAnswer{{
-				Value: "ice{x}", Order: []eventAnalyticsModel.IntegritySubmission{{Team: eventAnalyticsModel.IntegrityTeam{Name: "B"}, At: at}}}}},
 		},
-	}}
-	uc := &sectionsUseCase{integrity: eventAnalyticsUseCase.IntegrityView{Items: []eventAnalyticsUseCase.IntegrityItem{item}, Total: 1}}
+	}
+	uc := &sectionsUseCase{integrity: eventAnalyticsUseCase.IntegrityView{Items: []eventAnalyticsModel.FlaggedSolve{item}, Total: 1}}
 	w := serveSections(t, uc, sectionsURL("integrity"))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.Contains(t, w.Body.String(), `"Solved":false`)
 	require.Contains(t, w.Body.String(), `"Owner":{"TeamID":"00000000-0000-0000-0000-000000000000","TeamName":"Victim"`)
-	require.Contains(t, w.Body.String(), `"Value":"ice{x}"`)
-	require.Contains(t, w.Body.String(), `"Info":true`)
-}
-
-// archivedUseCase is an archived event: every manage write is refused.
-type archivedUseCase struct{ sectionsUseCase }
-
-func (*archivedUseCase) RequireEventWritable(context.Context, uuid.UUID) error {
-	return eventModel.ErrEventArchived.Err()
-}
-
-// Review marks and dismissals are writes: an archived event refuses them, reading the section still works.
-func TestIntegrityWritesRefusedOnAnArchivedEvent(t *testing.T) {
-	uc := &archivedUseCase{}
-	tc := uuid.Must(uuid.NewV7())
-	writes := []struct{ method, route, body string }{
-		{http.MethodPut, "integrity/solves/" + tc.String() + "/review", `{"Note":"checked"}`},
-		{http.MethodDelete, "integrity/solves/" + tc.String() + "/review", ""},
-		{http.MethodPost, "integrity/dismissals", `{"TeamChallengeID":"` + tc.String() + `","Scope":"event","Kind":"shared_wrong","Key":"x"}`},
-		{http.MethodDelete, "integrity/dismissals/" + tc.String(), ""},
-	}
-	for _, write := range writes {
-		w := serveSectionsWith(t, uc, write.method, sectionsURL(write.route), write.body)
-		require.Equal(t, http.StatusConflict, w.Code, write.method+" "+write.route+": "+w.Body.String())
-	}
-	require.Empty(t, uc.reviewed)
-	require.Empty(t, uc.unreviewed)
-	require.Empty(t, uc.dismissed)
-	require.Empty(t, uc.removed)
-	require.Equal(t, http.StatusOK, serveSections(t, uc, sectionsURL("integrity/dismissals")).Code)
 }

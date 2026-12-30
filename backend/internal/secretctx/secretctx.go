@@ -31,9 +31,6 @@ func AgentSecret(id uuid.UUID, field string) []byte {
 	return []byte("infra.agent:" + id.String() + ":" + field)
 }
 
-// EventRegistry binds the registry token of an event to its row.
-func EventRegistry(id uuid.UUID) []byte { return []byte("event-registry:" + id.String()) }
-
 // VPNConfig binds a stored VPN client config to its user, scope and scope reference (empty for a test config).
 func VPNConfig(userID uuid.UUID, scope string, scopeRef uuid.NullUUID) []byte {
 	ref := ""

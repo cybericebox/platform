@@ -1,26 +1,34 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { act } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { FieldHelp } from "./field-help"
 import { HoverTooltip } from "./hover-tooltip"
 
+// One behaviour on every site: a hover opens the bubble after 300 ms and it goes shortly after the pointer leaves.
+const hover = (element: Element) => { fireEvent.pointerEnter(element); act(() => { vi.advanceTimersByTime(300) }) }
+const leave = (element: Element) => { fireEvent.pointerLeave(element); act(() => { vi.advanceTimersByTime(150) }) }
+
 describe("HoverTooltip", () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
   it("closes on pointer leave even when its trigger keeps focus", () => {
     render(<HoverTooltip text="Пояснення"><button type="button">Довідка</button></HoverTooltip>)
     const trigger = screen.getByRole("button", { name: "Довідка" })
 
-    fireEvent.pointerEnter(trigger)
+    hover(trigger)
+    fireEvent.pointerDown(trigger)
     fireEvent.focus(trigger)
     fireEvent.click(trigger)
     expect(screen.getByRole("tooltip")).toBeInTheDocument()
 
-    fireEvent.pointerLeave(trigger)
+    leave(trigger)
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument()
   })
 
   it("closes when the pointer moves outside after opening", () => {
     render(<HoverTooltip text="Пояснення"><button type="button">Довідка</button></HoverTooltip>)
-    fireEvent.pointerEnter(screen.getByRole("button", { name: "Довідка" }))
+    hover(screen.getByRole("button", { name: "Довідка" }))
     expect(screen.getByRole("tooltip")).toBeInTheDocument()
 
     fireEvent.pointerMove(document.body)
@@ -29,7 +37,7 @@ describe("HoverTooltip", () => {
 
   it("closes when the pointer leaves the browser window", () => {
     render(<HoverTooltip text="Пояснення"><button type="button">Довідка</button></HoverTooltip>)
-    fireEvent.pointerEnter(screen.getByRole("button", { name: "Довідка" }))
+    hover(screen.getByRole("button", { name: "Довідка" }))
     expect(screen.getByRole("tooltip")).toBeInTheDocument()
 
     fireEvent.pointerOut(window, { relatedTarget: null })
@@ -38,7 +46,7 @@ describe("HoverTooltip", () => {
 
   it("closes when the browser loses focus", () => {
     render(<HoverTooltip text="Пояснення"><button type="button">Довідка</button></HoverTooltip>)
-    fireEvent.pointerEnter(screen.getByRole("button", { name: "Довідка" }))
+    hover(screen.getByRole("button", { name: "Довідка" }))
     expect(screen.getByRole("tooltip")).toBeInTheDocument()
 
     fireEvent.blur(window)
@@ -53,58 +61,61 @@ describe("HoverTooltip", () => {
     })
     try {
       render(<HoverTooltip text={"Довга підказка ".repeat(30)}><button type="button">Довідка</button></HoverTooltip>)
-      fireEvent.pointerEnter(screen.getByRole("button", { name: "Довідка" }))
+      hover(screen.getByRole("button", { name: "Довідка" }))
       expect(screen.getByRole("tooltip")).toHaveStyle({ top: "107px", transform: "translate(-50%, 0)" })
     } finally {
       bounds.mockRestore()
     }
   })
-  it("describes the child only while open when describe is set", () => {
+  it("describes the child for a screen reader whether the bubble is open or not", () => {
     render(<HoverTooltip text="Пояснення" describe><button type="button">Довідка</button></HoverTooltip>)
     const trigger = screen.getByRole("button", { name: "Довідка" })
-    expect(trigger).not.toHaveAttribute("aria-describedby")
-
-    fireEvent.focus(trigger)
     expect(trigger).toHaveAccessibleDescription("Пояснення")
 
+    fireEvent.focus(trigger)
     fireEvent.blur(trigger)
-    expect(trigger).not.toHaveAttribute("aria-describedby")
+    expect(trigger).toHaveAccessibleDescription("Пояснення")
   })
 
   it("opens a truncated hint only when the text overflows", () => {
     render(<HoverTooltip text="Повний текст" truncated><span>Повний текст</span></HoverTooltip>)
     const text = screen.getByText("Повний текст")
-    fireEvent.pointerEnter(text)
+    hover(text)
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument()
 
     Object.defineProperty(text, "scrollWidth", { configurable: true, value: 200 })
     Object.defineProperty(text, "clientWidth", { configurable: true, value: 100 })
-    fireEvent.pointerEnter(text)
+    hover(text)
     expect(screen.getByRole("tooltip")).toHaveTextContent("Повний текст")
   })
 })
 
 describe("HoverTooltip — short labels", () => {
+  afterEach(() => { vi.useRealTimers() })
+
   it("keeps a short label on one line and a long one wrapping", () => {
+    vi.useFakeTimers()
     const { unmount } = render(<HoverTooltip text="Завантажити VPN‑конфігурацію"><button type="button">a</button></HoverTooltip>)
-    fireEvent.pointerEnter(screen.getByRole("button", { name: "a" }))
+    hover(screen.getByRole("button", { name: "a" }))
     expect(screen.getByRole("tooltip").className).toContain("whitespace-nowrap")
     unmount()
     render(<HoverTooltip text={"дуже довге пояснення ".repeat(5)}><button type="button">b</button></HoverTooltip>)
-    fireEvent.pointerEnter(screen.getByRole("button", { name: "b" }))
+    hover(screen.getByRole("button", { name: "b" }))
     expect(screen.getByRole("tooltip").className).not.toContain("whitespace-nowrap")
   })
 
-  it("follows its trigger when the trigger moves while open", async () => {
+  it("follows its trigger when the trigger moves while open", () => {
     render(<HoverTooltip text="Пояснення"><button type="button">Довідка</button></HoverTooltip>)
     const trigger = screen.getByRole("button", { name: "Довідка" })
     let top = 300
     trigger.parentElement!.getBoundingClientRect = () => ({ left: 100, right: 130, top, bottom: top + 30, width: 30, height: 30, x: 100, y: top, toJSON: () => ({}) })
-    fireEvent.pointerEnter(trigger)
+    vi.useFakeTimers()
+    hover(trigger)
     expect(screen.getByRole("tooltip").style.top).toBe("293px")
 
     top = 400
-    await waitFor(() => expect(screen.getByRole("tooltip").style.top).toBe("393px"))
+    act(() => { vi.advanceTimersByTime(50) })
+    expect(screen.getByRole("tooltip").style.top).toBe("393px")
   })
 })
 
@@ -128,9 +139,10 @@ describe("HoverTooltip — contract", () => {
   })
 
   it("keeps the bubble while the pointer is on it and closes on Esc", () => {
+    vi.useFakeTimers()
     render(<HoverTooltip text="Пояснення"><button type="button">a</button></HoverTooltip>)
     const trigger = screen.getByRole("button", { name: "a" })
-    fireEvent.pointerEnter(trigger)
+    hover(trigger)
     const bubble = screen.getByRole("tooltip")
     expect(bubble.className).not.toContain("pointer-events-none")
     fireEvent.pointerLeave(trigger, { relatedTarget: bubble })
@@ -139,11 +151,11 @@ describe("HoverTooltip — contract", () => {
 
     fireEvent.keyDown(document.body, { key: "Escape" })
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument()
-    // dismissed until the pointer leaves: re-entering the same hover does not reopen it
-    fireEvent.pointerEnter(trigger)
+    // dismissed until the pointer leaves: the same hover does not reopen it
+    hover(trigger)
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument()
-    fireEvent.pointerLeave(trigger)
-    fireEvent.pointerEnter(trigger)
+    leave(trigger)
+    hover(trigger)
     expect(screen.getByRole("tooltip")).toBeInTheDocument()
   })
 
@@ -199,5 +211,16 @@ describe("FieldHelp", () => {
     fireEvent.pointerDown(wrapper, { pointerType: "mouse" })
     fireEvent.click(wrapper)
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument()
+  })
+})
+
+describe("HoverTooltip placing", () => {
+  it("is never drawn inside the container of its trigger, and goes into the dialog the trigger is in", () => {
+    const { container, unmount } = render(<div style={{ overflow: "hidden" }}><HoverTooltip text="Explanation" describe><button type="button">Button</button></HoverTooltip></div>)
+    expect(screen.getByRole("tooltip", { hidden: true }).parentElement!.parentElement).toBe(document.body)
+    expect(container).not.toContainElement(screen.getByRole("tooltip", { hidden: true }))
+    unmount()
+    render(<div role="dialog"><HoverTooltip text="Explanation" describe><button type="button">Button</button></HoverTooltip></div>)
+    expect(screen.getByRole("tooltip", { hidden: true }).parentElement).toBe(screen.getByRole("dialog"))
   })
 })

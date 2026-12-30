@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import { render, screen } from "@testing-library/react"
 
 vi.mock("./dashboard/page", () => ({ default: () => <div>dashboard page</div> }))
-vi.mock("./notifications/logs/page", () => ({ default: () => <div>logs page</div> }))
+vi.mock("./notifications/journal/page", () => ({ default: () => <div>logs page</div> }))
 import Root from "./page"
 import Notifications from "./notifications/page"
 
@@ -17,6 +17,6 @@ describe("the entry routes draw their page at once", () => {
     window.history.replaceState(null, "", "/notifications")
     render(<Notifications />)
     expect(screen.getByText("logs page")).toBeInTheDocument()
-    expect(window.location.pathname).toBe("/notifications/logs/")
+    expect(window.location.pathname).toBe("/notifications/journal/")
   })
 })

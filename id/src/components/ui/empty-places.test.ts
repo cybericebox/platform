@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest"
 // (EmptyState compact or tray) is only for dropdowns, popovers, menus and narrow side blocks: a file gets
 // into this list only when its block is one of those.
 const SMALL_PLACES: string[] = [
-  "components/user-menus/site.tsx",
 ]
 
 const root = join(process.cwd(), "src")

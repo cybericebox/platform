@@ -18,6 +18,7 @@ type fakeQueries struct {
 	updates  int64
 	lastSet  postgres.SetBrainConnectionCertificateParams
 	lastMake postgres.CreateBrainConnectionParams
+	marked   postgres.SetBrainConnectionSpeaksV2Params
 }
 
 func (f *fakeQueries) GetBrainConnection(context.Context) (postgres.BrainConnection, error) {
@@ -40,6 +41,18 @@ func (f *fakeQueries) SetBrainConnectionCertificate(_ context.Context, p postgre
 func (f *fakeQueries) ReplaceBrainConnection(_ context.Context, p postgres.ReplaceBrainConnectionParams) error {
 	f.replaced = p
 	return nil
+}
+
+func (f *fakeQueries) SetBrainConnectionSpeaksV2(_ context.Context, p postgres.SetBrainConnectionSpeaksV2Params) error {
+	f.marked = p
+	return nil
+}
+
+func TestMarkSpeaksV2NamesTheEnrollment(t *testing.T) {
+	f, at := &fakeQueries{}, time.Unix(1, 0)
+	if err := New(f).MarkSpeaksV2(context.Background(), assistantModel.Connection{Endpoint: "b:1", CreatedAt: at}); err != nil || f.marked.Endpoint != "b:1" || !f.marked.CreatedAt.Equal(at) {
+		t.Fatalf("mark: %+v %v", f.marked, err)
+	}
 }
 
 func TestCurrentReportsAbsenceWithoutError(t *testing.T) {

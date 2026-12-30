@@ -1,0 +1,492 @@
+# An example module for import into the catalog (the "Import" button). An import always creates a draft (one version), even if the document says otherwise; publishing is a separate step where the content is checked in full.
+# To use it, copy it, change the values and pack it into a .zip. The comment at the end of a line explains the key: first "required." or "optional.",
+# then the meaning, the allowed values and the limits. "Needed here" means: the key is optional, but another key of this example refers to it.
+# Optional keys are shown with their default values; lines commented out from the start ("# key: …") show another form that cannot stand next to the one shown.
+#
+# Archive: a .zip up to 512 MiB; up to 1000 zip entries (folders and manifest.json included), all files together up to 512 MiB once unpacked;
+# a file over 1 MiB cannot be compressed more than 200:1 (pack such a file without compression, as the export does).
+# The export checks the same size and entry limits; export a larger set of modules in parts.
+# A module lies in the root of the zip or in a folder of its own; one zip may hold several module folders, each becomes a module of its own (module folders are not nested).
+# The root of a module folder holds exercise.yaml or exercise.json, not both. files/ and images/ are only a convention: folder names and nesting are free.
+# Every file of the folder must be mentioned in the document (a path relative to the module folder, without "..", "\" and a leading "/"): an extra file, a link to a missing file and a symbolic link are errors.
+# Operating system service files are ignored in every folder: __MACOSX/ and .DS_Store (macOS), Thumbs.db and desktop.ini (Windows); a backslash in a zip entry name is read as "/". manifest.json (checksums) may be left out; if it is there and the files were changed by hand, delete it.
+# exercise.json holds the same document in JSON; // and /* */ comments are allowed there too, and a comma after the last item is an error.
+#
+# exercise.yaml or exercise.json up to 4 MiB; exercise.yaml up to 64 levels of nesting. Keys are written exactly as here (lower case, snake_case); an unknown key is an error that names it.
+# YAML: numbers are plain decimals only (10, not 0x0A, 1e1 or 1_0); no anchors and aliases (&, *) and no explicit tags (!!str); put a date or a time in quotes;
+# booleans are true and false only; null means "not set"; one document per file. Values of enumerations are written by name, in lower case.
+# Identifiers (id) are not needed: the import creates a new module and gives ids to variants, tasks, hints and devices itself.
+# The key id: <UUID> may be given to a module, a version, a variant, a task, a hint and a device. The id of a module (the export writes it) only suggests a target:
+# if a module with that id exists and you may edit it, the import dialog offers to update it, otherwise to create a new one; the choice stays with the author. The id of a version is ignored.
+# Substitutions in the document, the whole list: {{task.<key>}} is the answer of a task that was assigned, {{var.<name>}} is an infrastructure variable. They work in bootstrap.env[].value, bootstrap.files[].content, bootstrap.script and in the expectations of state conditions (contains, matches, output_contains, output_matches); \{{ gives a literal {{.
+# {{key}} in a task description is another mechanism (task placeholders); infrastructure substitutions do not work in a description.
+schema: cib-exercise/2.0  # required. written first; cib-exercise/2.0 or cib-exercise/1.0 (1.0 is read as before, but without theory and the new kinds of answer). Versions change in place until the first release
+# Theory and the new kinds of answer exist in 2.0 only. The platform itself writes 2.0 only for a module that needs it, 1.0 for any other. Keys:
+#   in a task
+#     kind: theory  — optional (practice by default). theory is only read: it has content and no difficulty, check, description, hints or placeholders; other tasks cannot wait for it
+#     content:  — for theory only, blocks in order, up to 100; at least one at publishing
+#       - {type: text, doc: …}  — an editor document, like a task description
+#       - {type: image, file: files/arp.png, name: arp.png, alt: Request diagram, caption: How a request goes}
+#       - {type: video, file: files/demo.mp4, title: Demonstration, poster: files/demo.png, subtitles: files/demo.vtt}
+#       - {type: file, file: files/dump.pcap, name: dump.pcap}
+#       - {type: embed, provider: youtube, video_id: dQw4w9WgXcQ, title: Lecture}  — provider: youtube or vimeo; an address and HTML are not accepted
+#   in check.answer
+#     type: text with accept: [ARP, Address Resolution Protocol]  — every correct spelling, up to 20; and/or
+#     pattern: '(tcp )?port ?443'  — a regular expression (RE2) the whole answer must match, up to 256 characters. accept and pattern stand instead of values (several values, as in 1.0, mean "one value per team")
+#     type: one or many with options:  — 2–10 choices; one: exactly one correct, many: at least one, but not all
+#       - {id: …, text: ARP spoofing, correct: true}  — id is optional
+#     type: match with pairs:  — 2–10 pairs
+#       - {left_id: …, left: "22", right_id: …, right: SSH}  — left_id and right_id are optional; no two ids of the answer coincide
+#     distractors:  — extra items of the right column, up to 12 together with the pairs
+#       - {id: …, text: FTP}
+exercise:  # required. the card of the module in the catalog
+  name: Example module  # required. the name of the module, 3–50 characters without spaces at the edges; if the name is taken, " (import N)" is added and the name is shortened so that both fit in 50 characters
+  description: A test module created from the example of the import format.  # optional. the description for the catalog, plain text up to 2000 characters
+  tags: [example, web]  # optional. up to 20 tags, each not empty and up to 30 characters; stored in lower case, repeats are dropped
+# edit: {version: <UUID>, draft_revision: <string>, published_version: <UUID>}  — optional. Only the export of a module for editing by the assistant writes it: the version the editor received, the revision of the working copy of the module at that moment (empty if there was none) and the published version at that moment (empty if there was none). The editor returns the key unchanged; saving the edit refuses if the working copy has changed since or, when there was no working copy, another version was published. An ordinary import does not use this key
+versions:  # required. the versions of the module, at least one; no more than one draft and one published
+  - status: draft  # optional. draft | published | unpublished | checkpoint; ignored: an import always creates a draft. If the document has several versions, the draft is taken, else the published one, else the first; a generator writes exactly one version
+    # exercise: {name: Example module, description: …, tags: [example, web]}  — the card of this very version: the same keys as in exercise of the root (name is required). The export writes it for every version, so historical versions keep their names. Without the key a version takes exercise of the root; if every version has a card, exercise in the root is optional. A new module gets the card of the published version, and without one that of the draft (else of the first version of the list)
+    admin_note: The first published version.  # optional. an internal note, not shown while solving
+    label: ""  # optional. the name of a snapshot, for checkpoint only (up to 500 characters, longer is cut); ignored for other statuses; empty by default
+    narrative:  # optional. what the module tells next to the tasks: the cover and the story; it is not part of the tasks, belongs to the version and is copied with it; empty by default
+      # cover: files/cover.png  — optional. the cover: a png, jpeg, gif or webp picture, a path relative to the module folder, up to 16 million pixels; the kind is read from the content, not from the name; the file must be mentioned here and is needed nowhere else
+      story: |  # optional. the story the participant sees before the tasks of the module: text (an empty line starts a paragraph) or an editor document, like a task description; {{key}} inserts the placeholder key of narrative.placeholders, the substitutions {{task.<key>}} and {{var.<name>}} are forbidden; up to 64 KiB
+        At night the access to the server {{server}} was lost. Find out what happened and submit what you find.
+      placeholders:  # optional. placeholders for {{key}} in the story, written like task placeholders; checked against the topology of every variant; needed here because the story mentions {{server}}
+        - key: server  # required. the name the story uses for the placeholder; does not repeat
+          kind: ip  # required. gateway.subnet | ip | external.link; as in task placeholders (their fields are described below)
+          ip_reference: gateway  # required. for kind ip one of gateway | static
+          gateway: attack  # optional. the name of the gateway device; needed here because ip_reference gateway requires a gateway
+          last_octet: 10  # optional. the last octet of the address, 0–255; 0 by default
+    variants:  # required. the variants of the version, at least one for published; one of them is given out
+      - index: 1  # optional. the number of the variant for administrators, an integer; 0 by default
+        note: The main variant.  # optional. a note on the variant, not shown while solving
+        weight: 2  # optional. how often the variant is given out relative to the others: 2 is twice as often as 1; an integer 1–100, 0 is refused (to stop giving a variant out, delete it); a missing key means 1; 1 by default. Giving out is deterministic: next goes the variant with the smallest ratio "already given ÷ weight", on a tie the first in the list. Here variant 1 has weight 2 and the linked variant 2 without the weight key has weight 1, so the order is 1, 2, 1, 1, 2, 1, …
+        tasks:  # optional. the tasks of the variant, the same in number and order in every variant of a version; needed here because the linked variant below has seven tasks
+          - key: find_flag  # optional. the name of the task within the variant, by which requires and {{task.<key>}} refer to it: lower case Latin letters, digits and _, starts with a letter, up to 32 characters, unique in the variant; without the key the import gives task_<number>; needed here because requires refers to this task
+            name: Find the flag  # required. the name of the task, 3–50 characters without spaces at the edges
+            description: |  # required. the text of the task; an empty line starts a paragraph, a line break breaks the line, {{key}} inserts the placeholder key of this task (an unknown key is an error), \{{ gives a literal {{
+              A website runs on the server {{server}}.
+
+              Find the flag on it and submit it.
+            difficulty: easy  # required. elementary | easy | medium | hard | expert; the same in every variant
+            check:  # required. what makes the task done: exactly one of the keys answer and state; the same kind in every variant
+              answer:  # required. the participant enters a value; exactly one of answer and state. Only an exact match with the value assigned to the variant or the instance counts
+                type: flag  # required. flag | text | one | many | match; flag always looks like ICE{...}, text is any text; the same type in every variant
+                values: ["ICE{example_flag}"]  # optional. the values of the answer: one (fixed), several (an instance gets one), template:ICE{...} (a template, the value is generated) or the key left out (flag only: the flag is generated). For flag each is ICE{...}: at least one character inside, no spaces, control characters, { and } (in a template:ICE{...} braces are allowed only as a class repeat {n}, 1–64, for example template:ICE{[a-f0-9]{16}}; a generated flag has no { or } inside); values do not repeat. Without delivery of the value into the lab (a {{task.<key>}} reference in the bootstrap of a device) exactly one fixed value; needed here because no bootstrap refers to {{task.find_flag}}. In YAML put a value with " #" (a space before #) in quotes, else the rest of the line becomes a comment
+                input_hint: "ICE{…}"  # optional. a hint inside the answer field (both kinds), up to 100 characters without control ones; empty by default
+            attachments:  # optional. files for participants; needed here because otherwise files/notes.txt is not connected to anything
+              - file: files/notes.txt  # required. the path to the file relative to the module folder; the same content is stored once
+                name: notes.txt  # optional. the file name participants see, up to 255 characters, without /, \ and control characters; the name of the file itself by default
+            placeholders:  # optional. placeholders for {{key}} in the description, checked against the topology of the variant; needed here because the description mentions {{server}}
+              - key: server  # optional. the name the description uses for the placeholder ({{server}}); does not repeat in a task; without it the import gives a random name; needed here because the description mentions {{server}}
+                kind: ip  # required. gateway.subnet | ip | external.link; the gateway or device it refers to must be in the topology of the variant
+                ip_reference: gateway  # required. for kind ip one of gateway | static; for gateway an address from the /24 of the gateway named in gateway, which must be in the topology of the variant
+                gateway: attack  # optional. for kind gateway.subnet and for kind ip with ip_reference gateway the name of a gateway device (vpn_gateway or internet_gateway) of this variant; empty by default; needed here because ip_reference gateway requires a gateway
+                octets_1to3: ""  # optional. for ip_reference static the first three octets of the address (for example 10.0.0), with last_octet they give an IPv4; empty by default
+                last_octet: 10  # optional. the last octet of the address, 0–255; 0 by default
+                show_mask: false  # optional. true | false, show the network mask after the address; not together with as_link; false by default
+                as_link: false  # optional. true | false, show the address as a link scheme://address[:port][path]; false by default
+                scheme: ""  # optional. with as_link only, and then required: http | https; empty by default
+                port: 0  # optional. with as_link only: 0–65535, 0 means the default port of the scheme; 0 by default
+                path: ""  # optional. with as_link only: starts with /, up to 200 bytes, without spaces, quotes, `, <, > and \; empty by default
+                device_name: ""  # optional. for kind external.link the name of a device with an http access entry; empty by default
+            hints:  # optional. hints that can be opened, up to 10; the number and the levels are the same in every variant
+              - text: Look at the source code of the main page.  # required. the text of the hint, not empty, up to 20000 bytes
+                level: nudge  # optional. how much the hint helps, nudge | direction | steps | near_solution; nudge by default
+          - key: container_secret  # optional. the name of the task within the variant (see above); needed here because bootstrap.env of the device web refers to this task
+            name: A secret in the container  # required. the name of the task, 3–50 characters without spaces at the edges
+            description: |  # required. the text of the task; an empty line starts a paragraph, a line break breaks the line, {{key}} inserts the placeholder key of this task (an unknown key is an error), \{{ gives a literal {{
+              Open the web service at {{web_proxy}} and find the hidden value.
+
+              The database server: {{db}}; its address without a link: {{db_plain}}; the VPN network: {{vpn_net}}; the way out: {{inet_net}}.
+            difficulty: medium  # required. elementary | easy | medium | hard | expert; the same in every variant
+            check:  # required. what makes the task done: exactly one of the keys answer and state
+              answer:  # required. the participant enters a value; exactly one of answer and state
+                type: flag  # required. flag | text | one | many | match
+                values: ['ICE{fixed_flag_for_device}', 'template:ICE{\d\d[A-C]}']  # optional. values and a template template:ICE{...} are set here (one is given out, because the value is delivered into the device by the reference {{task.container_secret}} in bootstrap.env); without the key the flag is generated at random; values do not repeat
+            placeholders:  # optional. placeholders for {{key}} in the description, checked against the topology of the variant; needed here because the description mentions {{server}}
+              - key: web_proxy  # optional. the name the description uses for the placeholder ({{server}}); does not repeat in a task; without it the import gives a random name; needed here because the description mentions {{server}}
+                kind: external.link  # required. gateway.subnet | ip | external.link; the gateway or device it refers to must be in the topology of the variant
+                device_name: web  # optional. for kind external.link the name of a device with an http access entry; empty by default; needed here because external.link points to a device
+                access: http  # optional. for kind external.link: http | terminal | vnc | rdp, which access entry of the device the link leads to; http by default; the device must have an entry of that kind. terminal leads to the console page of the device; vnc and rdp are accepted, but the link is empty for now
+              - key: db  # optional. the name the description uses for the placeholder ({{server}}); does not repeat in a task; without it the import gives a random name; needed here because the description mentions {{server}}
+                kind: ip  # required. gateway.subnet | ip | external.link; the gateway or device it refers to must be in the topology of the variant
+                ip_reference: gateway  # required. for kind ip one of gateway | static; for gateway an address from the /24 of the gateway named in gateway, which must be in the topology of the variant
+                gateway: attack  # optional. for kind gateway.subnet and for kind ip with ip_reference gateway the name of a gateway device (vpn_gateway or internet_gateway) of this variant; empty by default; needed here because ip_reference gateway requires a gateway
+                last_octet: 20  # optional. the last octet of the address, 0–255; 0 by default
+                as_link: true  # optional. true | false, show the address as a link scheme://address[:port][path]; false by default; needed here because scheme, port and path work only with as_link
+                scheme: http  # optional. with as_link only, and then required: http | https; empty by default; needed here because as_link requires a scheme
+                port: 8080  # optional. with as_link only: 0–65535, 0 means the default port of the scheme; 0 by default
+                path: /status  # optional. with as_link only: starts with /, up to 200 bytes, without spaces, quotes, `, <, > and \; empty by default
+              - key: db_plain  # optional. the name the description uses for the placeholder ({{server}}); does not repeat in a task; without it the import gives a random name; needed here because the description mentions {{server}}
+                kind: ip  # required. gateway.subnet | ip | external.link; the gateway or device it refers to must be in the topology of the variant
+                ip_reference: static  # required. for kind ip one of gateway | static; for gateway an address from the /24 of the gateway named in gateway, which must be in the topology of the variant
+                octets_1to3: 10.0.0  # optional. for ip_reference static the first three octets of the address (for example 10.0.0), with last_octet they give an IPv4; empty by default; needed here because ip_reference static requires octets
+                last_octet: 5  # optional. the last octet of the address, 0–255; 0 by default
+                show_mask: true  # optional. true | false, show the network mask after the address; not together with as_link; false by default
+              - key: vpn_net  # optional. the name the description uses for the placeholder ({{server}}); does not repeat in a task; without it the import gives a random name; needed here because the description mentions {{server}}
+                kind: gateway.subnet  # required. gateway.subnet | ip | external.link; the gateway or device it refers to must be in the topology of the variant
+                gateway: attack  # optional. for kind gateway.subnet and for kind ip with ip_reference gateway the name of a gateway device (vpn_gateway or internet_gateway) of this variant; empty by default; needed here because gateway.subnet requires a gateway
+              - key: inet_net  # optional. the name the description uses for the placeholder ({{server}}); does not repeat in a task; without it the import gives a random name; needed here because the description mentions {{server}}
+                kind: gateway.subnet  # required. gateway.subnet | ip | external.link; the gateway or device it refers to must be in the topology of the variant
+                gateway: out  # optional. for kind gateway.subnet and for kind ip with ip_reference gateway the name of a gateway device (vpn_gateway or internet_gateway) of this variant; empty by default; needed here because gateway.subnet requires a gateway
+            hints:  # optional. hints that can be opened, up to 10; the number and the levels are the same in every variant
+              - text: Look at which environment variables the service sees.  # required. the text of the hint, not empty, up to 20000 bytes
+                level: nudge  # optional. how much the hint helps, nudge | direction | steps | near_solution; nudge by default
+              - text: The flag is not in the files of the site but somewhere in the environment of the process.  # required. the text of the hint, not empty, up to 20000 bytes
+                level: direction  # optional. how much the hint helps, nudge | direction | steps | near_solution; nudge by default
+              - text: Find a page that prints diagnostics and read the variables from it.  # required. the text of the hint, not empty, up to 20000 bytes
+                level: steps  # optional. how much the hint helps, nudge | direction | steps | near_solution; nudge by default
+              - text: Open /debug and find the variable FLAG.  # required. the text of the hint, not empty, up to 20000 bytes
+                level: near_solution  # optional. how much the hint helps, nudge | direction | steps | near_solution; nudge by default
+          - key: protocol  # optional. the name of the task within the variant (see above); needed here because requires refers to this task
+            name: The routing protocol  # required. the name of the task, 3–50 characters without spaces at the edges
+            description: |  # required. the text of the task; an empty line starts a paragraph, a line break breaks the line, {{key}} inserts the placeholder key of this task (an unknown key is an error), \{{ gives a literal {{
+              Which link state protocol uses Dijkstra's algorithm?
+            difficulty: elementary  # required. elementary | easy | medium | hard | expert; the same in every variant
+            requires: [find_flag]  # optional. the keys of the tasks of this variant after which this one opens; up to 32, without repeats, without a reference to itself and without cycles; an unknown key is an error; without the key or empty it is open at once. The rule applies where the task is solved
+            check:  # required. what makes the task done: exactly one of the keys answer and state
+              answer:  # required. the participant enters a value; exactly one of answer and state
+                type: text  # required. flag | text | one | many | match; text is any text without the ICE{} edges
+                values: ["OSPF"]  # required. for text at least one value, up to 100; each not empty, up to 256 characters, without control ones; values do not repeat. A template template:<sample> generates a value, for example template:[a-z0-9]{8}. Without delivery of the value into the lab exactly one fixed value
+                input_hint: abbreviation  # optional. a hint inside the answer field (both kinds), up to 100 characters without control ones; empty by default
+                ignore_case: true  # optional. for type text only (an error for flag): true | false, compare ignoring the letter case; false by default
+                trim: true  # optional. for type text only (an error for flag): true | false, drop spaces at the edges of the answer; true by default
+          - key: web_state  # optional. the name of the task within the variant (see above); needed here because an opponent refers to it
+            name: Set up the web service  # required. the name of the task, 3–50 characters without spaces at the edges
+            description: |  # required. the text of the task; an empty line starts a paragraph, a line break breaks the line, {{key}} inserts the placeholder key of this task (an unknown key is an error), \{{ gives a literal {{
+              Set up the web service on the device web so that it works with its own flag.
+            difficulty: medium  # required. elementary | easy | medium | hard | expert; the same in every variant
+            requires: [protocol]  # optional. the keys of the tasks of this variant after which this one opens (see above)
+            check:  # required. what makes the task done: exactly one of the keys answer and state
+              state:  # required. nothing is entered: the lab checks the devices and the task gets marked by itself; exactly one of answer and state. For the academy only: forbidden at events. The check tool of the lab must be switched on, else the platform refuses the start
+                mode: once  # optional. once | continuous; once stops after the first success, continuous counts the current state; once by default
+                interval: 30s  # optional. the schedule of the check: a duration from 5s to 24h or 0; without the key or with 0 there is no schedule
+                manual: true  # optional. true | false, the participant can press "check now"; false by default
+                conditions:  # required. the state is reached when every condition holds; from 1 to 20; a condition looks at one device and has no message of its own for the participant
+                  - device: web  # required. the name of a node of this variant on which the condition is checked
+                    timeout: 10s  # optional. the time limit of the condition: a duration from 1s to 1m; the default of the lab
+                    file:  # required. an observation of a file; exactly one of eight observations: file, directory, process, port, kernel_param, request, permission, custom. Every observation but custom is read by the platform's own program inside the device: it runs nothing of the device. A participant who is root in the device can create any state, so this is a matter of module quality
+                      path: /etc/app/users  # required. an absolute path in the device, without . and .., up to 4096 bytes
+                      exists: true  # optional. true | false; true by default; false does not go together with other checks of the file
+                      type: file  # optional. file | directory | symlink; contains, matches and checksum need an ordinary file
+                      contains: "admin:{{var.db_password}}"  # optional. the file contains this text (up to 1024 bytes); {{task.<key>}} and {{var.<name>}} are substituted, and they do not reach the device
+                      matches: 'admin:[a-z0-9]{16}'  # optional. the content matches this regular expression (Go syntax, up to 1024 bytes); substituted values are taken literally
+                      checksum: "0000000000000000000000000000000000000000000000000000000000000000"  # optional. sha256 of the content, 64 hexadecimal digits (or a substitution); the file is not larger than 256 KiB
+                      mode: "0640"  # optional. access rights as an octal string of 3–4 digits; write them in quotes
+                      owner: root  # optional. the owner: a user name (lower case Latin letters, digits, _ and -, up to 32) or a numeric id
+                      group: root  # optional. the group: a name or a numeric id
+                  - device: web  # required. the name of a node of this variant on which the condition is checked
+                    custom:  # required. an observation by a command inside the device; exactly one of eight observations: file, directory, process, port, kernel_param, request, permission, custom. The only observation that runs code of the device. Exit code 0 means passed; a run that did not happen or ran out of time is an error of the check, the previous state is kept; the output is not shown to the participant. A check by a command can be bypassed by root in the device
+                      run: printenv FLAG  # required. the command, up to 8192 bytes; uses the shell and tools of the device image
+                      interpreter: /bin/sh  # optional. the absolute path of the interpreter; /bin/sh by default
+                      user: root  # optional. the user the command runs as; nobody by default (the lab applies the default, it is not written into the document); any other, root included, is an explicit choice of the author, and the catalog marks it as "can give these rights to the participant"
+                      output_contains: "{{task.container_secret}}"  # optional. the output contains this text (up to 1024 bytes); without output rules only the exit code decides; {{task.<key>}} and {{var.<name>}} are substituted
+                      output_matches: '^ICE\{[^}]+\}$'  # optional. the output matches this regular expression (Go syntax, up to 1024 bytes)
+                  - device: web  # required. the name of a node of this variant on which the condition is checked
+                    directory:  # required. an observation of a directory; exactly one of eight observations: file, directory, process, port, kernel_param, request, permission, custom
+                      path: /srv/app  # required. the absolute path of the directory, without . and .., up to 4096 bytes; {{task.<key>}} and {{var.<name>}} are substituted
+                      exists: true  # optional. true | false; true by default; false does not go together with other checks of the directory
+                      mode: "0750"  # optional. access rights as an octal string of 3–4 digits; write them in quotes
+                      owner: www-data  # optional. the owner: a user name or a numeric id
+                      group: www-data  # optional. the group: a name or a numeric id
+                      has_entries: [config.php, uploads]  # optional. all of these names are directly in the directory; up to 32, a name without /
+                      lacks_entries: [install.php]  # optional. none of these names is in the directory; up to 32, a name without /
+                  - device: web  # required. the name of a node of this variant on which the condition is checked
+                    process:  # required. an observation of a process; exactly one of eight observations: file, directory, process, port, kernel_param, request, permission, custom
+                      name: nginx  # optional. the process name without a path; at least one of name and matches is needed
+                      matches: 'nginx: master'  # optional. a regular expression on the full command line (Go syntax, up to 1024 bytes)
+                      user: www-data  # optional. a process of this user; does not go together with running: false
+                      running: true  # optional. true | false; true by default; false means there must be no such process
+                  - device: web  # required. the name of a node of this variant on which the condition is checked
+                    port:  # required. an observation of a port; exactly one of eight observations: file, directory, process, port, kernel_param, request, permission, custom
+                      port: 80  # required. the port number, 1–65535
+                      protocol: tcp  # optional. tcp | udp; tcp by default
+                      listening: true  # optional. true | false; true by default; false means nobody listens on the port, and does not go together with address and process
+                      address: 127.0.0.1  # optional. the local address listened on; any without the key
+                      process: nginx  # optional. the listener belongs to a process with this name
+                  - device: web  # required. the name of a node of this variant on which the condition is checked
+                    kernel_param:  # required. a sysctl value; exactly one of eight observations: file, directory, process, port, kernel_param, request, permission, custom
+                      name: net.ipv4.ip_forward  # required. the sysctl name with dots
+                      equals: "1"  # optional. the value is exactly this (spaces at the edges do not count); at least one of equals and matches is needed
+                      matches: '^[01]$'  # optional. a regular expression on the value (Go syntax, up to 1024 bytes)
+                  - device: web  # required. the name of a node of this variant on which the condition is checked
+                    request:  # required. a connection from inside the device by the platform's own program; exactly one of eight observations: file, directory, process, port, kernel_param, request, permission, custom. Redirects are not followed, the https certificate is not checked, the body is read up to 64 KiB, the limit of the condition bounds the whole request
+                      protocol: http  # required. tcp | http | https; tcp succeeds when the connection opened
+                      host: 127.0.0.1  # optional. a name or an address; 127.0.0.1 by default; {{task.<key>}} and {{var.<name>}} are substituted
+                      port: 80  # required. the port, 1–65535
+                      method: GET  # optional. for http and https only: GET | HEAD; GET by default
+                      path: /health  # optional. for http and https only: a path that starts with /; / by default
+                      status: 200  # optional. for http and https only: the expected code 100–599; 200 by default
+                      body_contains: "ok"  # optional. for http and https only: the body contains this text (up to 1024 bytes)
+                      body_matches: '"state":\s*"up"'  # optional. for http and https only: the body matches the regular expression (Go syntax, up to 1024 bytes)
+                  - device: web  # required. the name of a node of this variant on which the condition is checked
+                    permission:  # required. whether a user can read, write or execute a path; checked without changes; exactly one of eight observations: file, directory, process, port, kernel_param, request, permission, custom
+                      user: www-data  # required. a user of the device: a name or a numeric id
+                      path: /etc/shadow  # required. an absolute path, without . and .., up to 4096 bytes
+                      read: false  # optional. true | false; every value written must match the real one, a key left out is not checked; at least one of read, write, execute is needed
+                      write: false  # optional. true | false; see read
+                      execute: false  # optional. true | false; see read
+          - key: intro  # optional. the name of the task within the variant (see above)
+            name: How OSPF works  # required. the name of the task, 3–50 characters without spaces at the edges
+            kind: theory  # required. practice | theory; practice by default. Theory is only read: it has content and no difficulty, check, description, hints or placeholders; other tasks cannot wait for it
+            content:  # required. for theory only: blocks in order, up to 100, at least one for publishing
+              - type: text  # required. text | image | video | embed | file
+                doc: OSPF routers build a map of the network and find the shortest paths themselves.  # required. for text only: text or an editor document, like a task description; without substitutions
+              - type: embed  # required. text | image | video | embed | file
+                provider: youtube  # required. for embed only: youtube | vimeo; an address and HTML are not accepted
+                video_id: dQw4w9WgXcQ  # required. for embed only: the video identifier (youtube: 11 characters, vimeo: 6–12 digits)
+                title: Lecture  # optional. the caption of the video (video and embed), up to 300 characters
+              # - {type: image, file: files/map.png, name: map.png, alt: Network diagram, caption: The network of the stand}  — a PNG, JPEG or WebP picture up to 5 MB; alt and caption (the visible caption, also for video and embed) up to 300 characters
+              # - {type: video, file: files/demo.mp4, title: Demonstration, poster: files/demo.png, subtitles: files/demo.vtt}  — an MP4 or WebM video up to 50 MB; poster (also for embed) is the cover picture, subtitles is WebVTT up to 1 MB
+              # - {type: file, file: files/capture.pcap, name: capture.pcap}  — a file to download
+          - key: ports  # optional. the name of the task within the variant (see above)
+            name: Service ports  # required. the name of the task, 3–50 characters without spaces at the edges
+            description: Match ports with services.  # required. the text of the task
+            difficulty: elementary  # required. elementary | easy | medium | hard | expert; the same in every variant
+            check:  # required. what makes the task done: exactly one of the keys answer and state
+              answer:  # required. the participant makes pairs
+                type: match  # required. flag | text | one | many | match; one and many have options: 2–10 choices {text, correct}, exactly one correct for one, at least one but not all for many
+                # options: [{text: ARP spoofing, correct: true}, {text: DNS rebinding}]  — for one and many only
+                pairs:  # required. for match only: 2–10 pairs; the participant sees both columns shuffled
+                  - left: "22"  # required. the left item of the pair, up to 200 characters, no repeats in the column
+                    right: SSH  # required. its match on the right, up to 200 characters, no repeats in the column
+                  - left: "80"  # required. the left item of the pair (see above)
+                    right: HTTP  # required. its match on the right (see above)
+                distractors:  # optional. for match only: extra items of the right column, up to 12 together with the pairs
+                  - text: FTP  # required. an extra item of the right column, up to 200 characters
+          - key: short_name  # optional. the name of the task within the variant (see above)
+            name: The name of the address protocol  # required. the name of the task, 3–50 characters without spaces at the edges
+            description: Which protocol maps an IP address to a MAC address?  # required. the text of the task
+            difficulty: elementary  # required. elementary | easy | medium | hard | expert; the same in every variant
+            check:  # required. what makes the task done: exactly one of the keys answer and state
+              answer:  # required. the participant enters a value
+                type: text  # required. flag | text | one | many | match
+                accept: [ARP, Address Resolution Protocol]  # optional. for text only: every correct spelling, up to 20; accept and pattern stand instead of values
+                pattern: '(?i)arp'  # optional. for text only: a regular expression (RE2) the whole answer must match, up to 256 characters
+        topology:  # optional. the lab of the variant; without it the task has no infrastructure; needed here because the device address and the placeholder refer to the gateway attack
+          variables:  # optional. infrastructure variables: set once per instance and used as {{var.<name>}} in the bootstrap of any device and in the expectations of conditions; up to 64; needed here because substitutions refer to them
+            - name: db_password  # required. the name of the variable: lower case Latin letters, digits and _, starts with a letter, up to 32 characters, unique in the variant
+              template: '[a-z0-9]{16}'  # optional. a sample the value is generated from once per instance: a class [a-z0-9], \d, \l, \u, a repeat {n} (1–64), other characters literally; exactly one of value and template; needed here because without a value the variable makes no sense
+            - name: app_mode  # required. the name of the variable: lower case Latin letters, digits and _, starts with a letter, up to 32 characters, unique in the variant
+              value: ctf  # optional. a fixed value, up to 1024 bytes without control characters; exactly one of value and template; needed here because without a value the variable makes no sense
+          devices:  # optional. the devices of the lab; needed here because a connection refers to web
+            - name: web  # required. the name of the device, unique in the variant; for node lower case Latin letters, digits and a hyphen (not at the edges), up to 35 characters. A device is referred to by name (device in a state condition and in a connection, device_images of a linked variant)
+              type: node  # required. node | unmanaged-switch | hub | vpn_gateway | internet_gateway; the old value container is read as node with profile container; a switch and a hub have no profile, image, interfaces, command, args, system, hardware, bootstrap, access, persistence, security_preset, resource_preset
+              profile: container  # optional. container | microvm | vm, for node only; container by default. Only a profile the platform supports is accepted ("Node profiles" in the settings); vm is a virtual machine from a disk image
+              # image: {file: images/web.tar}  — an image put into the archive (docker save, an uncompressed .tar, linux/amd64, up to 10 GiB); the import puts it into the image registry of the platform, so the registry must be set up
+              image: nginx:1.27  # optional. needed here: a node without an image is saved in a draft but is not published. the container image: a string reference to an image in a registry; the import does not check it. The form image: {file: images/<name>.tar} puts the image into the archive (the image registry of the platform is needed; such an import runs in the background)
+              resource_preset: micro  # optional. the resource preset of the platform; on a platform with default settings nano, micro, small, standard, medium, large, and xlarge and max only with an approved elevation; empty means the default preset of the platform (micro by default). For published the import checks the preset as publishing does: an unknown one or one over the limit without an approved elevation is refused, and a new module has no elevations yet, so import xlarge and max as draft and publish after approval; not checked in a draft
+              security_preset: standard  # optional. the set of capabilities of the container, standard | extended; standard by default
+              wait_ready_file: true  # optional. true | false, "Own ready signal": the device counts as ready when the application creates the file /run/ready; ports behind the web proxy are checked automatically; false by default
+              start_after:  # optional. node only: the names of other nodes of the variant after whose readiness this one starts; up to 8, not itself and no cycles; empty by default
+                - db
+              command: [nginx]  # optional. the command of the service instead of the entry point of the image, up to 32 items; without the key taken from the image; for node only
+              args: ["-g", "daemon off;"]  # optional. the arguments of the command, up to 64 items; for node only
+              system: linux  # optional. linux | windows; windows only with profile vm (neither variables, nor files, nor a script can be delivered into such a machine, so no random or team flag); linux by default
+              hardware: fast  # optional. fast | compatible; reserved for profile vm (compatible with vm only); fast by default
+              # vm: {firmware: bios, disk_size_gib: 40, clipboard_agent: false}  — for a node with profile vm only, every key is optional: firmware bios | uefi (bios by default), disk_size_gib 1–1024 (20 by default), clipboard_agent true | false (the clipboard between the screen and the browser, linux only). For vm the image is a disk image (without Entrypoint and Cmd), command and args are not written, access is vnc only, there are no state checks, up to 8 interfaces
+              # console_ports: [{name: console0, command: [/usr/bin/vtysh], user: root}, {name: aux0, native: {kind: tcp, port: 2001}}]  — for node only (not windows). Console ports of the device, up to 4: name console0–console99 or aux0–aux99; command is the program on the line (an absolute path outside /proc and /sys, /bin/login by default), user is whom it runs as (root by default); or native is the console of the image itself: {kind: stdio} (the service's own terminal, only one per device) or {kind: tcp, port: 1–65535} (a port on the loopback of the device); command and native cannot go together
+              # serial_ports: [{name: serial0}, {name: serial1, path: /dev/ttyUSB0}]  — for node only (not windows). Serial ports of the device (a PC, a laptop), up to 16: name serial0–serial99; path is a character device inside, /dev/tty<capital letter>…, /dev/ttyCON<n> by default; port names do not coincide with interface names
+              # kernel_log: true  — for a node with profile microvm only; false by default. The kernel log of the guest system (kernel messages from the boot, then new ones) on the first console port without native, in the order of console_ports, next to the program of the port; the device must have such a port. A lab that supports this is needed, else the start is refused
+              # - {name: DB_PASSWORD, value: <value>, secret: true}  — a secret variable: its value can be imported only from an archive with a password
+              bootstrap:  # optional. needed here because otherwise files/config.yaml is not connected to anything. Everything that happens to a clean device before the service starts (as root, only on a clean file system: the first start, a reset); without downloads and installing packages. The participant sees the values of env inside the device, they cannot be hidden
+                timeout: 60s  # optional. the time limit: a duration from 1s to 10m; the default of the lab
+                env:  # optional. environment variables of the service process, no more than 64 per device (the 65th is an import error); empty by default; needed here because FLAG delivers the answer of a task
+                  - name: APP_MODE  # required. the name of the variable: letters, digits and _, not starting with a digit, up to 64 characters, no repeats on the device
+                    value: "{{var.app_mode}}"  # optional. the value of the variable, up to 4096 bytes; {{task.<key>}} and {{var.<name>}} are substituted; empty by default
+                    secret: false  # optional. true | false, store the value as a secret; a secret value can be imported only from an archive with a password; false by default
+                  - name: FLAG  # required. the name of the variable: letters, digits and _, not starting with a digit, up to 64 characters, no repeats on the device
+                    value: "{{task.container_secret}}"  # optional. the value of the variable; needed here because this is how the answer of the task container_secret gets into the device
+                    secret: false  # optional. true | false, store the value as a secret; false by default
+                files:  # optional. needed here because otherwise files/config.yaml is not connected to anything. Files put on the device before the service starts; up to 32; paths without repeats
+                  - path: /etc/app/motd  # required. an absolute path in the device, without . and .., up to 4096 bytes
+                    content: "Welcome"  # optional. the text of the file (up to 64 KiB; {{task.<key>}} and {{var.<name>}} are substituted); exactly one of content and source; needed here because without it the file is empty
+                    owner: root  # optional. the owner: a user name (lower case Latin letters, digits, _ and -, up to 32) or a numeric id
+                    group: root  # optional. the group: a name or a numeric id
+                    mode: "0644"  # optional. access rights as an octal string of 3–4 digits; write them in quotes
+                  - path: /etc/app/config.yaml  # required. an absolute path in the device, without . and .., up to 4096 bytes
+                    source: files/config.yaml  # optional. a file of the archive instead of content (a path relative to the module folder; stored as an attachment); exactly one of content and source; needed here because without it the file is empty
+                script: |  # optional. everything else: a script up to 64 KiB; needed here because interpreter works only together with script; success is exit code 0; the script does not signal readiness, the service does (wait_ready_file or an external port); {{task.<key>}} and {{var.<name>}} are substituted
+                  echo "admin:{{var.db_password}}" > /etc/app/users
+                interpreter: /bin/sh  # optional. the absolute path of the script interpreter; /bin/sh by default; works only together with script
+              access:  # optional. ways to reach the device in the browser without VPN; no more than one entry of each kind; for node only; empty by default; needed here because the external.link substitution refers to the http entry
+                - kind: http  # required. http | terminal | vnc | rdp; vnc is the screen of a virtual machine (profile vm only, without port), http and terminal are forbidden for vm; rdp is reserved: it is accepted and stored, but the lab does not serve it yet, so a start with it is refused
+                  port: 80  # required. for http and rdp: the port inside the device, 1–65535; not written for terminal and vnc entries
+                  protocol: http  # optional. for http only: http | https; http by default
+                - kind: terminal  # required. http | terminal | vnc | rdp; the console of the device in the participant's browser; the entry is there, the console is on, there is no enabled key. Not meant for competitions: at an event it is off by default
+                  command: /bin/sh  # optional. for terminal only: the absolute path of the shell; /bin/sh by default. The platform does not look into the image: without a shell the console does not open
+                  user: root  # optional. for terminal only: the user (lower case Latin letters, digits, _ and -, up to 32, or a numeric id); the user of the image by default, and root if the image names none
+              persistence:  # optional. keeping the state of the container after an unplanned restart (the /tmp folder is not kept); for node only; null (off) by default
+                enabled: true  # optional. true | false; false by default
+                debounce: 5s  # optional. a duration from 1s to 24h, for example 5s: how long the write layer has to stay unchanged before a snapshot; the default of the platform
+              interfaces:  # optional. the network interfaces of the container; needed here because a connection refers to eth0
+                - name: eth0  # required. the name of the interface, not empty
+                  mac: "02:00:00:00:00:10"  # optional. a MAC address of 6 octets (for example 02:00:00:00:00:10); empty by default
+                  ip:  # required. how the interface gets an address
+                    type: static  # required. static | dhcp | dhcp-preset | none; static has address_ref or exactly one address in addresses
+                    addresses: []  # optional. for static only: one CIDR address (for example 10.0.0.10/24) instead of address_ref; must be empty with address_ref
+                    address_ref:  # required. for static without addresses: an address from a network of the lab
+                      gateway: attack  # required. the name of a gateway device (vpn_gateway or internet_gateway) of this variant; the gateway must be reachable from the interface through connections
+                      host: 10  # required. the last octet of the address, 2–254, does not repeat in the variant
+                    gateway: ""  # optional. for static only: the IP gateway address; not together with gateway_ref; empty by default
+                - name: eth1  # required. the name of the interface, not empty
+                  ip:  # required. how the interface gets an address
+                    type: dhcp-preset  # required. static | dhcp | dhcp-preset | none; static has address_ref or exactly one address in addresses
+            - name: db  # required. the name of the device, unique in the variant; for node lower case Latin letters, digits and a hyphen (not at the edges), up to 35 characters. A device is referred to by name (device in a state condition and in a connection, device_images of a linked variant)
+              type: node  # required. node | unmanaged-switch | hub | vpn_gateway | internet_gateway; the old value container is read as node with profile container; a switch and a hub have no profile, image, interfaces, command, args, system, hardware, bootstrap, access, persistence, security_preset, resource_preset
+              profile: container  # optional. container | microvm | vm, for node only; container by default. Only a profile the platform supports is accepted ("Node profiles" in the settings); vm is a virtual machine from a disk image
+              image: redis:7  # optional. needed here: a node without an image is saved in a draft but is not published. the container image: a string reference to an image in a registry; the import does not check it. The form image: {file: images/<name>.tar} puts the image into the archive (the image registry of the platform is needed; such an import runs in the background)
+              resource_preset: small  # optional. the resource preset of the platform; on a platform with default settings nano, micro, small, standard, medium, large, and xlarge and max only with an approved elevation; empty means the default preset of the platform (micro by default). For published the import checks the preset as publishing does: an unknown one or one over the limit without an approved elevation is refused, and a new module has no elevations yet, so import xlarge and max as draft and publish after approval; not checked in a draft
+              security_preset: extended  # optional. the set of capabilities of the container, standard | extended; standard by default
+              interfaces:  # optional. the network interfaces of the container; needed here because a connection refers to eth0
+                - name: eth0  # required. the name of the interface, not empty
+                  ip:  # required. how the interface gets an address
+                    type: static  # required. static | dhcp | dhcp-preset | none; static has address_ref or exactly one address in addresses
+                    address_ref:  # required. for static without addresses: an address from a network of the lab
+                      gateway: attack  # required. the name of a gateway device (vpn_gateway or internet_gateway) of this variant; the gateway must be reachable from the interface through connections
+                      host: 20  # required. the last octet of the address, 2–254, does not repeat in the variant
+                    gateway_ref:  # optional. for static only: a gateway from a network of the lab; not together with gateway; null by default
+                      gateway: attack  # required. the name of a gateway device (vpn_gateway or internet_gateway) of this variant
+                      host: 1  # required. the last octet of the gateway address, 1–254
+                    routes:  # optional. for static only: routes, each with a destination (dst or dst_ref) and a next hop (via or via_ref); empty by default
+                      - dst_ref:  # optional. a destination network from a network of the lab; instead of dst; needed here because a route must have a destination (dst or dst_ref) and a next hop (via or via_ref)
+                          gateway: out  # required. the name of a gateway device (vpn_gateway or internet_gateway) of this variant
+                        via_ref:  # optional. a next hop from a network of the lab; instead of via; needed here because a route must have a destination (dst or dst_ref) and a next hop (via or via_ref)
+                          gateway: attack  # required. the name of a gateway device (vpn_gateway or internet_gateway) of this variant
+                          host: 1  # required. the last octet of the next hop address, 1–254
+                      - dst: 192.168.50.0/24  # optional. a destination network in CIDR form (for example 192.168.50.0/24); instead of dst_ref; needed here because a route must have a destination (dst or dst_ref) and a next hop (via or via_ref)
+                        via: 10.0.0.2  # optional. the IP of the next hop of the same version as the destination; instead of via_ref; needed here because a route must have a destination (dst or dst_ref) and a next hop (via or via_ref)
+                - name: eth1  # required. the name of the interface, not empty
+                  ip:  # required. how the interface gets an address
+                    type: dhcp  # required. static | dhcp | dhcp-preset | none; static has address_ref or exactly one address in addresses
+                - name: eth2  # required. the name of the interface, not empty
+                  ip:  # required. how the interface gets an address
+                    type: none  # required. static | dhcp | dhcp-preset | none; static has address_ref or exactly one address in addresses
+            - name: sw1  # required. the name of the device, unique in the variant; for node lower case Latin letters, digits and a hyphen (not at the edges), up to 35 characters. A device is referred to by name (device in a state condition and in a connection, device_images of a linked variant)
+              type: unmanaged-switch  # required. node | unmanaged-switch | hub | vpn_gateway | internet_gateway; a switch and a hub have no profile, image, interfaces, command, args, system, hardware, bootstrap, access, persistence, security_preset, resource_preset
+            - name: hub1  # required. the name of the device, unique in the variant; for node lower case Latin letters, digits and a hyphen (not at the edges), up to 35 characters. A device is referred to by name (device in a state condition and in a connection, device_images of a linked variant)
+              type: hub  # required. node | unmanaged-switch | hub | vpn_gateway | internet_gateway; a switch and a hub have no profile, image, interfaces, command, args, system, hardware, bootstrap, access, persistence, security_preset, resource_preset
+            - name: attack  # required. the name of the device, unique in the variant; for a gateway, as for a node, lower case Latin letters, digits and a hyphen (not at the edges), up to 35 characters. A device is referred to by name (device in conditions and connections, gateway in addresses and placeholders)
+              type: vpn_gateway  # required. node | unmanaged-switch | hub | vpn_gateway | internet_gateway; vpn_gateway is the entry into the lab for the VPN of participants, internet_gateway is the way out to the internet; a gateway has one port eth0 and has no profile, image, interfaces, access, bootstrap and other keys of a node
+              dhcp: true  # optional. for a gateway only: true | false, hand out DHCP addresses in the network of the gateway; false by default
+              dhcp_ranges:  # optional. for a gateway only: DHCP ranges [{start: 2–254, end: 2–254}], start not greater than end, without overlaps; at least one with dhcp true; empty by default; needed here because dhcp: true requires a range
+                - start: 100  # required. the start of the range, a host number 2–254
+                  end: 200  # required. the end of the range, a host number 2–254, not less than start
+              reverse_connections: false  # optional. for vpn_gateway only: true | false, false by default: the devices of the lab cannot themselves open connections to the machines of participants through this gateway; true only when the solution needs a reverse connection
+            - name: out  # required. the name of the device, unique in the variant; for a gateway, as for a node, lower case Latin letters, digits and a hyphen (not at the edges), up to 35 characters. A device is referred to by name (device in conditions and connections, gateway in addresses and placeholders)
+              type: internet_gateway  # required. node | unmanaged-switch | hub | vpn_gateway | internet_gateway; internet_gateway is the way of the lab out to the internet; a gateway has one port eth0 and has no profile, image, interfaces, access, bootstrap and other keys of a node
+              dhcp: true  # optional. for a gateway only: hand out DHCP addresses in the network of the gateway; false by default
+              dhcp_ranges:  # optional. for a gateway only: DHCP ranges; needed here because dhcp: true requires a range
+                - start: 2  # required. the start of the range, a host number 2–254
+                  end: 254  # required. the end of the range, a host number 2–254, not less than start
+              dns: "1.1.1.1"  # optional. for internet_gateway only: the DNS server the DHCP of the gateway announces, an IPv4 address; must be empty for vpn_gateway; empty by default
+          connections:  # optional. cables between ports of devices, gateways included; needed here because without it the address through the gateway attack is unreachable
+            # - kind: console  — a console cable, endpoints [{kind: device, device: pc1, interface: serial0}, {kind: device, device: r1, interface: console0}]; exactly one serial and one console port of two different devices, a port in one cable; the cable is outside the networks of the lab (joins no networks, needs no NIC); up to 64 per variant; without kind an ordinary network connection
+            - endpoints:  # required. exactly two ends of the connection
+                - kind: device  # required. device
+                  # device_id: <UUID of the device>  — instead of device when the device has an id; id takes precedence over the name
+                  device: attack  # required. the name of a device of this variant (a node, a switch, a hub or a gateway); the name must belong to exactly one device
+                  interface: eth0  # required. the port: always eth0 for a gateway, GigabitEthernet0/1–48 for a switch and a hub, the name of its interface for a node
+                - kind: device  # required. device
+                  # device_id: <UUID of the device>  — instead of device when the device has an id; id takes precedence over the name
+                  device: sw1  # required. the name of a device of this variant (a node, a switch, a hub or a gateway); the name must belong to exactly one device
+                  interface: GigabitEthernet0/1  # required. the port: always eth0 for a gateway, GigabitEthernet0/1–48 for a switch and a hub, the name of its interface for a node
+            - endpoints:  # required. exactly two ends of the connection
+                - kind: device  # required. device
+                  device: sw1  # required. the name of a device of this variant (a node, a switch, a hub or a gateway); the name must belong to exactly one device
+                  interface: GigabitEthernet0/2  # required. the port: always eth0 for a gateway, GigabitEthernet0/1–48 for a switch and a hub, the name of its interface for a node
+                - kind: device  # required. device
+                  device: web  # required. the name of a device of this variant (a node, a switch, a hub or a gateway); the name must belong to exactly one device
+                  interface: eth0  # required. the port: always eth0 for a gateway, GigabitEthernet0/1–48 for a switch and a hub, the name of its interface for a node
+            - endpoints:  # required. exactly two ends of the connection
+                - kind: device  # required. device
+                  device: sw1  # required. the name of a device of this variant (a node, a switch, a hub or a gateway); the name must belong to exactly one device
+                  interface: GigabitEthernet0/3  # required. the port: always eth0 for a gateway, GigabitEthernet0/1–48 for a switch and a hub, the name of its interface for a node
+                - kind: device  # required. device
+                  device: db  # required. the name of a device of this variant (a node, a switch, a hub or a gateway); the name must belong to exactly one device
+                  interface: eth0  # required. the port: always eth0 for a gateway, GigabitEthernet0/1–48 for a switch and a hub, the name of its interface for a node
+            - endpoints:  # required. exactly two ends of the connection
+                - kind: device  # required. device
+                  device: out  # required. the name of a device of this variant (a node, a switch, a hub or a gateway); the name must belong to exactly one device
+                  interface: eth0  # required. the port: always eth0 for a gateway, GigabitEthernet0/1–48 for a switch and a hub, the name of its interface for a node
+                - kind: device  # required. device
+                  device: hub1  # required. the name of a device of this variant (a node, a switch, a hub or a gateway); the name must belong to exactly one device
+                  interface: GigabitEthernet0/1  # required. the port: always eth0 for a gateway, GigabitEthernet0/1–48 for a switch and a hub, the name of its interface for a node
+            - endpoints:  # required. exactly two ends of the connection
+                - kind: device  # required. device
+                  device: hub1  # required. the name of a device of this variant (a node, a switch, a hub or a gateway); the name must belong to exactly one device
+                  interface: GigabitEthernet0/2  # required. the port: always eth0 for a gateway, GigabitEthernet0/1–48 for a switch and a hub, the name of its interface for a node
+                - kind: device  # required. device
+                  device: web  # required. the name of a device of this variant (a node, a switch, a hub or a gateway); the name must belong to exactly one device
+                  interface: eth1  # required. the port: always eth0 for a gateway, GigabitEthernet0/1–48 for a switch and a hub, the name of its interface for a node
+            - endpoints:  # required. exactly two ends of the connection
+                - kind: device  # required. device
+                  device: hub1  # required. the name of a device of this variant (a node, a switch, a hub or a gateway); the name must belong to exactly one device
+                  interface: GigabitEthernet0/3  # required. the port: always eth0 for a gateway, GigabitEthernet0/1–48 for a switch and a hub, the name of its interface for a node
+                - kind: device  # required. device
+                  device: db  # required. the name of a device of this variant (a node, a switch, a hub or a gateway); the name must belong to exactly one device
+                  interface: eth1  # required. the port: always eth0 for a gateway, GigabitEthernet0/1–48 for a switch and a hub, the name of its interface for a node
+          visual_render:  # optional. the picture of the diagram in the editor: everything by the names of devices and ports, everything optional (a device without an entry is placed by itself). No key: an update of an existing module keeps its picture, an empty object {} erases it. An unknown name is not refused: the import warns, and the entry stays until it is fixed
+            icons:  # optional. the icon of a node on the diagram, by device name; icons: router, switch, switch-l3, hub, wifi, proxy, internet, host, vm, web, mail, dns, database, files, dc, workstation, laptop, phone, printer, firewall, vpn, ids, ips, siem, attacker, camera, plc
+              db: database  # optional. the icon of the device db; without an entry a node is shown as an ordinary one
+            positions:  # optional. places of the devices: fractions of the canvas from 0 to 1
+              web:  # optional. the place of the device web
+                x: 0.35  # optional. to the right, a fraction of the canvas width
+                y: 0.65  # optional. downwards, a fraction of the canvas height
+            label_offsets:  # optional. offsets of the device labels in canvas pixels
+              web:  # optional. the offset of the label of the device web
+                x: 0  # optional. to the right, pixels
+                y: 12  # optional. downwards, pixels
+            port_label_offsets:  # optional. offsets of port labels: device name → port name → x along the link, y across it
+              web:  # optional. the ports of the device web
+                eth0:  # optional. the offset of the label of the port eth0
+                  x: 4  # optional. along the link, pixels
+                  y: 0  # optional. across the link, pixels
+            canvas:  # optional. the smallest canvas size the places are saved for
+              width: 960  # optional. the width in pixels
+              height: 560  # optional. the height in pixels
+        opponents:  # optional. automatic opponents of the variant, for the Academy only; an event ignores them, participants do not see them; up to 8. The image, tools, keys and budget are set by the platform, they cannot be given here
+          - role: attack-defense  # required. attack | defense | attack-defense
+            band: 3  # required. the level of the opponent, an integer 1–6
+            goal:  # required. an ordered list of task keys of this variant the opponent aims at, without repeats
+              - find_flag
+              - web_state
+            start:  # optional. immediate (the default, with the start of the lab) or after: the key of a task of this variant
+              after: find_flag  # optional. the key of a task of this variant after which the opponent starts; needed here because without it start is empty
+            operates:  # optional. device names of the topology of this variant, without repeats; required for defense and attack-defense, forbidden for attack; needed here because the opponent is attack-defense
+              - web
+              - db
+            foothold: sw1  # optional. the name of a switch (unmanaged-switch) or a hub of the topology of this variant where the tool device of the opponent is plugged in: its first position in the lab; required for attack and attack-defense, forbidden for defense; needed here because the opponent is attack-defense
+            # seat: pc1  — for defense and attack-defense only: a node with serial ports where the human defender sits; a start with a bot takes their place. One opponent per seat; not a device of operates; has an interface with a network connection, and the first such interface is not in the foothold segment of any opponent; check conditions, addresses and routes of other devices do not refer to it
+            brief: Defends the web service and the database while the participant looks for the flag.  # optional. the text of the author for the opponent (not for the participant, not translated), up to 2000 characters
+        # defender:  — optional. What the defender of the lab gets (the dossier): a human in a test lab, a bot as files /run/eda/*.json on its tool device; participants of other roles do not see it
+        #   seat: pc1  — a node with serial ports where the human defender sits; its console cables are the line map of the dossier
+        #   topology: full  — full (the default: the whole topology), operates (only the defender's own devices and their links) or none (without topology)
+        #   off_limits: [core-fw]  — an override: devices whose console the defender may not use; without repeats and not a device cabled to seat; up to 64. Without off_limits every device with a console port the defender does not operate is forbidden (a bot: operates of the opponent; a human: operates of the opponent with the same seat, else the devices seat is connected to)
+        #   credentials: [{device: r1, port: console0, user: admin, value: "", secret: true}]  — operator credentials, up to 64, without repeats of the device, port, user triple: device is a node, port its console port (optional), user an account name, value up to 4096 bytes. secret: true is exactly like a secret env variable: the value is entered in the editor and stored encrypted, an empty one at saving keeps the stored one; the export writes an empty value, except in an archive with a password; the import refuses a non-empty secret value except from an archive with a password
+      - linked_to: 1  # required. the position of the main variant in the variants list, counting from 1; the main one cannot be linked itself. A linked variant inherits everything from the main one except index, note, weight, device_images, and in tasks flag and attachments; other keys here are an error: only linked_to, id, index, note, weight, device_images and tasks with id, flag, attachments are allowed
+        index: 2  # optional. the number of the variant for administrators, an integer; 0 by default
+        note: A linked variant with another flag and file.  # optional. a note on the variant, not shown while solving
+        device_images:  # optional. the linked variant's own images for devices of the main one: device name of the main variant → image; the rest of the device (name, network, variables) stays from the main one, so placeholders in descriptions do not change; for node only; empty by default
+          # db: {file: images/db-2.tar}  — an image put into the archive, like image of a device
+          db: redis:7.4  # optional. the image for the device db of the main variant: a string reference to an image or {file: images/<name>.tar}; the name must belong to exactly one device of the main variant; the reference is checked in published
+        tasks:  # optional. the tasks of the variant, the same in number and order in every variant of a version; needed here because the linked variant below has seven tasks
+          - check:  # optional. only check.answer here: the type, the hint and the comparison options are inherited from the main one. The answer keys: values, and in cib-exercise/2.0 also accept, pattern, options, pairs, distractors (without its own lists the lists of the main one are inherited; values are not); needed here because without its own value outside the lab it would be empty
+              answer:  # optional. only the values key; needed here because without its own value outside the lab it would be empty
+                values: ["ICE{example_flag_2}"]  # optional. its own values of the answer; they do not repeat between the main and the linked variants; needed here because without delivery into the lab there is exactly one value
+            attachments:  # optional. its own files for participants; needed here because otherwise files/notes-2.txt is not connected to anything
+              - file: files/notes-2.txt  # required. the path to the file relative to the module folder; the same content is stored once
+                name: notes.txt  # optional. the file name participants see, up to 255 characters, without /, \ and control characters; the name of the file itself by default
+          - check:  # optional. only check.answer.values here
+              answer:  # optional. only the values key
+                values: ['template:ICE{\d\d[A-C]}']  # optional. like values of the main variant; without the key the flag is generated at random; values of the main and the linked variants do not repeat
+          - check:  # optional. only check.answer.values here; needed here because otherwise the text answer of the linked variant is empty
+              answer:  # optional. only the values key; needed here because otherwise the text answer is empty
+                values: ["IS-IS"]  # optional. its own values of the answer; at least one for text; needed here because otherwise the text answer is empty
+          - {}  # a task with a state has nothing of its own
+          - {}  # theory has nothing of its own
+          - {}  # without its own lists the lists of the main one are inherited
+          - {}  # without its own spellings the spellings of the main one are inherited

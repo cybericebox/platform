@@ -53,6 +53,22 @@
 .variant-note { display:flex; flex-direction:column; gap:6px; max-width:760px; }
 .editor-general { display:grid; grid-template-columns:minmax(0,1fr); gap:24px; align-items:start; }
 @container task-screen (min-width:1100px) { .editor-general { grid-template-columns:minmax(0,1fr) minmax(260px,320px); } }
+/* Reading: the texts, what the module holds and its facts stand side by side. */
+.editor-general--view>.exercise-general-fields:empty { display:none; }
+.general-contents { display:flex; flex-direction:column; gap:16px; min-width:0; }
+.general-contents-variant { margin-left:8px; font-weight:400; color:var(--ib-dim); }
+.general-rows { display:flex; flex-direction:column; }
+.general-rows>li+li { border-top:1px solid var(--ib-line); }
+.general-rows button { display:flex; width:100%; min-height:var(--ctl); align-items:center; gap:8px; padding:6px 4px; border-radius:6px; text-align:left; font-size:13px; color:var(--ib-ink); }
+.general-rows button:hover { background:var(--ib-hover); }
+.general-rows button:focus-visible { outline:2px solid var(--ib-action); outline-offset:-2px; }
+.general-rows svg { width:16px; height:16px; flex:none; color:var(--ib-faint); }
+.general-row-n { width:20px; flex:none; font-variant-numeric:tabular-nums; color:var(--ib-dim); }
+.general-row-name { flex:1; min-width:0; overflow-wrap:anywhere; }
+.general-row-meta { max-width:45%; font-size:12px; color:var(--ib-dim); text-align:right; overflow-wrap:anywhere; }
+.editor-general--view .general-aside>:not(.general-facts) { max-width:240px; }
+@container task-screen (min-width:900px) { .editor-panel .editor-general.editor-general--view { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } .editor-panel .editor-general.editor-general--view>.general-aside { grid-column:1 / -1; flex-direction:row; flex-wrap:wrap; align-items:flex-start; } .editor-panel .editor-general.editor-general--view>.general-aside>.general-facts { flex:1; } }
+@container task-screen (min-width:1100px) { .editor-panel .editor-general.editor-general--view { grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) 260px; } .editor-panel .editor-general.editor-general--view>.general-aside { grid-column:3; grid-row:1; flex-direction:column; } .editor-panel .editor-general.editor-general--view>.general-aside>.general-facts { flex:none; align-self:stretch; } }
 @media(max-width:767px) {
   /* Phone: the main actions in a bar fixed at the bottom, within thumb reach; the page keeps room for it. */
   .exercise-general-screen:has(.general-primary-actions) { padding-bottom:72px; }
@@ -78,10 +94,10 @@
 .general-field { min-width:0; display:flex; flex-direction:column; gap:4px; margin-bottom:24px; }
 .general-field>div:first-child { margin-bottom:0; }
 .general-read-value { max-width:70ch; font-size:13px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
-/* A read-mode field: the same outline, radius, padding and height as the edit field, so it never reads as loose text. */
-.general-read-box { max-width:none; min-height:var(--ctl); padding:5px 12px; border:1px solid var(--ib-line); border-radius:6px; background:var(--card); color:var(--ib-ink); }
-.general-read-box { line-height:20px; }
-.general-read-tags { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:3px 8px; }
+/* Read values: plain text under a small name, no field frames. */
+.general-read-label { font-size:12px; color:var(--ib-dim); }
+.general-read-value { color:var(--ib-ink); }
+.general-read-tags { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 .general-tag { max-width:100%; border:1px solid var(--ib-line); border-radius:4px; padding:2px 8px; background:var(--ib-paper); font-size:13px; line-height:20px; overflow-wrap:anywhere; }
 .general-private-field { border-top:1px solid var(--ib-line); padding-top:20px; margin-top:28px; }
 .general-private-field>.general-field { margin-bottom:0; }

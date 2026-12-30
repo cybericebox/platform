@@ -2,8 +2,6 @@ package event_test
 
 import (
 	"context"
-	"errors"
-	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
 	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -190,41 +188,5 @@ func TestVPNDownloadRequiresReadyGroupIndependentlyOfChallengeLabs(t *testing.T)
 				t.Fatal("download provisioned infrastructure")
 			}
 		})
-	}
-}
-
-func TestModeratorVPNDownloadDoesNotCreateAnUnreadyGroup(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	q := newFormGateMock(ctrl)
-	infra := &earlyVPNInfra{}
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q, VPN: &recordingVPNStore{config: "old"}, Infra: infra})
-	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(vpnEvent(eventID, true), nil)
-	q.EXPECT().GetModeratorsTeam(gomock.Any(), eventID).Return(postgres.EventTeam{ID: teamID, EventID: eventID, Moderators: true}, nil)
-	q.EXPECT().GetEventTeamLabGroup(gomock.Any(), teamID).Return(postgres.EventTeamGroupAllocation{}, pgx.ErrNoRows)
-	config, err := uc.GetModeratorsVPNConfig(context.Background(), eventID, userID)
-	if err == nil || config != "" || infra.groupCalls != 0 || infra.clientCalls != 0 {
-		t.Fatalf("config=%q err=%v infra=%+v", config, err, infra)
-	}
-}
-
-func TestModeratorVPNWithoutInitializedTeamRemainsUnavailable(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	q := newFormGateMock(ctrl)
-	infra := &earlyVPNInfra{}
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q, VPN: &recordingVPNStore{config: "old"}, Infra: infra})
-	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(vpnEvent(eventID, true), nil).Times(2)
-	q.EXPECT().GetModeratorsTeam(gomock.Any(), eventID).Return(postgres.EventTeam{}, pgx.ErrNoRows).Times(2)
-	_, err := uc.GetModeratorsVPNProbeStatus(context.Background(), eventID, userID)
-	if !errors.Is(err, eventStandModel.ErrStandModeratorsTeamUnavailable.Err()) {
-		t.Fatalf("probe missing-team error=%v", err)
-	}
-	config, err := uc.GetModeratorsVPNConfig(context.Background(), eventID, userID)
-	if config != "" || !errors.Is(err, eventStandModel.ErrStandModeratorsTeamUnavailable.Err()) {
-		t.Fatalf("config=%q missing-team error=%v", config, err)
-	}
-	if infra.groupCalls != 0 || infra.clientCalls != 0 {
-		t.Fatal("status/config GET provisioned infrastructure")
 	}
 }

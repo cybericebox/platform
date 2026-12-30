@@ -50,13 +50,8 @@ func TestGoogleStart_PassesLoginHint(t *testing.T) {
 // The setup start hints from the account behind the setup token (the use case looks it up).
 func TestGoogleSetupStart_UsesTheSetupToken(t *testing.T) {
 	uc := &fakeUC{}
-	req := httptest.NewRequest(
-		http.MethodGet,
-		"/api/auth/google/setup?token=tok&login_hint="+url.QueryEscape("other@b.test"),
-		nil,
-	)
-	if w := serve(t, uc, req); w.Code != http.StatusTemporaryRedirect {
-		t.Fatalf("want 307, got %d", w.Code)
+	if w := serve(t, uc, setupGoogleReq(`{"Token":"tok","login_hint":"other@b.test"}`)); w.Code != http.StatusOK {
+		t.Fatalf("want 200, got %d", w.Code)
 	}
 	if uc.setupStartToken != "tok" || uc.loginHint != "" {
 		t.Fatalf(

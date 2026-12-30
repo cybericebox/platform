@@ -21,7 +21,7 @@ describe("stand status", () => {
     it("puts the moderators team first under its own label", () => {
         const ordered = orderStands([stand("a", false), stand("m", true)]);
         expect(ordered.map(item => item.TeamID)).toEqual(["m", "a"]);
-        expect(standTeamName(ordered[0])).toBe("Команда модераторів");
+        expect(standTeamName(ordered[0])).toBe("Команда організаторів");
     });
 });
 

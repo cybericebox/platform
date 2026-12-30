@@ -39,6 +39,18 @@ type runHubHolder struct {
 	// staff reads the revision of everything the organizers' screens show; participants the revision of what a participant
 	// can see (an autosave of the settings of the event wakes nobody of them).
 	staff, participants *runHub
+	// panel are the parts of the frame of the organizers' panel (see panel_hub.go).
+	panelOnce sync.Once
+	panel     map[PanelPart]*runHub
+	// viewer are the signals of the participants (see viewer_hub.go).
+	viewerOnce sync.Once
+	viewer     *viewerHub
+	// journal are the signals of the organisers' journals and lists (see staff_hub.go).
+	journalOnce sync.Once
+	journal     *runHub
+	// join are the signals of those whose application waits (see join_hub.go).
+	joinOnce sync.Once
+	join     *viewerHub
 }
 
 type runTopic struct {
@@ -175,6 +187,12 @@ func (u *EventUseCase) requireRunViewer(ctx context.Context, eventID, userID uui
 		return true, nil
 	}
 	return false, u.RequireReadEvent(ctx, eventID, userID)
+}
+
+// RunViewer says whether the user may watch the run of the event, and whether as a participant. A stream that carries
+// the run asks it again while it is open, so a right taken away ends it.
+func (u *EventUseCase) RunViewer(ctx context.Context, eventID, userID uuid.UUID) (participant bool, err error) {
+	return u.requireRunViewer(ctx, eventID, userID)
 }
 
 // WatchRun joins the stream of the run of an event (see runHub): the current signal, the channel of the next ones and the

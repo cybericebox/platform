@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { createPortal } from "react-dom"
-import { keepOwnScroll } from "@/components/ui/keep-own-scroll"
+import { keepOwnScroll } from "@ui/controls/keep-own-scroll"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { cn } from "@/utils/cn"
 

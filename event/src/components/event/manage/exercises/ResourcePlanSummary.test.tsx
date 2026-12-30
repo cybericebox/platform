@@ -41,7 +41,7 @@ describe("ResourcePlanSummary", () => {
         expect(rows[0]).toContain("Web");
         expect(rows[0]).toContain("Ресурсоємне");
         expect(rows[0]).toContain("250 мілі-ядер");
-        expect(rows[1]).toContain("Немає лабораторії для запуску");
+        expect(rows[1]).toContain("Стенд ніде запустити");
         const overhead = container.querySelector("[data-plan-overhead]")!;
         expect(overhead.textContent).toContain("Службові поди групи");
         expect(overhead.textContent).toContain("VPN: CPU 100 мілі-ядер · памʼять 128 МіБ; шлюз: CPU 50 мілі-ядер · памʼять 64 МіБ");
@@ -61,7 +61,7 @@ describe("ResourcePlanSummary", () => {
         api.plan.mockResolvedValue(plan({Group: {MaxUsers: 5, InternetLabs: 0, VPN: amount(0, 0), Gateway: amount(0, 0), Known: false, TooLarge: false}}));
         const {container} = view([attachment(2)]);
         await waitFor(() => expect(container.querySelector("[data-overhead-unknown]")).not.toBeNull());
-        expect(container.querySelector("[data-overhead-unknown]")!.textContent).toBe("Лабораторія ще не повідомила розміри службових подів, тож вони не враховані");
+        expect(container.querySelector("[data-overhead-unknown]")!.textContent).toBe("Розміри службових подів ще невідомі, тож вони не враховані");
     });
 
     it("warns when no laboratory fits and when the team is too large to size", async () => {

@@ -1,6 +1,7 @@
 package event
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -28,11 +29,19 @@ func TestTeamClosedToInvitees(t *testing.T) {
 	formedAt := after
 	unformed, formed := eventTeamModel.EventTeam{}, eventTeamModel.EventTeam{FormedAt: &formedAt}
 
+	// None of these needs the size of the team: a nil repository says so.
+	closed := func(team eventTeamModel.EventTeam, e eventModel.Event, now time.Time) bool {
+		t.Helper()
+		is, err := teamClosedToInvitees(context.Background(), nil, team, e, now)
+		require.NoError(t, err)
+		return is
+	}
+
 	rolling := joiningEvent(t, eventModel.JoinPolicyRolling, start)
-	assert.False(t, teamClosedToInvitees(unformed, rolling, after), "late join: forms only by the captain")
-	assert.True(t, teamClosedToInvitees(formed, rolling, after), "the captain marked it formed")
+	assert.False(t, closed(unformed, rolling, after), "late join: forms only by the captain")
+	assert.True(t, closed(formed, rolling, after), "the captain marked it formed")
 
 	locked := joiningEvent(t, eventModel.JoinPolicyLockedAtStart, start)
-	assert.False(t, teamClosedToInvitees(unformed, locked, start.Add(-time.Minute)), "before the start")
-	assert.True(t, teamClosedToInvitees(unformed, locked, after), "formed by the start")
+	assert.False(t, closed(unformed, locked, start.Add(-time.Minute)), "before the start")
+	assert.True(t, closed(unformed, locked, after), "formed by the start")
 }

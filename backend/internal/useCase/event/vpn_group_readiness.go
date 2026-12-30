@@ -38,28 +38,3 @@ func (u *EventUseCase) requireReadyVPNGroup(ctx context.Context, eventID, teamID
 	}
 	return nil
 }
-
-func (u *EventUseCase) GetModeratorsVPNProbeStatus(ctx context.Context, eventID, userID uuid.UUID) (VPNProbeStatusView, error) {
-	if _, err := u.requireInfrastructureEvent(ctx, eventID); err != nil {
-		return VPNProbeStatusView{}, err
-	}
-	team, err := u.stands.GetModeratorsTeam(ctx, eventID)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return VPNProbeStatusView{}, eventStandModel.ErrStandModeratorsTeamUnavailable.Err()
-		}
-		return VPNProbeStatusView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get moderators team").Err()
-	}
-	if err := u.requireReadyVPNGroup(ctx, eventID, team.ID); err != nil {
-		return VPNProbeStatusView{}, err
-	}
-	group, err := labBindingModel.GroupName(eventID, team.ID)
-	if err != nil {
-		return VPNProbeStatusView{}, err
-	}
-	view, err := u.vpnProbeStatus(ctx, group)
-	if err == nil {
-		view.Connected = u.ownVPNConnection(ctx, eventID, userID, group)
-	}
-	return view, err
-}

@@ -5,11 +5,11 @@ import { AnalyticsBlock } from "./AnalyticsBlock"
 import { DataTable, type Column } from "./DataTable"
 import type { AnalyticsParams } from "@/api/platformAnalytics"
 import { useAnalyticsResource } from "./useAnalyticsResource"
-import { FilterBar } from "@/components/table/FilterBar"
-import { ResetFilters } from "@/components/table/ResetFilters"
-import { isComplete, type FilterBag, type FilterDef } from "@/components/table/filters"
-import { SearchInput } from "@/components/ui/search-input"
-import { TablePagination } from "@/components/ui/table-pagination"
+import { FilterBar } from "@ui/table/FilterBar"
+import { ResetFilters } from "@ui/table/ResetFilters"
+import { isComplete, type FilterBag, type FilterDef } from "@ui/table/filters"
+import { SearchInput } from "@ui/table/search-input"
+import { TablePagination } from "@ui/table/table-pagination"
 
 /**
  * A table of an analytics section read page by page from `<section>/<table>` (page, pageSize, search, sortBy, sortDir,
@@ -61,7 +61,7 @@ export function PagedTable<Row>({ section, path, extra, columns, rowKey, title, 
     <DataTable columns={columns} rows={rows} rowKey={rowKey} loading={loading} error={error} onRetry={reload} ariaLabel={ariaLabel} emptyMessage={query || filtered ? notFoundMessage : emptyMessage} emptyPicture={query || filtered ? "search" : "table"} errorMessage={errorMessage}
       onReset={query || filtered ? () => { setSearch(""); change({}) } : undefined}
       toolbar={<><SearchInput value={search} onChange={setSearch} label={searchLabel} />{filters.length > 0 && <FilterBar defs={filters} bag={bag} onChange={change} pinned={pinned} onPinned={setPinned} />}<ResetFilters active={filtered} onReset={() => change({})} /></>}
-      footer={<TablePagination page={page} pageSize={pageSize} total={data?.Total ?? 0} busy={loading} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(1) }} />}
+      footer={<TablePagination page={page} pageSize={pageSize} total={data?.Total ?? 0} unknown={!!error || !data} busy={loading} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(1) }} />}
       sort={sort} onSort={(field) => { setSort((current) => ({ field, direction: current.field === field ? (current.direction === "asc" ? "desc" : "asc") : defaultSort.field === field ? defaultSort.direction : "asc" })); setPage(1) }} />
   </AnalyticsBlock>
 }

@@ -73,8 +73,8 @@ func (q *Queries) ClearEventParticipantTeam(ctx context.Context, arg ClearEventP
 const countEventParticipantKinds = `-- name: CountEventParticipantKinds :one
 SELECT count(*) FILTER (WHERE participant.status = 2)                                              AS participants,
        count(*) FILTER (WHERE NOT participant.invited AND participant.status = 1)                  AS applications,
-       count(*) FILTER (WHERE participant.invited AND participant.status = 1)                      AS invitations,
-       count(*) FILTER (WHERE participant.invited AND participant.status = 1 AND person.status = 'incomplete') AS not_registered,
+       count(*) FILTER (WHERE event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at))                      AS invitations,
+       count(*) FILTER (WHERE event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at) AND person.status = 'incomplete') AS not_registered,
        count(*) FILTER (WHERE mail.state = 'failed')                                               AS mail_failed
 FROM event_participants participant
          JOIN users person ON person.id = participant.user_id
@@ -88,6 +88,7 @@ FROM event_participants participant
                                         WHEN t.status = 'done' THEN 'accepted'
                                         WHEN t.status = 'error' THEN 'failed'
                                         WHEN t.status = 'deferred' THEN 'deferred'
+                                        WHEN t.status = 'skipped' THEN 'skipped'
                                         WHEN d.status = 'done' THEN 'none'
                                         ELSE 'waiting' END AS state
                             FROM (SELECT 1) one
@@ -99,7 +100,7 @@ FROM event_participants participant
                                                         ORDER BY nd.created_at DESC
                                                         LIMIT 1) d ON true
                                      LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id AND t.channel = 'email') mail
-                   ON participant.invited AND participant.status = 1
+                   ON event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)
 WHERE participant.event_id = $1::uuid
 `
 
@@ -150,12 +151,12 @@ WHERE participant.event_id = $1::uuid
   AND ($3::text = ''
     OR ($3::text = 'participants' AND participant.status = 2)
     OR ($3::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
-    OR ($3::text = 'invitations' AND participant.invited AND participant.status = 1))
+    OR ($3::text = 'invitations' AND event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)))
   AND ($4::text = ''
     -- An observer (hide_emails) does not see the addresses in full, so does not find people by them.
     OR (NOT $5::boolean AND person.email ILIKE '%' || $4::text || '%')
-    OR (NOT (participant.invited AND participant.status = 1)
-        AND (person.first_name || ' ' || person.last_name) ILIKE '%' || $4::text || '%')
+    OR (NOT (event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at))
+        AND concat_ws(' ', event_shown_name(participant.event_id, participant.user_id, person.first_name), event_shown_name(participant.event_id, participant.user_id, person.last_name)) ILIKE '%' || $4::text || '%')
     OR COALESCE(participant.pseudonym, '') ILIKE '%' || $4::text || '%')
   AND (jsonb_array_length($6::jsonb) = 0
     OR event_answers_match_all(event_registration_answers(participant.event_id, participant.user_id), $6::jsonb))
@@ -206,8 +207,8 @@ FROM event_participants participant
                                     || jsonb_build_object(
                                         -- A pending invitation is known by the address the organizer typed only:
                                         -- the profile name of an invited account is not theirs to search or sort by.
-                                        '@name', CASE WHEN participant.invited AND participant.status = 1 THEN listed_email.value
-                                                      ELSE COALESCE(NULLIF(btrim(person.first_name || ' ' || person.last_name), ''),
+                                        '@name', CASE WHEN event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at) THEN listed_email.value
+                                                      ELSE COALESCE(NULLIF(btrim(concat_ws(' ', event_shown_name(participant.event_id, participant.user_id, person.first_name), event_shown_name(participant.event_id, participant.user_id, person.last_name))), ''),
                                                                     NULLIF(event_participant_public_name(participant.event_id, participant.user_id), ''),
                                                                     listed_email.value) END,
                                         '@email', listed_email.value,
@@ -224,19 +225,48 @@ FROM event_participants participant
                                         '@missing', participant.fields_missing > 0,
                                         '@date', participant.created_at,
                                         '@lastSeen', presence.last_seen_at,
-                                        '@lastLab', lab.at) AS doc) listed
+                                        '@lastLab', lab.at,
+                                        -- The page of people filters by what a person is, by having a team, and by
+                                        -- «needs attention»: an application, an invitation whose letter did not go or
+                                        -- that waits for more than a day, a team that is short of people.
+                                        '@state', CASE WHEN participant.status = 2 THEN 'member'
+                                                       WHEN event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at) THEN 'invited'
+                                                       ELSE 'application' END,
+                                        '@inTeam', CASE WHEN (CASE WHEN participant.invited AND participant.status = 1
+                                                                      THEN participant.invited_team_id
+                                                                  ELSE participant.team_id END) IS NULL THEN 'none' ELSE 'in' END,
+                                        '@attention', (participant.status <> 2 AND NOT (event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)))
+                                            OR (event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)
+                                                AND (participant.invitation_sent_at IS NULL
+                                                    OR participant.invitation_sent_at < now() - interval '24 hours'
+                                                    OR EXISTS (SELECT 1
+                                                               FROM notification_dispatches nd
+                                                                        JOIN notification_dispatch_targets target ON target.dispatch_id = nd.id AND target.channel = 'email'
+                                                               WHERE nd.scope_event_id = participant.event_id
+                                                                 AND nd.recipient_user_id = participant.user_id
+                                                                 AND nd.notification_type IN ('participant.invitation.sent', 'participant.team_invitation.sent')
+                                                                 AND target.status = 'error')))
+                                            OR EXISTS (SELECT 1
+                                                       FROM event_teams short
+                                                       WHERE short.id = CASE WHEN participant.invited AND participant.status = 1
+                                                                                 THEN participant.invited_team_id
+                                                                             ELSE participant.team_id END
+                                                         AND NOT short.admitted_manually
+                                                         AND NOT event_team_admitted(short.event_id, short.individual, short.admitted_manually,
+                                                                                     short.admission_locked, short.member_count))) AS doc) listed
 WHERE participant.event_id = $3::uuid
   AND (coalesce(cardinality($4::int[]), 0) = 0 OR participant.status = ANY ($4::int[]))
   AND ($5::text = ''
     OR ($5::text = 'participants' AND participant.status = 2)
     OR ($5::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
-    OR ($5::text = 'invitations' AND participant.invited AND participant.status = 1))
+    OR ($5::text = 'invitations' AND event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)))
   AND ($6::text = ''
     -- An observer (hide_emails) does not see the addresses in full, so does not find people by them.
     OR (NOT $1::boolean AND person.email ILIKE '%' || $6::text || '%')
-    OR (NOT (participant.invited AND participant.status = 1)
-        AND (person.first_name || ' ' || person.last_name) ILIKE '%' || $6::text || '%')
-    OR COALESCE(participant.pseudonym, '') ILIKE '%' || $6::text || '%')
+    OR (NOT (event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at))
+        AND concat_ws(' ', event_shown_name(participant.event_id, participant.user_id, person.first_name), event_shown_name(participant.event_id, participant.user_id, person.last_name)) ILIKE '%' || $6::text || '%')
+    OR COALESCE(participant.pseudonym, '') ILIKE '%' || $6::text || '%'
+    OR COALESCE(listed.doc ->> '@teamName', '') ILIKE '%' || $6::text || '%')
   AND event_answers_match_all(listed.doc, $7::jsonb)
 `
 
@@ -292,8 +322,7 @@ DELETE
 FROM event_participants
 WHERE event_id = $1
   AND user_id = $2
-  AND invited
-  AND status = 1
+  AND event_participant_unanswered(invited, status, confirmed_at)
 `
 
 type DeleteEventParticipantInvitationParams struct {
@@ -301,7 +330,7 @@ type DeleteEventParticipantInvitationParams struct {
 	UserID  uuid.UUID `json:"user_id"`
 }
 
-// Revoke/decline: only a still pending invitation disappears.
+// Revoke/decline: only a person added and not answered yet disappears.
 func (q *Queries) DeleteEventParticipantInvitation(ctx context.Context, arg DeleteEventParticipantInvitationParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteEventParticipantInvitation, arg.EventID, arg.UserID)
 	if err != nil {
@@ -311,7 +340,7 @@ func (q *Queries) DeleteEventParticipantInvitation(ctx context.Context, arg Dele
 }
 
 const getEventParticipant = `-- name: GetEventParticipant :one
-SELECT event_id, user_id, status, created_at, decided_at, decided_by, team_id, team_role, invited_by, invited, invited_team_id, invited_to_team, pseudonym, invitation_sent_at, invitation_expired_notified_at, fields_missing
+SELECT event_id, user_id, status, created_at, decided_at, decided_by, team_id, team_role, invited_by, invited, invited_team_id, invited_to_team, pseudonym, invitation_sent_at, invitation_expired_notified_at, fields_missing, confirmed_at
 FROM event_participants
 WHERE event_id = $1
   AND user_id = $2
@@ -342,6 +371,7 @@ func (q *Queries) GetEventParticipant(ctx context.Context, arg GetEventParticipa
 		&i.InvitationSentAt,
 		&i.InvitationExpiredNotifiedAt,
 		&i.FieldsMissing,
+		&i.ConfirmedAt,
 	)
 	return i, err
 }
@@ -386,7 +416,7 @@ INSERT INTO event_participants (event_id, user_id, status, created_at, invited_b
 VALUES ($1, $2, 1, $3, $4, true,
         $5::uuid, $5::uuid IS NOT NULL)
 ON CONFLICT (event_id, user_id) DO NOTHING
-RETURNING event_id, user_id, status, created_at, decided_at, decided_by, team_id, team_role, invited_by, invited, invited_team_id, invited_to_team, pseudonym, invitation_sent_at, invitation_expired_notified_at, fields_missing
+RETURNING event_id, user_id, status, created_at, decided_at, decided_by, team_id, team_role, invited_by, invited, invited_team_id, invited_to_team, pseudonym, invitation_sent_at, invitation_expired_notified_at, fields_missing, confirmed_at
 `
 
 type InviteEventParticipantParams struct {
@@ -423,14 +453,15 @@ func (q *Queries) InviteEventParticipant(ctx context.Context, arg InviteEventPar
 		&i.InvitationSentAt,
 		&i.InvitationExpiredNotifiedAt,
 		&i.FieldsMissing,
+		&i.ConfirmedAt,
 	)
 	return i, err
 }
 
 const listEventParticipantsDetailed = `-- name: ListEventParticipantsDetailed :many
-SELECT participant.event_id, participant.user_id, participant.status, participant.created_at, participant.decided_at, participant.decided_by, participant.team_id, participant.team_role, participant.invited_by, participant.invited, participant.invited_team_id, participant.invited_to_team, participant.pseudonym, participant.invitation_sent_at, participant.invitation_expired_notified_at, participant.fields_missing,
-       person.first_name,
-       person.last_name,
+SELECT participant.event_id, participant.user_id, participant.status, participant.created_at, participant.decided_at, participant.decided_by, participant.team_id, participant.team_role, participant.invited_by, participant.invited, participant.invited_team_id, participant.invited_to_team, participant.pseudonym, participant.invitation_sent_at, participant.invitation_expired_notified_at, participant.fields_missing, participant.confirmed_at,
+       event_shown_name(participant.event_id, participant.user_id, person.first_name)::text AS first_name,
+       event_shown_name(participant.event_id, participant.user_id, person.last_name)::text AS last_name,
        person.email,
        event_participant_public_name(participant.event_id, participant.user_id)::text AS display_name,
        COALESCE(team.hidden, false)::boolean                                            AS team_hidden,
@@ -438,7 +469,8 @@ SELECT participant.event_id, participant.user_id, participant.status, participan
        COALESCE(invited_team.name, '')::text                                            AS invited_team_name,
        presence.last_seen_at                                                            AS last_seen_at,
        COALESCE(lab.at, 'epoch'::timestamptz)::timestamptz AS last_lab_at,
-       COALESCE(mail.state, '')::text                                                   AS invitation_mail
+       COALESCE(mail.state, '')::text                                                   AS invitation_mail,
+       COALESCE(participant.status = 2 AND team.captain_id = participant.user_id, false)::boolean AS captain
 FROM event_participants participant
          JOIN users person ON person.id = participant.user_id
          LEFT JOIN event_teams team ON team.id = participant.team_id
@@ -455,6 +487,7 @@ FROM event_participants participant
                                         WHEN t.status = 'done' THEN 'accepted'
                                         WHEN t.status = 'error' THEN 'failed'
                                         WHEN t.status = 'deferred' THEN 'deferred'
+                                        WHEN t.status = 'skipped' THEN 'skipped'
                                         WHEN d.status = 'done' THEN 'none'
                                         ELSE 'waiting' END AS state
                             FROM (SELECT 1) one
@@ -466,18 +499,18 @@ FROM event_participants participant
                                                         ORDER BY nd.created_at DESC
                                                         LIMIT 1) d ON true
                                      LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id AND t.channel = 'email') mail
-                   ON participant.invited AND participant.status = 1
+                   ON event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)
 WHERE participant.event_id = $1::uuid
   AND (coalesce(cardinality($2::int[]), 0) = 0 OR participant.status = ANY ($2::int[]))
   AND ($3::text = ''
     OR ($3::text = 'participants' AND participant.status = 2)
     OR ($3::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
-    OR ($3::text = 'invitations' AND participant.invited AND participant.status = 1))
+    OR ($3::text = 'invitations' AND event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)))
   AND ($4::text = ''
     -- An observer (hide_emails) does not see the addresses in full, so does not find people by them.
     OR (NOT $5::boolean AND person.email ILIKE '%' || $4::text || '%')
-    OR (NOT (participant.invited AND participant.status = 1)
-        AND (person.first_name || ' ' || person.last_name) ILIKE '%' || $4::text || '%')
+    OR (NOT (event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at))
+        AND concat_ws(' ', event_shown_name(participant.event_id, participant.user_id, person.first_name), event_shown_name(participant.event_id, participant.user_id, person.last_name)) ILIKE '%' || $4::text || '%')
     OR COALESCE(participant.pseudonym, '') ILIKE '%' || $4::text || '%')
   AND (jsonb_array_length($6::jsonb) = 0
     OR event_answers_match_all(event_registration_answers(participant.event_id, participant.user_id), $6::jsonb))
@@ -516,6 +549,7 @@ type ListEventParticipantsDetailedRow struct {
 	InvitationSentAt            pgtype.Timestamptz `json:"invitation_sent_at"`
 	InvitationExpiredNotifiedAt pgtype.Timestamptz `json:"invitation_expired_notified_at"`
 	FieldsMissing               int32              `json:"fields_missing"`
+	ConfirmedAt                 pgtype.Timestamptz `json:"confirmed_at"`
 	FirstName                   string             `json:"first_name"`
 	LastName                    string             `json:"last_name"`
 	Email                       string             `json:"email"`
@@ -526,6 +560,7 @@ type ListEventParticipantsDetailedRow struct {
 	LastSeenAt                  pgtype.Timestamptz `json:"last_seen_at"`
 	LastLabAt                   time.Time          `json:"last_lab_at"`
 	InvitationMail              string             `json:"invitation_mail"`
+	Captain                     bool               `json:"captain"`
 }
 
 // Moderation list: one query for the page including profile, pseudonym and
@@ -569,6 +604,7 @@ func (q *Queries) ListEventParticipantsDetailed(ctx context.Context, arg ListEve
 			&i.InvitationSentAt,
 			&i.InvitationExpiredNotifiedAt,
 			&i.FieldsMissing,
+			&i.ConfirmedAt,
 			&i.FirstName,
 			&i.LastName,
 			&i.Email,
@@ -579,6 +615,7 @@ func (q *Queries) ListEventParticipantsDetailed(ctx context.Context, arg ListEve
 			&i.LastSeenAt,
 			&i.LastLabAt,
 			&i.InvitationMail,
+			&i.Captain,
 		); err != nil {
 			return nil, err
 		}
@@ -591,9 +628,9 @@ func (q *Queries) ListEventParticipantsDetailed(ctx context.Context, arg ListEve
 }
 
 const listEventParticipantsTable = `-- name: ListEventParticipantsTable :many
-SELECT participant.event_id, participant.user_id, participant.status, participant.created_at, participant.decided_at, participant.decided_by, participant.team_id, participant.team_role, participant.invited_by, participant.invited, participant.invited_team_id, participant.invited_to_team, participant.pseudonym, participant.invitation_sent_at, participant.invitation_expired_notified_at, participant.fields_missing,
-       person.first_name,
-       person.last_name,
+SELECT participant.event_id, participant.user_id, participant.status, participant.created_at, participant.decided_at, participant.decided_by, participant.team_id, participant.team_role, participant.invited_by, participant.invited, participant.invited_team_id, participant.invited_to_team, participant.pseudonym, participant.invitation_sent_at, participant.invitation_expired_notified_at, participant.fields_missing, participant.confirmed_at,
+       event_shown_name(participant.event_id, participant.user_id, person.first_name)::text AS first_name,
+       event_shown_name(participant.event_id, participant.user_id, person.last_name)::text AS last_name,
        person.email,
        event_participant_public_name(participant.event_id, participant.user_id)::text AS display_name,
        COALESCE(team.hidden, false)::boolean                                            AS team_hidden,
@@ -601,7 +638,8 @@ SELECT participant.event_id, participant.user_id, participant.status, participan
        COALESCE(invited_team.name, '')::text                                            AS invited_team_name,
        presence.last_seen_at                                                            AS last_seen_at,
        COALESCE(lab.at, 'epoch'::timestamptz)::timestamptz AS last_lab_at,
-       COALESCE(mail.state, '')::text                                                   AS invitation_mail
+       COALESCE(mail.state, '')::text                                                   AS invitation_mail,
+       COALESCE(participant.status = 2 AND team.captain_id = participant.user_id, false)::boolean AS captain
 FROM event_participants participant
          JOIN users person ON person.id = participant.user_id
          LEFT JOIN event_teams team ON team.id = participant.team_id
@@ -618,6 +656,7 @@ FROM event_participants participant
                                         WHEN t.status = 'done' THEN 'accepted'
                                         WHEN t.status = 'error' THEN 'failed'
                                         WHEN t.status = 'deferred' THEN 'deferred'
+                                        WHEN t.status = 'skipped' THEN 'skipped'
                                         WHEN d.status = 'done' THEN 'none'
                                         ELSE 'waiting' END AS state
                             FROM (SELECT 1) one
@@ -629,7 +668,7 @@ FROM event_participants participant
                                                         ORDER BY nd.created_at DESC
                                                         LIMIT 1) d ON true
                                      LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id AND t.channel = 'email') mail
-                   ON participant.invited AND participant.status = 1
+                   ON event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)
          -- The address as the caller sees it: masked like dispatch.MaskEmail for an observer (hide_emails), so the
          -- columns that hold it filter and sort by what the screen shows.
          CROSS JOIN LATERAL (SELECT CASE
@@ -643,8 +682,8 @@ FROM event_participants participant
                                     || jsonb_build_object(
                                         -- A pending invitation is known by the address the organizer typed only:
                                         -- the profile name of an invited account is not theirs to search or sort by.
-                                        '@name', CASE WHEN participant.invited AND participant.status = 1 THEN listed_email.value
-                                                      ELSE COALESCE(NULLIF(btrim(person.first_name || ' ' || person.last_name), ''),
+                                        '@name', CASE WHEN event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at) THEN listed_email.value
+                                                      ELSE COALESCE(NULLIF(btrim(concat_ws(' ', event_shown_name(participant.event_id, participant.user_id, person.first_name), event_shown_name(participant.event_id, participant.user_id, person.last_name))), ''),
                                                                     NULLIF(event_participant_public_name(participant.event_id, participant.user_id), ''),
                                                                     listed_email.value) END,
                                         '@email', listed_email.value,
@@ -661,19 +700,48 @@ FROM event_participants participant
                                         '@missing', participant.fields_missing > 0,
                                         '@date', participant.created_at,
                                         '@lastSeen', presence.last_seen_at,
-                                        '@lastLab', lab.at) AS doc) listed
+                                        '@lastLab', lab.at,
+                                        -- The page of people filters by what a person is, by having a team, and by
+                                        -- «needs attention»: an application, an invitation whose letter did not go or
+                                        -- that waits for more than a day, a team that is short of people.
+                                        '@state', CASE WHEN participant.status = 2 THEN 'member'
+                                                       WHEN event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at) THEN 'invited'
+                                                       ELSE 'application' END,
+                                        '@inTeam', CASE WHEN (CASE WHEN participant.invited AND participant.status = 1
+                                                                      THEN participant.invited_team_id
+                                                                  ELSE participant.team_id END) IS NULL THEN 'none' ELSE 'in' END,
+                                        '@attention', (participant.status <> 2 AND NOT (event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)))
+                                            OR (event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)
+                                                AND (participant.invitation_sent_at IS NULL
+                                                    OR participant.invitation_sent_at < now() - interval '24 hours'
+                                                    OR EXISTS (SELECT 1
+                                                               FROM notification_dispatches nd
+                                                                        JOIN notification_dispatch_targets target ON target.dispatch_id = nd.id AND target.channel = 'email'
+                                                               WHERE nd.scope_event_id = participant.event_id
+                                                                 AND nd.recipient_user_id = participant.user_id
+                                                                 AND nd.notification_type IN ('participant.invitation.sent', 'participant.team_invitation.sent')
+                                                                 AND target.status = 'error')))
+                                            OR EXISTS (SELECT 1
+                                                       FROM event_teams short
+                                                       WHERE short.id = CASE WHEN participant.invited AND participant.status = 1
+                                                                                 THEN participant.invited_team_id
+                                                                             ELSE participant.team_id END
+                                                         AND NOT short.admitted_manually
+                                                         AND NOT event_team_admitted(short.event_id, short.individual, short.admitted_manually,
+                                                                                     short.admission_locked, short.member_count))) AS doc) listed
 WHERE participant.event_id = $3::uuid
   AND (coalesce(cardinality($4::int[]), 0) = 0 OR participant.status = ANY ($4::int[]))
   AND ($5::text = ''
     OR ($5::text = 'participants' AND participant.status = 2)
     OR ($5::text = 'applications' AND NOT participant.invited AND participant.status IN (1, 3))
-    OR ($5::text = 'invitations' AND participant.invited AND participant.status = 1))
+    OR ($5::text = 'invitations' AND event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at)))
   AND ($6::text = ''
     -- An observer (hide_emails) does not see the addresses in full, so does not find people by them.
     OR (NOT $1::boolean AND person.email ILIKE '%' || $6::text || '%')
-    OR (NOT (participant.invited AND participant.status = 1)
-        AND (person.first_name || ' ' || person.last_name) ILIKE '%' || $6::text || '%')
-    OR COALESCE(participant.pseudonym, '') ILIKE '%' || $6::text || '%')
+    OR (NOT (event_participant_unanswered(participant.invited, participant.status, participant.confirmed_at))
+        AND concat_ws(' ', event_shown_name(participant.event_id, participant.user_id, person.first_name), event_shown_name(participant.event_id, participant.user_id, person.last_name)) ILIKE '%' || $6::text || '%')
+    OR COALESCE(participant.pseudonym, '') ILIKE '%' || $6::text || '%'
+    OR COALESCE(listed.doc ->> '@teamName', '') ILIKE '%' || $6::text || '%')
   AND event_answers_match_all(listed.doc, $7::jsonb)
 ORDER BY CASE WHEN $8::text = 'asc' THEN event_list_sort_value(listed.doc, $9::text) END ASC NULLS LAST,
          CASE WHEN $8::text = 'desc' THEN event_list_sort_value(listed.doc, $9::text) END DESC NULLS LAST,
@@ -712,6 +780,7 @@ type ListEventParticipantsTableRow struct {
 	InvitationSentAt            pgtype.Timestamptz `json:"invitation_sent_at"`
 	InvitationExpiredNotifiedAt pgtype.Timestamptz `json:"invitation_expired_notified_at"`
 	FieldsMissing               int32              `json:"fields_missing"`
+	ConfirmedAt                 pgtype.Timestamptz `json:"confirmed_at"`
 	FirstName                   string             `json:"first_name"`
 	LastName                    string             `json:"last_name"`
 	Email                       string             `json:"email"`
@@ -722,6 +791,7 @@ type ListEventParticipantsTableRow struct {
 	LastSeenAt                  pgtype.Timestamptz `json:"last_seen_at"`
 	LastLabAt                   time.Time          `json:"last_lab_at"`
 	InvitationMail              string             `json:"invitation_mail"`
+	Captain                     bool               `json:"captain"`
 }
 
 // Manage table (offset mode): every column can filter and sort. A row is
@@ -767,6 +837,7 @@ func (q *Queries) ListEventParticipantsTable(ctx context.Context, arg ListEventP
 			&i.InvitationSentAt,
 			&i.InvitationExpiredNotifiedAt,
 			&i.FieldsMissing,
+			&i.ConfirmedAt,
 			&i.FirstName,
 			&i.LastName,
 			&i.Email,
@@ -777,6 +848,7 @@ func (q *Queries) ListEventParticipantsTable(ctx context.Context, arg ListEventP
 			&i.LastSeenAt,
 			&i.LastLabAt,
 			&i.InvitationMail,
+			&i.Captain,
 		); err != nil {
 			return nil, err
 		}
@@ -793,8 +865,8 @@ SELECT participant.team_id::uuid AS team_id,
        participant.user_id,
        participant.team_role,
        participant.pseudonym,
-       person.first_name,
-       person.last_name,
+       event_shown_name(participant.event_id, participant.user_id, person.first_name)::text AS first_name,
+       event_shown_name(participant.event_id, participant.user_id, person.last_name)::text AS last_name,
        person.email,
        presence.last_seen_at                                                           AS last_seen_at,
        COALESCE(lab.at, 'epoch'::timestamptz)::timestamptz AS last_lab_at
@@ -945,8 +1017,8 @@ SELECT participant.invited_team_id::uuid AS team_id,
        participant.user_id,
        participant.created_at,
        participant.invitation_sent_at,
-       person.first_name,
-       person.last_name,
+       event_shown_name(participant.event_id, participant.user_id, person.first_name)::text AS first_name,
+       event_shown_name(participant.event_id, participant.user_id, person.last_name)::text AS last_name,
        person.email
 FROM event_participants participant
          JOIN users person ON person.id = participant.user_id
@@ -1000,13 +1072,36 @@ func (q *Queries) ListPendingTeamInvitations(ctx context.Context, arg ListPendin
 	return items, nil
 }
 
+const markEventParticipantConfirmed = `-- name: MarkEventParticipantConfirmed :execrows
+UPDATE event_participants
+SET confirmed_at = $1
+WHERE event_id = $2
+  AND user_id = $3
+  AND status = 2
+  AND confirmed_at IS NULL
+`
+
+type MarkEventParticipantConfirmedParams struct {
+	ConfirmedAt pgtype.Timestamptz `json:"confirmed_at"`
+	EventID     uuid.UUID          `json:"event_id"`
+	UserID      uuid.UUID          `json:"user_id"`
+}
+
+// The first time an approved participant agreed with the rules (or came in, when there are none).
+func (q *Queries) MarkEventParticipantConfirmed(ctx context.Context, arg MarkEventParticipantConfirmedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markEventParticipantConfirmed, arg.ConfirmedAt, arg.EventID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const markEventParticipantInvitationSent = `-- name: MarkEventParticipantInvitationSent :execrows
 UPDATE event_participants
 SET invitation_sent_at = $1
 WHERE event_id = $2
   AND user_id = $3
-  AND invited
-  AND status = 1
+  AND event_participant_unanswered(invited, status, confirmed_at)
 `
 
 type MarkEventParticipantInvitationSentParams struct {
@@ -1052,6 +1147,73 @@ func (q *Queries) MoveEventParticipantTeam(ctx context.Context, arg MoveEventPar
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const readdEventParticipant = `-- name: ReaddEventParticipant :one
+UPDATE event_participants p
+SET status                        = 1,
+    invited                       = true,
+    invited_by                    = $1,
+    invited_team_id               = $2::uuid,
+    invited_to_team               = $2::uuid IS NOT NULL,
+    decided_at                    = NULL,
+    decided_by                    = NULL,
+    invitation_sent_at            = NULL,
+    invitation_expired_notified_at = NULL,
+    team_id                       = NULL,
+    team_role                     = NULL
+WHERE p.event_id = $3
+  AND p.user_id = $4
+  AND p.status = 3
+  AND NOT EXISTS (SELECT 1
+                  FROM (SELECT DISTINCT ON (d.case_id) d.outcome, d.target_user_id
+                        FROM fair_play_case_decisions d
+                                 JOIN fair_play_cases c ON c.id = d.case_id
+                        WHERE c.event_id = $3
+                        ORDER BY d.case_id, d.decided_at DESC, d.id DESC) latest
+                  WHERE latest.outcome = 5
+                    AND latest.target_user_id = $4)
+RETURNING p.event_id, p.user_id, p.status, p.created_at, p.decided_at, p.decided_by, p.team_id, p.team_role, p.invited_by, p.invited, p.invited_team_id, p.invited_to_team, p.pseudonym, p.invitation_sent_at, p.invitation_expired_notified_at, p.fields_missing, p.confirmed_at
+`
+
+type ReaddEventParticipantParams struct {
+	InvitedBy     uuid.NullUUID `json:"invited_by"`
+	InvitedTeamID uuid.NullUUID `json:"invited_team_id"`
+	EventID       uuid.UUID     `json:"event_id"`
+	UserID        uuid.UUID     `json:"user_id"`
+}
+
+// The organiser adds again somebody who was removed, was refused or left: the row is pending once more, like a new one, and the
+// ordinary addition seats it. What the person has done stays (answers, attempts, the agreement with the rules). No row for a
+// person the jury excluded: only a revision of that decision brings them back.
+func (q *Queries) ReaddEventParticipant(ctx context.Context, arg ReaddEventParticipantParams) (EventParticipant, error) {
+	row := q.db.QueryRow(ctx, readdEventParticipant,
+		arg.InvitedBy,
+		arg.InvitedTeamID,
+		arg.EventID,
+		arg.UserID,
+	)
+	var i EventParticipant
+	err := row.Scan(
+		&i.EventID,
+		&i.UserID,
+		&i.Status,
+		&i.CreatedAt,
+		&i.DecidedAt,
+		&i.DecidedBy,
+		&i.TeamID,
+		&i.TeamRole,
+		&i.InvitedBy,
+		&i.Invited,
+		&i.InvitedTeamID,
+		&i.InvitedToTeam,
+		&i.Pseudonym,
+		&i.InvitationSentAt,
+		&i.InvitationExpiredNotifiedAt,
+		&i.FieldsMissing,
+		&i.ConfirmedAt,
+	)
+	return i, err
 }
 
 const reinstateEventParticipant = `-- name: ReinstateEventParticipant :execrows
@@ -1234,7 +1396,7 @@ const upsertEventParticipant = `-- name: UpsertEventParticipant :one
 INSERT INTO event_participants (event_id, user_id, status, created_at, decided_at, decided_by)
 VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (event_id, user_id) DO NOTHING
-RETURNING event_id, user_id, status, created_at, decided_at, decided_by, team_id, team_role, invited_by, invited, invited_team_id, invited_to_team, pseudonym, invitation_sent_at, invitation_expired_notified_at, fields_missing
+RETURNING event_id, user_id, status, created_at, decided_at, decided_by, team_id, team_role, invited_by, invited, invited_team_id, invited_to_team, pseudonym, invitation_sent_at, invitation_expired_notified_at, fields_missing, confirmed_at
 `
 
 type UpsertEventParticipantParams struct {
@@ -1275,6 +1437,7 @@ func (q *Queries) UpsertEventParticipant(ctx context.Context, arg UpsertEventPar
 		&i.InvitationSentAt,
 		&i.InvitationExpiredNotifiedAt,
 		&i.FieldsMissing,
+		&i.ConfirmedAt,
 	)
 	return i, err
 }

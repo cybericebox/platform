@@ -1,0 +1,23 @@
+/* «Реєстрація»: the ways to join as tiles that fill the page, then calm blocks in one row. */
+.event-manage-shell .ib-admin-shell__scroll:has(>.event-manage-registration){display:flex;flex-direction:column}
+.event-manage-shell .ib-admin-shell__scroll>.event-manage-registration{display:flex;flex:1 0 auto;flex-direction:column;max-width:none;padding-bottom:0}
+.event-registration{display:flex;flex:1 0 auto;flex-direction:column;gap:var(--ib-3);min-width:0;container:event-registration/inline-size}
+.event-registration .ib-form-card{gap:var(--ib-3);margin:0;padding:var(--ib-3) var(--ib-4) var(--ib-4)}
+.event-registration>.ib-form-card{flex:1 0 auto}
+.event-registration>.ib-form-card .ib-form-card__fields{display:flex;flex:1;flex-direction:column}
+.registration-join{display:flex;flex-direction:column;gap:var(--ib-1);width:100%;max-width:300px;text-align:left}
+.registration-join .event-manage-field{gap:var(--ib-1);margin:var(--ib-2) 0 0}
+.registration-join .event-manage-validation{margin:0}
+/* The room of the settings is kept in every tile, chosen or not. */
+.event-registration .event-tiles--3 .event-tile__more{min-height:172px;padding-top:var(--ib-4)}
+.registration-join .event-brand-field__head,.registration-join .event-brand-field__head :is(span,label){font-size:var(--ib-fs-13);font-weight:var(--ib-w-medium);line-height:16px}
+.registration-blocks{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--ib-3)}
+.registration-blocks .ib-form-card__title{display:flex;align-items:center;gap:var(--ib-2)}
+.registration-blocks .ib-form-card__title svg{flex:none;color:var(--ib-dim)}
+.registration-switch{display:flex;align-items:center;gap:var(--ib-2);min-height:var(--ib-control-h)}
+.registration-switch .event-manage-form__switch{flex:none;width:auto}
+@container event-registration (max-width:720px){.registration-blocks{grid-auto-flow:row}.event-registration .event-tiles--3 .event-tile__more:empty{min-height:0;padding-block:0 var(--ib-2)}}
+.registration-fields__row{display:flex;align-items:center;gap:var(--ib-3);min-height:var(--ib-control-h);color:var(--ib-ink);font-size:var(--ib-fs-13);text-decoration:none}
+.registration-fields__row+.registration-fields__row{border-top:1px solid var(--ib-line)}
+.registration-fields__row small{margin-left:auto;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.registration-fields__row:hover span{text-decoration:underline}

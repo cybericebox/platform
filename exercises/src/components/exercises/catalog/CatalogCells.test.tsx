@@ -28,10 +28,23 @@ describe("suitability mark", () => {
   it("marks what is for competitions or not for events, and nothing else", () => {
     for (const value of ["competition", "not_for_events"] as const) {
       const { container, unmount } = render(<SuitabilityBadge suitability={value} />)
-      expect(container.querySelector(`[data-badge='${value}']`)).toHaveTextContent(`exercises.suitability.${value}`)
+      expect(container.querySelector(`[data-suitability='${value}']`)).toHaveTextContent(`exercises.suitability.${value}`)
       unmount()
     }
     for (const value of ["mixed", ""] as const) expect(render(<SuitabilityBadge suitability={value} />).container).toBeEmptyDOMElement()
+  })
+
+  it("says why in its tooltip, naming the state-checked task when the server gives it", () => {
+    const why = (props: Parameters<typeof SuitabilityBadge>[0]) => {
+      const view = render(<SuitabilityBadge {...props} />)
+      const id = view.container.querySelector("[aria-describedby]")!.getAttribute("aria-describedby")!
+      const text = document.getElementById(id)!.textContent
+      view.unmount()
+      return text
+    }
+    expect(why({ suitability: "competition" })).toBe("exercises.suitability.why.competition")
+    expect(why({ suitability: "not_for_events" })).toBe("exercises.suitability.why.state")
+    expect(why({ suitability: "not_for_events", stateTask: "Port" })).toContain("exercises.suitability.why.stateTask")
   })
 })
 

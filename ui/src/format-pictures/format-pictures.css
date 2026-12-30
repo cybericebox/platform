@@ -1,0 +1,41 @@
+/* Ink of the format pictures (FormatPictures.tsx): the colours of the state pictures. --pic-bg is what stands behind. */
+.format-pic{--pic-ink:var(--ib-action);--pic-ice:#1070A0;--pic-bg:var(--ib-raised);display:block;width:100%;height:100%;overflow:visible}
+[data-theme="dark"] .format-pic{--pic-ice:#7FD0FA}
+.format-pic line,.format-pic path,.format-pic rect,.format-pic circle{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.format-pic .ln{stroke:var(--pic-ink);stroke-width:1.25}
+.format-pic .ln2{stroke:var(--pic-ice);stroke-width:1.5}
+.format-pic .dashed-link{stroke-dasharray:5 5}
+.format-pic .hair{stroke:var(--pic-ink);stroke-width:1;stroke-opacity:.34}
+.format-pic .pbody{fill:var(--pic-bg);stroke:var(--pic-ink);stroke-width:1.25}
+.format-pic .axis{stroke:var(--pic-ink);stroke-width:1;stroke-opacity:.16;stroke-dasharray:14 4 2 4}
+.format-pic .headcell{fill:var(--pic-ink);fill-opacity:.22}
+.format-pic .offdot{fill:var(--pic-ink);fill-opacity:.25}
+.format-pic .icedot{fill:var(--pic-ice)}
+.format-pic .lit{fill:var(--pic-ice);fill-opacity:.1}
+/* The board miniatures: filled shapes and text bars on top of the same ink. */
+.format-pic--board .box{fill:var(--pic-bg);stroke:var(--ib-line);stroke-width:1.25}
+.format-pic--board .solved{fill:var(--pic-ice);fill-opacity:.12;stroke:none}
+.format-pic--board .artbg{fill:var(--pic-ink);fill-opacity:.06;stroke:none}
+.format-pic--board .chip,.format-pic--board .pick{fill:var(--pic-ink);fill-opacity:.08;stroke:none}
+.format-pic--board .field{fill:var(--pic-bg);stroke:var(--ib-control);stroke-width:1}
+.format-pic--board .button{fill:var(--pic-ink);stroke:none}
+.format-pic--board path.title{stroke:var(--pic-ink);stroke-width:6}
+.format-pic--board path.strong{stroke:var(--pic-ink);stroke-width:4}
+.format-pic--board path.line{stroke:var(--pic-ink);stroke-width:3;stroke-opacity:.4}
+.format-pic--board path.soft,.format-pic--board path.track{stroke:var(--pic-ink);stroke-width:2;stroke-opacity:.14}
+.format-pic--board path.done{stroke:var(--pic-ice);stroke-width:2}
+.format-pic--board path.bar{stroke:var(--pic-ink);stroke-width:3;stroke-opacity:.18}
+.format-pic--board path.barok{stroke:var(--pic-ice);stroke-width:3}
+.format-pic--board path.barink{stroke:var(--pic-ink);stroke-width:3}
+.format-pic--board path.tick{stroke:var(--pic-ice);stroke-width:1.5}
+.format-pic--board path.onbutton{stroke:var(--pic-bg);stroke-width:3}
+.format-pic--board text{fill:var(--ib-dim);font-family:var(--ib-font);font-size:8px}
+.format-pic--board text.mono{font-family:var(--ib-mono,monospace);font-size:9px}
+/* Numbers inside the pictures of the scoring. */
+.format-pic--scoring text{fill:var(--pic-ink);font-family:var(--ib-font);font-size:11px;font-weight:600}
+.format-pic--scoring text.val--ice{fill:var(--pic-ice)}
+.format-pic--hint text{font-size:16px}
+/* A drawing that takes the place of another comes in quietly. */
+.format-pic .pic-fade{animation:format-pic-fade .24s ease-out}
+@keyframes format-pic-fade{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.format-pic .pic-fade{animation:none}}

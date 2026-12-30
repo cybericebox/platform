@@ -30,13 +30,6 @@ type (
 		CheckPlatformRegistry(ctx context.Context) (imageRegistryUseCase.SettingsView, error)
 		ClearImageRegistrySettings(ctx context.Context) error
 
-		// Organizer secrets of one event (Event panel).
-		ListEventRegistrySecrets(ctx context.Context, eventID uuid.UUID) ([]imageRegistryUseCase.EventSecretView, error)
-		CreateEventRegistrySecret(ctx context.Context, eventID uuid.UUID, in imageRegistryUseCase.EventSecretInput) (imageRegistryUseCase.EventSecretView, error)
-		UpdateEventRegistrySecret(ctx context.Context, eventID, secretID uuid.UUID, in imageRegistryUseCase.EventSecretInput) (imageRegistryUseCase.EventSecretView, error)
-		DeleteEventRegistrySecret(ctx context.Context, eventID, secretID uuid.UUID) error
-		CheckEventRegistrySecret(ctx context.Context, eventID, secretID uuid.UUID) (imageRegistryUseCase.EventSecretView, error)
-
 		// Image availability of an event's tasks (Event panel).
 		EventImagesAvailability(ctx context.Context, eventID uuid.UUID) ([]imageRegistryUseCase.EventExerciseImages, error)
 	}
@@ -125,7 +118,6 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		api.POST("repositories", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), h.prot.RequirePermission(rbac.PermPlatformSettingsWrite)), h.listRepositories)
 		api.POST("check", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.PlatformSettingsUpdate), h.prot.RequirePermission(rbac.PermPlatformSettingsWrite)), h.checkNow)
 	}
-	h.initEventSecrets(router)
 	h.initEventImages(router)
 }
 

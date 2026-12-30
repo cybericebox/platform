@@ -1,5 +1,5 @@
 "use client"
-import errorsEn from "../../../messages/errors.en.json"
+import errorsEn from "../../../../ui/errors/en.json"
 import { activeCatalog } from "@/i18n/catalogs"
 import { rightLabel } from "@/lib/accessModel"
 import { useLang } from "@/i18n/useT"
@@ -7,7 +7,7 @@ import { ERROR_STATUSES, type ErrorStatus } from "@/api/errorJournal"
 import { t } from "@/i18n/t"
 import { hasMessage } from "@/i18n/hasMessage"
 import { CONTROL_SHAPE } from "@/components/ui/control"
-import { SelectMenu } from "@/components/ui/select-menu"
+import { SelectMenu } from "@ui/controls/select-menu"
 import { cn } from "@/utils/cn"
 
 // A kind the catalog does not know yet (a newer daemon) reads "Other (kind)", never a raw message key.

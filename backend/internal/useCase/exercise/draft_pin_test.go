@@ -24,20 +24,15 @@ import (
 
 // draftImages is the image registry of the editor: the scope an exercise is read in, and the digest lookup.
 type draftImages struct {
-	scope  imageRegistryUseCase.Scope
 	asked  [][]string
 	refuse string
 }
 
-func (d *draftImages) ExerciseImageScope(context.Context, uuid.UUID) (imageRegistryUseCase.Scope, error) {
-	return d.scope, nil
-}
-
-func (d *draftImages) PrepareDeployImages(_ context.Context, _ imageRegistryUseCase.Scope, topo exerciseModel.Topology) (imageRegistryUseCase.DeployImages, error) {
+func (d *draftImages) PrepareDeployImages(_ context.Context, topo exerciseModel.Topology) (imageRegistryUseCase.DeployImages, error) {
 	return imageRegistryUseCase.DeployImages{Topology: topo}, nil
 }
 
-func (d *draftImages) PinImages(_ context.Context, _ imageRegistryUseCase.Scope, images []string) (map[string]string, error) {
+func (d *draftImages) PinImages(_ context.Context, images []string) (map[string]string, error) {
 	d.asked = append(d.asked, images)
 	pins := map[string]string{}
 	for _, image := range images {
@@ -59,11 +54,10 @@ func withImages(v exerciseModel.Variant, device string) exerciseModel.Variant {
 }
 
 // Saving a draft fixes the typed registry references by digest (devices and own images of a linked variant), keeps a
-// platform reference and a reference that has a digest, and reads registries in the scope of the exercise.
+// platform reference and a reference that has a digest, and asks the registry anonymously.
 func TestSaveDraftPinsTypedImages(t *testing.T) {
 	s := newLinkedSave(t, nil)
-	event := uuid.Must(uuid.NewV7())
-	images := &draftImages{scope: imageRegistryUseCase.Scope{EventID: &event}}
+	images := &draftImages{}
 	s.uc.SetImageAccess(images)
 	platform := "platform:web@sha256:" + strings.Repeat("c", 64)
 	base := withImages(saveVariant(saveBaseID, "T", "", "ICE{a}", ""), "nginx:1.27")

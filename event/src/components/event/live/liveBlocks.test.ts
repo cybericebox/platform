@@ -3,7 +3,7 @@ import type {LiveWidget} from "@/api/manageLive";
 import type {ManageResultsSnapshot} from "@/api/manageResults";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {liveFactItems, liveFacts} from "./liveFacts";
-import {liveFactsFit, livePodiumFit, liveTwoLineRow} from "./liveFit";
+import {liveEstimateWidth, liveFactsFit, livePodiumFit, liveTwoLineRow} from "./liveFit";
 import {liveTimerDigits, liveTimerUrgency, liveTimerZero, type LiveTimerState} from "./liveStages";
 import {liveSolveItems, liveTableSource} from "./LiveCanvas";
 import {liveCaptionShown, liveCaptionText, liveTextFloors, liveTextSize, liveTextWarnings, liveWidgetTextScale} from "./liveText";
@@ -65,6 +65,19 @@ describe("podium", () => {
         expect(fit.readable).toBe(true);
         expect(fit.lead).toBeGreaterThan(fit.name);
         expect(fit.meta).toBeGreaterThanOrEqual(18);
+    });
+
+    // The name is never cut: in a low block with a cup the letters shrink until two lines of whole words fit.
+    it("shrinks a long name until it stands whole under the cup", () => {
+        const width = 960, height = 390, names = ["Seed Team 02", "Seed Team 01", "Seed Team 03"];
+        const fit = livePodiumFit({width, height, names, body: 24, caption: 18, mark: "icon"});
+        const room = (width - 2 * fit.gap) / 3 - 2 * fit.pad;
+        for (const [font, place] of [[fit.lead, 1], [fit.name, 0.82], [fit.name, 0.72]] as const) {
+            expect(liveEstimateWidth("Team", font)).toBeLessThanOrEqual(room);
+            expect((1.8 + 2 * 1.15) * font + 1.2 * fit.meta).toBeLessThanOrEqual(height * place - 2 * fit.pad);
+        }
+        const long = livePodiumFit({width, height, names: ["Overengineered", "B", "C"], body: 24, caption: 18, mark: "icon"});
+        expect(liveEstimateWidth("Overengineered", long.lead)).toBeLessThanOrEqual(room);
     });
 
     it("is not readable in a strip too low for three lines", () => {

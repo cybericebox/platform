@@ -6,9 +6,9 @@
 .ib-board__body{min-height:0;overflow:auto;padding-bottom:var(--ib-6)}
 .ib-board__cat{position:sticky;top:0;z-index:2;display:flex;align-items:baseline;gap:10px;padding:var(--ib-3) 0 var(--ib-2);background:var(--ib-board-bg)}
 .ib-board__cat .ib-tip{min-width:6ch}
-.ib-board__cat h3{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:var(--ib-w-semibold)}
+.ib-board__cat h3{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere;font-size:15px;font-weight:var(--ib-w-semibold)}
 .ib-board__count{flex:none}
-.ib-board__count{font:var(--ib-fs-12) var(--ib-mono);color:var(--ib-dim)}
+.ib-board__count{font:var(--ib-fs-12) var(--ib-font);color:var(--ib-dim)}
 .ib-board__rest{flex:0 1 auto;min-width:0;margin-left:auto;text-align:right;font-size:var(--ib-fs-12);color:var(--ib-faint)}
 .ib-board__rest .ib-num{color:var(--ib-dim)}
 

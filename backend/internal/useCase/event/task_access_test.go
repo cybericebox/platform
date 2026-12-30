@@ -48,10 +48,9 @@ func TestOwnVPNConfigStopsWhenTheEventFinishes(t *testing.T) {
 	}
 }
 
-// A required form that blocks lab.access (never enforced before) now holds the VPN profile back, and so does one that
-// blocks the tasks.
+// A required form that blocks the tasks holds the VPN profile back too.
 func TestOwnVPNConfigWaitsForTheFormsThatBlockMachines(t *testing.T) {
-	for _, gate := range []string{`["lab.access"]`, `["challenge.view"]`} {
+	for _, gate := range []string{`["challenge.view"]`} {
 		uc, _, eventID, userID := vpnAccessMock(t, func(id uuid.UUID) postgres.Event { return vpnEvent(id, true) },
 			[]postgres.ListIncompleteRequiredEventFormGatesRow{{FormID: uuid.Must(uuid.NewV7()), Title: "Rules", Gates: []byte(gate)}})
 		if _, err := uc.GetOwnLabVPNConfig(context.Background(), eventID, userID); !errors.Is(err, participantModel.ErrEventFormRequired.Err()) {

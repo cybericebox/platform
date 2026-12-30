@@ -150,13 +150,13 @@ printenv | grep '^NEXT_PUBLIC_' | while IFS='=' read -r key value; do
   printf 's|__%s__|%s|g\n' "$key" "$esc"
 done > "$script"
 
-grep -rlIiE '__NEXT_PUBLIC_[A-Z0-9_]+__' /app/.next | xargs -r -n 1 -P "$(nproc)" sed -i -f "$script"
+grep -rlIiE '__NEXT_PUBLIC_[A-Z0-9_]+__' /app/event/.next | xargs -r -n 1 -P "$(nproc)" sed -i -f "$script"
 
 # A placeholder that is still there means its variable is missing: fail the start, not the page.
 left=
 # The cheap fixed-string scan first; the token names are only collected when something is left.
-if grep -rqIiF '__NEXT_PUBLIC_' /app/.next; then
-  left=$(grep -rhoIiE '__NEXT_PUBLIC_[A-Z0-9_]+__' /app/.next | sort -u | tr '\n' ' ')
+if grep -rqIiF '__NEXT_PUBLIC_' /app/event/.next; then
+  left=$(grep -rhoIiE '__NEXT_PUBLIC_[A-Z0-9_]+__' /app/event/.next | sort -u | tr '\n' ' ')
 fi
 if [ -n "$left" ]; then
   echo "No value for: $left(set the variable, an empty one is fine for an optional value)." >&2
@@ -199,7 +199,7 @@ export PORT=3001
 # ipv4first makes "localhost" bind 127.0.0.1, the address of the nginx upstream.
 export HOSTNAME=localhost
 
-node --dns-result-order=ipv4first server.js &
+node --dns-result-order=ipv4first event/server.js &
 node_pid=$!
 nginx -e /dev/stderr -p "$run/" -c "$conf" &
 nginx_pid=$!
