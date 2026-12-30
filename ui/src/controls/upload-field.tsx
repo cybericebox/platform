@@ -5,6 +5,18 @@ import { Trash2 } from "lucide-react"
 import { useT } from "@host/i18n/useT"
 import { HoverTooltip } from "./hover-tooltip"
 
+// What the preview may show: a local blob, an https address or one of this site. Anything else is not drawn.
+function previewAddress(src: string | undefined): string | undefined {
+  if (!src) return undefined
+  try {
+    const here = typeof window === "undefined" ? "https://site.invalid" : window.location.origin
+    const url = new URL(src, here)
+    return url.protocol === "blob:" || url.protocol === "https:" || url.origin === here ? url.href : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * The one image upload field: a label like any other field and under it one frame that is itself the button (a file
  * may also be dropped on it). Every state has the same height; the only other control is the small «remove» in the
@@ -44,6 +56,7 @@ export function UploadField({ id, title, help, aside, prompt, chosen, format, sh
   const textID = useId()
   const errorID = useId()
   const locked = disabled || busy
+  const picture = previewAddress(src)
   function drag(event: DragEvent, inside: boolean) {
     event.preventDefault()
     // Leaving a child is not leaving the field.
@@ -57,7 +70,7 @@ export function UploadField({ id, title, help, aside, prompt, chosen, format, sh
     if (file && !locked) onSelect(file)
   }
   const uploading = progress === null || progress === undefined ? t("ui.upload.uploading") : t("ui.upload.uploadingPercent", { percent: progress })
-  const state = busy ? "busy" : over ? "over" : src ? "done" : "empty"
+  const state = busy ? "busy" : over ? "over" : picture ? "done" : "empty"
   return (
     <div className={`ib-upload ib-upload--${shape}${error ? " is-error" : ""}`} data-state={state}>
       <div className="ib-upload__head"><label id={labelID} htmlFor={id}>{title}</label>{help}{aside && <span style={{ marginInlineStart: "auto" }}>{aside}</span>}</div>
@@ -65,10 +78,10 @@ export function UploadField({ id, title, help, aside, prompt, chosen, format, sh
         <button type="button" id={id} className="ib-upload__field" disabled={locked} data-busy={busy || undefined}
           aria-labelledby={`${labelID} ${textID}`} aria-describedby={error ? errorID : undefined} onClick={() => input.current?.click()}>
           {/* eslint-disable-next-line @next/next/no-img-element -- a local blob or the media proxy, shown as it is */}
-          {state === "done" || (state === "over" && src) ? <img className="ib-upload__picture" src={src} alt="" /> : null}
+          {picture && (state === "done" || state === "over") ? <img className="ib-upload__picture" src={picture} alt="" /> : null}
           {state === "busy"
             ? <span id={textID} className="ib-upload__text">{busyMark}<span>{uploading}</span></span>
-            : src
+            : picture
               ? <span id={textID} className="ib-upload__over">{over ? t("ui.upload.release") : t("ui.upload.replace")}</span>
               : <span id={textID} className="ib-upload__text">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
