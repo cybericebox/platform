@@ -62,7 +62,8 @@ describe("mail settings page", () => {
     fireEvent.change(screen.getByLabelText("Домен відправлення"), { target: { value: "MAIL.CYBERICEBOX.COM " } })
     screen.getAllByRole("button", { name: "Зберегти" }).forEach((button) => expect(button).toBeDisabled())
     fireEvent.change(screen.getByLabelText("Домен відправлення"), { target: { value: "other.example.com" } })
-    expect(screen.getAllByRole("button", { name: "Зберегти" })[0]).toBeEnabled()
+    // The note can stand on screen before the button is back from its busy words.
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Зберегти" })[0]).toBeEnabled())
   })
 
   it("shows a load error with a retry that reloads", async () => {
