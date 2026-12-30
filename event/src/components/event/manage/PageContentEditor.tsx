@@ -11,6 +11,7 @@ import {EmptyState} from "@/components/ui/EmptyState";
 import {useDraftRouter as useRouter} from "@/components/event/manage/manualDraft";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import {ApiErrorCode, errorDetailCode} from "@/api/apiErrors";
 import {isVersionConflict} from "@/api/versionConflict";
 import {failureText, toastConflict} from "@/components/ui/toastApiError";
 import {createManagePage, deleteManagePage, discardManagePageDraft, editablePage, getManageConfig, getManageContent, getManageContentVariables, getManagePage, getManagePages, ManageApiError, type ManagePage, type ManagePageInput, publishManagePage, saveManagePageDraft} from "@/api/manage";
@@ -160,10 +161,14 @@ export function CustomPageEditor({slug}: {slug?: string}) {
 
     function failureMessage(error: unknown, fallbackKey: string): string {
         const status = error instanceof ManageApiError ? error.status : 0;
-        return failureText(error, status === 400 ? t("manage.content.page.rejected") : status === 409 ? t("manage.content.page.conflict") : status === 404 ? t("manage.content.page.gone") : t(fallbackKey));
+        // Two refusals share the status: each says only what happened.
+        const code = error instanceof ManageApiError ? errorDetailCode(error.code) : undefined;
+        if (code === ApiErrorCode.PageExists) return t("manage.content.page.slugTaken");
+        if (code === ApiErrorCode.PageModified) return t("manage.content.draft.conflict");
+        return failureText(error, status === 400 ? t("manage.content.page.rejected") : status === 404 ? t("manage.content.page.gone") : t(fallbackKey));
     }
     function failure(error: unknown, fallbackKey: string) {
-        if (isVersionConflict(error)) toastConflict(t("manage.content.page.conflict"), () => {written.current = undefined; setEdited(null); void page.refetch();});
+        if (isVersionConflict(error)) toastConflict(t("manage.content.draft.conflict"), () => {written.current = undefined; setEdited(null); void page.refetch();});
         else toast.error(failureMessage(error, fallbackKey));
     }
 

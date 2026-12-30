@@ -37,6 +37,16 @@ describe("the image upload field", () => {
     expect(onRemove).toHaveBeenCalledTimes(1)
   })
 
+  it("draws a picture only from a blob, an https address or this site", () => {
+    const shown = (src: string) => render(<UploadField {...props} src={src} />).container.querySelector("img")?.getAttribute("src") ?? null
+    expect(shown("blob:https://site.example/1")).toBe("blob:https://site.example/1")
+    expect(shown("https://media.example/a.png")).toBe("https://media.example/a.png")
+    expect(shown("/a.png")).toBe(window.location.origin + "/a.png")
+    expect(shown("javascript:alert(1)")).toBeNull()
+    expect(shown("data:image/svg+xml,<svg/>")).toBeNull()
+    expect(shown("http://media.example/a.png")).toBeNull()
+  })
+
   it("says why a file was refused, at the field", () => {
     render(<UploadField {...props} error="Too big" />)
     const alert = screen.getByRole("alert")

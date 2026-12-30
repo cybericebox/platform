@@ -54,6 +54,11 @@ describe("ProfileScreen on a phone", () => {
     expect(since()).toBeNull()
   })
 
+  it("says each section whole, on as many lines as it takes", async () => {
+    await render()
+    expect(button("Вхід і безпека")!.querySelector(".truncate")).toBeNull()
+  })
+
   it("has no line without a join date", async () => {
     get.mockImplementation(async (path: string) => (path === "/api/auth/account" ? { ...account, CreatedAt: "" } : []))
     await render()

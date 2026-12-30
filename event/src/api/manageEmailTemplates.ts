@@ -1,8 +1,6 @@
 import {manageApiError} from "@/api/manage";
 import {versionOfTime} from "@/api/versioned";
 import {z} from "zod";
-import {readRetryAfter} from "@/api/apiErrors";
-import {ManageApiError} from "@/api/manage";
 import {apiOrigin, requireApiOrigin} from "@/utils/origins";
 import {list} from "@/api/wire";
 
@@ -47,7 +45,7 @@ async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, m
         headers: {Accept: "application/json", ...(body === undefined ? {} : {"Content-Type": "application/json"}), ...(version ? {"If-Match": version} : {})},
         ...(body === undefined ? {} : {body: JSON.stringify(body)}),
     });
-    if (!response.ok) throw new ManageApiError(response.status, undefined, readRetryAfter(response));
+    if (!response.ok) throw await manageApiError(response);
     return z.object({Data: schema}).parse(await response.json()).Data;
 }
 
