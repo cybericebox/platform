@@ -2338,6 +2338,5 @@
   "exercises.suitability.tip.state": "Not for competitions: a task is checked by state, an event will not take this module.",
   "exercises.filter.tags.notFound": "No tags found",
   "exercises.filter.author.notFound": "No authors found",
-  "exercises.filter.events.notFound": "No events found",
-  "ui.table.selection.all": "Select all {total}"
+  "exercises.filter.events.notFound": "No events found"
 }

@@ -2338,6 +2338,5 @@
   "exercises.suitability.tip.state": "Не для змагань: є завдання з перевіркою стану, захід такий модуль не прийме.",
   "exercises.filter.tags.notFound": "Тегів не знайдено",
   "exercises.filter.author.notFound": "Авторів не знайдено",
-  "exercises.filter.events.notFound": "Заходів не знайдено",
-  "ui.table.selection.all": "Вибрати всі {total}"
+  "exercises.filter.events.notFound": "Заходів не знайдено"
 }
