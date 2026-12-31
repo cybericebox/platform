@@ -9,6 +9,7 @@ import { getLocale } from "@host/lib/language"
 import { useSavedDraft } from "@host/lib/useSavedDraft"
 import { Checkbox } from "@host/components/ui/checkbox"
 import { Button, dangerIconClass } from "@host/components/ui/button"
+import { Badge } from "@host/components/ui/badge"
 import { FieldLabel } from "@host/components/ui/field-label"
 import { ConfirmDialog } from "@host/components/ui/confirm-dialog"
 import { DateTimePicker } from "@host/components/ui/date-time-picker"
@@ -206,7 +207,8 @@ function BannerDialog({ source, banner, onClose, onSaved }: { source: BannerSour
               </div>
               {(targetInvalid || serverFields.targetMode) && <p id="banner-target-error" role="alert" className="text-xs text-(--ib-danger)">{t("ui.notif.banners.targets.required")}</p>}
             </>}
-            <p className="text-xs text-(--ib-dim)">{targetSummary({ TargetMode: form.targetMode, TargetSites: form.targetSites, TargetEventIDs: form.targetEventIDs })}</p>
+            {/* «everywhere» is already said by the choice above */}
+            {form.targetMode === "selected" && <p className="text-xs text-(--ib-dim)">{targetSummary({ TargetMode: form.targetMode, TargetSites: form.targetSites, TargetEventIDs: form.targetEventIDs })}</p>}
           </fieldset>}
           <div className="flex flex-wrap gap-x-8 gap-y-3">
             <label className="flex items-center gap-2 text-sm text-(--ib-body)"><Switch checked={form.dismissible} onCheckedChange={(value) => set("dismissible", value)} aria-label={t("ui.notif.banners.dismissible")} />{t("ui.notif.banners.dismissible")}</label>
@@ -270,12 +272,12 @@ export function BannersPage({ source }: { source: BannerSource }) {
     fetch: async (query) => { await saves.settled(); const all = await source.list(); saves.remember(all, rowKey); return localPage(all, query, SPEC) },
   })
   const columns: ColumnDef<Banner>[] = ([
-    { key: "text", label: t("ui.notif.banners.text"), sort: "text", width: 200, cell: (banner) => <span data-overflow-tip={banner.Text} className="block truncate">{banner.Text}</span> },
+    { key: "text", label: t("ui.notif.banners.text"), sort: "text", width: 200, cell: (banner) => <span data-overflow-tip={banner.Text} className={cn("block truncate", targeting && "max-md:whitespace-normal")}>{banner.Text}</span> },
     { key: "level", label: t("ui.notif.banners.level"), sort: "level", firstDesc: true, width: 135, cell: (banner) => <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", LEVEL_CHIP[banner.Level])}>{levelLabel(banner)}</span> },
     { key: "window", label: t("ui.notif.banners.window"), sort: "window", firstDesc: true, width: 240, dim: true, cell: windowLabel },
     ...(targeting ? [{ key: "targets", label: t("ui.notif.banners.targets.title"), sort: "targets", width: 140, cell: (banner: Banner) => <span data-overflow-tip={targetSummary(banner)} className="block truncate">{targetSummary(banner)}</span> }] : []),
     { key: "audience", label: t("ui.notif.banners.audience"), sort: "audience", width: 155, cell: (banner) => t(`ui.notif.banners.audience.${banner.Audience}`) },
-    { key: "state", label: t("ui.notif.banners.state"), sort: "state", width: 130, cell: stateLabel },
+    { key: "state", label: t("ui.notif.banners.state"), sort: "state", width: 130, cell: targeting ? (banner) => <Badge tone={bannerState(banner) === "active" ? "ok" : "neutral"}>{stateLabel(banner)}</Badge> : stateLabel },
   ] satisfies ColumnDef<Banner>[]).map((column) => targeting ? column : { ...column, width: NARROW[column.key] })
 
   // A panel with its own name line takes the page's action there; one without page titles gets it at the end of the toolbar.
