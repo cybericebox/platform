@@ -24,6 +24,11 @@ func (u *EventUseCase) AsOrganisersTeam(ctx context.Context, eventID, userID uui
 	} else if !repositoryTools.IsObjectNotFoundError(err) {
 		return ctx, model.ErrPlatform.WithError(err).WithMessage("Failed to get event participant").Err()
 	}
+	return u.markOrganiser(ctx, eventID, userID)
+}
+
+// markOrganiser puts the mark of the hidden team on the context of a person who holds both of its rights.
+func (u *EventUseCase) markOrganiser(ctx context.Context, eventID, userID uuid.UUID) (context.Context, error) {
 	// Both rights: seeing the modules as a participant and solving as the hidden team, from a role of the event or of the
 	// platform.
 	for _, right := range []rights.Right{rights.EventPreview, rights.EventLabsModteam} {

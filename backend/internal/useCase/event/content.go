@@ -74,7 +74,7 @@ func (u *EventUseCase) requireContentVisible(ctx context.Context, eventID uuid.U
 		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
 	}
 	phase := e.Lifecycle.Status(time.Now())
-	if phase != eventModel.LifecycleNotPublished && phase != eventModel.LifecycleWithdrawn {
+	if phase.OpenToParticipants() {
 		return true, nil
 	}
 	if access.UserID == nil {
@@ -434,7 +434,7 @@ func (u *EventUseCase) RequirePublicEventPage(ctx context.Context, eventID uuid.
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
 	}
 	phase := event.Lifecycle.Status(time.Now().UTC())
-	if phase == eventModel.LifecycleNotPublished || phase == eventModel.LifecycleWithdrawn {
+	if !phase.OpenToParticipants() {
 		return eventModel.ErrEventNotFound.Err()
 	}
 	page, err := u.getPublishedPage(ctx, eventID, slug)
