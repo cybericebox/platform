@@ -46,7 +46,7 @@ function Groups() {
   })
   const columns: ColumnDef<Group>[] = [
     { key: "name", label: t("admin.access.groups.name"), sort: "name", width: 260, text: (group) => group.Name,
-      cell: (group) => <Link href={`/access/groups/detail?id=${encodeURIComponent(group.ID)}`} className="ib-table__name block py-1 hover:underline">{group.Name}</Link> },
+      cell: (group) => <Link href={`/access/groups/detail?id=${encodeURIComponent(group.ID)}`} className="ib-table__name block truncate py-1 hover:underline" data-overflow-tip={group.Name}>{group.Name}</Link> },
     { key: "description", label: t("admin.access.groups.description"), sort: "description", width: 340, dim: true, text: (group) => group.Description, cell: (group) => <span data-overflow-tip={group.Description}>{group.Description || "—"}</span> },
     { key: "roles", label: t("admin.access.groups.roles"), width: 320, text: roleNames, cell: (group) => <span data-overflow-tip={roleNames(group)}>{roleNames(group) || "—"}</span> },
     { key: "members", label: t("admin.access.groups.memberCount"), sort: "members", firstDesc: true, width: 120, text: (group) => String(group.MemberCount), cell: (group) => group.MemberCount },

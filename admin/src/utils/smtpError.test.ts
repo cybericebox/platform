@@ -4,7 +4,7 @@ import { smtpErrorView } from "./smtpError"
 describe("smtpErrorView", () => {
   it.each([
     ["smtp_auth", "SMTP-сервер відхилив вхід: перевірте логін і пароль SMTP"],
-    ["smtp_rcpt", "Адресу одержувача відхилено"],
+    ["smtp_rcpt", "Адресу отримувача відхилено"],
     ["smtp_rejected", "Лист відхилено сервером (можливо, адресу не підтверджено в SES)"],
     ["smtp_connect", "Не вдалося зʼєднатися з SMTP-сервером"],
   ])("maps %s to a human line and keeps the raw text as details", (kind, text) => {

@@ -32,7 +32,7 @@ import { errorGroupHref, errorTitle, KindBadge, kindLabel, StatusSelect } from "
 export const PERIODS = { hour: 3_600_000, day: 86_400_000, week: 7 * 86_400_000, month: 30 * 86_400_000 } as const
 const PERIOD_KEYS = Object.keys(PERIODS) as (keyof typeof PERIODS)[]
 const COLUMNS = ["title", "kind", "status", "occurrences", "lastSeen", "firstSeen"] as const
-const WIDTHS: Record<string, number> = { title: 460, kind: 170, status: 160, occurrences: 120, lastSeen: 180, firstSeen: 180 }
+const WIDTHS: Record<string, number> = { title: 460, kind: 250, status: 160, occurrences: 120, lastSeen: 180, firstSeen: 180 }
 // What, where, how often and the last time; the rest is off until asked for, so the default set fits a 1440 screen.
 const DEFAULT_COLUMNS = ["title", "kind", "occurrences", "lastSeen"] as const
 const cap = (value: string) => value[0].toUpperCase() + value.slice(1)
@@ -149,7 +149,7 @@ export function ErrorGroupsList() {
   }
   const { cols, update: updateView, reset: resetView, changed: viewChanged } = useTableView({ table: "admin.errors", allKeys: COLUMNS, identity: "title", defaultCols: DEFAULT_COLUMNS, remote: false })
   const box = useRef<HTMLDivElement>(null)
-  const drawn = useFittedWidths(box, cols, { widthOf: (column) => WIDTHS[column as keyof typeof WIDTHS], identity: "title", fixed: canWrite ? 44 : 0 })
+  const drawn = useFittedWidths(box, cols, { widthOf: (column) => WIDTHS[column as keyof typeof WIDTHS], floorOf: (column) => column === "kind" ? WIDTHS.kind : undefined, identity: "title", fixed: canWrite ? 44 : 0 })
   const cell = (group: (typeof items)[number], column: string) => {
     switch (column) {
       case "title": return <span className="block min-w-0">

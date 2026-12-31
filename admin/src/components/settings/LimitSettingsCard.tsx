@@ -89,6 +89,14 @@ function serverField(err: unknown): { field: string; min?: number; max?: number 
  * field is a number with a unit, the privacy-policy note shown only when the value differs from the Policy. The
  * save sends every field in base units, busies only its own button and keeps edits typed meanwhile.
  */
+/** The first cards up to half of all the rows stand on the left, the rest on the right. */
+function twoColumns(groups: LimitGroup[]): [LimitGroup[], LimitGroup[]] {
+  const half = Math.ceil(groups.reduce((sum, group) => sum + group.keys.length, 0) / 2)
+  let rows = 0
+  const cut = groups.findIndex((group) => (rows += group.keys.length) > half)
+  return cut < 0 ? [groups, []] : [groups.slice(0, cut), groups.slice(cut)]
+}
+
 export function LimitSettingsCard({ card, title, description, groups, units, labelKey, frames = false }: {
   card: LimitCard
   title: string
@@ -211,7 +219,7 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
       setSettings(next)
       // Edits typed while the save was running stay in the form.
       if (edits.current === seen) { setDraft(draftOf(next, fixedUnits)); setChecked(false) }
-      toast.success(t("admin.limits.saved"))
+      toast.success(t("admin.limits.savedNamed", { name: title }))
     } catch (err) {
       if (seq !== requestSeq.current) return
       const named = serverField(err)
@@ -393,10 +401,12 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
       </div>
       {reserve ?? <>
         {notes}
-        <div className="gap-4 xl:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid">
-          {groups.map((group, index) => fieldsOf(group).length > 0 && (
-            <FormCard key={group.titleKey ?? index} title={group.titleKey ? t(group.titleKey) : title}>{fieldsOf(group).map(renderRow)}</FormCard>
-          ))}
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          {twoColumns(groups).map((column, side) => <div key={side} className="flex min-w-0 flex-col gap-4">
+            {column.map((group) => fieldsOf(group).length > 0 && (
+              <FormCard key={group.titleKey ?? group.keys[0]} title={group.titleKey ? t(group.titleKey) : title}>{fieldsOf(group).map(renderRow)}</FormCard>
+            ))}
+          </div>)}
         </div>
       </>}
       {confirm}

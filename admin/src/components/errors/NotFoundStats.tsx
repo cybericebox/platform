@@ -8,6 +8,7 @@ import { DataTable, type Column } from "@/components/analytics/DataTable"
 import { lineOption } from "@/components/analytics/chartOptions"
 import { SelectMenu } from "@ui/controls/select-menu"
 import { formatNumber } from "@/lib/locale"
+import { shortDay } from "@ui/table/shortDate"
 import { notFoundPerDay } from "@/lib/errorJournal"
 
 const DAY_MS = 86_400_000
@@ -49,7 +50,7 @@ export function NotFoundStats() {
           options={PERIODS.map((value) => ({ value, label: t("admin.errors.notFound.period", { count: value }) }))} />}>
         <AnalyticsChart ariaLabel={t("admin.errors.notFound.chart")} loading={!data && !failed} error={failed ? failed.cause : undefined} onRetry={retry}
           errorMessage={t("admin.errors.notFound.loadError")} emptyMessage={t("admin.errors.notFound.empty")} empty={perDay.length === 0}
-          option={(theme) => lineOption([{ name: t("admin.errors.notFound.hits"), data: perDay, area: true }], { theme, xType: "category", zoom: false, legend: false })} />
+          option={(theme) => lineOption([{ name: t("admin.errors.notFound.hits"), data: perDay.map(([day, hits]) => [shortDay(`${day}T00:00`), hits]), area: true }], { theme, xType: "category", zoom: false, legend: false })} />
       </AnalyticsBlock>
       <AnalyticsBlock title={t("admin.errors.notFound.byRoute")}>
         <DataTable<Row> ariaLabel={t("admin.errors.notFound.byRoute")} columns={columns} rows={stats?.Routes} rowKey={(row) => row.Route || "_unmatched"} defaultSort={{ field: "hits", direction: "desc" }}

@@ -84,7 +84,7 @@ export function GroupDetail({ groupID }: { groupID: string }) {
   const canGrant = has("roles.grant") && !own
 
   return (
-    <div className="ib-index">
+    <div className="ib-index ib-show-title">
       <PageHeader onTitleLine="always" title={group.Name} crumbs={[crumb(), { label: group.Name }]} sub={own ? t("admin.access.groups.own") : group.Description || undefined}
         actions={canManage || canGrant ? <>
           <PageMenu items={[
@@ -99,7 +99,7 @@ export function GroupDetail({ groupID }: { groupID: string }) {
         { value: "rights", label: t("admin.access.tab.rights"), content: <GrantsTable subject={{ type: "group", id: groupID }} own={own} adding={dialog === "grant"} onAdding={(next) => setDialog(next ? "grant" : null)} /> },
       ]} />
 
-      {dialog === "rename" && <GroupDialog title={t("admin.access.groups.rename")} submitLabel={t("admin.access.groups.save")} busyLabel={t("busy.saving")}
+      {dialog === "rename" && <GroupDialog title={t("admin.access.groups.renameTitle")} submitLabel={t("admin.access.groups.save")} busyLabel={t("busy.saving")}
         initial={group} onClose={() => setDialog(null)} onSubmit={async (values) => { await updateGroup(groupID, values); setDialog(null); refresh() }} />}
       {dialog === "add" && <AddMembersDialog taken={new Set(members.map((m) => m.UserID))} busy={busy} error={actionError} onClose={() => setDialog(null)}
         onAdd={(users) => void run(async () => { for (const user of users) await addMember(groupID, user.id) }, t("admin.access.groups.added"), refresh)} />}

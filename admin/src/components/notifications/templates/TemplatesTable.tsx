@@ -42,7 +42,7 @@ type Row = {
   editor: { id: string | null; name: string } | null
 }
 
-const COLUMNS = [{ key: "name", width: 360 }, { key: "kind", width: 150 }, { key: "status", width: 240 }, { key: "updated", width: 180 }, { key: "updatedBy", width: 220 }]
+const COLUMNS = [{ key: "name", width: 360 }, { key: "kind", width: 150 }, { key: "status", width: 240, floor: 220 }, { key: "updated", width: 180 }, { key: "updatedBy", width: 220 }]
 const PLAIN_COLUMNS = COLUMNS.filter((column) => column.key !== "kind")
 const STATUSES = ["published", "draft", "unpublished", "none"]
 const statusLabel = (status: string) => (status === "manual" ? t("admin.notif.customTpl.manualOnly") : status === "none" ? t("admin.notif.tpl.notConfigured") : t(statusLabelKey(status)))
@@ -107,7 +107,7 @@ function Templates({ channel }: { channel: TemplateChannel }) {
       labels: { template: t("admin.notif.customTpl.col.template"), kind: t("admin.notif.customTpl.col.kind"), status: t("admin.notif.list.colStatus"), updated: t("admin.notif.list.colUpdated") },
       kindLabel: (kind) => t(`admin.notif.customTpl.kind.${kind}`),
       date: formatListDateTime,
-      status: (row) => <span className="flex flex-wrap items-center gap-2">
+      status: (row) => <span className="inline-flex items-center gap-2 whitespace-nowrap">
         {row.status === "manual" || row.status === "none" ? <span className="text-sm text-muted-foreground">{statusLabel(row.status)}</span> : <StatusPill status={row.status} label={statusLabel(row.status)} />}
         {row.draftPending && <Badge tone="warn" size="sm">{t("admin.notif.list.draftPending")}</Badge>}
       </span>,
