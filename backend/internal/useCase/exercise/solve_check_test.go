@@ -171,13 +171,32 @@ func TestSolvePlan_ATaskThatOnlyTheWebAccessReaches(t *testing.T) {
 }
 
 func TestPrivateNetworksOnly(t *testing.T) {
-	for config, want := range map[string]bool{
-		"[Peer]\nAllowedIPs = 10.8.3.0/24, 192.168.0.0/24\n":         true,
-		"[Peer]\nAllowedIPs = 10.8.3.0/24\nAllowedIPs = 0.0.0.0/0\n": false,
-		"[Peer]\nAllowedIPs = 8.8.8.0/24\n":                          false,
-		"[Peer]\nAllowedIPs = fd00::/64\n":                           false,
-		"[Peer]\n":                                                   false,
+	for allowed, want := range map[string]bool{
+		"10.0.0.0/8":                  true,
+		"172.16.0.0/12":               true,
+		"192.168.0.0/16":              true,
+		"10.8.3.0/24, 192.168.0.0/24": true,
+		"172.31.255.0/24":             true,
+		"10.8.3.7/24":                 true,
+		"10.8.3.7/32":                 true,
+		"172.16.0.0/8":                false, // starts private, takes in public addresses
+		"192.168.0.0/8":               false,
+		"172.16.0.0/11":               false,
+		"192.168.0.0/15":              false,
+		"10.0.0.0/7":                  false,
+		"172.32.0.0/16":               false,
+		"0.0.0.0/0":                   false,
+		"8.8.8.0/24":                  false,
+		"::/0":                        false,
+		"fd00::/64":                   false,
+		"::ffff:10.0.0.0/104":         false,
+		"10.8.3.0/24, 192.168.0.0/8":  false,
+		"10.8.3.0/24, fd00::/64":      false,
+		"":                            false,
 	} {
-		require.Equal(t, want, exercise.PrivateNetworksOnly(config), config)
+		require.Equal(t, want, exercise.PrivateNetworksOnly("[Peer]\nAllowedIPs = "+allowed+"\n"), allowed)
 	}
+	require.False(t, exercise.PrivateNetworksOnly(""))
+	require.False(t, exercise.PrivateNetworksOnly("[Peer]\n"), "no network named")
+	require.False(t, exercise.PrivateNetworksOnly("[Peer]\nAllowedIPs = 10.8.3.0/24\nAllowedIPs = 0.0.0.0/0\n"), "every line counts")
 }

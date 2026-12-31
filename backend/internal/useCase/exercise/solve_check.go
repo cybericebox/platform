@@ -386,7 +386,23 @@ func (u *ExerciseUseCase) SolveStatePassed(ctx context.Context, owner, deployID,
 	return false, false, nil
 }
 
+// privateNetworks are the private IPv4 ranges a stand may live in.
+var privateNetworks = []netip.Prefix{
+	netip.MustParsePrefix("10.0.0.0/8"),
+	netip.MustParsePrefix("172.16.0.0/12"),
+	netip.MustParsePrefix("192.168.0.0/16"),
+}
+
+// insidePrivateNetwork says whether every address of the prefix is private, not only its first one.
+func insidePrivateNetwork(prefix netip.Prefix) bool {
+	prefix = prefix.Masked()
+	return slices.ContainsFunc(privateNetworks, func(network netip.Prefix) bool {
+		return prefix.Bits() >= network.Bits() && network.Contains(prefix.Addr())
+	})
+}
+
 // PrivateNetworksOnly says whether a WireGuard configuration leads only into private IPv4 networks.
+// A configuration that names no network is refused.
 func PrivateNetworksOnly(config string) bool {
 	found := false
 	for line := range strings.Lines(config) {
@@ -396,7 +412,7 @@ func PrivateNetworksOnly(config string) bool {
 		}
 		for part := range strings.SplitSeq(value, ",") {
 			prefix, err := netip.ParsePrefix(strings.TrimSpace(part))
-			if err != nil || !prefix.Addr().Is4() || !prefix.Addr().IsPrivate() || prefix.Bits() < 8 {
+			if err != nil || !insidePrivateNetwork(prefix) {
 				return false
 			}
 			found = true
