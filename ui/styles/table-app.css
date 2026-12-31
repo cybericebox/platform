@@ -102,6 +102,17 @@
 /* Resizable columns: a fixed layout, widths from the view. The grip sits on the header's right edge. */
 .ib-table--fixed { table-layout: fixed; }
 .ib-table--fixed :is(th, td):not(.ib-table__actions) { overflow: hidden; text-overflow: ellipsis; }
+/* A table sized by its content: every value is whole on one line, a flexible column takes the free room and is cut. */
+.ib-table--content :is(th, td) { white-space: nowrap; }
+@container (min-width: 768px) { .ib-table--content td .flex-wrap { flex-wrap: nowrap !important; } }
+.ib-table--content td.ib-table__grow { max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ib-table__least { display: block; height: 0; }
+/* A sortable header is a flex row: the least width stands under the label there too, not beside it. */
+.ib-table--content th > span:has(> .ib-table__least) { display: inline-block; }
+@container (max-width: 767px) {
+  .ib-table--cards.ib-table--content { width: auto !important; min-width: 0 !important; }
+  .ib-table--cards .ib-table__least { display: none; }
+}
 .ib-resize { position: absolute; top: 0; right: 0; z-index: 4; width: 8px; height: 100%; cursor: col-resize; touch-action: none; }
 .ib-resize::after { content: ""; position: absolute; top: 25%; bottom: 25%; left: 4px; width: 1px; background: transparent; }
 .ib-table thead:hover .ib-resize::after { background: var(--ib-line); }

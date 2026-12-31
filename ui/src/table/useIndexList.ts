@@ -6,7 +6,7 @@ import { hasCached, useCachedState } from "@host/lib/pageCache"
 import { onServiceRestored } from "@host/lib/serviceStatus"
 import { useUrlState } from "@host/lib/useUrlState"
 import { useCursorTrail } from "./useCursorTrail"
-import { columnWidth } from "./columns"
+import { columnWidth, normalizeCols, sameCols } from "./columns"
 import { activeCount, bagFromUrl, serializeCond, urlKey, type FilterBag, type FilterDef } from "./filters"
 import { useTableView } from "./view"
 
@@ -29,6 +29,11 @@ export type ColumnDef<Row> = {
   /** How the value reads in the grey line of a phone row, where there is no column name ("250 points"); null = not
    *  shown. Without it a bare number gets its column name in front. */
   short?: (row: Row) => string | null
+  /** A flexible column of a table sized by content (the name, a person, a long text): it takes the free room and is cut
+   *  with «…»; the number is the least it is narrowed to. One such column switches the whole table to content sizing. */
+  grow?: number
+  /** Given up when the table is still too wide, the lowest first; it stays in «Columns». */
+  drop?: number
   /** Stays beside the open details of a row. A table that marks none keeps its state and its last column. */
   beside?: boolean
   /** Dim text (secondary data). */
@@ -213,6 +218,7 @@ export function useIndexList<Row>({ table, scope = "", hidden, columns, identity
     page, pageSize, sortBy, sortDir, sort, goToPage, setPageSize: (size: number) => change({ size: String(size), page: "1", at: "" }),
     cursor: byCursor ? { hasNext: !!next } : undefined,
     rows, total, loading, error, patch: (id: string, part: Partial<Row>) => setKept((kept) => ({ ...kept, rows: kept.rows.map((row) => (rowId(row) === id ? { ...row, ...part } : row)) })), retry: () => { failed.current = null; setError(null); setLoading(true); setReloadKey((k) => k + 1) }, reload: () => setReloadKey((k) => k + 1),
+    customCols: !sameCols(cols, normalizeCols(defaultCols, allKeys, identity)),
     view, cols, update, resetView: reset, viewChanged: changed, allKeys, widthOf, setLive, scrollRef,
     selected, setSelected, toggle, toggleAll, allSelected, selectableIds, canSelectAll, gathering, selectAllMatching, allRows,
   }

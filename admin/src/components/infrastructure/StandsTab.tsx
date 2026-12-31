@@ -39,14 +39,14 @@ export function StandsTab({ canWrite, initialStatus, onDetails, details = null }
   }, [])
 
   const columns = useMemo<ColumnDef<Stand>[]>(() => [
-    { key: IDENTITY, label: t("admin.labs.stands.col.event"), sort: "event", width: 180, cell: (s) => <span className="ib-table__name block whitespace-normal break-words">{s.EventName || s.EventTag}</span> },
+    { key: IDENTITY, label: t("admin.labs.stands.col.event"), sort: "event", width: 180, grow: 180, text: (s) => s.EventName || s.EventTag, cell: (s) => <span className="ib-table__name block truncate max-md:whitespace-normal">{s.EventName || s.EventTag}</span> },
     { key: "tag", label: t("admin.events.col.tag"), width: 150, cell: (s) => <EventSiteLink tag={s.EventTag} path="/manage/stands" tooltip={t("admin.labs.stands.openManage")} line /> },
-    { key: "team", beside: true, label: t("admin.labs.stands.col.team"), sort: "team", width: 160, phone: "sub", cell: (s) => <span className="block whitespace-normal break-words">{teamLabel(s)}</span> },
-    { key: "status", beside: true, label: t("admin.labs.stands.col.status"), sort: "status", width: 220, floor: 215, phone: "sub", cell: (s) => <span className="inline-flex whitespace-nowrap items-center gap-1.5"><StandStatusBadge status={s.Status} /><LabQueueIndicator queue={s.Queue} labs={standQueueLabs(s.Queue)} />{s.ImageWarning && <ImageWarningIcon />}</span> },
-    { key: "reason", label: t("admin.labs.stands.col.reason"), sort: "reason", dim: true, width: 210, phone: "sub", short: (s) => s.Reason ? standReasonText(s.Reason) : null, cell: (s) => <span className="block whitespace-normal break-words">{s.Reason ? standReasonText(s.Reason) : "—"}</span> },
-    { key: "cpu", label: t("admin.labs.resources.cpu"), sort: "cpu", firstDesc: true, width: 140, phone: "sub", short: (s) => resourcesLine(s.Resources), cell: (s) => <ResourceCell resources={s.Resources} kind="cpu" /> },
-    { key: "memory", label: t("admin.labs.resources.memory"), sort: "memory", firstDesc: true, width: 110, phone: "hide", cell: (s) => <ResourceCell resources={s.Resources} kind="memory" /> },
-    { key: "updated", label: t("admin.labs.stands.col.time"), sort: "updatedAt", firstDesc: true, dim: true, width: 120, cell: (s) => <TimeText iso={s.UpdatedAt}>{formatListDateTime(s.UpdatedAt)}</TimeText> },
+    { key: "team", beside: true, label: t("admin.labs.stands.col.team"), sort: "team", width: 160, grow: 120, text: teamLabel, phone: "sub", cell: (s) => <span className="block truncate max-md:whitespace-normal">{teamLabel(s)}</span> },
+    { key: "status", beside: true, label: t("admin.labs.stands.col.status"), sort: "status", width: 220, phone: "sub", cell: (s) => <span className="inline-flex whitespace-nowrap items-center gap-1.5"><StandStatusBadge status={s.Status} /><LabQueueIndicator queue={s.Queue} labs={standQueueLabs(s.Queue)} />{s.ImageWarning && <ImageWarningIcon />}</span> },
+    { key: "reason", label: t("admin.labs.stands.col.reason"), sort: "reason", dim: true, width: 210, grow: 160, text: (s) => s.Reason ? standReasonText(s.Reason) : "", phone: "sub", short: (s) => s.Reason ? standReasonText(s.Reason) : null, cell: (s) => <span className="block truncate max-md:whitespace-normal">{s.Reason ? standReasonText(s.Reason) : "—"}</span> },
+    { key: "cpu", label: t("admin.labs.resources.cpu"), sort: "cpu", firstDesc: true, width: 140, drop: 3, phone: "sub", short: (s) => resourcesLine(s.Resources), cell: (s) => <ResourceCell resources={s.Resources} kind="cpu" /> },
+    { key: "memory", label: t("admin.labs.resources.memory"), sort: "memory", firstDesc: true, width: 110, drop: 2, phone: "hide", cell: (s) => <ResourceCell resources={s.Resources} kind="memory" /> },
+    { key: "updated", label: t("admin.labs.stands.col.time"), sort: "updatedAt", firstDesc: true, dim: true, width: 120, drop: 1, cell: (s) => <TimeText iso={s.UpdatedAt}>{formatListDateTime(s.UpdatedAt)}</TimeText> },
     { key: "generation", label: t("admin.labs.stands.col.generation"), sort: "generation", firstDesc: true, dim: true, width: 120, cell: (s) => s.Generation },
   ], [t])
 
