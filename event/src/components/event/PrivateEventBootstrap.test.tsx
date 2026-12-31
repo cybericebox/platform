@@ -48,6 +48,46 @@ describe("PrivateEventBootstrap", () => {
     });
 });
 
+// An event nobody registers in by themselves tells a stranger nothing, the server included; the people of it are let in by
+// the backend, which answers the browser.
+describe("PrivateEventBootstrap of an event the backend let the person into", () => {
+    const answer = (Status: number, Registration = 0) => ({EventID: "event-1", Name: "Подія", LogoURL: "", Status, Registration, Theme: {Brand: "#211A52", AccentLight: "#211A52", AccentDark: "#E6E6EE", AccentLive: "#FFFFFF"}});
+    async function renderWith(status: number, registration = 0) {
+        const {getManageAccess} = await import("@/api/manage");
+        vi.mocked(getManageAccess).mockClear();
+        clientEvent.getClientEventInfo.mockResolvedValueOnce(answer(status, registration));
+        const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
+        render(<QueryClientProvider client={client}><PrivateEventBootstrap open={event => <p>Звичайний сайт {event.EventID}</p>}><p>Сторінка</p></PrivateEventBootstrap></QueryClientProvider>);
+        return vi.mocked(getManageAccess);
+    }
+
+    it.each([1, 2, 3])("draws the ordinary site of an open event (status %i) and asks for no right of the staff", async status => {
+        const asked = await renderWith(status);
+        expect(await screen.findByText("Звичайний сайт event-1")).toBeTruthy();
+        expect(asked).not.toHaveBeenCalled();
+        expect(document.title).toBe("Подія");
+    });
+
+    it.each([0, 4])("keeps an event that is not open to participants (status %i) for its staff, whatever the registration", async status => {
+        for (const registration of [0, 2]) {
+            const asked = await renderWith(status, registration);
+            await vi.waitFor(() => expect(asked).toHaveBeenCalledWith("event-1"));
+            expect(screen.queryByText("Звичайний сайт event-1")).toBeNull();
+            cleanup();
+        }
+    });
+
+    it("refuses a participant of a closed event with the one unavailable screen", async () => {
+        const {getManageAccess} = await import("@/api/manage");
+        clientEvent.getClientEventInfo.mockResolvedValueOnce(answer(4));
+        vi.mocked(getManageAccess).mockRejectedValueOnce(Object.assign(new Error("403"), {status: 403}));
+        const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
+        render(<QueryClientProvider client={client}><PrivateEventBootstrap open={() => <p>Звичайний сайт</p>}><p>Сторінка</p></PrivateEventBootstrap></QueryClientProvider>);
+        expect(await screen.findByRole("heading", {name: UNAVAILABLE})).toBeTruthy();
+        expect(screen.queryByText("Звичайний сайт")).toBeNull();
+    });
+});
+
 describe("PrivateEventBootstrap without a session", () => {
     it("shows the same unavailable screen on 401 (private event, no access) with only the sign-in button and no redirect", async () => {
         clientEvent.getClientEventInfo.mockRejectedValueOnce(new clientEvent.ClientEventInfoError(401));
