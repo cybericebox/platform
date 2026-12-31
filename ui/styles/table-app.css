@@ -94,6 +94,9 @@
   .ib-table--cards > tbody:not(.ib-table__state) > tr > td.ib-table__select { grid-column: 1; grid-row: 1; }
   .ib-table--cards > tbody:not(.ib-table__state) > tr:has(> td.ib-table__select) > td.ib-table__primary { grid-column: 2; }
   .ib-table--cards > tbody:not(.ib-table__state) > tr:has(> td.ib-table__select) > td.ib-table__actions { grid-column: 3; }
+  /* A chosen card is painted whole, not cell by cell. */
+  .ib-table--cards tbody > tr[aria-selected="true"] { background: linear-gradient(var(--ib-soft), var(--ib-soft)), var(--ib-surface); }
+  .ib-table--cards tbody > tr[aria-selected="true"] > td { background: none; }
 }
 
 /* Resizable columns: a fixed layout, widths from the view. The grip sits on the header's right edge. */
