@@ -11,7 +11,7 @@ import { useMayOpen } from "@/components/shell/useMayOpen"
 import { formatNumber } from "@/lib/locale"
 import type { DashboardEvent } from "@/api/dashboard"
 
-/** The events that run now or start soon; a row that has no stands leaves its cell empty. */
+/** The events that run now or start soon; a row with no stands says so with a dash. */
 export function EventsBlock({ events, canCreate }: { events: DashboardEvent[]; canCreate: boolean }) {
   const t = useT()
   const mayOpen = useMayOpen()
@@ -23,7 +23,7 @@ export function EventsBlock({ events, canCreate }: { events: DashboardEvent[]; c
       : event.LifecycleStatus ? <EventStatusBadge key="status" status={event.LifecycleStatus} /> : null,
     event.StartAt || event.FinishAt ? <EventWhen key="when" t={t} StartAt={event.StartAt} FinishAt={event.FinishAt} /> : "—",
     event.Participants === undefined ? null : formatNumber(event.Participants),
-    event.StandsTotal ? `${event.StandsReady ?? 0}/${event.StandsTotal}` : null,
+    event.StandsTotal ? `${event.StandsReady ?? 0}/${event.StandsTotal}` : "—",
   ]
   const label = t("admin.dashboard.nowSoon")
   return <AnalyticsBlock title={label} actions={mayOpen("/events") && <Link href="/events" className="text-sm text-primary hover:underline">{t("admin.dashboard.allEvents")}</Link>}>

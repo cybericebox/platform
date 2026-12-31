@@ -58,7 +58,8 @@ describe("analytics users page", () => {
     const total = await screen.findByRole("link", { name: "Усього облікових записів" })
     expect(total).toHaveAttribute("href", "/users")
     expect(within(total.closest("div.relative") as HTMLElement).getByText("1 200")).toBeInTheDocument()
-    expect(screen.getByText("+20%")).toBeInTheDocument()
+    // The change against the previous period is told only when the comparison is on.
+    expect(screen.queryByText("+20%")).not.toBeInTheDocument()
     expect(screen.getByText("−25%")).toBeInTheDocument()
     expect(screen.getByText("12,5")).toBeInTheDocument()
     expect(screen.getByText("Без жодного заходу: 1 060")).toBeInTheDocument()

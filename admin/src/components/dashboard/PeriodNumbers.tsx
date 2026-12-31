@@ -36,15 +36,15 @@ export function PeriodNumbers() {
   return <AnalyticsBlock title={t("admin.dashboard.period.title")}
     actions={<Segmented label={t("admin.platformAnalytics.period.label")} value={period} onChange={setPeriod} options={PERIODS.map((value) => ({ value, label: t(`admin.platformAnalytics.period.${value}`) }))} />}>
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-      <KpiTile label={t("admin.dashboard.period.users")} href="/analytics/users" loading={loading} empty={failed}
+      <KpiTile label={t("admin.dashboard.period.users")} href="/analytics/users" loading={loading} failed={failed}
         value={data && formatCount(data.Users.Total)} delta={rise(data?.Users.New.Value)} sub={data?.Users.New.Value ? t("admin.dashboard.period.new") : undefined} />
-      <KpiTile label={t("admin.dashboard.period.activeUsers")} href="/analytics/users" loading={loading} empty={failed}
+      <KpiTile label={t("admin.dashboard.period.activeUsers")} href="/analytics/users" loading={loading} failed={failed}
         value={data && formatCount(data.Users.Active.Value)} delta={deltaOf(data?.Users.Active)} sub={deltaOf(data?.Users.Active) ? t("admin.dashboard.period.versus") : undefined} />
-      <KpiTile label={t("admin.dashboard.period.registrations")} href="/analytics/events" loading={loading} empty={failed}
+      <KpiTile label={t("admin.dashboard.period.registrations")} href="/analytics/events" loading={loading} failed={failed}
         value={data && formatCount(data.Participants.Registered.Value)} sub={data && t("admin.dashboard.period.approved", { count: formatCount(data.Participants.Approved.Value) })} />
-      <KpiTile label={attempts} href="/analytics/catalog" loading={loading} empty={failed}
+      <KpiTile label={attempts} href="/analytics/catalog" loading={loading} failed={failed}
         value={data && formatCount(data.Activity.Attempts.Value)} sub={data && t("admin.dashboard.period.solved", { count: formatCount(data.Activity.Solves.Value) })} />
-      <KpiTile label={t("admin.dashboard.period.mailFailed")} href="/analytics/notifications" loading={loading} empty={failed}
+      <KpiTile label={t("admin.dashboard.period.mailFailed")} href="/analytics/notifications" loading={loading} failed={failed}
         value={data && formatCount(data.Mail.Failed.Value)} sub={data && t("admin.dashboard.period.mailSent", { count: formatCount(data.Mail.Sent.Value) })} />
     </div>
     <div className="mt-4">

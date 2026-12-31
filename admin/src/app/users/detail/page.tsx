@@ -218,7 +218,7 @@ function Detail() {
 
   return (
     <div className="ib-index ib-show-title">
-      <PageHeader onTitleLine="always" title={name} crumbs={[usersCrumb(), { label: name }]} sub={user.Email}
+      <PageHeader onTitleLine="always" title={name} crumbs={[usersCrumb(), { label: name }]} sub={name === user.Email ? undefined : user.Email}
         badge={<>{!byAccess && <RoleBadge role={user.Role} />}<StatusBadge status={user.Status} /></>}
         actions={<>
           <PageMenu items={[

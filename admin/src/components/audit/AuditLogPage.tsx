@@ -81,13 +81,15 @@ function ExportMenu({ filters, disabled }: { filters: AuditFilters; disabled: bo
 
 /** The objects of an entry by their kept names; only what still exists is a link. */
 function AuditTargets({ targets }: { targets: AuditRecord["Targets"] }) {
-  if (!targets?.length) return <span className="text-muted-foreground">—</span>
-  return <ul className="flex min-w-0 flex-col gap-0.5">{targets.map((target) => {
+  // An object with no name says nothing: it is left out.
+  const named = targets?.filter((target) => target.Name) ?? []
+  if (!named.length) return <span className="text-muted-foreground">—</span>
+  return <ul className="flex min-w-0 flex-col gap-0.5">{named.map((target) => {
     const kind = kindName(target.Kind)
     const link = auditTargetLink(target)
-    const name = target.Name || kind
+    const name = target.Name
     return <li key={target.Kind + target.ID} className="min-w-0 truncate" data-overflow-tip={`${kind}: ${name}`}>
-      {target.Name && <span className="text-muted-foreground">{kind}: </span>}
+      <span className="text-muted-foreground">{kind}: </span>
       {!link ? <span className="text-foreground">{name}</span>
         : link.external ? <a href={link.href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{name}</a>
         : <Link href={link.href} className="text-primary hover:underline">{name}</Link>}

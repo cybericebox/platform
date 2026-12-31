@@ -40,15 +40,15 @@ export function UsersAnalytics() {
   return <div className="space-y-6">
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
       <KpiTile label={t("admin.platformAnalytics.users.kpi.total")} hint={t("admin.platformAnalytics.users.kpi.totalHint")} href="/users"
-        value={formatCount(data?.Total)} loading={loading} empty={failed} />
+        value={formatCount(data?.Total)} loading={loading} failed={failed} />
       <KpiTile label={t("admin.platformAnalytics.users.kpi.blocked")} hint={t("admin.platformAnalytics.users.kpi.blockedHint")} href="/users"
-        value={formatCount(data?.Blocked)} loading={loading} empty={failed} />
+        value={formatCount(data?.Blocked)} loading={loading} failed={failed} />
       <KpiTile label={t("admin.platformAnalytics.users.kpi.new")} hint={t("admin.platformAnalytics.users.kpi.newHint")}
-        value={formatCount(data?.New.Value)} delta={deltaOf(data?.New)} sub={previousLine(data?.New)} loading={loading} empty={failed} />
+        value={formatCount(data?.New.Value)} delta={previous ? deltaOf(data?.New) : undefined} sub={previous ? previousLine(data?.New) : undefined} loading={loading} failed={failed} />
       <KpiTile label={t("admin.platformAnalytics.users.kpi.active")} hint={t("admin.platformAnalytics.users.kpi.activeHint")}
-        value={formatCount(data?.Active.Value)} delta={deltaOf(data?.Active)} sub={previousLine(data?.Active)} loading={loading} empty={failed} />
+        value={formatCount(data?.Active.Value)} delta={previous ? deltaOf(data?.Active) : undefined} sub={previous ? previousLine(data?.Active) : undefined} loading={loading} failed={failed} />
       <KpiTile label={t("admin.platformAnalytics.users.kpi.avgDaily")} hint={t("admin.platformAnalytics.users.kpi.avgDailyHint")}
-        value={data ? formatNumber(data.AvgDailyActive, { maximumFractionDigits: 1 }) : undefined} delta={compareDelta(data?.AvgDailyActive, previous?.AvgDailyActive)} loading={loading} empty={failed} />
+        value={data ? formatNumber(data.AvgDailyActive, { maximumFractionDigits: 1 }) : undefined} delta={compareDelta(data?.AvgDailyActive, previous?.AvgDailyActive)} loading={loading} failed={failed} />
     </div>
     <div className="grid gap-4 xl:grid-cols-2">
       <AnalyticsBlock title={t("admin.platformAnalytics.users.series.registrationsTitle")}

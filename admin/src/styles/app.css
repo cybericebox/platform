@@ -79,3 +79,9 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
 
 /* Who gets a broadcast: on a phone the choices stand under one another, none is cut off. */
 @media (max-width: 479px) { .ib-seg.audience-kinds { display: flex; flex-direction: column; align-items: stretch; height: auto; } }
+
+/* Analytics rows as cards: each value says its own column, the header line above them is left to readers. */
+@container (max-width: 767px) { .ib-table--cards.analytics-cards > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+
+/* Users on a phone: the status ends on one line in every card, whether the card has a button or not. */
+@container (max-width: 767px) { .users-table > tbody:not(.ib-table__state) > tr > td.ib-table__actions:empty { display: block; width: var(--ib-control-h); } }

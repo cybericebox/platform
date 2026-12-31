@@ -130,7 +130,7 @@ export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loa
   return <TableWrap label={ariaLabel} fill={fill} rows={fill ? 8 : undefined} minHeight={!fill && (full || state !== "ready") ? minHeight : undefined} className={fill ? "min-h-0" : full ? undefined : "ib-table-inset"}
     toolbar={full ? <>{search && <SearchInput value={find} onChange={setFind} label={search.label} />}{defs.length > 0 && <FilterBar defs={defs} bag={bag} onChange={setBag} pinned={pinned} onPinned={setPinned} />}<ResetFilters active={filtered} onReset={() => setBag({})} />{toolbar}{menu}</> : undefined}
     footer={full ? footer ?? <span className="text-sm text-muted-foreground">{t("ui.table.totalCount", { total: sorted.length })}</span> : undefined}>
-    <table aria-label={ariaLabel} aria-busy={loading} className={`ib-table${cards ? " ib-table--cards" : ""}${even ? " table-fixed" : ""}`}>
+    <table aria-label={ariaLabel} aria-busy={loading} className={`ib-table${cards ? " ib-table--cards analytics-cards" : ""}${even ? " table-fixed" : ""}`}>
       {even && <colgroup>{columns.map((column, index) => <col key={column.key} style={index ? { width: "16%" } : undefined} />)}</colgroup>}
       <thead>
         <tr>{columns.map((column) => column.sortValue

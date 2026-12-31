@@ -288,7 +288,7 @@ function UsersList() {
     switch (key) {
       case "user": return <div className="ib-person">
         <Avatar picture={u.Picture} firstName={u.FirstName} lastName={u.LastName} email={u.Email} />
-        <Link href={`/users/detail?id=${u.ID}`} data-overflow-tip={fullName(u)} aria-label={fullName(u) === u.Email ? u.Email : undefined} className="ib-table__name block min-w-0 truncate py-1 hover:underline">{fullName(u) === u.Email ? "—" : fullName(u)}</Link>
+        <Link href={`/users/detail?id=${u.ID}`} data-overflow-tip={fullName(u)} className="ib-table__name block min-w-0 truncate py-1 hover:underline">{fullName(u)}</Link>
       </div>
       case "email": return u.Email
       case "role": {
@@ -333,7 +333,7 @@ function UsersList() {
         footer={<TablePagination page={page} pageSize={pageSize} total={total} busy={loading} unknown={!!error || firstLoad}
           onPage={goToPage} onPageSize={(size) => change({ size: String(size), page: "1" })} />}>
         <table aria-busy={loading} style={{ width: tableWidth, minWidth: "100%" }}
-          className={`ib-table ib-table--cards ib-table--rows ib-table--fixed${hasSelect ? " ib-table--selectable" : ""}${loading && !firstLoad ? " is-refreshing" : ""}`} aria-label={t("admin.users.title")}>
+          className={`ib-table ib-table--cards ib-table--rows users-table ib-table--fixed${hasSelect ? " ib-table--selectable" : ""}${loading && !firstLoad ? " is-refreshing" : ""}`} aria-label={t("admin.users.title")}>
           <colgroup>
             {hasSelect && <col style={{ width: SELECT_W }} />}
             {cols.map((key) => <col key={key} style={{ width: drawn(key) }} />)}
@@ -370,7 +370,7 @@ function UsersList() {
                   {cols.map((key) => key === IDENTITY
                     ? <td key={key} className="ib-table__primary ib-table__pin" data-phone="main">{cell(key, u)}</td>
                     : <td key={key} className={key === "email" || key === "signIn" || key === "lastSeen" || key === "created" ? "ib-table__dim" : undefined} data-label={key === "role" ? roleHeader : t(colOf(key).label)}
-                        data-phone={PHONE[key]} data-short={key === "lastSeen" ? t("ui.table.labelValue", { label: t("admin.users.col.lastSeen"), value: isUnsetDate(u.LastSeen) ? t("admin.users.never") : relativeTime(u.LastSeen) }) : undefined}>{cell(key, u)}</td>)}
+                        data-phone={(key === "email" && fullName(u) === u.Email) || (key === "role" && byAccess && !(u.Roles ?? []).some((role) => role !== "user")) ? "hide" : PHONE[key]} data-short={key === "lastSeen" ? t("ui.table.labelValue", { label: t("admin.users.col.lastSeen"), value: isUnsetDate(u.LastSeen) ? t("admin.users.never") : relativeTime(u.LastSeen) }) : undefined}>{cell(key, u)}</td>)}
                   <td className="ib-table__actions">
                     {canResend && u.Status === "incomplete" && selectable(u) && (
                       // An icon, so that the column takes no room from the data; its name is in the label and the hint.
