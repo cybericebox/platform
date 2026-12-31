@@ -32,7 +32,7 @@ code{font-size:.92em;background:var(--ib-soft);padding:1px 5px;border-radius:var
 /* brand mass — deepest surface in both themes */
 .ib-mass{background:var(--ib-brand);color:var(--ib-on-brand);position:relative;isolation:isolate}
 .ib-mass .ib-dim{color:var(--ib-on-brand-3)}
-.ib-mass-waves::before{content:"";position:absolute;inset:0;z-index:-1;background:url("assets/waves.png") center/cover no-repeat;filter:var(--ib-wave-filter);opacity:var(--ib-wave-opacity);pointer-events:none}
+.ib-mass-waves::before{content:"";position:absolute;inset:0;z-index:-1;background:url("../../../ui/styles/assets/waves.png") center/cover no-repeat;filter:var(--ib-wave-filter);opacity:var(--ib-wave-opacity);pointer-events:none}
 /* waves on a quiet light zone (hero left side, empty panels). Tokens --ib-wave-quiet-* per theme. */
 .ib-waves-quiet{position:relative;isolation:isolate}
-.ib-waves-quiet::before{content:"";position:absolute;inset:0;z-index:-1;background:url("assets/waves.png") left center/cover no-repeat;filter:var(--ib-wave-quiet-filter);opacity:var(--ib-wave-quiet-opacity);pointer-events:none}
+.ib-waves-quiet::before{content:"";position:absolute;inset:0;z-index:-1;background:url("../../../ui/styles/assets/waves.png") left center/cover no-repeat;filter:var(--ib-wave-quiet-filter);opacity:var(--ib-wave-quiet-opacity);pointer-events:none}
