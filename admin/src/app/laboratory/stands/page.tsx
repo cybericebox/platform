@@ -16,6 +16,7 @@ import { NoAccess } from "@/components/rbac/NoAccess"
 import { PageHeader } from "@/components/ui/page-header"
 import { getInfrastructureStatus, type InfrastructureStatus, type Stand, type TestLab } from "@/api/infrastructure"
 import { StandDetailDialog, TestLabDetailDialog } from "@/components/infrastructure/LabDetailDialogs"
+import { DetailsSplit } from "@ui/page/Details"
 import { LiveSign } from "@ui/live/LiveSign"
 import { StandsTab } from "@/components/infrastructure/StandsTab"
 import { TestLabsTab } from "@/components/infrastructure/TestLabsTab"
@@ -69,12 +70,13 @@ function LabsPage() {
       {connected && status && <LabWarning status={status} />}
       {error && status && <LoadError message={t("admin.labs.error.status")} error={error.cause} compact onRetry={retry} />}
       {loading ? <LoadingArea className="flex-1" label={t("admin.loading")} /> : !status ? error && <LoadError message={t("admin.labs.error.status")} error={error.cause} onRetry={retry} className="flex-1" /> : !connected ? <EmptyState picture="labs" className="flex-1" message={t("admin.labs.notConnected")} /> :
-        <PageTabs label={t("admin.labs.tabsLabel")} value={tab} onChange={setTab} tabs={[
-          { value: "stands", label: t("admin.labs.tab.stands"), content: <StandsTab canWrite={canWrite} initialStatus={initialStatus} onDetails={setDetailStand} /> },
-          { value: "testLabs", label: t("admin.labs.tab.testLabs"), content: <TestLabsTab canWrite={canWrite} onDetails={setDetailLab} /> },
-        ]} />}
-      <StandDetailDialog stand={detailStand} canWrite={canWrite} onClose={() => setDetailStand(null)} />
-      <TestLabDetailDialog lab={detailLab} canWrite={canWrite} onClose={() => setDetailLab(null)} />
+        <DetailsSplit details={detailStand ? <StandDetailDialog stand={detailStand} canWrite={canWrite} onClose={() => setDetailStand(null)} />
+          : detailLab ? <TestLabDetailDialog lab={detailLab} canWrite={canWrite} onClose={() => setDetailLab(null)} /> : null}>
+        <PageTabs label={t("admin.labs.tabsLabel")} value={tab} onChange={(next) => { setDetailStand(null); setDetailLab(null); setTab(next) }} tabs={[
+          { value: "stands", label: t("admin.labs.tab.stands"), content: <StandsTab canWrite={canWrite} initialStatus={initialStatus} onDetails={(stand) => { setDetailLab(null); setDetailStand(stand) }} /> },
+          { value: "testLabs", label: t("admin.labs.tab.testLabs"), content: <TestLabsTab canWrite={canWrite} onDetails={(lab) => { setDetailStand(null); setDetailLab(lab) }} /> },
+        ]} />
+        </DetailsSplit>}
     </div>
   </RequirePermission>
 }
