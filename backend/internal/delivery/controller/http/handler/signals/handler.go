@@ -47,6 +47,8 @@ const (
 	NameTeam = "team"
 	// NameResults: solves of the visible teams the reader is shown (counts, the own place) changed.
 	NameResults = "results"
+	// NameChecks: a check of a module by solving it that the reader started has moved on (the catalogue).
+	NameChecks = "checks"
 )
 
 // pacing is how a change of a name is read by the pages: each waits a random moment within spread, and reads it again no
@@ -69,6 +71,7 @@ var pacings = map[string]pacing{
 	NameStands:     {spread: time.Second, gap: 5 * time.Second},
 	// The analytics move with every answer: read at most every half a minute.
 	NameActivity: {spread: 5 * time.Second, gap: 30 * time.Second},
+	NameChecks:   {gap: 2 * time.Second},
 	NameBoard:    {spread: 3 * time.Second, gap: 5 * time.Second},
 	NameTeam:     {spread: 500 * time.Millisecond, gap: 3 * time.Second},
 	NameResults:  {spread: 10 * time.Second, gap: 30 * time.Second},
@@ -81,6 +84,8 @@ const (
 	// presenceInterval is how often an open stream of a participant counts as being on the event, as the polls it
 	// replaces did.
 	presenceInterval = time.Minute
+	// checksInterval is how often the checks of one reader are looked at, while a page of theirs watches one.
+	checksInterval = 2 * time.Second
 )
 
 // The reasons of the last event of a stream the server ends itself.
@@ -117,13 +122,18 @@ type (
 		AsOrganisersTeam(ctx context.Context, eventID, userID uuid.UUID) (context.Context, error)
 	}
 
+	// checksWatch is the optional use case port behind NameChecks.
+	checksWatch interface {
+		CheckRevision(ctx context.Context, userID uuid.UUID) (string, error)
+	}
+
 	Handler struct {
 		useCase IUseCase
 		prot    IProtection
 		// site resolves the requesting site into the request context.
 		site gin.HandlerFunc
 		// The clocks of an open stream; a test shortens them.
-		recheck, pulseEvery, presenceEvery, heartbeat time.Duration
+		recheck, pulseEvery, presenceEvery, checksEvery, heartbeat time.Duration
 	}
 
 	hello struct {
@@ -151,7 +161,7 @@ type (
 func New(useCase IUseCase, prot IProtection, site gin.HandlerFunc) *Handler {
 	return &Handler{
 		useCase: useCase, prot: prot, site: site,
-		recheck: sse.RevalidateInterval, pulseEvery: pulseInterval, presenceEvery: presenceInterval, heartbeat: sse.HeartbeatInterval,
+		recheck: sse.RevalidateInterval, pulseEvery: pulseInterval, presenceEvery: presenceInterval, checksEvery: checksInterval, heartbeat: sse.HeartbeatInterval,
 	}
 }
 
@@ -162,7 +172,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 
 // live godoc
 // @Summary  The one stream of signals of a site: "read this again"
-// @Description  Ask for names in want (run, pulse, me; an approved participant also board, team, results; an organiser also showing, reports, attempts, hints, people, stands, activity, each by the right of its read). The first event, hello, has the revision of every granted name; a name that is unknown or not allowed is left out, and the page keeps asking by itself. Then "signal" {Name, Rev, SpreadMs, GapMs} when a revision moves: read again within SpreadMs, no sooner than GapMs after the last time. A signal carries no data. "bye" {Reason: session, rights, lifetime} precedes the end the server chose; open a new stream and read what differs from its hello. The site is the site query parameter (with event for an event site), or the request Origin.
+// @Description  Ask for names in want (run, pulse, me, checks; an approved participant also board, team, results; an organiser also showing, reports, attempts, hints, people, stands, activity, each by the right of its read). The first event, hello, has the revision of every granted name; a name that is unknown or not allowed is left out, and the page keeps asking by itself. Then "signal" {Name, Rev, SpreadMs, GapMs} when a revision moves: read again within SpreadMs, no sooner than GapMs after the last time. A signal carries no data. "bye" {Reason: session, rights, lifetime} precedes the end the server chose; open a new stream and read what differs from its hello. The site is the site query parameter (with event for an event site), or the request Origin.
 // @Tags     signals
 // @Produce  text/event-stream
 // @Param    want   query  string  true   "Comma-separated names"
@@ -222,6 +232,12 @@ func (h *Handler) live(ctx *gin.Context) {
 	}
 	if slices.Contains(want, NamePulse) {
 		if s, joined := h.pulseSource(streamCtx, site, pulseUseCase.Viewer{UserID: &claims.UserID, Role: claims.Role}); joined {
+			sources = append(sources, s)
+		}
+	}
+
+	if slices.Contains(want, NameChecks) && site.EventID == nil {
+		if s, joined := h.checksSource(streamCtx, claims.UserID); joined {
 			sources = append(sources, s)
 		}
 	}
@@ -417,6 +433,35 @@ func (h *Handler) pulseSource(ctx context.Context, site siteModel.Site, viewer p
 		}
 	}
 	return source{revs: map[string]string{NamePulse: first}, leave: leave, run: run}, true
+}
+
+// checksSource watches the checks of modules the reader started themselves; what they show is read under the rights of that
+// read.
+func (h *Handler) checksSource(ctx context.Context, userID uuid.UUID) (source, bool) {
+	checks, ok := h.useCase.(checksWatch)
+	if !ok {
+		return source{}, false
+	}
+	first, err := checks.CheckRevision(ctx, userID)
+	if err != nil {
+		return source{}, false
+	}
+	run := func(c context.Context, changed func(string, string)) bool {
+		ticker := time.NewTicker(h.checksEvery)
+		defer ticker.Stop()
+		for last := first; ; {
+			select {
+			case <-c.Done():
+				return false
+			case <-ticker.C:
+			}
+			if next, readErr := checks.CheckRevision(c, userID); readErr == nil && next != last {
+				last = next
+				changed(NameChecks, next)
+			}
+		}
+	}
+	return source{revs: map[string]string{NameChecks: first}, leave: func() {}, run: run}, true
 }
 
 // viewerSource watches what an approved participant's own pages show. Another team (or none) is another reader: the

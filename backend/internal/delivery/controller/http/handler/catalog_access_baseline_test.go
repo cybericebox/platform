@@ -496,7 +496,7 @@ func newCatalogWorld(t *testing.T, db *testhelpers.TestDB) *catalogWorld {
 	calendarUC := calendarUseCase.New(calendarUseCase.Dependencies{Store: resourceCalendarRepo.New(q)})
 	assistantUC := assistantUseCase.New(assistantUseCase.Dependencies{Store: brainConnectionRepo.New(q), Cipher: key,
 		Runs:  assistantRunRepo.New(q).WithUnitOfWork(postgres.NewUnitOfWorker[assistantRunRepo.Queries](uows)),
-		Users: userRepo.New(q), Labs: w.uc, Tasks: w.uc})
+		Users: userRepo.New(q), Labs: w.uc, Tasks: w.uc, Checks: assistantRunRepo.New(q), Solve: w.uc})
 
 	w.hosts = config.HostsConfig{Root: "example.test", API: "api.example.test", ID: "id.example.test", Admin: "admin.example.test", Exercises: "exercises.example.test", EventDomain: "example.test"}
 	auth := config.AuthConfig{SessionEncryptionKey: catalogSessionKey, Hosts: w.hosts, SessionIdleTTL: 240 * time.Hour}
@@ -512,7 +512,7 @@ func newCatalogWorld(t *testing.T, db *testhelpers.TestDB) *catalogWorld {
 		exerciseHandler.NewExerciseAPIHandler(catalogUseCases{ExerciseUseCase: w.uc, MediaUseCase: mediaUC}, prot).Init(router.Group("api"))
 		accessHandler.New(accessUseCases{Roles: accessUC}, prot).Init(router.Group("api"))
 		calendarHandler.NewResourceCalendarAPIHandler(calendarUC, prot).Init(router.Group("api"))
-		assistantHandler.NewMeasure(assistantUC, prot).Init(router.Group("api"))
+		assistantHandler.NewCheck(assistantUC, prot).Init(router.Group("api"))
 		assistantHandler.NewOpponent(assistantUC, prot).Init(router.Group("api"))
 		return router
 	}

@@ -767,6 +767,8 @@
   "73629": "PLATFORM_SECRETS_KEY is not configured",
   "73631": "The setting of the models was changed by somebody else",
   "73632": "The connected cyber-brain cannot set the source of the models",
+  "73633": "The exercise is being checked already",
+  "73634": "The stand has no VPN entry, so there is no task to solve",
   "73710": "No connected laboratory agent offers console cables",
   "73714": "No connected laboratory agent offers the kernel log on a console port",
   "73904": "The group is archived",

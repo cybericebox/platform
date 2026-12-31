@@ -2,7 +2,7 @@
 // the permission, the method and the route the server keeps; the raw values stay in the details of the row.
 
 const ROUTE_VERBS: Record<string, string> = {
-  export: "export", "export.csv": "export", "report.csv": "export", preview: "preview", "audience-count": "preview", test: "check", check: "check", validate: "check", publish: "publish",
+  export: "export", "export.csv": "export", "report.csv": "export", preview: "preview", "audience-count": "preview", test: "check", check: "check", validate: "check", "solve-check": "check", publish: "publish",
   archive: "archive", unarchive: "restore", restore: "restore", rollback: "restore", resend: "send", send: "send", cancel: "cancel", start: "start", stop: "stop", finish: "stop", terminate: "stop",
   reset: "reset", recreate: "reset", rotate: "reset", import: "import", copy: "copy", fork: "copy", approve: "approve", reject: "reject", block: "block", unblock: "unblock", invite: "invite", invitations: "invite",
 }

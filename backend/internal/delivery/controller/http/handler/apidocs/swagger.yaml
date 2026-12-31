@@ -513,6 +513,84 @@ definitions:
       SubtaskRef:
         type: string
     type: object
+  assistant.checkResponse:
+    properties:
+      Cost:
+        type: number
+      CreatedAt:
+        type: string
+      FailureReason:
+        type: string
+      FinishedAt:
+        type: string
+      ID:
+        type: string
+      SessionID:
+        description: SessionID is the chat it was started from.
+        type: string
+      State:
+        description: State is starting, running, closing, finished, failed or stopped.
+        type: string
+      Tasks:
+        items:
+          $ref: '#/definitions/assistant.checkTaskResponse'
+        type: array
+      Tokens:
+        type: integer
+      VariantID:
+        type: string
+      VersionID:
+        type: string
+    type: object
+  assistant.checkStepResponse:
+    properties:
+      Label:
+        type: string
+      Number:
+        type: integer
+      Preview:
+        type: string
+    type: object
+  assistant.checkTaskResponse:
+    properties:
+      Cost:
+        type: number
+      ExpectedMinutes:
+        description: ExpectedMinutes is an estimate of how long a person needs.
+        type: integer
+      Name:
+        type: string
+      Outcome:
+        description: Outcome is solved, unsolved, locked or unchecked; Reason is web,
+          network, time, tries, judge, service, stopped, lab or limit.
+        type: string
+      Reason:
+        type: string
+      Seconds:
+        type: integer
+      State:
+        description: State is pending, running or done.
+        type: string
+      Steps:
+        items:
+          $ref: '#/definitions/assistant.checkStepResponse'
+        type: array
+      TaskID:
+        type: string
+      Tokens:
+        type: integer
+    type: object
+  assistant.checkViewResponse:
+    properties:
+      Available:
+        description: 'Available: a check can be started here by the reader.'
+        type: boolean
+      Changed:
+        description: 'Changed: the module is not what was checked any more.'
+        type: boolean
+      Check:
+        $ref: '#/definitions/assistant.checkResponse'
+    type: object
   assistant.runDetailResponse:
     properties:
       Answers:
@@ -605,6 +683,22 @@ definitions:
         type: string
       State:
         description: State is none, pending, done or failed.
+        type: string
+    type: object
+  assistant.startCheckRequest:
+    properties:
+      SessionID:
+        description: SessionID is the chat to tell how it went; it must have made
+          the module.
+        type: string
+      Tasks:
+        description: Tasks are names of tasks; empty means all of them.
+        items:
+          type: string
+        type: array
+      VariantID:
+        type: string
+      VersionID:
         type: string
     type: object
   assistant.startManyRequest:
@@ -37554,6 +37648,65 @@ paths:
       summary: Take the module back from all events (author or who decides)
       tags:
       - exercises
+  /exercises/{id}/solve-check:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/assistant.checkViewResponse'
+              type: object
+      summary: The last check of a module by solving it
+      tags:
+      - exercises
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: What to check
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/assistant.startCheckRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/assistant.checkViewResponse'
+              type: object
+      summary: Check a module by having Cyber Brain solve its tasks as a participant
+      tags:
+      - exercises
+  /exercises/{id}/solve-check/stop:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/assistant.checkViewResponse'
+              type: object
+      summary: Stop the check of a module; its stand is removed
+      tags:
+      - exercises
   /exercises/{id}/statistics:
     get:
       parameters:
@@ -37893,83 +38046,6 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: Deploy a variant's topology for testing
-      tags:
-      - exercises
-  /exercises/{id}/versions/{versionID}/variants/{variantID}/measure:
-    get:
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  items:
-                    $ref: '#/definitions/assistant.runResponse'
-                  type: array
-              type: object
-      summary: The grader runs of a variant, newest first
-      tags:
-      - exercises
-    post:
-      produces:
-      - application/json
-      responses:
-        "202":
-          description: Accepted
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/assistant.runResponse'
-              type: object
-      summary: Start a grader run on a variant
-      tags:
-      - exercises
-  /exercises/{id}/versions/{versionID}/variants/{variantID}/measure/{runID}:
-    get:
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/assistant.runDetailResponse'
-              type: object
-      summary: One grader run with its judged answers
-      tags:
-      - exercises
-  /exercises/{id}/versions/{versionID}/variants/{variantID}/measure/{runID}/events:
-    get:
-      produces:
-      - text/event-stream
-      responses: {}
-      summary: The events of a grader run, from storage (resume with ?after= or Last-Event-ID)
-      tags:
-      - exercises
-  /exercises/{id}/versions/{versionID}/variants/{variantID}/measure/{runID}/stop:
-    post:
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/assistant.runResponse'
-              type: object
-      summary: Stop a grader run; its lab is torn down
       tags:
       - exercises
   /exercises/{id}/versions/{versionID}/variants/{variantID}/opponents/{index}/try:
@@ -44002,7 +44078,7 @@ paths:
       - settings
   /signals/live:
     get:
-      description: 'Ask for names in want (run, pulse, me; an approved participant
+      description: 'Ask for names in want (run, pulse, me, checks; an approved participant
         also board, team, results; an organiser also showing, reports, attempts, hints,
         people, stands, activity, each by the right of its read). The first event,
         hello, has the revision of every granted name; a name that is unknown or not

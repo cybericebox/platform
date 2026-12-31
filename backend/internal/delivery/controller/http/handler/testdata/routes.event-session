@@ -609,6 +609,9 @@ POST /api/exercises/:id/publish | refused
 GET /api/exercises/:id/roles | refused
 GET /api/exercises/:id/sharing | refused
 DELETE /api/exercises/:id/sharing/all-events | refused
+GET /api/exercises/:id/solve-check | refused
+POST /api/exercises/:id/solve-check | refused
+POST /api/exercises/:id/solve-check/stop | refused
 GET /api/exercises/:id/statistics | refused
 POST /api/exercises/:id/unarchive | refused
 GET /api/exercises/:id/usage | refused
@@ -619,11 +622,6 @@ GET /api/exercises/:id/versions/:versionID/reading | refused
 POST /api/exercises/:id/versions/:versionID/restore | refused
 POST /api/exercises/:id/versions/:versionID/rollback | refused
 POST /api/exercises/:id/versions/:versionID/variants/:variantID/deploy | refused
-GET /api/exercises/:id/versions/:versionID/variants/:variantID/measure | refused
-POST /api/exercises/:id/versions/:versionID/variants/:variantID/measure | refused
-GET /api/exercises/:id/versions/:versionID/variants/:variantID/measure/:runID | refused
-GET /api/exercises/:id/versions/:versionID/variants/:variantID/measure/:runID/events | refused
-POST /api/exercises/:id/versions/:versionID/variants/:variantID/measure/:runID/stop | refused
 GET /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try | refused
 POST /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try | refused
 GET /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try/:runID | refused
