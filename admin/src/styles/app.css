@@ -85,3 +85,12 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
 
 /* Users on a phone: the status ends on one line in every card, whether the card has a button or not. */
 @container (max-width: 767px) { .users-table > tbody:not(.ib-table__state) > tr > td.ib-table__actions:empty { display: block; width: var(--ib-control-h); } }
+
+/* The text fields with variables stand like every other field: the same height and border. */
+.variable-richtext.variable-richtext { min-height: var(--ib-control-h); padding-block: 5px; border-color: var(--ib-line); }
+/* A row of the facts card on a phone: the two fields one under the other. */
+@media (max-width: 479px) {
+  .ib-fact-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .ib-fact-row > div { grid-column: 1; }
+  .ib-fact-row > button { grid-column: 2; grid-row: 1; }
+}

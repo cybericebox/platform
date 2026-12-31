@@ -312,7 +312,8 @@ function UsersList() {
     : <>
       <SearchInput value={search} onChange={setSearch} label={t("admin.users.search")} />
       <FilterBar defs={defs} bag={bag} onChange={setBag} pinned={view.pinned ?? []} onPinned={(pinned) => update({ pinned })} facets={facets} />
-      <ResetFilters active={filtered} onReset={resetFilters} />
+      {/* over an empty result the button stands in the middle: once */}
+      <ResetFilters active={filtered && stateKind !== "empty"} onReset={resetFilters} />
       <span className="ml-auto">
         <ColumnsMenu cols={cols} allKeys={ALL_KEYS} identity={IDENTITY} label={(key) => t(colOf(key).label)} onChange={(next) => update({ cols: next })} onReset={reset} resettable={changed} />
       </span>

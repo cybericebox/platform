@@ -233,7 +233,7 @@ export function AuditLogPage({ slices }: { slices?: React.ReactNode }) {
       <Button type="button" variant={presetsActive.today ? "default" : "outline"} aria-pressed={presetsActive.today} onClick={() => setBag(presetsActive.today ? withoutKey(bag, "period") : { ...bag, period: { op: "after", v: [todayDay] } })}>{t("admin.audit.preset.today")}</Button>
     </div>
     <FilterBar defs={defs} bag={bag} onChange={setBag} pinned={pinned} onPinned={setPinned} />
-    <ResetFilters active={filtered} onReset={reset} />
+    <ResetFilters active={filtered && state !== "empty"} onReset={reset} />
     <span className="ml-auto"><ColumnsMenu cols={cols} allKeys={COLUMNS} identity="time" label={(column) => t(`admin.audit.col.${column}`)} onChange={(next) => updateView({ cols: next })} onReset={resetView} resettable={viewChanged} /></span>
     {badRange && <p id="audit-range-error" role="alert" className="text-xs text-destructive">{t("admin.audit.filter.rangeError")}</p>}
   </>

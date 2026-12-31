@@ -11,6 +11,9 @@ const SEEDED: Record<string, string> = {
   catalog_editor: "Editor", module_export: "Export", module_owner: "Module author", module_share: "Can give access", catalog_manager: "Catalog owner", cyberbrain_user: "Cyber Brain",
 }
 
+// A role the server seeds under another English name than the one above.
+const ALSO_SEEDED: Record<string, string> = { module_owner: "Module owner" }
+
 export const SEEDED_ROLES: ReadonlySet<string> = new Set(Object.keys(SEEDED))
 
 const KIND_ORDER = ["platform", "event", "module"]
@@ -23,7 +26,7 @@ export function sortRoles<R extends { Key: string; Name: string; Kind: string }>
 }
 
 export function roleName(key: string, name?: string): string {
-  return SEEDED[key] && (!name || name === SEEDED[key]) ? t(`admin.access.preset.${key}`) : name || key
+  return SEEDED[key] && (!name || name === SEEDED[key] || name === ALSO_SEEDED[key]) ? t(`admin.access.preset.${key}`) : name || key
 }
 
 export const rightLabel = (right: string) => t(`admin.access.right.${right.replaceAll(".", "_")}`)

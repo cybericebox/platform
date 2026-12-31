@@ -1,7 +1,6 @@
 "use client"
 
 import { EventWhen } from "@/components/events/EventWhen"
-import { OnChange } from "@ui/page/OnChange"
 import { useT } from "@/i18n/useT"
 import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useRouter } from "next/navigation"
@@ -272,11 +271,10 @@ export function EventAdminDetail({ id, initialTab, initialReserve = false }: { i
           <FieldHelp text={t("admin.events.field.infrastructureHelp")} />
         </div>
         {event.InfrastructureAllowed && event.Status !== "archived" && <div data-testid="event-reservation"><EventReservationButton eventID={event.ID} name={event.Name} initialOpen={reserve} onClosed={forgetReserve} /></div>}
-        {writable && <div className="flex justify-end gap-2">
-          <OnChange dirty={isDirty || saving}>
-            <SaveButton type="submit" dirty={isDirty} busy={saving}>{t("admin.events.dialog.submit")}</SaveButton>
-            <Button type="button" variant="outline" disabled={!isDirty || saving} onClick={() => { setFields({}); setDraft(formOf(event)) }}>{t("admin.settings.cancel")}</Button>
-          </OnChange>
+        {/* Nothing to save: no room is kept for the buttons. The order is that of the dialogs. */}
+        {writable && (isDirty || saving) && <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" disabled={saving} onClick={() => { setFields({}); setDraft(formOf(event)) }}>{t("admin.settings.cancel")}</Button>
+          <SaveButton type="submit" dirty={isDirty} busy={saving}>{t("admin.events.dialog.submit")}</SaveButton>
         </div>}
       </form>
     </CardContent></Card>

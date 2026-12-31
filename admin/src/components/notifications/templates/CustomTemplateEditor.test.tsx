@@ -36,8 +36,8 @@ describe("custom template editor", () => {
   it("starts on the page's channel and creates the template from the broadcast fields", async () => {
     api.create.mockResolvedValue(template("new1", { Name: "Старт" }))
     render(<CustomTemplateEditor id="" channel="email" />)
-    expect(screen.getByRole("checkbox", { name: "Електронна пошта" })).toBeChecked()
-    expect(screen.getByRole("checkbox", { name: "У застосунку" })).not.toBeChecked()
+    expect(screen.getByRole("checkbox", { name: "Пошта" })).toBeChecked()
+    expect(screen.getByRole("checkbox", { name: "На сайті" })).not.toBeChecked()
     fireEvent.change(screen.getByLabelText("Тема"), { target: { value: "Старт о 10:00" } })
     fireEvent.click(screen.getByRole("button", { name: "add-block" }))
     fireEvent.click(screen.getByRole("button", { name: "Зберегти" }))
@@ -53,8 +53,8 @@ describe("custom template editor", () => {
 
   it("a new template from the in-app page starts on the in-app channel", () => {
     render(<CustomTemplateEditor id="" channel="in_app" />)
-    expect(screen.getByRole("checkbox", { name: "Електронна пошта" })).not.toBeChecked()
-    expect(screen.getByRole("checkbox", { name: "У застосунку" })).toBeChecked()
+    expect(screen.getByRole("checkbox", { name: "Пошта" })).not.toBeChecked()
+    expect(screen.getByRole("checkbox", { name: "На сайті" })).toBeChecked()
   })
 
   it("loads a template, saves the edit in place and shows a taken name beside the field", async () => {

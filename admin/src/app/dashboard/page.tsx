@@ -2,7 +2,8 @@
 
 import { useCallback, useState } from "react"
 import Link from "next/link"
-import { ArrowUpRight } from "lucide-react"
+import { ArrowUpRight, UserPlus } from "lucide-react"
+import { PageMenu } from "@/components/ui/page-menu"
 import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { errorTitle } from "@/components/errors/shared"
@@ -46,8 +47,10 @@ export default function Page() {
 
   return <div className="flex min-h-full flex-col gap-4">
     <PageHeader title={t("admin.dashboard.title")} actions={<>
-      <LiveSign updatedAt={freshAt} offline={!!error} />
-      {canInvite && <Button asChild variant="outline"><Link href="/users?invite=1">{t("admin.dashboard.action.invite")}</Link></Button>}
+      {/* A phone's bar holds one line: the time goes, the invitation moves under «⋯». */}
+      <span className="max-md:hidden"><LiveSign updatedAt={freshAt} offline={!!error} /></span>
+      {canInvite && <Button asChild variant="outline" className="max-md:hidden"><Link href="/users?invite=1">{t("admin.dashboard.action.invite")}</Link></Button>}
+      {canInvite && <span className="md:hidden"><PageMenu items={[{ label: t("admin.dashboard.action.invite"), icon: UserPlus, href: "/users?invite=1" }]} /></span>}
       {canEvent && <Button asChild><Link href="/events?new=1">{t("admin.dashboard.action.createEvent")}</Link></Button>}
     </>} />
     {!summary && !error ? <LoadingArea className="flex-1" label={t("admin.loading")} />
