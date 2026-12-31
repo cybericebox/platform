@@ -58,7 +58,7 @@ export function AssistantScreen() {
   const source: AssistantSource = useMemo(() => scenario ? createMockSource(scenario) : createHttpSource(), [scenario])
   const seed: SessionSeed | null = useMemo(() => from ? { exerciseId: from, versionId: version || null } : null, [from, version])
   if (use === null) return <LoadingArea className="h-full" label={t("admin.loading")} />
-  if (!use) return <NoAccessScreen mode="block" title={t("exercises.assistant.noAccess")} />
+  if (!use) return <NoAccessScreen mode="block" title={t("exercises.assistant.noAccess")} back={{ href: "/", label: t("exercises.assistant.backToCatalog") }} />
   // Another session is another page state: remount instead of resetting every hook.
   return <Session key={`${scenario ?? ""}:${sessionId ?? ""}:${from ?? ""}`} source={source} sessionId={sessionId} scenario={scenario} seed={seed} />
 }

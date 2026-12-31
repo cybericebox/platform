@@ -2,6 +2,7 @@
 
 import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
+import { Check } from "lucide-react"
 import { listVersions, type VersionListItem } from "@/api/exercises/versions"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -61,6 +62,7 @@ export function HistoryDialog({ exerciseId, viewingVersionId, onClose, onView }:
         <DialogTitle>{t("admin.exHistory.title")}</DialogTitle>
         <DialogDescription>{t("admin.exHistory.description")}</DialogDescription>
       </DialogHeader>
+      <p className="text-xs text-muted-foreground">{t("admin.exHistory.legend")}</p>
       <div className="max-h-[60vh] overflow-y-auto">
         {failed ? <LoadError compact message={t("admin.exHistory.loadError")} error={failed.cause} className="h-60" onRetry={() => { setFailed(null); setVersions(null); setAttempt((key) => key + 1) }} />
           : versions === null ? <LoadingArea compact className="h-60" label={t("admin.loading")} />
@@ -81,17 +83,15 @@ export function HistoryDialog({ exerciseId, viewingVersionId, onClose, onView }:
                       {version.Status === "checkpoint" && version.Label && <p className="truncate text-sm">«{version.Label}»</p>}
                       {author && <p className="text-xs text-muted-foreground">{author}</p>}
                     </div>
-                    <Button type="button" variant="outline" disabled={opened}
-                      onClick={() => onView(isCurrent ? null : version.ID)}>
-                      {t(opened ? "admin.exHistory.opened" : "admin.exHistory.view")}
-                    </Button>
+                    {/* the open version is a mark, not a button that does nothing */}
+                    {opened
+                      ? <span className="inline-flex h-8 items-center justify-center gap-1.5 px-3 text-sm text-muted-foreground"><Check aria-hidden="true" className="h-4 w-4" />{t("admin.exHistory.opened")}</span>
+                      : <Button type="button" variant="outline" onClick={() => onView(isCurrent ? null : version.ID)}>{t("admin.exHistory.view")}</Button>}
                   </li>
                 })}
               </ul>}
       </div>
-      <DialogFooter className="items-center gap-2 sm:justify-between">
-        {/* the footer stacks bottom-up on a phone: the note stays above the button there */}
-        <p className="order-last text-xs text-muted-foreground sm:order-first">{t("admin.exHistory.legend")}</p>
+      <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose}>{t("admin.exHistory.close")}</Button>
       </DialogFooter>
     </DialogContent>

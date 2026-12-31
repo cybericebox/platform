@@ -38,7 +38,9 @@ describe("HistoryDialog", () => {
     expect(within(rows[1]).getByText("«Before topology rework»")).toBeInTheDocument()
     expect(within(rows[1]).queryByText(/working notes/)).not.toBeInTheDocument()
     expect(within(rows[1]).getByText("O. Koval")).toBeInTheDocument()
-    expect(within(rows[0]).getByRole("button", { name: "admin.exHistory.opened" })).toBeDisabled()
+    // The open entry carries a mark, not a button.
+    expect(within(rows[0]).getByText("admin.exHistory.opened")).toBeInTheDocument()
+    expect(within(rows[0]).queryByRole("button")).not.toBeInTheDocument()
   })
 
   it("opens an older entry and returns to the current copy", async () => {

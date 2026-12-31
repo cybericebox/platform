@@ -61,11 +61,9 @@ import "./player.css"
 function usePlayerTheme() {
   useEffect(() => {
     const root = document.documentElement
-    const theme = root.getAttribute("data-theme")
     root.setAttribute("data-player", "")
     root.setAttribute("data-player-theme", "p4a")
-    root.setAttribute("data-theme", "light")
-    return () => { for (const name of ["data-player", "data-player-theme"]) root.removeAttribute(name); if (theme) root.setAttribute("data-theme", theme) }
+    return () => { for (const name of ["data-player", "data-player-theme"]) root.removeAttribute(name) }
   }, [])
 }
 

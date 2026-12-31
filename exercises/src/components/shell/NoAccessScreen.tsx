@@ -1,6 +1,7 @@
 "use client"
 import { useT } from "@/i18n/useT"
 import { useState } from "react"
+import Link from "next/link"
 import { NoAccessPicture } from "@ui/state-pictures/StatePicture"
 import { Button } from "@/components/ui/button"
 import { apiPost } from "@/api/client"
@@ -15,7 +16,7 @@ import { sweepExpiredDrafts } from "@/lib/pendingExpiry"
 // lock picture, the account, and two ways out: another account (sign out, then sign in
 // back to this page) or the main site. The main-site button exists only when NEXT_PUBLIC_MAIN_SITE_URL is set (cfg-main-only):
 // without it `/` is this very screen. mode="page" is the whole screen (h1); mode="block" is a page of the shell (h2).
-export function NoAccessScreen({ title = t("auth.noAccess.title"), mode = "page" }: { title?: string; mode?: "page" | "block" }) {
+export function NoAccessScreen({ title = t("auth.noAccess.title"), mode = "page", back }: { title?: string; mode?: "page" | "block"; /** The way on from a block: where to go instead. */ back?: { href: string; label: string } }) {
   const t = useT()
   const { me } = useRole()
   const [working, setWorking] = useState(false)
@@ -44,6 +45,7 @@ export function NoAccessScreen({ title = t("auth.noAccess.title"), mode = "page"
       <NoAccessPicture />
       <h2 className="text-base font-semibold text-foreground">{title}</h2>
       <p className="max-w-md text-sm text-muted-foreground">{t("auth.noAccess.block")}</p>
+      {back && <Button variant="outline" asChild className="mt-2"><Link href={back.href}>{back.label}</Link></Button>}
     </div>
   )
   return (
