@@ -37,8 +37,8 @@
 .ib-page-menu__trigger { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--ib-control-h); height: var(--ib-control-h); padding: 0; border: 1px solid var(--ib-line-strong, var(--ib-line)); border-radius: var(--ib-r); background: var(--ib-raised); color: var(--ib-ink); cursor: pointer; }
 .ib-page-menu__trigger:hover, .ib-page-menu__trigger[data-state="open"] { background: var(--ib-soft); }
 .ib-page-menu__trigger:focus-visible { outline: 2px solid var(--ib-action); outline-offset: 2px; }
-/* The live sign of a page that updates itself (ui/src/live). */
-.ib-live { display: inline-flex; flex: none; align-items: center; gap: 4px; border-radius: var(--ib-r-sm); color: var(--ib-dim); font-size: var(--ib-fs-12); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* The live sign of a page that updates itself (ui/src/live): as high as a button, so it stands on the line of the title. */
+.ib-live { display: inline-flex; flex: none; align-items: center; gap: 4px; min-height: var(--ib-control-h); border-radius: var(--ib-r-sm); color: var(--ib-dim); font-size: var(--ib-fs-12); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ib-live svg { color: var(--ib-ok); }
 .ib-live.is-off svg { color: var(--ib-dim); }
 .ib-live:focus-visible { outline: 2px solid var(--ib-action); outline-offset: 2px; }

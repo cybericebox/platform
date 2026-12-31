@@ -254,7 +254,7 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
   // The panel fills the page at every width, so the message field stays in view and only the lists scroll.
   return <div className="flex h-full min-h-0 min-w-0 flex-col gap-3 overflow-hidden">
     <PageHeader title={t("exercises.assistant.title")} onTitleLine="always"
-      badge={sessionId && !blank && <><Badge tone={state.status === "failed" ? "warn" : state.status === "done" ? "ok" : "neutral"}>{t(`exercises.assistant.status.${state.status}`)}</Badge>{until && !closed && <span className="text-sm text-muted-foreground">{t("exercises.assistant.until", { time: until })}</span>}</>}
+      badge={sessionId && !blank && <><Badge tone={state.status === "failed" ? "warn" : state.status === "done" ? "ok" : "neutral"} className={state.status === "failed" || state.status === "done" ? undefined : "border border-border bg-card"}>{t(`exercises.assistant.status.${state.status}`)}</Badge>{until && !closed && <span className="text-sm text-muted-foreground">{t("exercises.assistant.until", { time: until })}</span>}</>}
       actions={(scenario || (sessionId && !blank)) && <>
         {scenario && <Segmented value={scenario} ariaLabel={t("exercises.assistant.demo")}
           onChange={(value) => router.replace(`/cyber-brain/?demo=${value}`)}

@@ -49,7 +49,7 @@ export default function Page() {
   return <div className="flex min-h-full flex-col gap-4">
     <PageHeader title={t("admin.dashboard.title")} actions={<>
       {/* A phone's bar holds one line: the time goes, the invitation moves under «⋯». */}
-      <span className="max-md:hidden"><LiveSign updatedAt={freshAt} offline={!!error} /></span>
+      <span className="inline-flex max-md:hidden"><LiveSign updatedAt={freshAt} offline={!!error} /></span>
       {canInvite && <Button asChild variant="outline" className="max-md:hidden"><Link href="/users?invite=1">{t("admin.dashboard.action.invite")}</Link></Button>}
       {canInvite && <span className="md:hidden"><PageMenu items={[{ label: t("admin.dashboard.action.invite"), icon: UserPlus, href: "/users?invite=1" }]} /></span>}
       {canEvent && <Button asChild><Link href="/events?new=1">{t("admin.dashboard.action.createEvent")}</Link></Button>}
