@@ -140,7 +140,7 @@ export function BroadcastCompose() {
       </div>
     </div> },
     ...messageChannels(message).map(partStep),
-    { key: "audience", title: t("ui.notif.broadcast.audience.title"), number: "3", content: <div className="flex min-h-0 flex-1 flex-col gap-3">
+    { key: "audience", title: t("ui.notif.broadcast.audience.title"), number: "3", content: <div data-wizard-fit className="flex min-h-0 flex-1 flex-col gap-3">
       <FieldValidation className="flex min-h-0 flex-1 flex-col" label={t("ui.notif.broadcast.audience.title")} error={fieldErrors.audience || (complete && count === 0 ? t("ui.notif.broadcast.count.zero") : "")}>
         <AudiencePicker value={audience} onChange={(value) => { clearField("audience"); setAudience(value) }} />
       </FieldValidation>

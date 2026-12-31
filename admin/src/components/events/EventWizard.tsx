@@ -110,7 +110,7 @@ export function EventWizard({ onClose, onCreated }: { onClose: () => void; onCre
   }
 
   const steps: (WizardStep & { key: Step })[] = [
-    { key: "event", title: t("admin.events.create.step.event"), check: () => check("event"), content: <div className="grid max-w-xl gap-4">
+    { key: "event", title: t("admin.events.create.step.event"), check: () => check("event"), content: <div className="grid gap-4">
       <FieldValidation label={t("admin.events.create.copyFrom")} error={fields.CopyFrom}><EventSourcePicker value={source} onChange={chooseSource} help={<FieldHelp text={t("admin.events.create.copyHelp")} />} /></FieldValidation>
       <div className="space-y-1">
         <FieldLabel htmlFor="new-event-name" required help={t("admin.events.field.nameHelp")}>{t("admin.events.field.name")}</FieldLabel>
@@ -129,7 +129,7 @@ export function EventWizard({ onClose, onCreated }: { onClose: () => void; onCre
           {can("infrastructure.write") ? <a href="/laboratory/clusters?add=1" target="_blank" rel="noopener" className="text-primary hover:underline">{t("admin.agents.add")}</a> : t("admin.events.field.infrastructureAskAdmin")}</p>}
       </div>}
     </div> },
-    { key: "time", title: t("admin.events.create.step.time"), check: () => check("time"), content: <div className="grid max-w-xl gap-4">
+    { key: "time", title: t("admin.events.create.step.time"), check: () => check("time"), content: <div className="grid gap-4">
       <div className="space-y-1">
         <FieldLabel required help={t("admin.events.field.availableFromHelp")}>{t("admin.events.field.availableFrom")}</FieldLabel>
         <FieldValidation label={t("admin.events.field.availableFrom")} error={fields.AvailableFrom}><DateTimePicker value={draft.AvailableFrom} onChange={(value) => change("AvailableFrom", value)} aria-label={t("admin.events.field.availableFrom")} /></FieldValidation>
@@ -139,10 +139,10 @@ export function EventWizard({ onClose, onCreated }: { onClose: () => void; onCre
         <FieldValidation label={t("admin.events.field.archiveAt")} error={fields.ArchiveAt}><DateTimePicker value={draft.ArchiveAt} onChange={(value) => change("ArchiveAt", value)} aria-label={t("admin.events.field.archiveAt")} allowClear /></FieldValidation>
       </div>
     </div> },
-    { key: "owner", title: t("admin.events.create.step.owner"), check: () => check("owner"), content: <div className="max-w-xl space-y-1">
+    { key: "owner", title: t("admin.events.create.step.owner"), check: () => check("owner"), content: <div className="space-y-1">
       <FieldLabel htmlFor="new-event-head" required help={t("admin.events.head.help")}>{t("admin.events.head.title")}</FieldLabel>
       <FieldValidation label={t("admin.events.head.title")} error={fields.HeadEmail}><PersonField id="new-event-head" invite self={me?.Email ? me : null} aria-required onChange={(person) => { clear("HeadEmail"); setHead(person) }} /></FieldValidation>
     </div> },
   ]
-  return <Wizard title={t("admin.events.create.title")} steps={steps} submitLabel={t("admin.events.create.submit")} busy={busy} busyLabel={t("busy.creating")} error={error} dirty={Object.values(draft).some(Boolean) || !!head || !!source || infrastructure !== null} onSubmit={create} onClose={onClose} />
+  return <Wizard narrow title={t("admin.events.create.title")} steps={steps} submitLabel={t("admin.events.create.submit")} busy={busy} busyLabel={t("busy.creating")} error={error} dirty={Object.values(draft).some(Boolean) || !!head || !!source || infrastructure !== null} onSubmit={create} onClose={onClose} />
 }

@@ -142,7 +142,7 @@ describe("broadcast compose", () => {
     await fillEmail()
     await screen.findByText("Отримувачів: 3")
     api.count.mockClear()
-    fireEvent.click(screen.getByRole("radio", { name: "За фільтрами" }))
+    fireEvent.click(screen.getByRole("radio", { name: /^За фільтрами/ }))
     expect(await screen.findByText("Оберіть отримувачів, щоб побачити їх кількість.")).toBeInTheDocument()
     await wait()
     expect(api.count).not.toHaveBeenCalled()
