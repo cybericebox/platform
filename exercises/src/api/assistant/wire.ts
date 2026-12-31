@@ -90,6 +90,10 @@ function body(type: string, w: Wire): AssistantEventBody | null {
       return text(w.exercise_id) ? { type, exerciseId: text(w.exercise_id) } : null
     case "save_failed":
       return { type, code: text(w.code) }
+    case "check_asked":
+      return { type, tasks: list(w.tasks).map(text).filter(Boolean) }
+    case "check":
+      return { type }
     case "error":
       return { type, message: text(w.message), code: text(w.code) || undefined }
     default:

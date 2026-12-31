@@ -54,6 +54,12 @@ describe("readSse", () => {
 const frame = (id: string | null, event: string, data: unknown): SseFrame => ({ id, event, data: typeof data === "string" ? data : JSON.stringify(data) })
 
 describe("fromWire", () => {
+  it("reads that the chat proposes a check, for the named tasks or for all", () => {
+    expect(fromWire(frame("3", "check_asked", { tasks: ["One", 2] }))).toEqual({ seq: 3, type: "check_asked", tasks: ["One"] })
+    expect(fromWire(frame("4", "check_asked", {}))).toEqual({ seq: 4, type: "check_asked", tasks: [] })
+    expect(fromWire(frame("5", "check", { id: "c", tasks: [] }))).toEqual({ seq: 5, type: "check" })
+  })
+
   it("takes the sequence number from the frame id", () => {
     expect(fromWire(frame("12", "delta", { id: "a1", text: "hi" }))).toEqual({ seq: 12, type: "delta", id: "a1", text: "hi" })
   })

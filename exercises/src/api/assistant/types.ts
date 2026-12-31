@@ -117,6 +117,10 @@ export type AssistantEvent = { seq: number } & (
   | { type: "saved"; exerciseId: string }
   /** The task could not be saved to the catalog; the code is the platform's error code, "" when it gives none. */
   | { type: "save_failed"; code: string }
+  /** The chat proposes to check the module by solving it; the names of the tasks it means, none for all. */
+  | { type: "check_asked"; tasks: string[] }
+  /** The chat was told how a check went. */
+  | { type: "check" }
   | { type: "error"; message: string; code?: string }
 )
 

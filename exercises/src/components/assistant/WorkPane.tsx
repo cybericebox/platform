@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
-import { Check, ChevronDown, Minus, TriangleAlert, X, Download } from "lucide-react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { BrainCircuit, Check, ChevronDown, Minus, TriangleAlert, X, Download } from "lucide-react"
 import Link from "next/link"
 import type { Measure, SpecTask } from "@/api/assistant/types"
 import { Button } from "@/components/ui/button"
@@ -196,7 +196,7 @@ function StepRow({ step, index, state, now }: { step: StepState; index: number; 
 /** What the pane beside the conversation shows: the module (its description and the result) or how the work goes. */
 export type WorkView = "module" | "steps"
 
-export function WorkPane({ state, view, onStart, onStop, onDownload, onSave, starting, stopping, downloading, saving, saveProblem = null, className }: {
+export function WorkPane({ state, view, onStart, onStop, onDownload, onSave, starting, stopping, downloading, saving, saveProblem = null, solve, className }: {
   state: SessionState
   view: WorkView
   onStart: () => void
@@ -208,6 +208,8 @@ export function WorkPane({ state, view, onStart, onStop, onDownload, onSave, sta
   downloading: boolean
   saving: boolean
   saveProblem?: SaveProblem | null
+  /** The check of the module by solving it: `start` when one can be started now, `card` how the last one went. */
+  solve?: { start?: () => void; card: ReactNode }
   className?: string
 }) {
   const t = useT()
@@ -254,8 +256,11 @@ export function WorkPane({ state, view, onStart, onStop, onDownload, onSave, sta
         </p>
         : <Button onClick={onSave} busy={saving} busyLabel={t(editing ? "exercises.assistant.edit.saving" : "exercises.assistant.saving")}>{t(editing ? "exercises.assistant.edit.save" : "exercises.assistant.save")}</Button>}
       {!state.savedExerciseId && saveProblem && <SaveFailureNote problem={saveProblem} />}
+      {state.checkAsked && (solve?.start || !state.savedExerciseId) && <p role="status" className="text-sm text-foreground">{t(state.savedExerciseId ? "exercises.solve.asked" : "exercises.solve.askedUnsaved")}</p>}
+      {solve?.start && <Button variant={state.checkAsked ? "default" : "outline"} onClick={solve.start}><BrainCircuit aria-hidden="true" className="h-4 w-4" />{t("exercises.solve.action")}</Button>}
       <Button variant="outline" onClick={onDownload} busy={downloading} busyLabel={t("exercises.assistant.downloading")}><Download aria-hidden="true" className="h-4 w-4" />{t("exercises.assistant.download")}</Button>
     </section>}
+    {view === "module" && solve?.card}
     {view === "steps" && state.steps.length > 0 && <section aria-label={t("exercises.assistant.steps")} className="rounded-lg border border-border bg-card px-3">
       <p className="flex items-center justify-between gap-2 border-b border-border py-2 text-xs text-muted-foreground">
         <span>{t("exercises.assistant.progress", { done: state.steps.filter((step) => step.status === "done" || step.status === "skipped").length, total: state.steps.length })}</span>

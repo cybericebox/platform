@@ -42,6 +42,8 @@ export type EditorPageData = {
   ownerField?: ReactNode
   /** Who has access, for who may give it. */
   accessCard?: ReactNode
+  /** «Перевірка розвʼязанням»: the last check of the module, for who may edit it. */
+  solveCard?: ReactNode
   /** The access card already names the author. */
   authorNamed?: boolean
 }

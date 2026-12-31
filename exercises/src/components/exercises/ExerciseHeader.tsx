@@ -56,6 +56,10 @@ export type ExerciseHeaderProps = {
   onCancelNew: (event: React.MouseEvent) => void
   /** Opens the start of a test lab (the page asks which variant). */
   onTest: () => void
+  /** Has Cyber Brain solve the tasks as a participant; absent when it cannot or a check goes on. */
+  onSolve?: () => void
+  /** The check is shown but cannot be started: why. */
+  solveBlockedReason?: string
   /** A test is being started without the dialog: the button says so. */
   testing?: boolean
   /** The caller already has a test lab running for this exercise: its lease end (ISO). */
@@ -224,6 +228,12 @@ export function ExerciseHeader(props: ExerciseHeaderProps) {
           <Play aria-hidden="true" className={cn(ICON, "mr-1.5 general-test-icon")} /><span className="general-test-label">{t("admin.exPage.action.test")}</span>
         </Button>
         return props.testBlockedReason ? <HoverTooltip text={props.testBlockedReason} describe>{button}</HoverTooltip> : button
+      })()}</span>}
+      {created && props.onSolve && <span className="general-direct-test general-direct-solve">{(() => {
+        const button = <Button type="button" variant="outline" disabled={busy || Boolean(props.solveBlockedReason)} onClick={props.onSolve}>
+          <BrainCircuit aria-hidden="true" className={cn(ICON, "mr-1.5 general-test-icon")} /><span className="general-test-label">{t("exercises.solve.action")}</span>
+        </Button>
+        return <HoverTooltip text={props.solveBlockedReason ?? t("exercises.solve.hint")} describe>{button}</HoverTooltip>
       })()}</span>}
       {mode === "new" && <Button asChild variant="outline"><Link href="/" data-allow-leave onClick={props.onCancelNew}>{t("admin.ex.create.cancel")}</Link></Button>}
       {mode === "view" && permissions.write && !archived && <Button type="button" disabled={busy} onClick={props.onEdit}><Pencil aria-hidden="true" className={cn(ICON, "mr-1.5")} />{t("admin.exPage.action.edit")}</Button>}

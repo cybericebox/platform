@@ -31,6 +31,7 @@ export function GeneralView() {
     <div className="general-aside">
       {page.ownerField}
       {page.accessCard}
+      {page.solveCard}
       {used && <ModuleUsage statistics={used} />}
       {page.exercise && <ExerciseGeneralMetadata authorShown={page.authorNamed} exercise={page.exercise} publishedVersion={page.publishedVersion} publishedAt={page.publishedAt}
         draftForm={form} resources={page.resources} usageEvents={used ? [] : page.usageEvents} />}
