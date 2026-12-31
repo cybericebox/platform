@@ -23,6 +23,7 @@ vi.mock("@/components/event/EventBrandLogo", () => ({EventBrandLogo: () => null}
 
 import {errorDetailCode} from "@/api/apiErrors";
 import {ManageApiError} from "@/api/manage";
+import {updateManageTeam} from "@/api/manageTeams";
 
 const api = vi.hoisted(() => ({member: vi.fn(), del: vi.fn(), hide: vi.fn(), profile: vi.fn(), decide: vi.fn(), form: vi.fn(), load: vi.fn(), resend: vi.fn(), move: vi.fn(), captain: vi.fn(), admit: vi.fn(), email: vi.fn(), replace: vi.fn(), teamFields: vi.fn(), people: vi.fn(), teams: vi.fn(), one: vi.fn(), options: vi.fn()}));
 vi.mock("@/api/managePeople", () => ({
@@ -37,6 +38,8 @@ vi.mock("../add/AddPeopleDialog", () => ({AddPeopleDialog: () => <p>add people</
 vi.mock("../add/NewTeamDialog", () => ({NewTeamDialog: () => <p>add team</p>}));
 vi.mock("@/api/manage", async original => ({...(await original() as object), getManageConfig: async () => ({MaxTeamSize: 5})}));
 vi.mock("@/api/manageTeamFields", () => ({getManageTeamFields: async () => api.teamFields() ?? null}));
+const files = vi.hoisted(() => ({manage: vi.fn(), self: vi.fn()}));
+vi.mock("@/api/answerFiles", async original => ({...(await original() as object), uploadManageAnswerFile: (...args: unknown[]) => files.manage(...args), uploadSelfAnswerFile: (...args: unknown[]) => files.self(...args)}));
 const answersApi = vi.hoisted(() => ({staff: vi.fn(), putStaff: vi.fn(), putAnswers: vi.fn()}));
 vi.mock("@/api/manageStaffFields", () => ({getManageStaffFields: (...args: unknown[]) => answersApi.staff(...args), putManageStaffFields: (...args: unknown[]) => answersApi.putStaff(...args)}));
 vi.mock("@/api/manageParticipantForm", async original => ({...(await original() as object), getManageParticipantForm: async () => ({Version: 1, Enabled: true, Required: true, RequireExisting: false, Document: {blocks: [{id: "city", type: "field", key: "city", input: "text", label: "Місто"}, {id: "room", type: "field", key: "room", input: "text", label: "Аудиторія", staffOnly: true}]}})}));
@@ -370,6 +373,23 @@ describe("page of people", () => {
         await waitFor(() => expect((screen.getByRole("textbox", {name: /Місто/}) as HTMLInputElement).value).toBe("Київ"));
         expect(screen.getByText("Відповідь змінилася, поки ви її редагували: перегляньте нову")).toBeTruthy();
         expect(answersApi.putStaff).toHaveBeenCalledTimes(1);
+    });
+
+    it("sends a file for a team as an organiser, not as a participant", async () => {
+        const stored = {id: uid(900), name: "rules.pdf", size: 4, contentType: "application/pdf"};
+        files.manage.mockResolvedValue(stored);
+        api.teamFields.mockReturnValue({Version: 1, Enabled: true, Required: true, RequireExisting: false, Document: {blocks: [{id: "doc", type: "field", key: "doc", input: "file", label: "Документ", fileTypes: ["pdf"], maxSizeMB: 1}]}});
+        api.load.mockResolvedValue({participants: [person(1, {TeamID: T1, TeamName: "Alpha"})], teams: [team(T1, "Alpha")]});
+        nav.set(`team=${T1}`);
+        renderPage();
+        fireEvent.click(await screen.findByRole("button", {name: "Редагувати «Дані команди»"}));
+        const file = new File(["%PDF"], "rules.pdf", {type: "application/pdf"});
+        fireEvent.change(document.querySelector<HTMLInputElement>("input[type=file]")!, {target: {files: [file]}});
+        await waitFor(() => expect(files.manage).toHaveBeenCalledWith("e1", "team", "doc", file));
+        expect(files.self).not.toHaveBeenCalled();
+        await screen.findByText("rules.pdf");
+        fireEvent.click(screen.getByRole("button", {name: "Зберегти"}));
+        await waitFor(() => expect(updateManageTeam).toHaveBeenCalledWith("e1", T1, {Name: "Alpha", Hidden: false, Fields: {doc: stored}}));
     });
 
     it("shows the answers of the form of a person in the panel", async () => {

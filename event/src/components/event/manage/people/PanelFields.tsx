@@ -5,6 +5,7 @@ import {useQuery, useQueryClient, type UseQueryResult} from "@tanstack/react-que
 import {toast} from "react-hot-toast";
 import {ClipboardList, Lock, Pencil} from "lucide-react";
 import {apiErrorText} from "@/api/apiErrors";
+import {uploadManageAnswerFile} from "@/api/answerFiles";
 import {ManageApiError} from "@/api/manage";
 import type {FormField, ParticipantForm} from "@/api/manageParticipantForm";
 import {putManageParticipantAnswers, ANSWERS_CHANGED} from "@/api/manageParticipants";
@@ -144,7 +145,7 @@ export function PanelFields({eventID, scope, subjectID, title, source, answers, 
                     <input id={`team-name-${subjectID}`} className="ib-input" value={name} minLength={3} maxLength={64} aria-invalid={!!nameError} aria-describedby={nameError ? `team-name-${subjectID}-error` : undefined} onChange={event => {setName(event.target.value); setNameError("");}} />
                     {nameError && <p className="ib-field__error" id={`team-name-${subjectID}-error`} role="alert">{nameError}</p>}</div>}
                 <TeamFieldsInputs form={{...form, Enabled: true, Required: false, Document: {blocks: form.Document.blocks.filter(block => !isFormField(block) || editable.some(field => field.key === block.key))}}}
-                    erased={erased} answers={values} errors={refused} disabled={busy} mark={field => field.staffOnly ? lock : null} onChange={change} />
+                    erased={erased} answers={values} errors={refused} disabled={busy} upload={(key, file) => uploadManageAnswerFile(eventID, scope, key, file)} mark={field => field.staffOnly ? lock : null} onChange={change} />
                 {error && <p className="ib-field__error" role="alert">{error}</p>}
                 <div className="people-acts">
                     <EventButton className="ib-btn ib-btn--primary" type="button" saveDirty={dirty} busy={busy} busyLabel={t("common.busy.saving")} disabled={!!team && name.trim().length < 3} onClick={() => void save()}>{t("common.save")}</EventButton>

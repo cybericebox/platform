@@ -5,9 +5,11 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
 	eventContentModel "github.com/cybericebox/platform/backend/internal/model/eventContent"
+	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
 	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
 	"github.com/cybericebox/platform/backend/internal/useCase/event"
 	libError "github.com/cybericebox/platform/backend/pkg/err"
@@ -55,6 +57,40 @@ func TestAnswerChecks_RegistrationForm(t *testing.T) {
 	require.ErrorIs(t, err, participantModel.ErrParticipantAnswerCheck.Err())
 	require.Equal(t, "phone", refusedField(t, err))
 	require.NoError(t, submit(map[string]any{"adult": false, "city": "Kyiv", "phone": "new"}), "a hidden question is not checked")
+}
+
+// A new team takes the file an organiser uploaded for it: the file belongs to the team from then on. One file cannot answer
+// for two teams.
+func TestTeamBatch_TakesTheFileOfANewTeam(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	_, err := f.uc.ConfigureTeamFields(ctx, f.eventID, event.ConfigureParticipantFormInput{Enabled: true, Required: true, Document: eventContentModel.Document{Blocks: []eventContentModel.Block{
+		{ID: "d", Type: eventContentModel.BlockField, Key: "doc", Input: "file", Label: "Document", Required: true, FileTypes: []string{"pdf"}, MaxSizeMB: 1}}}})
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(ctx, `UPDATE event_configs SET min_team_size = 1 WHERE event_id = $1`, f.eventID)
+	require.NoError(t, err)
+	file := uuid.Must(uuid.NewV7())
+	_, err = f.db.Pool.Exec(ctx, `INSERT INTO file_blobs (content_hash, size_bytes, ref_count, created_at) VALUES ('team-batch', 4, 1, now())`)
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(ctx, `INSERT INTO files (id, name, content_type, size_bytes, content_hash, created_at) VALUES ($1, 'rules.pdf', 'application/pdf', 4, 'team-batch', now())`, file)
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(ctx, `INSERT INTO event_answer_files (file_id, event_id, scope, field_key, name, size_bytes, content_type, uploaded_by, created_at)
+		VALUES ($1, $2, 'team', 'doc', 'rules.pdf', 4, 'application/pdf', $3, now())`, file, f.eventID, f.ownerID)
+	require.NoError(t, err)
+	team := func(name, email string) event.BatchTeamInput {
+		return event.BatchTeamInput{Name: name, CaptainEmail: email, Members: []event.BatchTeamMemberInput{{Email: email}}, Fields: map[string]any{"doc": map[string]any{"id": file.String()}}}
+	}
+
+	_, err = f.uc.CreateManagedTeams(ctx, f.eventID, f.ownerID, []event.BatchTeamInput{team("First", "first@example.com"), team("Second", "second@example.com")}, false, true)
+	require.ErrorIs(t, err, eventTeamModel.ErrEventTeamFieldsInvalid.Err())
+
+	result, err := f.uc.CreateManagedTeams(ctx, f.eventID, f.ownerID, []event.BatchTeamInput{team("First", "first@example.com")}, false, true)
+	require.NoError(t, err)
+	require.Empty(t, result.Issues)
+	require.Len(t, result.Teams, 1)
+	var owner uuid.UUID
+	require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT owner_id FROM event_answer_files WHERE file_id = $1 AND attached_at IS NOT NULL`, file).Scan(&owner))
+	require.Equal(t, result.Teams[0].ID, owner)
 }
 
 // A batch of teams reports the question of a team answer that does not pass, and writes nothing.

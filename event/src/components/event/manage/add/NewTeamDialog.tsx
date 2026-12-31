@@ -5,6 +5,7 @@ import {useQuery} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {Wizard, type WizardStep} from "@ui/controls/wizard";
 import {apiErrorText} from "@/api/apiErrors";
+import {uploadManageAnswerFile} from "@/api/answerFiles";
 import {getManageConfig} from "@/api/manage";
 import {createManageTeams} from "@/api/manageInvites";
 import {loadTeams} from "@/api/managePeople";
@@ -151,7 +152,7 @@ export function NewTeamDialog({eventID, onClose, onAdded}: {eventID: string; onC
         {key: "team", title: t("manage.add.team"), check: checkTeam, content: <div className="add-window" key="team">
             {nameField}
             <div className="add-fields">
-                <FormQuestions form={form} answers={answers} idPrefix={`${id}-field`} scope="team" errors={fieldsAnswer ?? (tried.team ? collected.errors : undefined)}
+                <FormQuestions form={form} answers={answers} idPrefix={`${id}-field`} scope="team" upload={(key, file) => uploadManageAnswerFile(eventID, "team", key, file)} errors={fieldsAnswer ?? (tried.team ? collected.errors : undefined)}
                     onChange={next => {setAnswers(next); list.setChecked(current => ({...current, team: current.team.filter(issue => issue.Code !== "team_fields_invalid")}));}} />
             </div>
             {fieldsRefused && !fieldsAnswer && <p className="ib-field__error" role="alert">{t("manage.teams.batch.issue.team_fields_invalid", {team: trimmed, email: ""})}</p>}
