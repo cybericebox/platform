@@ -63,6 +63,8 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
 :is([data-settings-cards], [data-table-flow]) .ib-table-frame--fill, :is([data-settings-cards], [data-table-flow]) .ib-table-frame--fill .ib-table-wrap--fill { flex: none; }
 /* The shared fill wrap measures itself from the outside; here it is measured by its rows. */
 :is([data-settings-cards], [data-table-flow]) .ib-table-frame--fill .ib-table-wrap--fill { container-type: inline-size !important; }
+/* With no height of its own the wrap cannot give the empty, loading and error block one: it keeps the usual low one, not the height of the screen. */
+@media (min-width: 768px) { :is([data-settings-cards], [data-table-flow]) .ib-table-frame--fill .ib-table__center { min-height: 200px !important; } }
 
 /* A choice of a few long words stands as a list on a phone instead of breaking into two rows. */
 @media (max-width: 639px) {
@@ -77,7 +79,7 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
   :root[data-ib-panel] .ib-page-header:has(> .ib-page-header__back) .ib-page-header__heading > div:has(> h1) { flex-wrap: wrap; }
   :root[data-ib-panel] .ib-page-header:has(> .ib-page-header__back) .ib-page-header__title { flex-basis: 100%; }
   /* An address is never broken in the middle of a word. */
-  :root[data-ib-panel] .ib-mail-line .ib-page-header__sub, :root[data-ib-panel] .ib-mail-title .ib-page-header__heading h1.ib-page-header__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  :root[data-ib-panel] .ib-mail-line .ib-page-header__sub, :root[data-ib-panel] .ib-mail-title .ib-page-header__heading h1.ib-page-header__title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   /* Where the path does not fit, the sections between go, their strokes with them. */
   .ib-topbar .ib-topbar__crumbs li:not(:first-child, :last-child) { display: none; }
   /* All tabs of a page are seen: they take a second row instead of hiding beyond the edge. */

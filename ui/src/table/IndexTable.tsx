@@ -111,10 +111,11 @@ export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabe
   const marked = columns.some((c) => c.beside)
   const chosen = details ? list.cols.filter((key, index) => key === identity || (marked ? byKey.get(key)?.beside : key === "status" || key === "state" || index === list.cols.length - 1)) : list.cols
   // A table that marks a flexible column is sized by its content, until the person drags a width of their own.
-  const sized = columns.some((c) => c.grow) && chosen.every((key) => list.widthOf(key) === columnWidth(byKey.get(key)?.width, undefined))
+  // Beside the details of a row the table is narrow: there the widths stay fixed.
+  const sized = !details && columns.some((c) => c.grow) && chosen.every((key) => list.widthOf(key) === columnWidth(byKey.get(key)?.width, undefined))
   const tableRef = useRef<HTMLTableElement>(null)
   // Columns given up for room stay in «Columns»; a person's own set of columns is never cut.
-  const order = sized && !details && !list.customCols ? chosen.filter((key) => byKey.get(key)?.drop).sort((a, b) => byKey.get(a)!.drop! - byKey.get(b)!.drop!) : []
+  const order = sized && !list.customCols ? chosen.filter((key) => byKey.get(key)?.drop).sort((a, b) => byKey.get(a)!.drop! - byKey.get(b)!.drop!) : []
   const dropped = useAutoDrop(list.scrollRef, tableRef, order, list.rows)
   const cols = chosen.filter((key) => !dropped.has(key))
   const grows = cols.filter((key) => byKey.get(key)?.grow).length
