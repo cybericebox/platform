@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/rs/zerolog/log"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	assistantModel "github.com/cybericebox/platform/backend/internal/model/assistant"
 	brainapiv1 "github.com/cybericebox/platform/backend/pkg/brainapi/v1"
@@ -290,7 +292,10 @@ func (u *UseCase) WatchOutbox(ctx context.Context) {
 			}
 			continue
 		}
-		if err != nil {
+		if noOutbox(err) {
+			log.Debug().Msg("The cyber-brain has no outbox")
+			backoff = u.watchMax
+		} else if err != nil {
 			log.Warn().Err(err).Msg("The cyber-brain outbox stream ended")
 		}
 		if u.now().Sub(started) >= watchStable {
@@ -306,6 +311,10 @@ func (u *UseCase) WatchOutbox(ctx context.Context) {
 		backoff = min(backoff*2, u.watchMax)
 	}
 }
+
+// noOutbox: the brain speaks the protocol without an outbox. That is not a failure: it is only looked at again, seldom, because
+// another brain may be connected.
+func noOutbox(err error) bool { return status.Code(err) == codes.Unimplemented }
 
 // watchOnce holds one stream: the StreamHello first, then every request is handled (at most max_inflight at once: the stream
 // is not read while they are all taken) and answered on the open stream.
