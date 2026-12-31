@@ -9,6 +9,7 @@ import { Button } from "@host/components/ui/button"
 import { CheckChoice, DotChoice } from "@ui/table/dot-choice"
 import { CheckMark } from "@ui/controls/check-mark"
 import { Input } from "@host/components/ui/input"
+import { FilterDate, filterDateText } from "@host/components/ui/filter-date"
 import { CONTROL_SHAPE } from "@host/components/ui/control"
 import { SelectMenu } from "@ui/controls/select-menu"
 import { t } from "@host/i18n/t"
@@ -101,8 +102,8 @@ function Editor({ def, cond, bag, facets, onChange }: { def: FilterDef; cond: Co
     </div>}
     {def.type === "date" && <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">{[7, 30, 90].map((days) => <Button key={days} type="button" variant="outline" onClick={() => { setDates([daysAgo(days)]); apply({ op: "after", v: [daysAgo(days)] }) }}>{t("ui.table.lastDays", { count: days })}</Button>)}</div>
-      <Input type="date" value={dates[0] ?? ""} aria-label={t(op === "between" ? "ui.table.dateFrom" : "ui.table.date")} onChange={(event) => setDate(0, event.target.value)} />
-      {op === "between" && <Input type="date" value={dates[1] ?? ""} aria-label={t("ui.table.dateTo")} onChange={(event) => setDate(1, event.target.value)} />}
+      <FilterDate value={dates[0] ?? ""} label={t(op === "between" ? "ui.table.dateFrom" : "ui.table.date")} onChange={(day) => setDate(0, day)} />
+      {op === "between" && <FilterDate value={dates[1] ?? ""} label={t("ui.table.dateTo")} onChange={(day) => setDate(1, day)} />}
     </div>}
     {!isValueless(op) && (def.type === "number" || def.type === "text") && <form method="post" className="flex gap-2" onSubmit={(event) => { event.preventDefault(); apply({ op, v: [draft.trim()] }) }}>
       {def.type === "number"
@@ -178,7 +179,7 @@ export function FilterBar({ defs, bag, onChange, pinned, onPinned, facets }: {
         ? { key: `${cond?.op === "all" ? t("ui.table.pair.chipAll", { name: def.label }) : def.label}:`, op: "", value: <Paired included={named(cond?.v ?? [])} excluded={named(excluded)} without={t("ui.table.pair.without")} /> }
         : null
       const active = Boolean(cond) || excluded.length > 0
-      const parts = paired ?? chipParts(def.type === "person" ? { ...def, options: cond?.v.map((id) => ({ value: id, label: people[id]?.name ?? id.slice(0, 8) })) } : def, cond, opText, t("ui.table.yes"), t("ui.table.no"), t("ui.table.any"))
+      const parts = paired ?? chipParts(def.type === "person" ? { ...def, options: cond?.v.map((id) => ({ value: id, label: people[id]?.name ?? id.slice(0, 8) })) } : def, def.type === "date" && cond ? { ...cond, v: cond.v.map((day) => (day ? filterDateText(day) : day)) } : cond, opText, t("ui.table.yes"), t("ui.table.no"), t("ui.table.any"))
       const isPinned = pinned.includes(key)
       return <Popover.Root key={key} open={open === key} onOpenChange={(next) => {
         setOpen(next ? key : null)
