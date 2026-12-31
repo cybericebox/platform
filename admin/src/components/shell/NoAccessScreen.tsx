@@ -2,6 +2,7 @@
 import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { NoAccessPicture } from "@ui/state-pictures/StatePicture"
+import { PageOutline } from "@ui/page-outline/PageOutline"
 import { Button } from "@/components/ui/button"
 import { apiPost } from "@/api/client"
 import { useRole } from "@/lib/useRole"
@@ -41,6 +42,7 @@ export function NoAccessScreen({ title = t("auth.noAccess.title") }: { title?: s
       <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center">
         <div role="alert" className="flex flex-col items-center gap-3 rounded-lg border border-border bg-card p-8 text-center">
           <NoAccessPicture />
+          <PageOutline kind="shield" />
           <h1 className="text-lg font-semibold">{title}</h1>
           <p className="text-sm text-muted-foreground">{t("auth.noAccess.body", { email: me.Email })}</p>
           {failed && <p role="alert" className="text-sm text-destructive">{t("auth.noAccess.failed")}</p>}

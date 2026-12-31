@@ -1,0 +1,39 @@
+/* One still layer under the page, cut off by the bottom right corner. Never with a table, never under text: where
+   there is no room for it, it is not shown. */
+.page-outline {
+  --outline: none;
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--ib-action); opacity: .17;
+  -webkit-mask: var(--outline) right -90px bottom -110px / 600px auto no-repeat, linear-gradient(315deg, #000 25%, transparent 62%);
+  -webkit-mask-composite: source-in;
+  mask: var(--outline) right -90px bottom -110px / 600px auto no-repeat, linear-gradient(315deg, #000 25%, transparent 62%);
+  mask-composite: intersect;
+}
+.page-outline--servers { --outline: url("./servers.svg"); }
+.page-outline--laptop { --outline: url("./laptop.svg"); }
+.page-outline--shield { --outline: url("./shield.svg"); }
+.page-outline--network { --outline: url("./network.svg"); }
+/* The lock and key stands in the form column of the sign-in, smaller, and only beside a tall form. */
+.page-outline--keys {
+  --outline: url("./keys.svg");
+  position: absolute; -webkit-mask-size: 360px auto, auto; mask-size: 360px auto, auto;
+  -webkit-mask-position: right -50px bottom -70px, 0 0; mask-position: right -50px bottom -70px, 0 0;
+}
+@media (max-width: 1279px) {
+  .page-outline:not(.page-outline--keys) {
+    -webkit-mask-size: 420px auto, auto; mask-size: 420px auto, auto;
+    -webkit-mask-position: right -60px bottom -80px, 0 0; mask-position: right -60px bottom -80px, 0 0;
+  }
+}
+@media (max-width: 767px) {
+  .page-outline:not(.page-outline--keys) {
+    -webkit-mask-size: 340px auto, auto; mask-size: 340px auto, auto;
+    -webkit-mask-position: right -50px bottom -72px, 0 0; mask-position: right -50px bottom -72px, 0 0;
+  }
+}
+/* Beside a form the words and the card reach lower and wider: at least 24px of air, or nothing. */
+@media (max-width: 1409px), (max-height: 819px) { .page-outline--form { display: none; } }
+@media (max-width: 1023px), (max-height: 839px) { .page-outline--keys { display: none; } }
+@media (max-height: 640px) { .page-outline { display: none; } }
+@media print { .page-outline { display: none; } }
+body:has(table) .page-outline, .ib-error--page:has(.ib-error__footer) .page-outline { display: none; }

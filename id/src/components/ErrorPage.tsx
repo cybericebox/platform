@@ -10,6 +10,7 @@ import { CREST_SRC } from "@/components/brand/Logo"
 import { Button } from "@/components/ui/button"
 import { errorCode } from "@/components/ui/load-error"
 import { LoadErrorPicture, NotFoundPicture } from "@ui/state-pictures/StatePicture"
+import { PageOutline } from "@ui/page-outline/PageOutline"
 
 import { errorKind, reference, reportHref } from "@/lib/errorReport"
 import { cn } from "@/utils/cn"
@@ -72,6 +73,7 @@ export function ErrorPage({ status, title, body, onRetry, error, report = false,
   const column = (
     <>
       {status === 404 ? <NotFoundPicture /> : <LoadErrorPicture />}
+      <PageOutline kind={status === 403 ? "shield" : "network"} />
       <Title className="ib-error__title">{title}</Title>
       <p className="ib-error__text">{body}</p>
       <div className="ib-error__actions">

@@ -9,6 +9,7 @@ import {BRAND} from "@/i18n/brand";
 import {FeedbackLink} from "@/components/FeedbackLink";
 import {EventBrandLogo, useEventBrandName, useEventBrandUnknown} from "./EventBrandLogo";
 import {LoadErrorPicture, NoAccessPicture, NotFoundPicture} from "@ui/state-pictures/StatePicture";
+import {PageOutline} from "@ui/page-outline/PageOutline";
 import "@/styles/error-page.css";
 
 // The platform error code an API error carries (its numeric Status.Code, not the HTTP status).
@@ -52,6 +53,7 @@ export function ErrorPage({mode, code, title, text, children, refCode, ticket, r
     const Heading = mode === "block" ? "h2" : "h1";
     const column = <>
         {code === 404 ? <NotFoundPicture /> : code === 403 ? <NoAccessPicture /> : <LoadErrorPicture />}
+        <PageOutline kind={code === 403 ? "shield" : "network"} />
         <Heading className="ib-error__title">{lines}</Heading>
         {text && <p className="ib-error__text">{text}</p>}
         {children && <div className="ib-error__actions">{children}</div>}

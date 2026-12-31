@@ -8,6 +8,7 @@ import { Check, Copy } from "lucide-react"
 import { CREST_SRC } from "@/components/brand/Logo"
 import { FeedbackLink } from "@/components/FeedbackLink"
 import { LoadErrorPicture, NotFoundPicture } from "@ui/state-pictures/StatePicture"
+import { PageOutline } from "@ui/page-outline/PageOutline"
 import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { t } from "@/i18n/t"
@@ -106,6 +107,7 @@ export function ErrorPage({ mode, status, title, body, error, onRetry, home = st
   const Title = mode === "page" ? "h1" : "h2"
   const main = <>
     {notFound ? <NotFoundPicture /> : <LoadErrorPicture />}
+    <PageOutline kind="network" />
     <Title className="ib-error__title">{heading}</Title>
     <p className="ib-error__text">{text}</p>
     <div className="ib-error__actions">

@@ -4,6 +4,7 @@ import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
 
 import { ServerDownPicture } from "@ui/state-pictures/StatePicture"
+import { PageOutline } from "@ui/page-outline/PageOutline"
 import { Button } from "@/components/ui/button"
 import { apiOrigin } from "@/lib/origins"
 import { getServiceStatus, probeService, reportServiceAvailable, startOutageGrace, subscribeServiceStatus } from "@/lib/serviceStatus"
@@ -103,6 +104,7 @@ function OutageOverlay({ onCheck }: { onCheck: () => Promise<void> }) {
   return <div className="ib-service-down" data-ib-service-down style={style}>
     <div className="ib-service-down__card" role="alertdialog" aria-labelledby={titleId} aria-describedby={textId} tabIndex={-1}>
       <ServerDownPicture />
+      <PageOutline kind="network" />
       <h2 className="ib-service-down__title" id={titleId}>{t("serviceGate.title")}</h2>
       <p className="ib-service-down__text" id={textId}>{t("serviceGate.body")}</p>
       <p className="ib-service-down__status" role="status" aria-live="polite">{checking ? t("serviceGate.checking") : t("serviceGate.nextTry", { seconds })}</p>
