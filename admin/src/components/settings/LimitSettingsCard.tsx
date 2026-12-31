@@ -11,7 +11,7 @@ import { getLimitSettings, resetLimitSettings, saveLimitSettings, type LimitCard
 import { localizedError } from "@/i18n/apiError"
 import { tPlural } from "@/i18n/plural"
 import { t } from "@/i18n/t"
-import { bestUnit, fromBase, toBase, type Unit } from "@/lib/limitUnits"
+import { bestUnit, fromBase, toBase, unitsOfKind, type Unit } from "@/lib/limitUnits"
 import { useRole } from "@/lib/useRole"
 import { cn } from "@/utils/cn"
 import { Button } from "@/components/ui/button"
@@ -68,6 +68,7 @@ function baseOf(entry: Entry | undefined): number | null {
 }
 
 function rangeMessage(field: LimitField, min: number, max: number, allowed: Unit[]): string {
+  if (allowed.length) allowed = [...new Set([...allowed, ...unitsOfKind(field.Kind)])]
   return t("admin.limits.error.range", { min: formatAmount(field.Kind, min, allowed), max: formatAmount(field.Kind, max, allowed) })
 }
 
