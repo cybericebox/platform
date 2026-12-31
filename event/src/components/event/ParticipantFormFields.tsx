@@ -9,7 +9,7 @@ import {dateModeOf, isFormField} from "@/components/event/manage/participantForm
 import {visibleFieldKeys} from "@/components/event/formVisibility";
 import {AnswerFileInput} from "@/components/event/AnswerFileInput";
 import {DateAnswerInput} from "@/components/event/DateAnswerInput";
-import {isFileAnswer, uploadSelfAnswerFile} from "@/api/answerFiles";
+import {isFileAnswer, uploadSelfAnswerFile, type AnswerFile} from "@/api/answerFiles";
 import {t} from "@/i18n/t";
 import {AnswerChoices} from "@/components/event/AnswerChoices";
 import {useAnswerErrors} from "@/components/event/answerErrors";
@@ -63,7 +63,8 @@ type QuestionsProps = {
 };
 
 // The questions themselves, the same for a person and for a team; `scope` says whose answer file is uploaded.
-export function FormQuestions({form, answers, onChange, idPrefix = "join", locked, errors, scope = "participant"}: QuestionsProps & {scope?: "participant" | "team"}) {
+// upload stores a “File” answer; by default the person does it on the event site, an organiser passes the /manage upload.
+export function FormQuestions({form, answers, onChange, idPrefix = "join", locked, errors, scope = "participant", upload = (key, file) => uploadSelfAnswerFile(scope, key, file)}: QuestionsProps & {scope?: "participant" | "team"; upload?: (key: string, file: File) => Promise<AnswerFile>}) {
     const t = useT()
     const preview = useParticipantPreview();
     const shown = visibleFieldKeys(form.Document.blocks, answers);
@@ -79,7 +80,7 @@ export function FormQuestions({form, answers, onChange, idPrefix = "join", locke
                 const control = questionControlProps(id, !!block.required, block.help || undefined, error);
                 return <FormQuestion key={block.id} id={id} label={block.label} required={!!block.required} help={block.help || undefined} error={error} group={GROUP_INPUTS.has(block.input) || !!block.look} locked={locked?.has(key)} onBlur={checks.leave(key)}>
                     {block.look ? <AnswerChoices field={block} id={id} value={answers[key]} onChange={update} invalid={!!error} describedBy={control["aria-describedby"]} />
-                        : block.input === "file" ? <AnswerFileInput id={id} field={block} value={isFileAnswer(answers[key]) ? answers[key] : undefined} upload={file => preview.active ? previewAnswerFile(file) : uploadSelfAnswerFile(scope, key, file)} onChange={value => {const next = {...answers}; if (value) next[key] = value; else delete next[key]; onChange(next);}} />
+                        : block.input === "file" ? <AnswerFileInput id={id} field={block} value={isFileAnswer(answers[key]) ? answers[key] : undefined} upload={file => preview.active ? previewAnswerFile(file) : upload(key, file)} onChange={value => {const next = {...answers}; if (value) next[key] = value; else delete next[key]; onChange(next);}} />
                         : block.input === "date" ? <DateAnswerInput id={id} mode={dateModeOf(block)} value={typeof answers[key] === "string" ? answers[key] : ""} onChange={value => update(value)} ariaLabel={block.label} />
                         : block.input === "long_text" ? <textarea {...control} className="ib-input event-form-textarea" rows={4} value={String(answers[key] ?? "")} onChange={e => update(e.target.value)} />
                         : block.input === "number" ? <input {...control} className="ib-input" type="number" value={typeof answers[key] === "number" ? answers[key] as number : ""} onChange={e => update(e.target.value === "" ? "" : Number(e.target.value))} />

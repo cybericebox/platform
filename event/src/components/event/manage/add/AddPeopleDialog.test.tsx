@@ -16,6 +16,8 @@ vi.mock("@/api/manage", async original => ({...await original() as object, getMa
 vi.mock("@/api/manageInvites", () => ({sendInvitations: vi.fn(), createManageTeams: vi.fn()}));
 vi.mock("@/api/manageParticipants", () => ({getManageParticipants: async () => ({Items: [{UserID: "m1", Name: "Ira Free", Email: "ira@x.test"}, {UserID: "m2", Name: "Taken", Email: "t@x.test", TeamID: "t9"}], NextCursor: null})}));
 vi.mock("@/api/manageTeams", async original => ({...await original() as object, changeManageTeamMember: vi.fn(async () => {})}));
+const files = vi.hoisted(() => ({manage: vi.fn(), self: vi.fn()}));
+vi.mock("@/api/answerFiles", async original => ({...await original() as object, uploadManageAnswerFile: files.manage, uploadSelfAnswerFile: files.self}));
 vi.mock("../managerContext", () => ({useHasKey: () => () => true}));
 
 const sent = vi.mocked(sendInvitations), teams = vi.mocked(createManageTeams);
@@ -169,5 +171,24 @@ describe("creating a team", () => {
         submit();
         expect(await screen.findByText("Команду «Alpha» створено")).toBeTruthy();
         expect(teams.mock.calls.at(-1)![1][0].Fields).toEqual({city: "Київ"});
+    });
+
+    it("sends a file of the new team as an organiser", async () => {
+        const stored = {id: "00000000-0000-4000-8000-000000000900", name: "rules.pdf", size: 4, contentType: "application/pdf"};
+        files.manage.mockResolvedValue(stored);
+        teamFields = {Enabled: true, Required: true, Document: {blocks: [{id: "d", type: "field", key: "doc", input: "file", label: "Документ", required: true, fileTypes: ["pdf"], maxSizeMB: 1}]}};
+        open("team");
+        const next = await screen.findByRole("button", {name: "Далі"});
+        fireEvent.change(screen.getByRole("textbox", {name: /^Назва/}), {target: {value: "Alpha"}});
+        const file = new File(["%PDF"], "rules.pdf", {type: "application/pdf"});
+        fireEvent.change(document.querySelector<HTMLInputElement>("input[type=file]")!, {target: {files: [file]}});
+        await waitFor(() => expect(files.manage).toHaveBeenCalledWith("e1", "team", "doc", file));
+        expect(files.self).not.toHaveBeenCalled();
+        await screen.findByText("rules.pdf");
+        fireEvent.click(next);
+        type("a@x.test"); type("b@x.test");
+        submit();
+        expect(await screen.findByText("Команду «Alpha» створено")).toBeTruthy();
+        expect(teams.mock.calls.at(-1)![1][0].Fields).toEqual({doc: stored});
     });
 });
