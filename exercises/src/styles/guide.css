@@ -23,6 +23,10 @@
 
 /* One column for the whole article: the title, the text, the tables, the notes and the pictures share its width. */
 .g-article{width:100%;max-width:820px;margin-inline:auto}
+/* Reading lines stay near 80 characters, however wide the column is. */
+.g-prose p,.g-prose li,.g-lead{max-width:72ch}
+/* A wide screen: the article stands beside the contents and its tables, cards and drawings take more of the room. */
+@media(min-width:1440px){.g-article{max-width:1080px;margin-inline:0 auto}}
 .g-title{margin:0 0 var(--ib-4);font-size:var(--ib-fs-20);line-height:var(--ib-lh-ui);font-weight:var(--ib-w-semibold);color:var(--ib-ink)}
 @media(pointer:coarse){.g-copy,.g-nav a{min-height:44px}}
 .g-lead{margin:0 0 var(--ib-10);color:var(--ib-dim);font-size:var(--ib-fs-15);line-height:var(--ib-lh-text);text-wrap:pretty}

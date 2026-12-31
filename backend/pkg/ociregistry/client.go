@@ -677,19 +677,32 @@ func (c *Client) MountBlob(ctx context.Context, digest, from string) (mounted bo
 // DeleteManifest deletes a manifest of the repository by digest (a registry removes the tags that point at it too).
 // A manifest that is not there is ErrNotFound. Needs delete permission on the repository.
 func (c *Client) DeleteManifest(ctx context.Context, digest string) error {
+	return c.deleteReference(ctx, digest, "delete manifest")
+}
+
+// DeleteTag removes one tag; the manifest and its other tags stay (distribution API 1.1, a registry that does not
+// offer it refuses). A tag that is not there is ErrNotFound. Needs delete permission on the repository.
+func (c *Client) DeleteTag(ctx context.Context, tag string) error {
+	if !tagPattern.MatchString(tag) {
+		return fmt.Errorf("delete tag: %w: malformed tag", ErrInvalidReference)
+	}
+	return c.deleteReference(ctx, tag, "delete tag")
+}
+
+func (c *Client) deleteReference(ctx context.Context, reference, op string) error {
 	repo, err := c.repo()
 	if err != nil {
 		return err
 	}
 	hc, err := c.http(ctx, repo, transport.DeleteScope)
 	if err != nil {
-		return c.wrap("delete manifest", err)
+		return c.wrap(op, err)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, c.base(repo)+"/manifests/"+digest, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, c.base(repo)+"/manifests/"+reference, nil)
 	if err != nil {
 		return err
 	}
-	resp, err := c.do(hc, req, "delete manifest")
+	resp, err := c.do(hc, req, op)
 	if err != nil {
 		return err
 	}
@@ -697,7 +710,7 @@ func (c *Client) DeleteManifest(ctx context.Context, digest string) error {
 	if resp.StatusCode == http.StatusAccepted || resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusNoContent {
 		return nil
 	}
-	return statusFailure("delete manifest", resp)
+	return statusFailure(op, resp)
 }
 
 // nameOptions are the name parsing options of the client's scheme setting.

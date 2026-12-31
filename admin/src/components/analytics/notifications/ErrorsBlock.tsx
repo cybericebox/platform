@@ -20,7 +20,7 @@ export function ErrorsBlock({ res, params, toolbar, onReset }: { res: MailResour
   ]
   return <AnalyticsBlock title={t(P + "errors.title")} hint={t(P + "errors.hint")}
     actions={<CsvExportButton section="mail" table="errors" params={params} disabled={!rows || rows.length === 0} />}>
-    <DataTable cards columnFilters={false} toolbar={toolbar} onReset={onReset} emptyPicture={onReset ? "search" : "table"} ariaLabel={t(P + "errors.title")} search={{ label: t(P + "errors.search"), text: (row) => `${row.Code} ${row.Message}` }} columns={columns} rows={rows} rowKey={(row) => `${row.Code}|${row.Message}`} loading={res.loading} error={res.error} onRetry={res.reload}
+    <DataTable limit={10} cards columnFilters={false} toolbar={toolbar} onReset={onReset} emptyPicture={onReset ? "search" : "table"} ariaLabel={t(P + "errors.title")} search={{ label: t(P + "errors.search"), text: (row) => `${row.Code} ${row.Message}` }} columns={columns} rows={rows} rowKey={(row) => `${row.Code}|${row.Message}`} loading={res.loading} error={res.error} onRetry={res.reload}
       errorMessage={t(P + "errors.error")} emptyMessage={t(P + "errors.empty")} defaultSort={{ field: "total", direction: "desc" }} minHeight={240} />
   </AnalyticsBlock>
 }

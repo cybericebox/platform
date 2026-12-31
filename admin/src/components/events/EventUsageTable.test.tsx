@@ -96,8 +96,8 @@ describe("EventUsageTable", () => {
 
   it("maintains the same translated secondary label in both catalogs", () => {
     const key = "admin.events.analytics.usage.detail.labInitiated"
-    expect((uk as Record<string, string>)[key]).toBe("З боку лабораторії: {count}")
-    expect((en as Record<string, string>)[key]).toBe("Started by the lab: {count}")
+    expect((uk as Record<string, string>)[key]).toBe("З боку стенда: {count}")
+    expect((en as Record<string, string>)[key]).toBe("Started by the stand: {count}")
   })
 
   it("says so when the event has no infrastructure", async () => {

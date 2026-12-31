@@ -6,7 +6,7 @@ import { useLang } from "@/i18n/useT"
 import { ERROR_STATUSES, type ErrorStatus } from "@/api/errorJournal"
 import { t } from "@/i18n/t"
 import { hasMessage } from "@/i18n/hasMessage"
-import { CONTROL_SHAPE } from "@/components/ui/control"
+import { Segmented } from "@/components/ui/segmented"
 import { SelectMenu } from "@ui/controls/select-menu"
 import { cn } from "@/utils/cn"
 
@@ -60,16 +60,7 @@ export function StatusSwitch({ status, onChange, readOnly = false, label }: {
 }) {
   useLang()
   if (readOnly) return <span className={cn("inline-flex rounded-md px-2 py-0.5 text-xs font-medium", STATUS_TONE[status])}>{statusLabel(status)}</span>
-  return <div role="radiogroup" aria-label={label} className={cn("inline-flex overflow-hidden", CONTROL_SHAPE)}>
-    {ERROR_STATUSES.map((value) => {
-      const active = value === status
-      return <button key={value} type="button" role="radio" data-in-field aria-checked={active} onClick={() => { if (!active) onChange(value) }}
-        className={cn("h-full px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
-          active ? STATUS_TONE[value] : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
-        {statusLabel(value)}
-      </button>
-    })}
-  </div>
+  return <Segmented<ErrorStatus> label={label} value={status} onChange={(next) => { if (next !== status) onChange(next) }} options={ERROR_STATUSES.map((value) => ({ value, label: statusLabel(value) }))} />
 }
 
 /** The same three choices in a table row: one compact menu, saved at once. */

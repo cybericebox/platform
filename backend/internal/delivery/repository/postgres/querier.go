@@ -212,6 +212,7 @@ type Querier interface {
 	CountEmailDeliveredSince(ctx context.Context, arg CountEmailDeliveredSinceParams) (int64, error)
 	// Refusals (403, 429) are not errors: listed when their kind is asked for, or when a request is looked up.
 	CountErrorGroups(ctx context.Context, arg CountErrorGroupsParams) (int64, error)
+	CountErrorRecipientCandidates(ctx context.Context, arg CountErrorRecipientCandidatesParams) (int64, error)
 	// Accepted solves per board challenge by admitted, non-hidden teams, plus the
 	// caller's own team even when it is hidden or not admitted. A cutoff (freeze)
 	// keeps every team's solves before it, including the caller's team.
@@ -300,8 +301,8 @@ type Querier interface {
 	CountPendingTeamInvitations(ctx context.Context, arg CountPendingTeamInvitationsParams) (int64, error)
 	CountPlainBlobs(ctx context.Context) (int64, error)
 	// The stand counts split by kind: moderators = the moderators team stand, else an event team stand.
-	CountPlatformStandsByKindStatus(ctx context.Context) ([]CountPlatformStandsByKindStatusRow, error)
-	CountPlatformStandsByStatus(ctx context.Context) ([]CountPlatformStandsByStatusRow, error)
+	CountPlatformStandsByKindStatus(ctx context.Context, arg CountPlatformStandsByKindStatusParams) ([]CountPlatformStandsByKindStatusRow, error)
+	CountPlatformStandsByStatus(ctx context.Context, arg CountPlatformStandsByStatusParams) ([]CountPlatformStandsByStatusRow, error)
 	// active = lease not over yet, expired = the lease is over but the lab is not cleaned up yet.
 	CountPlatformTestLabs(ctx context.Context, now time.Time) (CountPlatformTestLabsRow, error)
 	// Counts one start of the enrolment of a first factor in the hour of the person. No row when max_starts starts were
@@ -460,6 +461,7 @@ type Querier interface {
 	CreateSignInAttempt(ctx context.Context, arg CreateSignInAttemptParams) error
 	CreateSignalOutbox(ctx context.Context, arg CreateSignalOutboxParams) (SignalOutbox, error)
 	CreateSiteBanner(ctx context.Context, arg CreateSiteBannerParams) (SiteBanner, error)
+	CreateSolveCheckTask(ctx context.Context, arg CreateSolveCheckTaskParams) error
 	CreateTeamChallenge(ctx context.Context, arg CreateTeamChallengeParams) (TeamChallenge, error)
 	CreateTemporalCode(ctx context.Context, arg CreateTemporalCodeParams) (TemporalCode, error)
 	// Timestamps come from the domain factory, not DB defaults — one source of
@@ -622,6 +624,8 @@ type Querier interface {
 	DeleteUserTOTP(ctx context.Context, arg DeleteUserTOTPParams) (int64, error)
 	DeleteUserTablePrefs(ctx context.Context, arg DeleteUserTablePrefsParams) (int64, error)
 	DeleteUserVPNConfig(ctx context.Context, arg DeleteUserVPNConfigParams) (int64, error)
+	// What a check knows beside an ordinary run: the chat to tell and the content it was made of.
+	DescribeSolveCheck(ctx context.Context, arg DescribeSolveCheckParams) error
 	DetachEventExercise(ctx context.Context, arg DetachEventExerciseParams) (int64, error)
 	DiscardEventLandingDraft(ctx context.Context, eventID uuid.UUID) (int64, error)
 	DiscardEventPageDraft(ctx context.Context, arg DiscardEventPageDraftParams) (int64, error)
@@ -757,8 +761,9 @@ type Querier interface {
 	GetAccessGroup(ctx context.Context, id uuid.UUID) (GetAccessGroupRow, error)
 	// One role with its rights, locked for the transaction.
 	GetAccessRole(ctx context.Context, key string) (GetAccessRoleRow, error)
-	// Whether what was loaded for a person is still theirs: the version of their roles and groups, and whether the account
-	// is in use.
+	// Whether what was loaded for a person is still theirs: the version of their roles and groups, whether the gate lets
+	// the account in (as GetUserAccess and the sign-in: blocked and removed are refused) and whether its roles count (as
+	// ListUserRoleGrants).
 	GetAccessState(ctx context.Context, userID uuid.UUID) (GetAccessStateRow, error)
 	GetActiveChannels(ctx context.Context, arg GetActiveChannelsParams) ([]string, error)
 	// The screen's one working link (unrevoked and not expired).
@@ -1048,6 +1053,7 @@ type Querier interface {
 	// The open request of the exercise, else its latest decided one.
 	GetLatestExerciseResourceElevation(ctx context.Context, exerciseID uuid.UUID) (ExerciseResourceElevation, error)
 	GetLatestInboxCursor(ctx context.Context, arg GetLatestInboxCursorParams) (GetLatestInboxCursorRow, error)
+	GetLatestSolveCheck(ctx context.Context, exerciseID uuid.UUID) (AssistantRun, error)
 	// Resolve the tenant event from a subdomain tag: the single non-archived event
 	// sharing the tag and currently inside its platform availability window.
 	GetLiveEventByTag(ctx context.Context, arg GetLiveEventByTagParams) (Event, error)
@@ -1162,6 +1168,8 @@ type Querier interface {
 	// The screen participants see.
 	GetShownEventLiveScreen(ctx context.Context, eventID uuid.UUID) (EventLiveScreen, error)
 	GetSiteBanner(ctx context.Context, id uuid.UUID) (SiteBanner, error)
+	// Moves whenever a check the person started moves.
+	GetSolveCheckStamp(ctx context.Context, arg GetSolveCheckStampParams) (time.Time, error)
 	GetStaffEvent(ctx context.Context, id uuid.UUID) (GetStaffEventRow, error)
 	GetStaffInvitation(ctx context.Context, arg GetStaffInvitationParams) (GetStaffInvitationRow, error)
 	GetStaffInvitationHead(ctx context.Context, id uuid.UUID) (string, error)
@@ -1418,6 +1426,8 @@ type Querier interface {
 	ListErrorGroups(ctx context.Context, arg ListErrorGroupsParams) ([]ErrorGroup, error)
 	ListErrorNotFound(ctx context.Context, arg ListErrorNotFoundParams) ([]ErrorNotFoundDaily, error)
 	ListErrorNotificationDeliveries(ctx context.Context, groupID uuid.UUID) ([]ErrorNotificationDelivery, error)
+	// People who may get the error alerts: active, confirmed accounts holding the right on everything.
+	ListErrorRecipientCandidates(ctx context.Context, arg ListErrorRecipientCandidatesParams) ([]ListErrorRecipientCandidatesRow, error)
 	ListErrorSamples(ctx context.Context, arg ListErrorSamplesParams) ([]ErrorSample, error)
 	ListErrorTelegramChats(ctx context.Context) ([]ErrorJournalTelegramChat, error)
 	// The event-wide 5-minute series in [from_at, to_at), of the competing teams.
@@ -2031,6 +2041,8 @@ type Querier interface {
 	// ended, which DestroyDeployTest does at once) is the expiry's and removal check's, never listed again. Read from the test deploys
 	// (few, live ones only), each probed by its runs; oldest lease first, so a lab is never starved by newer ones.
 	ListIdleOpponentLabs(ctx context.Context, arg ListIdleOpponentLabsParams) ([]ListIdleOpponentLabsRow, error)
+	// The live test labs of checks that are over: a teardown that was cut short.
+	ListIdleSolveCheckLabs(ctx context.Context, arg ListIdleSolveCheckLabsParams) ([]ListIdleSolveCheckLabsRow, error)
 	// An empty event_filter lists everything; an Event id lists that Event's items and
 	// items without an Event (account/system), as on the Event site (M5). The nil
 	// uuid matches no Event, so it lists only items without an Event (platform sites).
@@ -2301,6 +2313,10 @@ type Querier interface {
 	ListPlatformOverviewDailyMail(ctx context.Context, arg ListPlatformOverviewDailyMailParams) ([]ListPlatformOverviewDailyMailRow, error)
 	// New accounts per UTC day, zero-filled over [from, to).
 	ListPlatformOverviewDailyUsers(ctx context.Context, arg ListPlatformOverviewDailyUsersParams) ([]ListPlatformOverviewDailyUsersRow, error)
+	// The teams whose labs are all destroyed: their stand is removed, whatever status is stored. This is the only place
+	// the rule is written in SQL; the Go twin is AfterRemoval of the eventStand model. The queries below take the
+	// answer as removed_ids.
+	ListPlatformRemovedStands(ctx context.Context, destroyed int16) ([]uuid.UUID, error)
 	// Platform SMTP providers (scope_event_id IS NULL): a list ordered by priority.
 	ListPlatformSMTPProviders(ctx context.Context) ([]MailSmtpConfig, error)
 	ListPlatformSettings(ctx context.Context) ([]AppSetting, error)
@@ -2400,6 +2416,10 @@ type Querier interface {
 	ListSignInAttemptsForAdmin(ctx context.Context, arg ListSignInAttemptsForAdminParams) ([]ListSignInAttemptsForAdminRow, error)
 	// scope_filter: 'platform' = platform banners, otherwise the Event id.
 	ListSiteBanners(ctx context.Context, scopeFilter string) ([]SiteBanner, error)
+	ListSolveCheckTasks(ctx context.Context, runID uuid.UUID) ([]AssistantRunTask, error)
+	ListSolveChecksToTell(ctx context.Context, maxRows int32) ([]AssistantRun, error)
+	// The checks that are over and still have a solving run to remove.
+	ListSolveChecksWithSolvers(ctx context.Context, maxRows int32) ([]uuid.UUID, error)
 	// Events inside the stand window: configured, live, past start minus the longest
 	// possible deploy lead (the lead itself is computed per event, so the engine
 	// narrows it), and not yet torn down. The schedule is re-derived every tick,
@@ -3109,6 +3129,8 @@ type Querier interface {
 	SaveExerciseDraftIdentity(ctx context.Context, arg SaveExerciseDraftIdentityParams) (SaveExerciseDraftIdentityRow, error)
 	// A chunk of late rows: stored with its row ids, the archive cursor stays where it is.
 	SaveLateLabObservationArchive(ctx context.Context, arg SaveLateLabObservationArchiveParams) error
+	// What the driver of the check knows of a task. Whether the solving run is removed, and what it cost, has its own query.
+	SaveSolveCheckTask(ctx context.Context, arg SaveSolveCheckTaskParams) error
 	ScheduleEventLabGroupRetry(ctx context.Context, arg ScheduleEventLabGroupRetryParams) error
 	// Narrow retry write; never copies physical state over a concurrent observation.
 	ScheduleEventTeamLabLifecycleRetry(ctx context.Context, arg ScheduleEventTeamLabLifecycleRetryParams) (int64, error)
@@ -3233,6 +3255,14 @@ type Querier interface {
 	SetPlatformSMTPProviderEnabled(ctx context.Context, arg SetPlatformSMTPProviderEnabledParams) (MailSmtpConfig, error)
 	SetResourceCalendarSettings(ctx context.Context, arg SetResourceCalendarSettingsParams) error
 	SetSessionStepUp(ctx context.Context, arg SetSessionStepUpParams) (int64, error)
+	// The WireGuard client of the task that is solved now ('' when it is revoked), recorded before it is made.
+	SetSolveCheckClient(ctx context.Context, arg SetSolveCheckClientParams) (int64, error)
+	// The solving run of a task: asked for (no id yet), then made. Only while the check goes on.
+	SetSolveCheckSolver(ctx context.Context, arg SetSolveCheckSolverParams) (int64, error)
+	// The solving run is gone; what it used is added to what an earlier one of the task did.
+	SetSolveCheckSolverRemoved(ctx context.Context, arg SetSolveCheckSolverRemovedParams) error
+	// Until when the chat of the check is told how it went; null when it was told or nobody waits.
+	SetSolveCheckTell(ctx context.Context, arg SetSolveCheckTellParams) error
 	SetStaffInvitationHead(ctx context.Context, arg SetStaffInvitationHeadParams) error
 	// The role of an account: the one role the person is given directly on everything; 'user' leaves none. Roles through a
 	// group are changed in the group.

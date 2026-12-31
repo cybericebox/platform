@@ -59,10 +59,12 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
   .ib-block > :is(.ib-table-frame, .ib-table-inset) .ib-table--cards > tbody:not(.ib-table__state) > tr > td:first-child { padding-left: 0; }
 }
 
-/* In the scrolling column of a settings page a table is as high as its rows: there is no height left to fill. */
-[data-settings-cards] .ib-table-frame--fill, [data-settings-cards] .ib-table-frame--fill .ib-table-wrap--fill { flex: none; }
+/* In the scrolling column of a settings page, and of a page of several lists, a table is as high as its rows: there is no height left to fill. */
+:is([data-settings-cards], [data-table-flow]) .ib-table-frame--fill, :is([data-settings-cards], [data-table-flow]) .ib-table-frame--fill .ib-table-wrap--fill { flex: none; }
 /* The shared fill wrap measures itself from the outside; here it is measured by its rows. */
-[data-settings-cards] .ib-table-frame--fill .ib-table-wrap--fill { container-type: inline-size !important; }
+:is([data-settings-cards], [data-table-flow]) .ib-table-frame--fill .ib-table-wrap--fill { container-type: inline-size !important; }
+/* With no height of its own the wrap cannot give the empty, loading and error block one: it keeps the usual low one, not the height of the screen. */
+@media (min-width: 768px) { :is([data-settings-cards], [data-table-flow]) .ib-table-frame--fill .ib-table__center { min-height: 200px !important; } }
 
 /* A choice of a few long words stands as a list on a phone instead of breaking into two rows. */
 @media (max-width: 639px) {
@@ -72,7 +74,46 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
 
 @media (max-width: 767px) {
   /* The bar of a phone cuts a long name: the page of an object says it in full. */
-  :root[data-ib-panel] .ib-show-title .ib-page-header .ib-page-header__title { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; overflow-wrap: anywhere; }
+  :root[data-ib-panel] :is(.ib-show-title .ib-page-header, .ib-page-header:has(> .ib-page-header__back)) .ib-page-header__title { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; overflow-wrap: anywhere; }
+  /* The state of the object stands under its name, never beside it squeezing it. */
+  :root[data-ib-panel] .ib-page-header:has(> .ib-page-header__back) .ib-page-header__heading > div:has(> h1) { flex-wrap: wrap; }
+  :root[data-ib-panel] .ib-page-header:has(> .ib-page-header__back) .ib-page-header__title { flex-basis: 100%; }
+  /* An address is never broken in the middle of a word. */
+  :root[data-ib-panel] .ib-mail-line .ib-page-header__sub, :root[data-ib-panel] .ib-mail-title .ib-page-header__heading h1.ib-page-header__title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  /* Where the path does not fit, the sections between go, their strokes with them. */
+  .ib-topbar .ib-topbar__crumbs li:not(:first-child, :last-child) { display: none; }
   /* All tabs of a page are seen: they take a second row instead of hiding beyond the edge. */
-  .ib-tabs.ib-tabs--page { flex-wrap: wrap; column-gap: var(--ib-4); overflow: visible; }
+  .ib-tabs.ib-tabs--page { flex-wrap: wrap; column-gap: var(--ib-4); row-gap: 0; overflow: visible; }
 }
+
+/* Who gets a broadcast: on a phone the choices stand under one another, none is cut off. */
+
+/* Analytics rows as cards: each value says its own column, the header line above them is left to readers. */
+@container (max-width: 767px) { .ib-table--cards.analytics-cards > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+
+/* Users on a phone: the status ends on one line in every card, whether the card has a button or not. */
+@container (max-width: 767px) { .users-table > tbody:not(.ib-table__state) > tr > td.ib-table__actions:empty { display: block; width: var(--ib-control-h); } }
+/* A long address wraps inside its own column instead of pushing the status to a line of its own. */
+@container (max-width: 767px) { .ib-table.users-table > tbody:not(.ib-table__state) > tr > td[data-phone="main"] { flex-basis: 0; } }
+
+/* The text fields with variables stand like every other field: the same height and border. */
+.variable-richtext.variable-richtext { min-height: var(--ib-control-h); padding-block: 5px; border-color: var(--ib-line); }
+/* A row of the facts card on a phone: the two fields one under the other. */
+@media (max-width: 479px) {
+  .ib-fact-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .ib-fact-row > div { grid-column: 1; }
+  .ib-fact-row > button { grid-column: 2; grid-row: 1; }
+}
+
+/* A phone folds the row actions into one menu button, so the row keeps room for that button only. */
+@media (max-width: 639px) { .ib-table--rows:has(td.ib-table__actions > span.sm\:hidden > button[aria-haspopup="menu"]) { --ib-actions-w: 56px !important; } }
+
+/* A switch of a phone row says its name; in the table the column header does. */
+.notif-flag__name { display: none; }
+@container (max-width: 767px) {
+  .notif-flag { display: flex; align-items: center; justify-content: space-between; gap: var(--ib-3); min-height: var(--ib-control-h); }
+  .notif-flag__name { display: inline; }
+}
+
+/* A phone has no room to keep for «Зберегти» and «Скасувати» of a form nothing is changed in. */
+@media (max-width: 639px) { span.invisible.contents > * { display: none; } }

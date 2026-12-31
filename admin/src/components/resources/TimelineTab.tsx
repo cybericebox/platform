@@ -5,6 +5,8 @@ import { useMemo, useState, type ReactNode } from "react"
 import { ChevronLeft, ChevronRight, Pencil, RefreshCw, X } from "lucide-react"
 import { getTimeline, type Reservation } from "@/api/resourceCalendar"
 import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
+import { Segmented } from "@/components/ui/segmented"
+import { TagLine } from "@/components/ui/tag-line"
 import { DataTable, type Column } from "@/components/analytics/DataTable"
 import { AnalyticsChart } from "@/components/analytics/AnalyticsChart"
 import type { ChartTheme } from "@/components/analytics/chartTheme"
@@ -42,8 +44,8 @@ const MAINTENANCE_BAND = "block h-full w-full rounded-sm border border-[var(--ib
 
 function maintenanceText(band: MaintenanceBand) {
   const { window } = band
-  const from = formatDateTime(window.From, { dateStyle: "short", timeStyle: "short" })
-  const to = window.To ? formatDateTime(window.To, { dateStyle: "short", timeStyle: "short" }) : t("admin.resources.timeline.maintenanceNoEnd")
+  const from = formatDateTime(window.From)
+  const to = window.To ? formatDateTime(window.To) : t("admin.resources.timeline.maintenanceNoEnd")
   const hasLeft = window.Left.CPUMillicores > 0 || window.Left.MemoryBytes > 0
   return [window.Name, window.Reason, `${from} – ${to}`, hasLeft ? t("admin.resources.timeline.maintenanceLeft", { amount: formatAmount(window.Left) }) : ""].filter(Boolean).join("\n")
 }
@@ -56,6 +58,9 @@ export type TimelineTabProps = {
   /** Bumped by the page after a save, so the chart reloads. */
   version: number
 }
+
+// The gravest state is the one shown when only one fits.
+const TONE_WEIGHT = { muted: 0, ok: 1, warn: 2, danger: 3 }
 
 export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: TimelineTabProps) {
   const t = useT()
@@ -71,7 +76,8 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
   const shift = (direction: -1 | 1) => setStart((current) => new Date(current.getFullYear(), current.getMonth(), current.getDate() + direction * days))
 
   const empty = data !== null && (data.Reservations ?? []).length === 0 && (cpu?.pool ?? 0) === 0 && cpu?.capacity === null
-  const charts: { resource: Resource; model: typeof cpu }[] = [{ resource: "cpu", model: cpu }, { resource: "memory", model: memory }]
+  const [shown, setShown] = useState<Resource>("cpu")
+  const shownModel = shown === "cpu" ? cpu : memory
 
   function chartOption(resource: Resource, model: NonNullable<typeof cpu>) {
     const format = (value: number) => (resource === "cpu" ? formatCpu(value) : formatBytes(value))
@@ -99,11 +105,11 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
   ]
   const columns: Column<Reservation>[] = [
     { key: "name", header: t("admin.resources.col.reservation"), sortValue: nameOf, cell: (reservation) => <span className="font-medium">{nameOf(reservation)}</span> },
-    { key: "window", header: t("admin.resources.col.window"), sortValue: (reservation) => reservation.From, cell: (reservation) => <span className="text-muted-foreground tabular-nums">{formatWindow(reservation.From, reservation.To)}</span> },
+    { key: "window", header: t("admin.resources.col.window"), sortValue: (reservation) => reservation.From, className: "!whitespace-normal min-w-36", cell: (reservation) => <span className="text-muted-foreground tabular-nums">{formatWindow(reservation.From, reservation.To)}</span> },
     { key: "size", header: t("admin.resources.col.allocated"), sortValue: (reservation) => reservation.Size.CPUMillicores, cell: (reservation) => formatAmount(reservation.Size) },
     { key: "used", header: t("admin.resources.col.used"), sortValue: (reservation) => reservation.Used.CPUMillicores, cell: (reservation) => <span className="text-muted-foreground">{formatAmount(reservation.Used)}</span> },
-    { key: "placement", header: t("admin.resources.col.agent"), filterValues: (reservation) => (reservation.Placement ?? []).map((share) => ({ value: share.AgentName, label: share.AgentName })), cell: (reservation) => <span className="text-muted-foreground">{(reservation.Placement ?? []).map((share) => `${share.AgentName} ×${share.Units}`).join(", ") || "—"}</span> },
-    { key: "state", header: t("admin.resources.col.state"), filterValues: statesOf, cell: (reservation) => <span className="inline-flex flex-wrap gap-1.5">{statesOf(reservation).map((state) => <Badge key={state.value} tone={state.tone}>{state.text}</Badge>)}</span> },
+    { key: "placement", header: t("admin.resources.col.agent"), filterValues: (reservation) => (reservation.Placement ?? []).map((share) => ({ value: share.AgentName, label: share.AgentName })), className: "!whitespace-normal", cell: (reservation) => <span className="text-muted-foreground">{(reservation.Placement ?? []).map((share) => `${share.AgentName} ×${share.Units}`).join(", ") || "—"}</span> },
+    { key: "state", header: t("admin.resources.col.state"), filterValues: statesOf, cell: (reservation) => <TagLine tags={[...statesOf(reservation)].sort((a, b) => TONE_WEIGHT[b.tone] - TONE_WEIGHT[a.tone]).map((state) => ({ key: state.value, text: state.text, badge: <Badge tone={state.tone}>{state.text}</Badge> }))} /> },
   ]
   const rowActions = (reservation: Reservation) => {
     if (reservation.Kind !== "event") return null
@@ -153,20 +159,29 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
             })}
           </div></AnalyticsBlock>}
 
-        <Legend items={[
-          { label: t("admin.resources.timeline.kindEvent"), color: "var(--ib-s1)" },
-          { label: t("admin.resources.timeline.kindBooking"), color: "var(--ib-s3)" },
-          { label: t("admin.resources.uncovered"), color: "var(--ib-warn)", dashed: true, fill: 25 },
-          { label: t("admin.resources.timeline.pool"), color: "var(--ib-line)", fill: 60 },
-          { label: t("admin.resources.timeline.conflict"), color: "var(--ib-danger)", fill: 15 },
-          ...(tracks.length > 0 ? [{ label: t("admin.resources.timeline.maintenanceLegend"), color: "var(--ib-warn)", fill: 30 }] : []),
-        ]} />
-        <div className="grid gap-4 xl:grid-cols-2">{charts.map(({ resource, model }) => model && <AnalyticsBlock key={resource} title={t(resource === "cpu" ? "admin.resources.cpu" : "admin.resources.memory")}><div className="space-y-2">
-            <AnalyticsChart height={260} option={chartOption(resource, model)} ariaLabel={t("admin.resources.timeline.chartLabel", { resource: t(resource === "cpu" ? "admin.resources.cpu" : "admin.resources.memory") })}
+        <AnalyticsBlock title={t("admin.resources.timeline.reservations")}>
+          <DataTable cards columns={columns} rows={data.Reservations ?? []} rowKey={(reservation) => reservation.ID} ariaLabel={t("admin.resources.timeline.reservations")} defaultSort={{ field: "window", direction: "asc" }}
+            emptyMessage={t("admin.resources.timeline.noReservations")} search={{ label: t("admin.resources.timeline.search"), text: nameOf }}
+            rowActions={rowActions} actionsLabel={t("admin.resources.col.actions")} />
+        </AnalyticsBlock>
+
+        {shownModel && <AnalyticsBlock title={t("admin.resources.timeline.graph")}
+          actions={<Segmented<Resource> label={t("admin.resources.timeline.graph")} value={shown} onChange={setShown} options={(["cpu", "memory"] as const).map((value) => ({ value, label: t(`admin.resources.${value}`) }))} />}>
+          <div className="space-y-2">
+            <Legend items={[
+              { label: t("admin.resources.timeline.kindEvent"), color: "var(--ib-s1)" },
+              { label: t("admin.resources.timeline.kindBooking"), color: "var(--ib-s3)" },
+              { label: t("admin.resources.uncovered"), color: "var(--ib-warn)", dashed: true, fill: 25 },
+              { label: t("admin.resources.timeline.pool"), color: "var(--ib-line)", fill: 60 },
+              { label: t("admin.resources.timeline.conflict"), color: "var(--ib-danger)", fill: 15 },
+              ...(tracks.length > 0 ? [{ label: t("admin.resources.timeline.maintenanceLegend"), color: "var(--ib-warn)", fill: 30 }] : []),
+            ]} />
+            <AnalyticsChart height={320} option={chartOption(shown, shownModel)} ariaLabel={t("admin.resources.timeline.chartLabel", { resource: t(`admin.resources.${shown}`) })}
               onEvents={{ click: (params: { data?: { bar?: Bar } }) => { if (params.data?.bar) openBar(params.data.bar) } }} />
-            {model.capacity === null && <p className="text-sm text-muted-foreground">{t("admin.resources.timeline.noCapacity")}</p>}
-            {model.unlimited && <p className="text-sm text-muted-foreground" data-testid={`unlimited-${resource}`}>{t("admin.resources.timeline.unlimited", { resource: t(resource === "cpu" ? "admin.resources.cpu" : "admin.resources.memory") })}</p>}
-          </div></AnalyticsBlock>)}</div>
+            {shownModel.capacity === null && <p className="text-sm text-muted-foreground">{t("admin.resources.timeline.noCapacity")}</p>}
+            {shownModel.unlimited && <p className="text-sm text-muted-foreground" data-testid={`unlimited-${shown}`}>{t("admin.resources.timeline.unlimited", { resource: t(`admin.resources.${shown}`) })}</p>}
+          </div>
+        </AnalyticsBlock>}
 
         {(tracks.length > 0 || !data.MaintenanceReported) && <AnalyticsBlock title={t("admin.resources.timeline.maintenance")}><div className="space-y-2" data-testid="timeline-maintenance">
             {tracks.map((track) => <div key={track.agentID} className="flex items-center gap-3 text-sm">
@@ -182,11 +197,6 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
             {!data.MaintenanceReported && <p className="text-sm text-muted-foreground" data-testid="maintenance-not-reported">{t("admin.resources.timeline.maintenanceNotReported")}</p>}
           </div></AnalyticsBlock>}
 
-        <AnalyticsBlock title={t("admin.resources.timeline.reservations")}>
-          <DataTable cards columns={columns} rows={data.Reservations ?? []} rowKey={(reservation) => reservation.ID} ariaLabel={t("admin.resources.timeline.reservations")} defaultSort={{ field: "window", direction: "asc" }}
-            emptyMessage={t("admin.resources.timeline.noReservations")} search={{ label: t("admin.resources.timeline.search"), text: nameOf }}
-            rowActions={rowActions} actionsLabel={t("admin.resources.col.actions")} />
-        </AnalyticsBlock>
       </>}
   </div>
 }

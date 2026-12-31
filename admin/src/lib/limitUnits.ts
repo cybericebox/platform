@@ -24,6 +24,11 @@ export function bestUnit(kind: LimitKind, value: number, allowed: Unit[]): Unit 
   return [...units].reverse().find((unit) => value % UNIT_FACTOR[unit] === 0) ?? units[0]
 }
 
+/** Every unit of a kind: a bound of a range is said in a unit where it is a whole number, offered for the field or not. */
+export function unitsOfKind(kind: LimitKind): Unit[] {
+  return (Object.keys(UNIT_KIND) as Unit[]).filter((unit) => UNIT_KIND[unit] === kind)
+}
+
 export function toBase(amount: number, unit: Unit | undefined): number {
   const base = unit ? amount * UNIT_FACTOR[unit] : amount
   // A decimal amount (1.1 times) is a whole base value up to the noise of binary fractions.

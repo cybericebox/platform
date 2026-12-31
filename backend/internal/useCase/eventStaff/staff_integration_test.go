@@ -175,7 +175,8 @@ func newFixtureOn(t *testing.T, db *testhelpers.TestDB) *fixture {
 
 func mustEvent(t *testing.T, tag string, creator uuid.UUID) eventModel.Event {
 	t.Helper()
-	e, err := eventModel.NewEvent(tag, "Event "+tag, epoch, epoch.Add(30*24*time.Hour), creator, epoch)
+	// The database compares the archive with its own clock: the event must not run out as the calendar goes on.
+	e, err := eventModel.NewEvent(tag, "Event "+tag, epoch, epoch.AddDate(100, 0, 0), creator, epoch)
 	require.NoError(t, err)
 	return e
 }

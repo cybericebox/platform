@@ -62,7 +62,7 @@ export function SettingsTab({ canWrite, onSaved, stats, statsError, onRetryStats
       <AnalyticsBlock title={t("admin.resources.settings.testPool")}>
         {settings.error && settings.data === null ? <LoadError className={BLOCK} message={t("admin.resources.settings.loadError")} error={settings.error} onRetry={() => void settings.refresh(true)} />
           : settings.data === null ? <LoadingArea className={BLOCK} label={t("admin.loading")} />
-          : <form method="post" className="space-y-3" onSubmit={(event) => { event.preventDefault(); void save(false) }}>
+          : <form method="post" noValidate className="space-y-3" onSubmit={(event) => { event.preventDefault(); void save(false) }}>
             <p className="text-sm text-muted-foreground">{t("admin.resources.settings.testPoolHelp")}{stats && ` ${t("admin.resources.settings.held", { amount: formatAmount(stats.TestLabsHeld) })}`}</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1"><FieldLabel htmlFor="pool-cpu" required>{t("admin.resources.settings.cpu")}</FieldLabel><NumberField decimal id="pool-cpu" value={text.cpu} onValue={(cpu) => setText({ ...text, cpu })} disabled={!canWrite} /></div>
@@ -71,8 +71,8 @@ export function SettingsTab({ canWrite, onSaved, stats, statsError, onRetryStats
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             {conflicts.length > 0 && <ul className="space-y-1 text-sm" data-testid="settings-conflicts">{conflicts.map((conflict) => <li key={`${conflict.From}-${conflict.To}`} className="flex flex-wrap items-center gap-2"><Badge tone="danger">{t("admin.resources.conflict.pool")}</Badge><span className="tabular-nums">{formatWindow(conflict.From, conflict.To)}</span></li>)}</ul>}
             {canWrite && <div className="flex gap-2"><OnChange dirty={dirty || busy}>
-              <SaveButton type="submit" dirty={dirty} busy={busy}>{t("admin.resources.settings.save")}</SaveButton>
               <Button type="button" variant="outline" disabled={busy || !dirty} onClick={() => { setText(textOf(settings.data?.TestPool)); setError(""); setConflicts(NONE) }}>{t("admin.settings.cancel")}</Button>
+              <SaveButton type="submit" dirty={dirty} busy={busy}>{t("admin.resources.settings.save")}</SaveButton>
             </OnChange></div>}
           </form>}
       </AnalyticsBlock>

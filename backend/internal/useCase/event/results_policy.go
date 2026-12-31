@@ -138,11 +138,8 @@ func (p resultsPolicy) readErr(now time.Time, liveScreen bool) error {
 		return eventConfigModel.ErrResultsLiveScreenManagersOnly.Err()
 	}
 	// Hidden events do not exist for anyone but their staff, whatever the results settings say.
-	if !p.seesHidden() {
-		switch p.event.Lifecycle.Status(now) {
-		case eventModel.LifecycleNotPublished, eventModel.LifecycleWithdrawn:
-			return eventModel.ErrEventNotFound.Err()
-		}
+	if !p.seesHidden() && !p.event.Lifecycle.Status(now).OpenToParticipants() {
+		return eventModel.ErrEventNotFound.Err()
 	}
 	// Before the start the table is readable too: its audience sees the
 	// admitted teams with no points yet instead of a closed page.

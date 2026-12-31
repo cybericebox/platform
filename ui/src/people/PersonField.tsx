@@ -16,7 +16,8 @@ import { FULL_EMAIL, lookupPeople, type PersonHint, type PersonPick } from "./lo
 const nameOf = (hit: PersonHint) => `${hit.FirstName ?? ""} ${hit.LastName ?? ""}`.trim()
 /** What else the field can search than people, with its own words; nothing is taken as an address then. */
 export type NamedSource = {
-  find: (query: string) => Promise<{ ID: string; Name: string }[]>
+  /** A hit with an address is a person: shown with the avatar and the address under the name. */
+  find: (query: string) => Promise<{ ID: string; Name: string; Email?: string }[]>
   placeholder: string
   found: string
   nobody: string
@@ -62,7 +63,7 @@ export function PersonField({ id, invite = false, self, source, disabled = false
     if (!open) return
     let active = true
     const timer = setTimeout(() => {
-      ;(finder.current ? finder.current(query).then((named) => named.map(({ ID, Name }): PersonHint => ({ ID, FirstName: Name, LastName: "", EmailHint: "" }))) : lookupPeople(query))
+      ;(finder.current ? finder.current(query).then((named) => named.map(({ ID, Name, Email }): PersonHint => ({ ID, FirstName: Name, LastName: "", EmailHint: Email ?? "" }))) : lookupPeople(query))
         .then((items) => { if (active) setFound({ query, items, failed: false }) })
         .catch(() => { if (active) setFound({ query, items: [], failed: true }) })
     }, 250)
@@ -143,7 +144,7 @@ export function PersonField({ id, invite = false, self, source, disabled = false
       {!ready ? <LoadingArea compact className="h-24" /> : <>
         {found.items.length > 0 && <ul aria-label={source ? source.found : t("ui.person.found")} className="max-h-56 overflow-y-auto p-1">
           {found.items.map((hit) => <li key={hit.ID}><button type="button" onClick={() => choose(hit)} className={row}>
-            {source ? <Users aria-hidden="true" className="h-4 w-4 shrink-0 text-(--ib-dim)" /> : <Avatar picture={hit.Picture} firstName={hit.FirstName} lastName={hit.LastName} email={hit.EmailHint} />}
+            {source && !hit.EmailHint ? <Users aria-hidden="true" className="h-4 w-4 shrink-0 text-(--ib-dim)" /> : <Avatar picture={hit.Picture} firstName={hit.FirstName} lastName={hit.LastName} email={hit.EmailHint} />}
             <span className="flex min-w-0 flex-col">
               <span className="truncate text-sm text-(--ib-ink)">{nameOf(hit) || hit.EmailHint}</span>
               {nameOf(hit) && <span className="truncate text-xs text-(--ib-dim)">{hit.EmailHint}</span>}

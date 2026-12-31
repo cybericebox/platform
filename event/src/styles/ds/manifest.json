@@ -102,7 +102,7 @@
   "error-page.css": {
     "kind": "copy",
     "source": "f340f475095221fb925d3035c6c0f15c7313b3da62c0687043ca34dd42ff566b",
-    "sha": "ff9089faacfa25f1e41876a4bfa2ca24a7c6e3785c049b3e1f05cb2749d5ebfc"
+    "sha": "eeabc22eb53bf2d13d4360d9bbc9e6646ee0eb3b2b4613f08fc026c7108cb21b"
   },
   "service-down.css": {
     "kind": "copy",
@@ -117,7 +117,7 @@
   "challenge-board.css": {
     "kind": "extended",
     "source": "2ca078b35a68a67f9fd78329d196fb9e2cfce3552775f0dfa1119201a0b2c9cc",
-    "sha": "755e73c8f06540a63c95a701a6ba5972b3d26642f589db227e12b7d69d7a8729"
+    "sha": "576a4c8cd8758f95e33a9da90c8efff786e27411da5c71e07dda744fb787c57c"
   },
   "challenge-modal.css": {
     "kind": "extended",
@@ -137,7 +137,7 @@
   "empty-state.css": {
     "kind": "extended",
     "source": "eb5dcd1a5db45477fb2e8835dcc32a8fa3d71280297ee6c650a08a11248a93f3",
-    "sha": "5a862d60defb4ec214ebd9455507782e29e8623e072bf37cfd8ace42068d9d31"
+    "sha": "b878277bd88c1604bf5fcc85ed6157b7f93c0ae3de8044691448fcb4d5bec1ff"
   },
   "footer.css": {
     "kind": "extended",

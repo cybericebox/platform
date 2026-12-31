@@ -350,27 +350,27 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
   return (
     <TemplateFrame header={<PageHeader onTitleLine="always"
         crumbs={[
-          { label: t("admin.notif.tpl.inapp"), href: "/notifications/templates/in-app" },
+          { label: t("ui.notif.menu.templates"), href: "/notifications/templates/in-app" },
           { label: notificationType ? notifTypeLabel(notificationType) : t("admin.notif.tpl.choose") },
         ]}
         title={notificationType ? notifTypeLabel(notificationType) : t("admin.notif.tpl.choose")}
         badge={template ? <StatusPill status={template.Status} label={t(statusLabelKey(template.Status))} /> : undefined}
         help={template && canWrite && isReadOnly ? t("admin.notif.tpl.readonlyHint") : undefined}
         actions={<>
+          {/* Save becomes the primary action only when there are local changes. */}
+          {!isReadOnly && (
+            <OnChange dirty={isDirty || busyAction === "save"}>
+              <Button type="button" variant="outline" disabled={busy} onClick={() => load()}>{t("admin.settings.cancel")}</Button>
+              <SaveButton dirty={isDirty} onClick={() => void handleSave()} busy={busyAction === "save"} disabled={busy || !notificationType}>
+                {t("admin.notif.tpl.save")}
+              </SaveButton>
+            </OnChange>
+          )}
           <PageMenu items={[
             template !== null && canWrite && { label: t("admin.notif.test.button"), icon: Send, onSelect: () => setTestOpen(true) },
             template !== null && { label: t("admin.notif.versions.title"), icon: History, onSelect: () => setVersionsOpen(true) },
             isDraft && canWrite && { label: t("admin.notif.tpl.deleteDraft"), icon: Trash2, danger: true, onSelect: () => setDeleteOpen(true) },
           ]} />
-          {/* Save becomes the primary action only when there are local changes. */}
-          {!isReadOnly && (
-            <OnChange dirty={isDirty || busyAction === "save"}>
-              <SaveButton dirty={isDirty} onClick={() => void handleSave()} busy={busyAction === "save"} disabled={busy || !notificationType}>
-                {t("admin.notif.tpl.save")}
-              </SaveButton>
-              <Button type="button" variant="outline" disabled={busy} onClick={() => load()}>{t("admin.settings.cancel")}</Button>
-            </OnChange>
-          )}
           {/* Only a saved draft can be published. */}
           {isDraft && !isDirty && canWrite && (
             <Button onClick={() => setPublishOpen(true)} disabled={busy}>

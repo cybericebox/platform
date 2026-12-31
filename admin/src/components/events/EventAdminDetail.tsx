@@ -1,7 +1,6 @@
 "use client"
 
 import { EventWhen } from "@/components/events/EventWhen"
-import { OnChange } from "@ui/page/OnChange"
 import { useT } from "@/i18n/useT"
 import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useRouter } from "next/navigation"
@@ -12,7 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@ui/cont
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react"
 import { getEvent, getEventSchedule, listEventManagers, setEventInfrastructure, updateEvent, type Event, type EventManager, type EventRow, type EventSchedule } from "@/api/events/catalog"
 import { useEventSiteAddress } from "@/lib/eventSite"
-import { formatDateTime } from "@/lib/locale"
+import { formatDateTime, formatNumber } from "@/lib/locale"
 import { ExternalLink } from "lucide-react"
 import { EventAnalyticsTab } from "@/components/events/EventAnalyticsTab"
 import { EventHeadCard } from "@/components/events/EventHeadCard"
@@ -52,7 +51,7 @@ function payloadOf(draft: ReturnType<typeof formOf> | null) {
   return draft ? { Name: draft.Name.trim(), Tag: draft.Tag, AvailableFrom: localToIso(draft.AvailableFrom), ArchiveAt: draft.ArchiveAt ? localToIso(draft.ArchiveAt) : null } : null
 }
 
-const dash = (value: number | undefined | null) => value === undefined || value === null ? "—" : String(value)
+const dash = (value: number | undefined | null) => value === undefined || value === null ? "—" : formatNumber(value)
 
 /** The way into the event itself: its organisers' panel. */
 function PanelButton({ tag }: { tag: string }) {
@@ -82,7 +81,7 @@ function EventSummary({ event, schedule }: { event: EventRow; schedule: EventSch
     [t("admin.events.summary.teams"), dash(event.TeamsCount)],
   ]
   // Without infrastructure an event has no stands to count.
-  if (event.InfrastructureAllowed !== false) facts.push([t("admin.events.summary.stands"), event.StandsTotal === undefined || event.StandsTotal === null ? "—" : `${event.StandsReady ?? 0} / ${event.StandsTotal}`])
+  if (event.InfrastructureAllowed !== false) facts.push([t("admin.events.summary.stands"), event.StandsTotal === undefined || event.StandsTotal === null ? "—" : `${formatNumber(event.StandsReady ?? 0)} / ${formatNumber(event.StandsTotal)}`])
   return <Card><CardContent className="pt-5">
     <dl className={`grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3 lg:grid-cols-4`}>
       {facts.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 break-words text-sm text-foreground">{value}</dd></div>)}
@@ -257,7 +256,7 @@ export function EventAdminDetail({ id, initialTab, initialReserve = false }: { i
     <TabsContent value="overview" className="space-y-4">
     <Card><CardContent className="pt-5">
       <h2 className="mb-4 flex items-center gap-1.5 text-base font-semibold text-foreground">{t("admin.events.details.title")}<FieldHelp text={t("admin.events.details.description")} /></h2>
-      <form method="post" className="space-y-4" onSubmit={save}>
+      <form method="post" noValidate className="space-y-4" onSubmit={save}>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1"><FieldLabel htmlFor="event-name" required help={t("admin.events.field.nameHelp")}>{t("admin.events.field.name")}</FieldLabel><FieldValidation label={t("admin.events.field.name")} error={fields.Name}><Input id="event-name" value={draft.Name} onChange={(e) => { setFields((current) => ({ ...current, Name: "" })); setDraft({ ...draft, Name: e.target.value }) }} required disabled={!writable} /></FieldValidation></div>
           <div className="space-y-1"><FieldLabel htmlFor="event-tag" required help={t("admin.events.field.tagHelp")}>{t("admin.events.field.tag")}</FieldLabel><FieldValidation label={t("admin.events.field.tag")} error={fields.Tag}><Input id="event-tag" value={draft.Tag} onChange={(e) => { setFields((current) => ({ ...current, Tag: "" })); setDraft({ ...draft, Tag: e.target.value }) }} required disabled={!writable} /></FieldValidation></div>
@@ -272,11 +271,10 @@ export function EventAdminDetail({ id, initialTab, initialReserve = false }: { i
           <FieldHelp text={t("admin.events.field.infrastructureHelp")} />
         </div>
         {event.InfrastructureAllowed && event.Status !== "archived" && <div data-testid="event-reservation"><EventReservationButton eventID={event.ID} name={event.Name} initialOpen={reserve} onClosed={forgetReserve} /></div>}
-        {writable && <div className="flex justify-end gap-2">
-          <OnChange dirty={isDirty || saving}>
-            <SaveButton type="submit" dirty={isDirty} busy={saving}>{t("admin.events.dialog.submit")}</SaveButton>
-            <Button type="button" variant="outline" disabled={!isDirty || saving} onClick={() => { setFields({}); setDraft(formOf(event)) }}>{t("admin.settings.cancel")}</Button>
-          </OnChange>
+        {/* Nothing to save: no room is kept for the buttons. The order is that of the dialogs. */}
+        {writable && (isDirty || saving) && <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" disabled={saving} onClick={() => { setFields({}); setDraft(formOf(event)) }}>{t("admin.settings.cancel")}</Button>
+          <SaveButton type="submit" dirty={isDirty} busy={saving}>{t("admin.events.dialog.submit")}</SaveButton>
         </div>}
       </form>
     </CardContent></Card>

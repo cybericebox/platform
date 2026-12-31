@@ -16,7 +16,7 @@ export const BLOCK = "min-h-56"
 
 export const formatAmount = (amount: Amount | null | undefined) => `${formatCpu(amount?.CPUMillicores ?? 0)} · ${formatBytes(amount?.MemoryBytes ?? 0)}`
 
-export const formatWindow = (from: string | null | undefined, to: string | null | undefined) => `${formatDateTime(from, { dateStyle: "short", timeStyle: "short" })} – ${formatDateTime(to, { dateStyle: "short", timeStyle: "short" })}`
+export const formatWindow = (from: string | null | undefined, to: string | null | undefined) => `${formatDateTime(from)} – ${formatDateTime(to)}`
 
 export type Tone = "ok" | "warn" | "danger" | "muted"
 

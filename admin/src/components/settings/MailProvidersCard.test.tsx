@@ -368,7 +368,9 @@ describe("MailProvidersCard", () => {
     fireEvent.change(screen.getByLabelText("Порт"), { target: { value: "2525" } })
     fireEvent.click(screen.getByRole("button", { name: "Перевірити підключення" }))
     await waitFor(() => expect(testMailProviderForm).toHaveBeenCalledWith(expect.objectContaining({ Host: "smtp.p1.example", Port: 2525 }), "p1"))
-    expect(await screen.findByText(/admin@example.com: 535 auth failed/)).toBeInTheDocument()
+    // Our own sentence, and the server's text apart from it, small.
+    expect(await screen.findByText(/на admin@example.com\. Перевірте/)).toBeInTheDocument()
+    expect(screen.getByText("Відповідь сервера: 535 auth failed")).toBeInTheDocument()
   })
 
   it("tests a stored provider from its row", async () => {

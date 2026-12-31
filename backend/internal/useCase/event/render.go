@@ -84,7 +84,7 @@ func (u *EventUseCase) GetEventRenderManifest(ctx context.Context, eventID uuid.
 		return EventRenderManifestView{}, model.ErrPlatform.WithError(err).Err()
 	}
 	phase := e.Lifecycle.Status(now)
-	hidden := phase == eventModel.LifecycleNotPublished || phase == eventModel.LifecycleWithdrawn
+	hidden := !phase.OpenToParticipants()
 	if hidden && !preview {
 		return EventRenderManifestView{}, eventModel.ErrEventNotFound.Err()
 	}

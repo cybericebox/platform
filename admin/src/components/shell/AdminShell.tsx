@@ -89,15 +89,15 @@ export function AdminShell({ children, failure }: { children?: React.ReactNode; 
 
   return (
     <PageTitleContext.Provider value={setPageMeta}>
-      <div className="flex h-dvh flex-col overflow-hidden bg-background">
+      <div className="flex h-dvh flex-col overflow-hidden">
         <SiteBannerBar />
         <div className="flex min-h-0 flex-1">
           <a className="ib-skip" href="#main">{t("admin.shell.skip")}</a>
           {desktop && <Sidebar account />}
           {!desktop && <MobileDrawer open={menuOpen} onOpenChange={setMenuOpen} top={menuTop} />}
-          <div className="flex min-w-0 flex-1 flex-col bg-[var(--ib-surface)]">
+          <div className="flex min-w-0 flex-1 flex-col">
             {!desktop && <TopBar ref={topBarRef} crumbs={crumbs} menuOpen={menuOpen} onMenuClick={() => { measureMenuTop(); setMenuOpen((open) => !open) }} />}
-            <main key={identity} id="main" tabIndex={-1} data-admin-scroll-root className="relative min-h-0 flex-1 overflow-auto bg-background p-4 md:px-6 md:py-4">{failure ?? sessionFailure ?? <PageGate>{children}</PageGate>}</main>
+            <main key={identity} id="main" tabIndex={-1} data-admin-scroll-root className="relative min-h-0 flex-1 overflow-auto p-4 md:px-6 md:py-4">{failure ?? sessionFailure ?? <PageGate>{children}</PageGate>}</main>
           </div>
         </div>
       </div>

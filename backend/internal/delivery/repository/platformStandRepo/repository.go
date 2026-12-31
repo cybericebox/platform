@@ -15,13 +15,27 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
 	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
 )
 
+// RemovedQueries reads which stands are removed although their stored status says otherwise.
+type RemovedQueries interface {
+	ListPlatformRemovedStands(context.Context, int16) ([]uuid.UUID, error)
+}
+
+// Removed is what every platform-wide read of stands passes to its query: the teams whose labs are all destroyed
+// and the status they count as, so the list, the filters and the counts say what the stand details say.
+func Removed(ctx context.Context, q RemovedQueries) ([]uuid.UUID, int16, error) {
+	ids, err := q.ListPlatformRemovedStands(ctx, int16(labBindingModel.ReadinessDestroyed))
+	return ids, int16(eventStandModel.StatusRemoved), err
+}
+
 type Queries interface {
+	RemovedQueries
 	ListPlatformStands(context.Context, postgres.ListPlatformStandsParams) ([]postgres.ListPlatformStandsRow, error)
 	ListPlatformStandEvents(context.Context) ([]postgres.ListPlatformStandEventsRow, error)
-	CountPlatformStandsByStatus(context.Context) ([]postgres.CountPlatformStandsByStatusRow, error)
-	CountPlatformStandsByKindStatus(context.Context) ([]postgres.CountPlatformStandsByKindStatusRow, error)
+	CountPlatformStandsByStatus(context.Context, postgres.CountPlatformStandsByStatusParams) ([]postgres.CountPlatformStandsByStatusRow, error)
+	CountPlatformStandsByKindStatus(context.Context, postgres.CountPlatformStandsByKindStatusParams) ([]postgres.CountPlatformStandsByKindStatusRow, error)
 	ListPlatformTestLabs(context.Context, postgres.ListPlatformTestLabsParams) ([]postgres.ListPlatformTestLabsRow, error)
 	GetPlatformTestLab(context.Context, uuid.UUID) (postgres.GetPlatformTestLabRow, error)
 	CountPlatformTestLabs(context.Context, time.Time) (postgres.CountPlatformTestLabsRow, error)
@@ -114,7 +128,12 @@ func (r *Repository) List(ctx context.Context, filter Filter) ([]Stand, int64, e
 			statuses = append(statuses, int16(status))
 		}
 	}
+	removed, removedStatus, err := Removed(ctx, r.q)
+	if err != nil {
+		return nil, 0, err
+	}
 	rows, err := r.q.ListPlatformStands(ctx, postgres.ListPlatformStandsParams{
+		RemovedIds: removed, RemovedStatus: removedStatus,
 		EventIds: filter.EventIDs, Statuses: statuses, Kinds: filter.Kinds, Search: filter.Search, LimitVal: filter.Limit, OffsetVal: filter.Offset,
 		SortBy: filter.SortBy, SortDir: filter.SortDir,
 	})
@@ -149,7 +168,11 @@ func (r *Repository) Events(ctx context.Context) ([]EventRef, error) {
 
 // CountByStatus returns the stand count per persisted status.
 func (r *Repository) CountByStatus(ctx context.Context) (map[eventStandModel.Status]int64, error) {
-	rows, err := r.q.CountPlatformStandsByStatus(ctx)
+	removed, removedStatus, err := Removed(ctx, r.q)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.q.CountPlatformStandsByStatus(ctx, postgres.CountPlatformStandsByStatusParams{RemovedIds: removed, RemovedStatus: removedStatus})
 	if err != nil {
 		return nil, err
 	}
@@ -162,7 +185,11 @@ func (r *Repository) CountByStatus(ctx context.Context) (map[eventStandModel.Sta
 
 // CountByKind returns the stand count per status for event teams and for the moderators team.
 func (r *Repository) CountByKind(ctx context.Context) (event, moderators StandKindCounts, err error) {
-	rows, err := r.q.CountPlatformStandsByKindStatus(ctx)
+	removed, removedStatus, err := Removed(ctx, r.q)
+	if err != nil {
+		return nil, nil, err
+	}
+	rows, err := r.q.CountPlatformStandsByKindStatus(ctx, postgres.CountPlatformStandsByKindStatusParams{RemovedIds: removed, RemovedStatus: removedStatus})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -258,7 +285,12 @@ func (r *Repository) StandFacet(ctx context.Context, field string, filter Filter
 	for _, status := range filter.Statuses {
 		statuses = append(statuses, int16(status))
 	}
+	removed, removedStatus, err := Removed(ctx, r.q)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := r.q.FacetPlatformStands(ctx, postgres.FacetPlatformStandsParams{
+		RemovedIds: removed, RemovedStatus: removedStatus,
 		Field: field, EventIds: filter.EventIDs, Statuses: statuses, Kinds: filter.Kinds, Search: filter.Search,
 	})
 	if err != nil {

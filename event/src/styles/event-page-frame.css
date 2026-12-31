@@ -11,6 +11,9 @@
 .ib-admin-shell__scroll>.ib-error:only-child{min-height:100%}
 .event-page-content{display:flex;flex:1 0 auto;flex-direction:column}
 .event-page-content>:last-child{flex:1 0 auto}
+/* A page that loads under its own title keeps the logo in the middle of the content area (EventLoading page). */
+.event-page-content{position:relative}
+.event-page-load{position:absolute;inset:0;min-height:0;pointer-events:none}
 .event-page-content .ib-board__empty,.event-challenges__countdown{display:flex;flex:1 0 auto;flex-direction:column;align-items:center;justify-content:center}
 /* The event footer is the platform credit alone. */
 .ib-footer--event .ib-footer__org>span:first-child{margin:0}

@@ -7,7 +7,7 @@ import (
 	"github.com/cybericebox/platform/backend/pkg/err"
 )
 
-// next free detail code: 30
+// next free detail code: 35
 
 var (
 	// ErrAssistantUnavailable: the assistant is off (no BRAIN_ENDPOINT), not enrolled yet, or the platform secrets
@@ -188,4 +188,14 @@ var (
 	ErrBrainInferenceUnsupported = err.ErrConflict.WithObjectCode(model.AssistantObjectCode).
 					WithMessage("The connected cyber-brain cannot set the source of the models").
 					WithDetailCode(32)
+
+	// ErrAssistantCheckActive: the module is being checked by solving already.
+	ErrAssistantCheckActive = err.ErrConflict.WithObjectCode(model.AssistantObjectCode).
+				WithMessage("The exercise is being checked already").
+				WithDetailCode(33)
+
+	// ErrAssistantCheckNothing: no task of the variant can be solved over the network of its lab or from its files.
+	ErrAssistantCheckNothing = err.ErrConflict.WithObjectCode(model.AssistantObjectCode).
+					WithMessage("The stand has no VPN entry, so there is no task to solve").
+					WithDetailCode(34)
 )

@@ -112,10 +112,17 @@ export function getNotFoundStats(range: { from?: string; to?: string }): Promise
 }
 
 export type TelegramChat = { ChatID: string; Label: string; Failing: boolean; FailingSince: string | null; LastError: string }
-export type ErrorEmailRecipient = { Email: string; UserID?: string; FirstName?: string; LastName?: string; Role?: string; Status?: string; EmailConfirmed?: boolean; Eligible: boolean }
+export type ErrorEmailRecipient = { Email: string; UserID?: string; FirstName?: string; LastName?: string; Role?: string; Status?: string; EmailConfirmed?: boolean; Eligible: boolean; SeesErrors?: boolean }
 export type ErrorSettings = { EmailRecipients?: ErrorEmailRecipient[]; Emails: string[]; EmailToSuperAdmins: boolean; TelegramEnabled: boolean; TelegramChats: TelegramChat[]; UpdatedAt: string }
 export type ErrorSettingsInput = { Emails: string[]; EmailToSuperAdmins: boolean; TelegramChats: { ChatID: string; Label: string }[] }
 export type TestResult = { Channel: "telegram" | "email" | string; Target: string; Label: string; OK: boolean; Error: string }
+
+/** A person who may be added to the alerts: active, confirmed, with the right to view errors. */
+export type ErrorCandidate = { UserID: string; FirstName: string; LastName: string; Email: string }
+
+export function listErrorCandidates(search: string): Promise<{ Items: ErrorCandidate[]; Total: number }> {
+  return apiGet<{ Items: ErrorCandidate[]; Total: number }>(`/api/admin/errors/settings/candidates?${new URLSearchParams({ search })}`)
+}
 
 export function getErrorSettings(): Promise<ErrorSettings> {
   return apiGet<ErrorSettings>("/api/admin/errors/settings").then((s) => ({ ...s, Emails: s.Emails ?? [], TelegramChats: s.TelegramChats ?? [] }))

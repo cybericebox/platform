@@ -2,7 +2,8 @@
 
 import { useCallback, useState } from "react"
 import Link from "next/link"
-import { ArrowUpRight } from "lucide-react"
+import { ArrowUpRight, UserPlus } from "lucide-react"
+import { PageMenu } from "@/components/ui/page-menu"
 import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { errorTitle } from "@/components/errors/shared"
@@ -14,6 +15,7 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { PageHeader } from "@/components/ui/page-header"
 import { Button } from "@/components/ui/button"
 import { usePolling } from "@/lib/usePolling"
+import { formatNumber } from "@/lib/locale"
 import { useRole } from "@/lib/useRole"
 import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
 import { useMayOpen } from "@/components/shell/useMayOpen"
@@ -42,12 +44,14 @@ export default function Page() {
   const attention = summary?.Attention ?? []
   const canEvent = can("events.write")
   const canInvite = can("users.invite")
-  const said = (item: (typeof attention)[number]) => t(`admin.dashboard.attention.${item.Kind}`, { count: item.Count })
+  const said = (item: (typeof attention)[number]) => t(`admin.dashboard.attention.${item.Kind}`, { count: formatNumber(item.Count) })
 
   return <div className="flex min-h-full flex-col gap-4">
     <PageHeader title={t("admin.dashboard.title")} actions={<>
-      <LiveSign updatedAt={freshAt} offline={!!error} />
-      {canInvite && <Button asChild variant="outline"><Link href="/users?invite=1">{t("admin.dashboard.action.invite")}</Link></Button>}
+      {/* A phone's bar holds one line: the time goes, the invitation moves under «⋯». */}
+      <span className="inline-flex max-md:hidden"><LiveSign updatedAt={freshAt} offline={!!error} /></span>
+      {canInvite && <Button asChild variant="outline" className="max-md:hidden"><Link href="/users?invite=1">{t("admin.dashboard.action.invite")}</Link></Button>}
+      {canInvite && <span className="md:hidden"><PageMenu items={[{ label: t("admin.dashboard.action.invite"), icon: UserPlus, href: "/users?invite=1" }]} /></span>}
       {canEvent && <Button asChild><Link href="/events?new=1">{t("admin.dashboard.action.createEvent")}</Link></Button>}
     </>} />
     {!summary && !error ? <LoadingArea className="flex-1" label={t("admin.loading")} />
@@ -60,7 +64,7 @@ export default function Page() {
               {mayOpen(ATTENTION_HREF[item.Kind])
                 ? <Link href={ATTENTION_HREF[item.Kind]} className="inline-flex min-w-0 items-center gap-2 text-sm font-medium text-foreground hover:underline">{said(item)}<ArrowUpRight aria-hidden="true" className="h-4 w-4 opacity-60" /></Link>
                 : <span className="min-w-0 text-sm font-medium text-foreground">{said(item)}</span>}
-              {item.Items && item.Items.length > 0 && <span className="flex flex-wrap gap-x-3 gap-y-1 text-sm">{item.Items.map((entry) => {
+              {item.Items && item.Items.length > 0 && <span className="flex min-w-0 max-w-full flex-wrap gap-x-3 gap-y-1 text-sm [&>*]:min-w-0 [&>*]:break-words">{item.Items.map((entry) => {
                 const label = [item.Kind === "open_errors" ? errorTitle(entry.Label) : entry.Label, entry.Same > 1 && `× ${entry.Same}`].filter(Boolean).join(" ")
                 return mayOpen(entry.Href) ? <Link key={entry.Href + entry.Label} href={entry.Href} className="text-primary hover:underline">{label}</Link>
                   : <span key={entry.Href + entry.Label} className="text-muted-foreground">{label}</span>

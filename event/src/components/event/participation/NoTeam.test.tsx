@@ -77,3 +77,15 @@ it("marks an empty required team question under that question", async () => {
     expect(screen.getByRole("textbox", {name: /Заклад/}).getAttribute("aria-invalid")).toBe("true");
     expect(api.create).not.toHaveBeenCalled();
 });
+
+it("says what to do, and under it the size and the deadline only when the event sets them", () => {
+    view();
+    expect(screen.getByRole("heading", {name: "Створіть команду або приєднайтеся"})).toBeTruthy();
+    expect(screen.getByText("Без команди завдання не відкриються.")).toBeTruthy();
+    expect(screen.queryByText(/Склад/)).toBeNull();
+    cleanup();
+    render(<QueryClientProvider client={new QueryClient()}>
+        <NoTeam event={event} rosterOpen closedReason="" linkCode="" preview={false} min={2} max={4} />
+    </QueryClientProvider>);
+    expect(screen.getByText("Склад: від 2 до 4 людей.")).toBeTruthy();
+});

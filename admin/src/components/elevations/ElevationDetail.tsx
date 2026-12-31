@@ -88,9 +88,9 @@ function AuthorHistory({ authorId, currentId, authorName }: { authorId: string; 
       {!ready ? <LoadingArea compact label={t("admin.loading")} />
         : ready.error ? <LoadError message={t("admin.elevations.history.error")} error={ready.error} compact onRetry={() => setAttempt((n) => n + 1)} />
         : items.length === 0 ? <EmptyState picture="list" message={t("admin.elevations.history.none")} />
-        : <ul className="divide-y divide-border">{items.map((entry) => <li key={entry.ID} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-sm">
+        : <ul className="divide-y divide-border">{items.map((entry) => <li key={entry.ID} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2 text-sm sm:grid-cols-[minmax(0,1fr)_9rem_8rem]">
           <Link href={`/laboratory/requests/detail?id=${encodeURIComponent(entry.ID)}`} className="min-w-0 truncate font-medium text-primary hover:underline">{entry.ExerciseName}</Link>
-          <span className="text-muted-foreground">{formatDateTime(entry.RequestedAt)}</span><StatusBadge status={entry.Status} />
+          <span className="text-muted-foreground">{formatDateTime(entry.RequestedAt)}</span><span className="justify-self-start max-sm:justify-self-end"><StatusBadge status={entry.Status} /></span>
         </li>)}</ul>}
     </div>
   </Card>

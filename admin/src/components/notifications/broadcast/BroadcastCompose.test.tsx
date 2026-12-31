@@ -51,8 +51,8 @@ describe("broadcast compose", () => {
   // The wizard: the channels and the template, a step for each channel, then the recipients.
   const next = () => fireEvent.click(screen.getByRole("button", { name: "Далі" }))
   const step = (name: RegExp) => fireEvent.click(within(screen.getByRole("list", { name: "Кроки" })).getByRole("button", { name }))
-  const emailOnly = () => fireEvent.click(screen.getByRole("checkbox", { name: "У застосунку" }))
-  const inAppOnly = () => fireEvent.click(screen.getByRole("checkbox", { name: "Електронна пошта" }))
+  const emailOnly = () => fireEvent.click(screen.getByRole("checkbox", { name: "На сайті" }))
+  const inAppOnly = () => fireEvent.click(screen.getByRole("checkbox", { name: "Пошта" }))
   const submit = () => fireEvent.click(screen.getByRole("button", { name: "Надіслати" }))
 
   /** An email alone, filled in, left on the step of the recipients. */
@@ -142,7 +142,7 @@ describe("broadcast compose", () => {
     await fillEmail()
     await screen.findByText("Отримувачів: 3")
     api.count.mockClear()
-    fireEvent.click(screen.getByRole("radio", { name: "За фільтрами" }))
+    fireEvent.click(screen.getByRole("radio", { name: /^За фільтрами/ }))
     expect(await screen.findByText("Оберіть отримувачів, щоб побачити їх кількість.")).toBeInTheDocument()
     await wait()
     expect(api.count).not.toHaveBeenCalled()
@@ -243,8 +243,8 @@ describe("broadcast compose", () => {
       expect(screen.queryByRole("radio", { name: "Технічні роботи" })).not.toBeInTheDocument()
       inAppOnly()
       fireEvent.click(await screen.findByRole("radio", { name: "Технічні роботи" }))
-      expect(screen.getByRole("checkbox", { name: "Електронна пошта" })).not.toBeChecked()
-      expect(screen.getByRole("checkbox", { name: "У застосунку" })).toBeChecked()
+      expect(screen.getByRole("checkbox", { name: "Пошта" })).not.toBeChecked()
+      expect(screen.getByRole("checkbox", { name: "На сайті" })).toBeChecked()
       next()
       expect(screen.getByLabelText("Заголовок")).toHaveValue("Роботи о 22:00")
       expect(screen.queryByLabelText("Тема")).not.toBeInTheDocument()

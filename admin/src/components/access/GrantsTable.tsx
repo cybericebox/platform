@@ -61,6 +61,7 @@ export function GrantsTable({ subject, own, adding, onAdding, onChanged }: {
   }
   const defs = useMemo<FilterDef[]>(() => [{ key: "kind", label: t("admin.access.roles.kind"), type: "choice", ops: ["in"], options: ["platform", "event", "module"].map((kind) => ({ value: kind, label: t(`admin.access.kind.${kind}`) })) }], [t])
   const list = useIndexList<GrantRow>({
+    urlPrefix: "rights.",
     table: person ? "admin.user.grants" : "admin.group.grants", scope: subject.id, columns: person ? COLUMNS : GROUP_COLUMNS, identity: "role", defs, defaultSort: { key: "role", dir: "asc" }, rowId: (row) => row.ID,
     fetch: async (query) => localPage(await read(), query, spec),
   })

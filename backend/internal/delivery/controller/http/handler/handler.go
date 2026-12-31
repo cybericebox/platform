@@ -79,7 +79,7 @@ type (
 		assistantHandler.IUseCase
 		brainHandler.IUseCase
 		assistantHandler.IStatsUseCase
-		assistantHandler.IMeasureUseCase
+		assistantHandler.ICheckUseCase
 		assistantHandler.IOpponentUseCase
 
 		// ResolveEventByTag backs the participant-route tenant-resolution
@@ -143,7 +143,7 @@ func (h *Handler) Init(router *gin.Engine) {
 		exerciseHandler.NewExerciseAPIHandler(h.useCase, h.prot).Init(baseAPI)
 		assistantHandler.New(h.useCase, h.prot).Init(baseAPI)
 		assistantHandler.NewStats(h.useCase, h.prot).Init(baseAPI)
-		assistantHandler.NewMeasure(h.useCase, h.prot).Init(baseAPI)
+		assistantHandler.NewCheck(h.useCase, h.prot).Init(baseAPI)
 		assistantHandler.NewOpponent(h.useCase, h.prot).Init(baseAPI)
 		brainHandler.New(h.useCase, h.prot).Init(baseAPI)
 

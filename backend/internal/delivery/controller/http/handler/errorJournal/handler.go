@@ -45,6 +45,7 @@ type (
 		GetErrorJournalSettings(ctx context.Context) (errorJournalUseCase.SettingsView, error)
 		SaveErrorJournalSettings(ctx context.Context, in errorJournalUseCase.SettingsInput) (errorJournalUseCase.SettingsView, error)
 		SendErrorJournalTest(ctx context.Context) ([]errorJournalUseCase.TestResult, error)
+		ListErrorRecipientCandidates(ctx context.Context, search string, page, pageSize int) ([]errorJournalUseCase.RecipientCandidate, int64, error)
 		ErrorJournalStream() (<-chan errorJournalUseCase.StreamEvent, func())
 		RecordAdminAction(ctx context.Context, entry adminAuditUseCase.Entry) error
 	}
@@ -67,6 +68,7 @@ func (h *Handler) Init(r *gin.RouterGroup) {
 	g.GET("not-found", read, h.notFound)
 	g.GET("settings", read, h.getSettings)
 	g.PUT("settings", write, h.putSettings)
+	g.GET("settings/candidates", write, h.candidates)
 	g.POST("settings/test", write, h.sendTest)
 	g.GET(":groupID", read, h.get)
 	g.PATCH(":groupID/status", write, h.setStatus)
@@ -182,6 +184,20 @@ type (
 		Status         string    `json:"Status"`
 		EmailConfirmed bool      `json:"EmailConfirmed"`
 		Eligible       bool      `json:"Eligible"`
+		// SeesErrors is false for somebody who has lost the right to view errors: they get nothing.
+		SeesErrors bool `json:"SeesErrors"`
+	}
+
+	candidateResponse struct {
+		UserID    uuid.UUID `json:"UserID"`
+		FirstName string    `json:"FirstName"`
+		LastName  string    `json:"LastName"`
+		Email     string    `json:"Email"`
+	}
+
+	candidatesResponse struct {
+		Items []candidateResponse `json:"Items"`
+		Total int64               `json:"Total"`
 	}
 
 	settingsResponse struct {
@@ -258,7 +274,7 @@ func settingsOf(v errorJournalUseCase.SettingsView) settingsResponse {
 		TelegramChats: make([]telegramChatResponse, 0, len(v.TelegramChats)), UpdatedAt: v.UpdatedAt,
 	}
 	for _, u := range v.EmailRecipients {
-		out.EmailRecipients = append(out.EmailRecipients, emailRecipientResponse{Email: u.Email, UserID: u.UserID, FirstName: u.FirstName, LastName: u.LastName, Role: u.Role, Status: u.Status, EmailConfirmed: u.EmailConfirmed, Eligible: u.Eligible})
+		out.EmailRecipients = append(out.EmailRecipients, emailRecipientResponse{Email: u.Email, UserID: u.UserID, FirstName: u.FirstName, LastName: u.LastName, Role: u.Role, Status: u.Status, EmailConfirmed: u.EmailConfirmed, Eligible: u.Eligible, SeesErrors: u.SeesErrors})
 	}
 	for _, c := range v.TelegramChats {
 		out.TelegramChats = append(out.TelegramChats, telegramChatResponse{
@@ -474,6 +490,37 @@ func (h *Handler) putSettings(c *gin.Context) {
 	response.AbortWithData(c, settingsOf(view))
 }
 
+// candidates godoc
+// @Summary  People who may be added to the error alerts
+// @Description Active, confirmed accounts with the right to view errors, by a part of the name or the address.
+// @Tags     error-journal
+// @Produce  json
+// @Param    search    query  string  false  "part of the name or the address"
+// @Param    page      query  int     false  "page, from 1"
+// @Param    pageSize  query  int     false  "10 by default, at most 50"
+// @Success  200  {object}  response.Response{data=candidatesResponse}
+// @Router   /admin/errors/settings/candidates [get]
+func (h *Handler) candidates(c *gin.Context) {
+	page, ok := intParam(c, "page")
+	if !ok {
+		return
+	}
+	pageSize, ok := intParam(c, "pageSize")
+	if !ok {
+		return
+	}
+	people, total, err := h.useCase.ListErrorRecipientCandidates(c, c.Query("search"), page, pageSize)
+	if err != nil {
+		response.AbortWithError(c, err)
+		return
+	}
+	out := candidatesResponse{Items: make([]candidateResponse, 0, len(people)), Total: total}
+	for _, p := range people {
+		out.Items = append(out.Items, candidateResponse{UserID: p.UserID, FirstName: p.FirstName, LastName: p.LastName, Email: p.Email})
+	}
+	response.AbortWithData(c, out)
+}
+
 // sendTest godoc
 // @Summary  Send a test message to every chat id and address (super admin)
 // @Description Reports each target. A chat that answers is no longer marked failing; one the bot may not write to is marked failing.
@@ -568,15 +615,16 @@ func timeParam(c *gin.Context, name string) (*time.Time, bool) {
 	return &parsed, true
 }
 
+// intParam reads a whole number of 32 bits, the most the database takes in a page; a larger one is a bad request.
 func intParam(c *gin.Context, name string) (int, bool) {
 	value := c.Query(name)
 	if value == "" {
 		return 0, true
 	}
-	n, err := strconv.Atoi(value)
+	n, err := strconv.ParseInt(value, 10, 32)
 	if err != nil {
 		response.AbortWithBadRequest(c, err)
 		return 0, false
 	}
-	return n, true
+	return int(n), true
 }

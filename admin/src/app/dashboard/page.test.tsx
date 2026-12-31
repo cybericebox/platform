@@ -69,7 +69,7 @@ describe("main page", () => {
     expect(await screen.findByRole("link", { name: /admin.dashboard.attention.mail_not_set_up/ })).toHaveAttribute("href", "/settings/mail")
   })
 
-  it("shows the events of now and soon in a table, with no stands cell for an event without stands", async () => {
+  it("shows the events of now and soon in a table, with a dash for an event without stands", async () => {
     render(<Page />)
     const table = await screen.findByRole("table", { name: "admin.dashboard.nowSoon" })
     expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["name", "status", "when", "participants", "stands"].map((key) => `admin.events.col.${key}`))
@@ -78,7 +78,7 @@ describe("main page", () => {
     expect(within(running).getByText("8/10")).toBeInTheDocument()
     expect(within(running).getByText("admin.events.lifecycle.started")).toBeInTheDocument()
     expect(within(soon).getByText("admin.events.lifecycle.published")).toBeInTheDocument()
-    expect(within(soon).getAllByRole("cell")[4]).toBeEmptyDOMElement()
+    expect(within(soon).getAllByRole("cell")[4]).toHaveTextContent("—")
     expect(screen.getByRole("link", { name: "admin.dashboard.allEvents" })).toHaveAttribute("href", "/events")
   })
 

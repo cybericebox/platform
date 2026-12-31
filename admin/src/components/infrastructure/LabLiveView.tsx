@@ -89,8 +89,10 @@ function DeviceRow({ device, canWrite, onReset, onRescue }: { device: LabDevice;
 }
 
 /** One lab down to its devices: phase, queue, image warnings, and per device the scheduler state, failure and snapshots. */
-export function LabLiveView({ live, unavailable = false, canWrite, onReset, onRescue }: {
+export function LabLiveView({ live, said, unavailable = false, canWrite, onReset, onRescue }: {
   live: LabLive | null
+  /** The state already told above the block: the phase is said again only when it differs. */
+  said?: string
   unavailable?: boolean
   canWrite: boolean
   onReset: (device: string) => void
@@ -101,8 +103,8 @@ export function LabLiveView({ live, unavailable = false, canWrite, onReset, onRe
   const phase = known(PHASES, live.Phase)
   const warning = [live.ImageWarning, live.GroupImageWarning].filter(Boolean).join(", ")
   return <div className="space-y-3">
-    <div className="flex flex-wrap items-center gap-2">
-      <Chip className={PHASE_STYLE[phase] ?? undefined}>{t(`admin.labs.detail.phase.${phase}`)}</Chip>
+    <div className="flex flex-wrap items-center gap-2 empty:hidden">
+      {phase.toLowerCase() !== said?.toLowerCase() && <Chip className={PHASE_STYLE[phase] ?? undefined}>{t(`admin.labs.detail.phase.${phase}`)}</Chip>}
       <LabQueueIndicator queue={live.Queue} />
       {live.Queue && live.Queue.Pods > 0 && <span className="text-xs text-muted-foreground">{t("admin.labs.detail.queue.pods", { started: live.Queue.Pods - live.Queue.Pending, pods: live.Queue.Pods })}</span>}
       {live.Queue?.Message && <span className="break-words text-xs text-muted-foreground">{live.Queue.Message}</span>}

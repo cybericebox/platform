@@ -4,31 +4,18 @@ import { useT } from "@/i18n/useT"
 import {useParticipantPreview} from "../ParticipantPreview";
 import {useQuery} from "@tanstack/react-query";
 import {EventLoadError} from "@/components/event/EventLoadError";
-import {z} from "zod";
 import {getManageContent, getManagePage, ManageApiError} from "@/api/manage";
+import {getVisiblePage} from "@/api/clientEventPage";
 import {usePrivateEvent} from "@/components/event/PrivateEventBootstrap";
 import {useManageAccess} from "../useManageAccess";
-import {EventPageContentSchema, type EventPageContent} from "@/types/eventContent";
 import {ContentBlocks} from "./ContentBlocks";
 import {PageColumn} from "./PageColumn";
 import {BlockingPageConfirm} from "../BlockingPageConfirm";
 import {DemoPageConfirm} from "../demoGates";
 import {EventLoading} from "../EventLoading";
 import {NotFoundScreen} from "../NotFoundScreen";
-import {requireApiOrigin} from "@/utils/origins";
 import {useContentAtItsTime} from "./useContentAtItsTime";
 import {BlocksAnnouncement} from "./BlocksAnnouncement";
-
-async function getVisiblePage(eventID: string, slug: string): Promise<EventPageContent | null> {
-    const api = requireApiOrigin();
-    const response = await fetch(`${api}/api/events/${encodeURIComponent(eventID)}/content/pages/${encodeURIComponent(slug)}`, {
-        credentials: "include", cache: "no-store", headers: {Accept: "application/json"},
-    });
-    if (response.status === 404) return null;
-    if (!response.ok) throw new ManageApiError(response.status, undefined, undefined, undefined, response.headers.get("X-Request-ID") ?? undefined);
-    const body: unknown = await response.json();
-    return z.object({Data: EventPageContentSchema}).parse(body).Data;
-}
 
 export function ClientContentPage({slug, publicEventID}: {slug: string; publicEventID?: string}) {
     const t = useT()

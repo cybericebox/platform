@@ -45,6 +45,7 @@ export function SignalDefaultsSection() {
   const saves = useRowSaves<Row>(rowKey, (_row, patch) => updateSignalDefault((patch.email ?? patch.inApp)!))
   const defs = useMemo<FilterDef[]>(() => CHANNELS.map(({ key, channel }) => ({ key, label: notifChannelLabel(channel), type: "choice", ops: ["in"], options: ["on", "off"].map((value) => ({ value, label: t(`admin.notif.settings.${value}`) })) })), [t])
   const list = useIndexList<Row>({
+    urlPrefix: "signals.",
     table: "admin.notif.event-defaults", columns: COLUMNS, identity: "type", defs, defaultSort: { key: "type", dir: "asc" }, rowId: rowKey,
     fetch: async (query) => { await saves.settled(); const all = await read(); saves.remember(all, rowKey); return localPage(all, query, SPEC) },
   })

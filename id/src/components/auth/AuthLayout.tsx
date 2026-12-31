@@ -5,6 +5,7 @@ import { AuthSidePanel, type AuthVariant } from "./AuthSidePanel"
 import { cn } from "@/utils/cn"
 import { PageFooter } from "@/components/PageFooter"
 import { Wordmark } from "@/components/brand/Wordmark"
+import { PageOutline } from "@ui/page-outline/PageOutline"
 
 const Framed = React.createContext(false)
 
@@ -41,7 +42,8 @@ export function AuthLayout({
           lg:order-* only places them on the screen (the panel side alternates per page). */}
       <div
         className={cn(
-          "flex min-w-0 flex-col bg-paper",
+          "flex min-w-0 flex-col",
+          variant === "signin" && "relative isolate",
           reversed ? "lg:order-2" : "lg:order-1"
         )}
       >
@@ -54,6 +56,7 @@ export function AuthLayout({
         </main>
         {/* narrow screens: theme switch at the bottom (on wide screens it sits in the panel footer) */}
         <PageFooter className="pt-0 lg:hidden" />
+        {variant === "signin" && <PageOutline kind="keys" />}
       </div>
       <AuthSidePanel variant={variant} className={reversed ? "lg:order-1" : "lg:order-2"} />
     </div>

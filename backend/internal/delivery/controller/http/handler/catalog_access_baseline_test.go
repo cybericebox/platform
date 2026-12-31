@@ -496,7 +496,7 @@ func newCatalogWorld(t *testing.T, db *testhelpers.TestDB) *catalogWorld {
 	calendarUC := calendarUseCase.New(calendarUseCase.Dependencies{Store: resourceCalendarRepo.New(q)})
 	assistantUC := assistantUseCase.New(assistantUseCase.Dependencies{Store: brainConnectionRepo.New(q), Cipher: key,
 		Runs:  assistantRunRepo.New(q).WithUnitOfWork(postgres.NewUnitOfWorker[assistantRunRepo.Queries](uows)),
-		Users: userRepo.New(q), Labs: w.uc, Tasks: w.uc})
+		Users: userRepo.New(q), Labs: w.uc, Tasks: w.uc, Checks: assistantRunRepo.New(q), Solve: w.uc})
 
 	w.hosts = config.HostsConfig{Root: "example.test", API: "api.example.test", ID: "id.example.test", Admin: "admin.example.test", Exercises: "exercises.example.test", EventDomain: "example.test"}
 	auth := config.AuthConfig{SessionEncryptionKey: catalogSessionKey, Hosts: w.hosts, SessionIdleTTL: 240 * time.Hour}
@@ -508,11 +508,13 @@ func newCatalogWorld(t *testing.T, db *testhelpers.TestDB) *catalogWorld {
 	engine := func(cfg config.AuthConfig) *gin.Engine {
 		prot := protection.New(protection.Dependencies{UseCase: signer, Config: cfg, Rights: store, Factors: factors, Access: w.guard})
 		router := gin.New()
+		// As the real router: a handler passes its own context on, and the use case reads the request through it.
+		router.ContextWithFallback = true
 		router.Use(gin.CustomRecoveryWithWriter(io.Discard, func(c *gin.Context, _ any) { c.AbortWithStatus(http.StatusInternalServerError) }), response.WithErrorHandler)
 		exerciseHandler.NewExerciseAPIHandler(catalogUseCases{ExerciseUseCase: w.uc, MediaUseCase: mediaUC}, prot).Init(router.Group("api"))
 		accessHandler.New(accessUseCases{Roles: accessUC}, prot).Init(router.Group("api"))
 		calendarHandler.NewResourceCalendarAPIHandler(calendarUC, prot).Init(router.Group("api"))
-		assistantHandler.NewMeasure(assistantUC, prot).Init(router.Group("api"))
+		assistantHandler.NewCheck(assistantUC, prot).Init(router.Group("api"))
 		assistantHandler.NewOpponent(assistantUC, prot).Init(router.Group("api"))
 		return router
 	}

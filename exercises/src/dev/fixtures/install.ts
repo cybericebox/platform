@@ -19,6 +19,8 @@
  *   ?booked=1                           the author holds a booked window
  *   ?conflict=1                         the next draft write (PUT draft, PATCH identity) answers 409 70922, as if another author had saved meanwhile
  *   ?cables=on|unavailable|off          console lines: ports, cables, a defender block and a seated bot (on: the labs serve them; unavailable: none does), default off
+ *   ?solve=none|starting|running|done|partial|failed|off   the check of the module by solving it (off: Cyber Brain solves nothing), default none;
+ *                                       /cyber-brain/?session=fx is a chat that made the module and proposes the check
  *   ?fx=reset                           forget the switches
  * An import archive named «new» or «blocked» (task-new.zip) previews as a new exercise / with blocked events;
  * uploads (chunks included) are answered, nothing is stored.
@@ -29,6 +31,7 @@ import {
   buildCapabilities, buildDeployStatus, fixtureConsoleCables, fixtureDossier, gatewaysOfTopology, withConsoleLines, withVirtualMachine, FIXTURE_VM_RESOURCES, type FixtureGateway, buildDraft, buildExercise, buildImportPreview, buildListItem, type DraftShape, type ImportKind, type LabsMode,
 } from "./data"
 
+import { buildSolveCheck, fixtureChat } from "./solveCheck"
 import { labPage, type LabPageKind } from "./labPages"
 
 const MARK = "[editor fixtures]"
@@ -139,6 +142,7 @@ export function installFixtures(): void {
   const me = () => stamp(FIXTURE_ME.ID, `${FIXTURE_ME.FirstName} ${FIXTURE_ME.LastName}`)
   const deploys = new Map<string, Deploy>()
   let counter = 0
+  let solving: string | null = null
   const uploadNames = new Map<string, string>()
   const uploadStatus = (id: string, received: number) => ({ UploadID: id, Name: uploadNames.get(id) ?? "", Size: 22, ChunkSize: 1_048_576, Chunks: 1, ChunksReceived: received, ReceivedBytes: received * 22, ExpiresAt: new Date(Date.now() + 3_600_000).toISOString() })
   const importKind = (source: string): ImportKind => { const name = uploadNames.get(source) ?? ""; return name.includes("blocked") ? "blocked" : name.includes("new") ? "new" : "update" }
@@ -187,6 +191,16 @@ export function installFixtures(): void {
     }
     if (path === "/api/access/me") return json({ All: { Active: ["module.create", "brain.use"], Inactive: [] }, Events: [], Modules: [] })
     if (path === "/api/assistant/status") return json({ Connected: true })
+    if (path === "/api/assistant/ideas") return json([])
+    if (path === "/api/assistant/sessions/fx/events") return fixtureChat()
+    if (path === "/api/assistant/sessions/fx/save") return json({ State: "done" })
+    if (path === `${ex}/solve-check` || path === `${ex}/solve-check/stop`) {
+      if (method === "POST") {
+        await new Promise((resolve) => setTimeout(resolve, 600))
+        solving = path.endsWith("/stop") ? "stopped" : "starting"
+      }
+      return json(buildSolveCheck(solving ?? query.get("solve") ?? "none"))
+    }
     if (path === "/api/exercises/access") return json(FIXTURE_ACCESS)
     if (path === "/api/access/groups") return json([{ ID: "fx-group", Name: "Викладачі кафедри" }])
     // Who may use the module: the signed-in person is its author, so the dialog can be tried in full.

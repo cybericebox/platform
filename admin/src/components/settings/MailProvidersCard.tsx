@@ -106,13 +106,19 @@ function inputFrom(form: ProviderForm): MailProviderInput {
   }
 }
 
-function testText(result: MailTestResult): string {
+/** The text of the mail server as it came: small, under our own sentence in the language of the panel. */
+function ServerAnswer({ error }: { error?: string | null }) {
+  const t = useT()
+  return error ? <span className="mt-1 block break-words text-xs opacity-75">{t("admin.mail.serverAnswer", { error })}</span> : null
+}
+
+function testText(result: MailTestResult): React.ReactNode {
   if (result.Sent) {
     return result.Transport
       ? t("admin.mail.test.sentVia", { recipient: result.Recipient, transport: mailTransportLabel(result.Transport) })
       : t("admin.mail.test.sent", { recipient: result.Recipient })
   }
-  return t(result.Recipient ? "admin.mail.test.failedTo" : "admin.mail.test.failed", { recipient: result.Recipient, error: result.Error || t("admin.mail.test.unknownError") })
+  return <>{t(result.Recipient ? "admin.mail.test.failedTo" : "admin.mail.test.failed", { recipient: result.Recipient })}<ServerAnswer error={result.Error} /></>
 }
 
 const dateText = (iso: string) => formatListDateTime(iso)
@@ -368,7 +374,7 @@ function ProviderRow({ provider, position, first, last, canWrite, testing, resul
         </div>
       </div>
       {failedLastAttempt && provider.LastErrorAt && (
-        <p className="break-words text-xs text-destructive" data-testid="mail-provider-error">{t("admin.mail.providers.lastAttemptFailed", { date: dateText(provider.LastErrorAt), error: provider.LastError })}</p>
+        <p className="break-words text-xs text-destructive" data-testid="mail-provider-error">{t("admin.mail.providers.lastAttemptFailed", { date: dateText(provider.LastErrorAt) })}<ServerAnswer error={provider.LastError} /></p>
       )}
       <Link href={`/logs/errors/?kind=mail&status=all&q=${encodeURIComponent(`smtp-provider:${provider.ID}`)}`} className="inline-block text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
         {t("admin.mail.providers.errorHistory")}
@@ -499,7 +505,7 @@ function ProviderDialog({ provider, onClose, onSaved, onTested }: {
                 <Button type="button" variant="ghost" onClick={() => change("ClearPassword", false)}>{t("admin.mail.cancel")}</Button>
               </div>
             ) : (
-              <div className="flex gap-2">
+              <div className="flex flex-col items-start gap-2 [&>:first-child]:w-full">{/* The field keeps the whole width. */}
                 <PasswordInput id="mail-password" value={form.Password} onChange={(event) => change("Password", event.target.value)} autoComplete="new-password" placeholder={passwordSet ? t("admin.mail.passwordSet") : ""} />
                 {passwordSet && <Button type="button" variant="outline" className="shrink-0" onClick={() => { change("ClearPassword", true); change("Password", "") }}>{t("admin.mail.clearPassword")}</Button>}
               </div>

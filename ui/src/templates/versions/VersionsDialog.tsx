@@ -38,10 +38,12 @@ type Props = {
   onRestore: (id: string) => Promise<boolean>
   diff: (versionId: string) => Promise<DiffLine[]>
   status: (status: TemplateVersion["Status"]) => ReactNode
+  /** How the panel writes a moment; the browser's own where it has no rule. */
+  date?: (iso: string) => string
 }
 
 /** The versions of one template: open, compare with the current one, restore as a draft. */
-export function VersionsDialog({ open, onOpenChange, versions, loadError, onRetry, currentId, hrefFor, canWrite, dirty, busy, onRestore, diff, status }: Props) {
+export function VersionsDialog({ open, onOpenChange, versions, loadError, onRetry, currentId, hrefFor, canWrite, dirty, busy, onRestore, diff, status, date }: Props) {
   const t = useT()
   const [restoreSource, setRestoreSource] = useState<TemplateVersion | null>(null)
   const [restoring, setRestoring] = useState(false)
@@ -76,7 +78,7 @@ export function VersionsDialog({ open, onOpenChange, versions, loadError, onRetr
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 {status(version.Status)}
-                <time className="text-xs text-(--ib-dim)" dateTime={version.PublishedAt ?? version.UpdatedAt}>{new Date(version.PublishedAt ?? version.UpdatedAt).toLocaleString(getLocale())}</time>
+                <time className="text-xs text-(--ib-dim)" dateTime={version.PublishedAt ?? version.UpdatedAt}>{(date ?? ((iso: string) => new Date(iso).toLocaleString(getLocale())))(version.PublishedAt ?? version.UpdatedAt)}</time>
               </div>
               <p className="mt-1 truncate text-sm text-(--ib-ink)">{version.Heading}</p>
             </div>

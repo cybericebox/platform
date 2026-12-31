@@ -4,6 +4,7 @@ import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 
 import { ServerDownPicture } from "@ui/state-pictures/StatePicture"
+import { PageOutline } from "@ui/page-outline/PageOutline"
 import { Button } from "@/components/ui/button"
 import { apiOrigin } from "@/lib/origins"
 import { getServiceStatus, probeService, reportServiceAvailable, startOutageGrace, subscribeServiceStatus } from "@/lib/serviceStatus"
@@ -110,6 +111,7 @@ function OutageDialog({ onCheck }: { onCheck: () => Promise<void> }) {
   return <div className="ib-service-down" style={area ?? undefined}>
     <div className="ib-service-down__card" role="alertdialog" aria-modal={area ? undefined : true} aria-labelledby={titleId} aria-describedby={descId}>
       <ServerDownPicture />
+      <PageOutline kind="network" />
       <h2 className="ib-service-down__title" id={titleId}>{t("serviceGate.title")}</h2>
       <p className="ib-service-down__text" id={descId}>{t("serviceGate.body")}</p>
       <p className="ib-service-down__status" role="status" aria-live="polite">{checking ? t("serviceGate.checking") : t("serviceGate.nextTry", { seconds })}</p>

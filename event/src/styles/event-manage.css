@@ -130,6 +130,8 @@ textarea.event-join-input{min-height:calc(attr(rows type(<number>),2)*1lh + 2*va
 .event-manage-color>input[type="color"]{width:var(--ib-control-h-lg);height:var(--ib-control-h-lg);padding:4px;border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-surface);cursor:pointer;flex:none}
 .event-manage-color>input[type="color"]:disabled{cursor:not-allowed;opacity:.65}
 .event-manage-notice,.event-manage-feedback{display:flex;align-items:center;gap:var(--ib-2);padding:var(--ib-3) var(--ib-4);margin-bottom:var(--ib-5);border-radius:var(--ib-r);background:var(--ib-soft);color:var(--ib-ink);font-size:var(--ib-fs-13)}
+/* On the ground of the page a notice is a white sheet of its own: its tint would be lost there. */
+:is(.event-manage-results,.event-stands,.event-resources)>.event-manage-notice{border:1px solid var(--ib-line);background:var(--ib-surface)}
 .event-manage-feedback--error{background:var(--ib-danger-bg);color:var(--ib-danger)}
 .event-manage-validation{color:var(--ib-danger);font-size:var(--ib-fs-13)}
 .event-manage-warning{display:flex;align-items:center;gap:var(--ib-3);padding:var(--ib-4);border:1px solid var(--ib-danger);border-radius:var(--ib-r);background:var(--ib-danger-bg);color:var(--ib-danger);font-size:var(--ib-fs-13);font-weight:var(--ib-w-semibold)}
@@ -935,7 +937,7 @@ p.event-in-place__ghost{margin:0}
 /* Resources: the picker line, the set line and the team plan (flat: no shadows, no accents on the edge) */
 .event-resources-line{color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .event-exercise-picker__resources{display:block;margin-top:var(--ib-1)}
-.event-resource-plan{display:grid;gap:var(--ib-2);padding:var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r)}
+.event-resource-plan{display:grid;gap:var(--ib-2);padding:var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-surface)}
 .event-resource-plan h3,.event-resource-plan p{margin:0}
 .event-resource-plan h3{font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
 .event-resource-plan__note{color:var(--ib-dim);font-size:var(--ib-fs-12)}
@@ -963,7 +965,7 @@ p.event-in-place__ghost{margin:0}
 :is(.event-manage-shell,.event-participant-shell) .ib-admin-side[data-folded] .event-manage-brand__tip{flex:none}
 /* The next page is on the way: the plain loader in the middle of the content area, no frame around it. */
 /* The page behind the frames and blocks is the light grey of the platform panel; tables and fields stay white. */
-.event-manage-shell .ib-admin-shell__main{position:relative;background:var(--ib-paper)}
+.event-manage-shell .ib-admin-shell__main{position:relative}
 .event-manage-wait{position:absolute;inset:var(--ib-topbar-h) 0 0;z-index:20;display:flex;background:var(--ib-surface)}
 /* A page that is only its loader fills the content area, so the loader stands in its middle. */
 /* A page that is not there stands in the middle of the whole free area. */

@@ -1,0 +1,12 @@
+/* The ground of every page of every site: a cool tint of the site's own colour (an event keeps its own), with tables,
+   cards and forms as white sheets on it. A page or a shell must not paint over it. */
+:root:not([data-theme="dark"]), [data-theme="light"][data-theme] {
+  --ib-ground: color-mix(in srgb, var(--ev-brand) 4%, #F3F5FB);
+  --ib-line: color-mix(in srgb, var(--ev-brand) 6%, #E1E3ED);
+}
+[data-theme="dark"][data-theme] { --ib-ground: var(--ib-paper); }
+html { background: var(--ib-ground); }
+body { background: transparent; }
+/* The design system's own shell and error page paint a ground of their own; its copies are not edited by hand. */
+html .ib-admin-shell__main, html .ib-error--page { background: transparent; }
+

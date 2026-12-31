@@ -27,6 +27,10 @@ import { GatewayLimitProvider } from "@/components/exercises/editor/gatewayLimit
 import { EditorProvider, type EditorApi } from "@/components/exercises/editor/context"
 import { EditorHeader } from "@/components/exercises/editor/EditorHeader"
 import { EditorShell } from "@/components/exercises/editor/EditorShell"
+import { useSolveCheck } from "@/lib/useSolveCheck"
+import { solveActive } from "@/api/exercises/solveCheck"
+import { SolveCheckCard } from "./solveCheck/SolveCheckCard"
+import { SolveStartDialog } from "./solveCheck/SolveStart"
 import { TestStartDialog } from "@/components/exercises/editor/slots"
 import { cancelBooking, getRoom, type Booking } from "@/api/exercises/testLabs"
 import { runMinutes } from "@/components/exercises/editor/test/TestStartDialog"
@@ -83,7 +87,7 @@ import { functionalAllowed } from "@/lib/consent"
 
 // eventId: owner event of a new exercise (from /new?event=…), used from Phase 2 on.
 type Props = { exerciseId: string | null; versionId: string | null; eventId?: string | null; /** The variant a refused test start came back with: the start dialog opens on it. */ testVariant?: string | null }
-type DialogName = "history" | "snapshot" | "revert" | "restore" | "archive" | "delete" | "export" | "access" | "duplicate" | "import" | "test" | "reload"
+type DialogName = "history" | "snapshot" | "revert" | "restore" | "archive" | "delete" | "export" | "access" | "duplicate" | "import" | "test" | "reload" | "solve"
 
 /** A backend that does not say who reads the working copy leaves it to who edits it. */
 const mayViewDraft = ({ Permissions }: { Permissions?: ExercisePermissions | null }) => Permissions?.CanViewDraft ?? Permissions?.CanEdit ?? false
@@ -181,6 +185,8 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null, testVariant = n
   const brain = useBrainUse()
   // Cyber Brain asks the platform for the source by the version: the working copy, else the published one.
   const sourceVersion = exercise?.DraftVersionID ?? exercise?.PublishedVersionID ?? null
+  // The check by solving is for who may edit the module: its steps show a solution.
+  const solve = useSolveCheck(exercise && permissions.write && !isVersion && !readOnly ? exercise.ID : null)
   const editing = !editor.replacementActive && !isVersion && !archived && mode === "edit" && permissions.write && !readOnly && (exercise !== null || owner !== null)
   const replacementJob = useImportJob(editor.replacementRecovery?.jobID ?? null)
   const [replacementError, setReplacementError] = useState<string | null>(null)
@@ -416,6 +422,16 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null, testVariant = n
     else setDialog("test")
   }
 
+  // The check takes what is saved, of the variant that is open; what is wrong with the draft is told by its own words.
+  const startSolve = async (): Promise<boolean> => {
+    const target = await actions.test(position.variant)
+    if (!target) return false
+    await solve.start({ versionId: target.versionId, variantId: target.variantId })
+    return true
+  }
+  const solveVariant = editor.version?.Variants[position.variant] ?? editor.version?.Variants[0]
+  const solveBlocked = solveVariant && solveVariant.Topology.Devices.length > 0 && !solveVariant.Topology.Devices.some((device) => device.Type === "vpn_gateway") && !solveVariant.Tasks.some((task) => (task.Attachments?.length ?? 0) > 0)
+
   const owners = access ? ownerOptions(access, t("exercises.owner.catalog")) : []
   if (!exerciseId && !permissions.write) {
     return <NoAccessScreen mode="block" title={t("admin.ex.create.forbidden")} />
@@ -467,6 +483,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null, testVariant = n
     : permissions.write && <AccessCard moduleId={null} version={0} onManage={() => {}} />
   const pageData = {
     accessCard,
+    solveCard: exercise && <SolveCheckCard read={solve} />,
     authorNamed: exercise ? viewsAccess : Boolean(permissions.write),
     ownerField,
     identityForm: editor.identityForm, exercise, publishedVersion, publishedAt,
@@ -514,6 +531,8 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null, testVariant = n
         onOpenTest={activeDeploy ? () => openTest() : undefined}
         onTest={onTest}
         testing={starting}
+        onSolve={exercise && permissions.write && !archived && solve.view?.Available && !solveActive(solve.view.Check) ? () => setDialog("solve") : undefined}
+        solveBlockedReason={solveBlocked ? t("exercises.solve.noVpn") : undefined}
         booking={testBookings.bookings[0]}
         onCancelBooking={() => { setDropError(""); setDropping(testBookings.bookings[0] ?? null) }}
         onHistory={() => setDialog("history")}
@@ -560,6 +579,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null, testVariant = n
     </div>
 
     {dialog === "test" && <TestStartDialog variants={getTestVariants()} current={testFor ?? position.variant} expected={editor.draftForm.getValues("ExpectedMinutes")} busy={actions.busy} onStart={startTest} onClose={() => { setDialog(null); setTestFor(null) }} sizeOf={testSize} bookings={testBookings.bookings} onBooked={() => void testBookings.reload()} />}
+    <SolveStartDialog open={dialog === "solve"} start={startSolve} onClose={() => setDialog(null)} />
     <ConfirmDialog open={dropping !== null} tone="danger" busy={dropBusy} error={dropError} title={t("exercises.book.cancelTitle")} description={t("exercises.book.cancelDescription")}
       confirmLabel={t("exercises.book.cancel")} busyLabel={t("exercises.book.cancelling")} cancelLabel={t("exercises.book.keep")} onCancel={() => setDropping(null)} onConfirm={() => void dropBooking()} />
     {dialog === "history" && exercise && <HistoryDialog exerciseId={exercise.ID} viewingVersionId={versionId}

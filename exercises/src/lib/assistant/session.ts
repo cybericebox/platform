@@ -67,6 +67,8 @@ export interface SessionState {
   savedExerciseId: string | null
   /** The last save that failed: its event, and the platform's error code. */
   saveFailure: { seq: number; code: string } | null
+  /** The chat proposes to check the module by solving these tasks (none named: all). */
+  checkAsked: { tasks: string[] } | null
   /** What went wrong last, in the words of the service; a new message or a new attempt clears it. */
   error: string | null
 }
@@ -76,7 +78,7 @@ export const LOG_LIMIT = 2000
 
 export const EMPTY_SESSION: SessionState = {
   seq: 0, status: "talking", expiresAt: null, messages: [], spec: null, steps: [], logs: {}, acts: {}, runs: [],
-  measure: null, archive: null, attachments: [], savedExerciseId: null, saveFailure: null, error: null,
+  measure: null, archive: null, attachments: [], savedExerciseId: null, saveFailure: null, checkAsked: null, error: null,
 }
 
 function upsertRun(runs: TestRun[], run: number, total: number, change: (current: TestRun) => TestRun): TestRun[] {
@@ -108,7 +110,7 @@ export function applyEvent(state: SessionState, event: AssistantEvent): SessionS
     case "plan":
       // A new plan is a new attempt: what the previous one produced no longer describes the task.
       return {
-        ...next, logs: {}, acts: {}, runs: [], measure: null, archive: null, savedExerciseId: null, saveFailure: null,
+        ...next, logs: {}, acts: {}, runs: [], measure: null, archive: null, savedExerciseId: null, saveFailure: null, checkAsked: null,
         steps: event.steps.map((key) => ({ key, status: "pending" as const, startedAt: null, endedAt: null, error: null, attempt: null })),
       }
     case "step": {
@@ -170,6 +172,10 @@ export function applyEvent(state: SessionState, event: AssistantEvent): SessionS
       return { ...next, savedExerciseId: event.exerciseId, saveFailure: null }
     case "save_failed":
       return { ...next, saveFailure: { seq: event.seq, code: event.code } }
+    case "check_asked":
+      return { ...next, checkAsked: { tasks: event.tasks } }
+    case "check":
+      return { ...next, checkAsked: null }
     case "error":
       return { ...next, error: failureText(event.message, event.code) }
   }

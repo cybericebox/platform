@@ -1,0 +1,17 @@
+/* The check of a module by solving it: a card of «General» and of the pane beside a chat. */
+.solve-check { display:flex; flex-direction:column; gap:12px; }
+/* The pane beside a chat has no styles of «General». */
+.solve-check>h2 { font-size:14px; font-weight:600; color:var(--ib-ink); }
+.solve-tasks { display:flex; flex-direction:column; }
+.solve-task { display:grid; grid-template-columns:16px minmax(0,1fr) auto; gap:2px 8px; align-items:start; padding-block:8px; font-size:13px; line-height:20px; }
+.solve-task+.solve-task { border-top:1px solid var(--ib-line); }
+.solve-mark { display:flex; height:20px; align-items:center; justify-content:center; }
+.solve-outcome { font-size:12px; color:var(--ib-dim); white-space:nowrap; }
+.solve-outcome--why { cursor:help; text-decoration:underline dotted; text-underline-offset:3px; border-radius:4px; }
+.solve-outcome--why:focus-visible,.solve-steps-toggle:focus-visible,.solve-steps:focus-visible { outline:2px solid var(--ib-action); outline-offset:2px; }
+.solve-facts { grid-column:2 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:2px 12px; font-size:12px; color:var(--ib-dim); }
+.solve-steps-toggle { display:inline-flex; align-items:center; gap:4px; border-radius:4px; color:var(--ib-dim); }
+.solve-steps-toggle:hover { color:var(--ib-ink); }
+@media(pointer:coarse){ .solve-steps-toggle { min-height:44px; } }
+.solve-steps { grid-column:1 / -1; max-height:240px; overflow:auto; margin-top:4px; padding:8px; border:1px solid var(--ib-line); border-radius:6px; font-family:var(--font-mono, monospace); font-size:12px; line-height:18px; }
+.solve-steps>li { display:grid; grid-template-columns:24px minmax(0,1fr); gap:8px; padding-block:2px; }

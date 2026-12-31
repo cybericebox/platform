@@ -5,9 +5,12 @@ import (
 	"errors"
 	"io"
 	"slices"
+	"time"
 
 	"github.com/gofrs/uuid"
 
+	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/model"
 	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 	eventChallengeModel "github.com/cybericebox/platform/backend/internal/model/eventChallenge"
 	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
@@ -20,9 +23,18 @@ import (
 // The routes of the hidden team of the organisers under manage/ follow the rule of every participant: they are the
 // participant paths, taken by a holder of both rights of that team. Showing, start, parts, end and limits hold.
 
-// asOrganiser marks the request as made for the hidden team; a person who may not play for it is refused.
+// asOrganiser marks the request as made for the hidden team; a person who may not play for it is refused. Who takes part
+// in the event that is open to its participants is only a participant there, whatever they may do; an application that
+// was not approved, or a part in an event closed to its participants, takes nothing from an organiser.
 func (u *EventUseCase) asOrganiser(ctx context.Context, eventID, userID uuid.UUID) (context.Context, error) {
-	marked, err := u.AsOrganisersTeam(ctx, eventID, userID)
+	playing, err := u.playsInOpenEvent(ctx, eventID, userID)
+	if err != nil {
+		return ctx, err
+	}
+	if playing {
+		return ctx, eventManagerModel.ErrEventManagementForbidden.Err()
+	}
+	marked, err := u.markOrganiser(ctx, eventID, userID)
 	if err != nil {
 		return ctx, err
 	}
@@ -30,6 +42,28 @@ func (u *EventUseCase) asOrganiser(ctx context.Context, eventID, userID uuid.UUI
 		return ctx, eventManagerModel.ErrEventManagementForbidden.Err()
 	}
 	return marked, nil
+}
+
+// playsInOpenEvent says that the person is an approved participant of the event while it is open to its participants.
+func (u *EventUseCase) playsInOpenEvent(ctx context.Context, eventID, userID uuid.UUID) (bool, error) {
+	participant, err := u.participants.Get(ctx, eventID, userID)
+	if repositoryTools.IsObjectNotFoundError(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to get event participant").Err()
+	}
+	if participant.Status != participantModel.StatusApproved {
+		return false, nil
+	}
+	e, err := u.events.GetByID(ctx, eventID)
+	if repositoryTools.IsObjectNotFoundError(err) {
+		return false, eventModel.ErrEventNotFound.Err()
+	}
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
+	}
+	return e.Lifecycle.Status(time.Now()).OpenToParticipants(), nil
 }
 
 // asCaller is asOrganiser for the signed-in caller.

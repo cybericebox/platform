@@ -61,6 +61,7 @@
   "73601": "The module authoring assistant is not available",
   "73609": "The finished module could not be imported",
   "73610": "The finished module is still being imported",
+  "73633": "The module is being checked already",
   "73621": "The module this edit belongs to is archived",
   "73624": "The module has a device named like a control gateway the platform adds for opponents",
   "74301": "A test laboratory is running for this module. End it and try again."

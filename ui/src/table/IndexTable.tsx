@@ -2,10 +2,12 @@
 
 import { DetailsSplit } from "../page/Details"
 import { useT } from "@host/i18n/useT"
-import { isValidElement, type ReactNode, type CSSProperties } from "react"
+import { cn } from "@host/utils/cn"
+import { isValidElement, useRef, type ReactNode, type CSSProperties } from "react"
 import type { MouseEvent } from "react"
 import { SortTh, TableState, TableWrap, Th, TimeText } from "@ui/table/DsTable"
 import { useFittedWidths } from "@ui/table/useFittedWidths"
+import { useAutoDrop } from "@ui/table/useAutoDrop"
 import { Checkbox } from "@host/components/ui/checkbox"
 import { SearchInput } from "@ui/table/search-input"
 import { PageHeader } from "@host/components/ui/page-header"
@@ -19,6 +21,7 @@ import { ResizeHandle } from "./ResizeHandle"
 import { SelectionBar } from "./SelectionBar"
 import type { EmptyKind } from "@ui/state-pictures/StatePicture"
 import type { FilterDef } from "./filters"
+import { columnWidth } from "./columns"
 import type { ColumnDef, IndexList } from "./useIndexList"
 
 export { TimeText }
@@ -106,7 +109,16 @@ export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabe
   const byKey = new Map(columns.map((c) => [c.key, c]))
   // Beside the details of a row the table stays a table (16.23): it keeps who, the state and the date; the rest is in the block.
   const marked = columns.some((c) => c.beside)
-  const cols = details ? list.cols.filter((key, index) => key === identity || (marked ? byKey.get(key)?.beside : key === "status" || key === "state" || index === list.cols.length - 1)) : list.cols
+  const chosen = details ? list.cols.filter((key, index) => key === identity || (marked ? byKey.get(key)?.beside : key === "status" || key === "state" || index === list.cols.length - 1)) : list.cols
+  // A table that marks a flexible column is sized by its content, until the person drags a width of their own.
+  // Beside the details of a row the table is narrow: there the widths stay fixed.
+  const sized = !details && columns.some((c) => c.grow) && chosen.every((key) => list.widthOf(key) === columnWidth(byKey.get(key)?.width, undefined))
+  const tableRef = useRef<HTMLTableElement>(null)
+  // Columns given up for room stay in «Columns»; a person's own set of columns is never cut.
+  const order = sized && !list.customCols ? chosen.filter((key) => byKey.get(key)?.drop).sort((a, b) => byKey.get(a)!.drop! - byKey.get(b)!.drop!) : []
+  const dropped = useAutoDrop(list.scrollRef, tableRef, order, list.rows)
+  const cols = chosen.filter((key) => !dropped.has(key))
+  const grows = cols.filter((key) => byKey.get(key)?.grow).length
   const actionsWidth = ownWidth ?? 120
   const fixed = (hasSelect ? SELECT_W : 0) + (rowActions ? actionsWidth : 0)
   const widthOf = useFittedWidths(list.scrollRef, cols, { widthOf: list.widthOf, floorOf: key => byKey.get(key)?.floor, identity, fixed, saved: list.view.widths })
@@ -123,7 +135,7 @@ export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabe
   const count = list.selected.size
 
   async function exportRows() {
-    const shown = cols.map((key) => byKey.get(key)!).filter((col) => col.text)
+    const shown = chosen.map((key) => byKey.get(key)!).filter((col) => col.text)
     const rows = await list.allRows()
     saveCsv([shown.map((col) => col.label), ...rows.map((row) => shown.map((col) => col.text!(row)))], `${exportName}.csv`)
   }
@@ -143,11 +155,11 @@ export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabe
 
   const table = <TableWrap fill scrollRef={list.scrollRef} label={title} rows={8} className="min-h-0" toolbar={toolbar}
     footer={<TablePagination page={list.page} pageSize={list.pageSize} total={list.total} cursor={list.cursor} busy={list.loading} unknown={!!list.error || firstLoad} onPage={list.goToPage} onPageSize={list.setPageSize} />}>
-    <table aria-busy={list.loading} style={{ width: tableWidth, minWidth: "100%", ...(rowActions && ownWidth && { "--ib-actions-w": `${ownWidth}px` }) } as CSSProperties}
-      className={`ib-table${keepTable || details ? "" : ` ib-table--cards${ownCards ? "" : " ib-table--rows"}`} ib-table--fixed${hasSelect ? " ib-table--selectable" : ""}${list.loading && !firstLoad ? " is-refreshing" : ""}`} aria-label={title}>
+    <table ref={tableRef} aria-busy={list.loading} style={{ width: sized ? "100%" : tableWidth, minWidth: "100%", ...(rowActions && ownWidth && { "--ib-actions-w": `${ownWidth}px` }) } as CSSProperties}
+      className={`ib-table${keepTable || details ? "" : ` ib-table--cards${ownCards ? "" : " ib-table--rows"}`} ${sized ? " ib-table--content" : " ib-table--fixed"}${hasSelect ? " ib-table--selectable" : ""}${list.loading && !firstLoad ? " is-refreshing" : ""}`} aria-label={title}>
       <colgroup>
         {hasSelect && <col style={{ width: SELECT_W }} />}
-        {cols.map((key) => <col key={key} style={{ width: widthOf(key) }} />)}
+        {cols.map((key) => <col key={key} style={{ width: !sized ? widthOf(key) : byKey.get(key)?.grow ? `${Math.floor(100 / grows)}%` : undefined }} />)}
         {rowActions && <col style={{ width: actionsWidth }} />}
       </colgroup>
       <thead>
@@ -160,9 +172,11 @@ export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabe
             const col = byKey.get(key)!
             const resize = <ResizeHandle width={list.widthOf(key)} label={col.label} onLive={(w) => list.setLive((current) => ({ ...current, [key]: w }))}
               onCommit={(w) => { list.setLive((current) => { const next = { ...current }; delete next[key]; return next }); list.update({ widths: { ...list.view.widths, [key]: w } }) }} />
+            // The least a flexible column is narrowed to.
+            const least = sized && col.grow ? <span aria-hidden className="ib-table__least" style={{ width: col.grow }} /> : null
             return col.sort
-              ? <SortTh key={key} className={key === identity ? pinnedKey : undefined} label={col.label} field={col.sort} activeField={list.sortBy} direction={list.sortDir} onSort={(field) => list.sort(field, !!col.firstDesc)}>{col.help}{resize}</SortTh>
-              : <Th key={key} className={key === identity ? pinnedKey : undefined}>{col.label}{col.help}{resize}</Th>
+              ? <SortTh key={key} className={key === identity ? pinnedKey : undefined} label={col.label} field={col.sort} activeField={list.sortBy} direction={list.sortDir} onSort={(field) => list.sort(field, !!col.firstDesc)}>{col.help}{resize}{least}</SortTh>
+              : <Th key={key} className={key === identity ? pinnedKey : undefined}>{col.label}{col.help}{resize}{least}</Th>
           })}
           {rowActions && <Th className="ib-table__actions"><span className="sr-only">{actionsLabel}</span></Th>}
         </tr>
@@ -185,10 +199,12 @@ export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabe
                 const bare = bareNumber(content) ?? (typeof bareDate(content) === "string" ? bareDate(content) as string : undefined)
                 // The value beside the name may have short words of its own ("250 points").
                 const short = (place === undefined || place === "end" || (place === "sub" && col.short)) && key !== identity ? (col.short ? col.short(row) : place === "end" || bare === undefined ? undefined : t("ui.table.labelValue", { label: col.label, value: bare })) : undefined
-                const dropped = short === null || short === "" || (place === undefined && key !== identity && ++inLine > PHONE_LINE)
+                const hidden = short === null || short === "" || (place === undefined && key !== identity && ++inLine > PHONE_LINE)
+                // A flexible cell is cut with «…»; its whole text is the tip.
+                const flex = sized && col.grow ? { className: "ib-table__grow", tip: col.text?.(row) || undefined } : null
                 return key === identity
-                  ? <td key={key} className={`ib-table__primary ${pinnedKey}`} data-phone={place}>{content}</td>
-                  : <td key={key} className={col.dim ? "ib-table__dim" : undefined} data-label={col.label} data-phone={dropped ? "hide" : place} data-short={(!dropped && short) || undefined}>{content}</td>
+                  ? <td key={key} className={cn("ib-table__primary", pinnedKey, flex?.className)} data-phone={place} data-overflow-tip={flex?.tip}>{content}</td>
+                  : <td key={key} className={cn(col.dim && "ib-table__dim", flex?.className) || undefined} data-label={col.label} data-phone={hidden ? "hide" : place} data-short={(!hidden && short) || undefined} data-overflow-tip={flex?.tip}>{content}</td>
               })}
               {rowActions && <td className="ib-table__actions">{rowActions(row)}</td>}
             </tr>

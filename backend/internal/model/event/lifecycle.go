@@ -134,6 +134,12 @@ func (l Lifecycle) validManualFinish(withdrawAt *time.Time) bool {
 	return withdrawAt == nil || l.ManualFinishAt.Before(*withdrawAt)
 }
 
+// OpenToParticipants says that the site of the event is there for its visitors and participants. Not published yet, held
+// back or withdrawn, the event is known to its staff only.
+func (s LifecycleStatus) OpenToParticipants() bool {
+	return s != LifecycleNotPublished && s != LifecycleWithdrawn
+}
+
 // Status determines the public lifecycle state at a moment in time. A
 // scheduled withdrawal dominates every earlier state; a manual finish takes
 // effect immediately but does not erase the scheduled withdrawal.

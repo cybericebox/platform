@@ -110,6 +110,9 @@ type (
 		// Users gives the role of the user a lab request names (nil: labs are unavailable).
 		Users UserLookup
 		Labs  LabRunner
+		// Checks keeps the checks of modules by solving and Solve gives them the tasks (nil: checks are unavailable).
+		Checks CheckStore
+		Solve  SolveCatalog
 		// LabActivity gives the laboratory's activity figures of a run's lab for its lab facts (nil: not reported).
 		LabActivity LabActivity
 		// Tasks gives the import archive of a task version to a user who may edit it (provide_task); nil: not available.
@@ -146,6 +149,8 @@ type (
 		runs              RunStore
 		users             UserLookup
 		labs              LabRunner
+		checks            CheckStore
+		solve             SolveCatalog
 		activity          LabActivity
 		tasks             TaskSource
 		runMax, runGrace  time.Duration
@@ -175,6 +180,9 @@ type (
 		// checked is the last check of the connection, kept for checkTTL.
 		checkMu sync.Mutex
 		checked connectionCheck
+
+		solverMu sync.Mutex
+		solver   solverAnswer
 	}
 
 	// clients are the two clients of one stored connection: HTTP for the chat and the renewal, gRPC for the control plane (nil
@@ -209,7 +217,7 @@ func New(d Dependencies) *UseCase {
 	u := &UseCase{
 		store: d.Store, cipher: d.Cipher, cfg: d.Config, enroll: d.Enroll, now: d.Now, importer: d.Importer, files: d.Files, saves: d.Saves, subjects: d.Subjects, sessions: d.Sessions, usage: d.Usage, modelUsage: d.ModelUsage, audit: d.Audit, stats: d.Stats, statsAdmin: d.StatsAdmin,
 		watchMin: orDefault(d.WatchMin, watchBackoffMin), watchMax: orDefault(d.WatchMax, watchBackoffMax), answerPause: orDefault(d.AnswerPause, 200*time.Millisecond),
-		runs: d.Runs, users: d.Users, labs: d.Labs, activity: d.LabActivity, tasks: d.Tasks, maxActive: d.MaxActiveRuns,
+		runs: d.Runs, users: d.Users, labs: d.Labs, checks: d.Checks, solve: d.Solve, activity: d.LabActivity, tasks: d.Tasks, maxActive: d.MaxActiveRuns,
 		runMax: orDefault(d.RunMaxDuration, DefaultRunMaxDuration), runGrace: orDefault(d.RunGrace, DefaultRunGrace),
 		oppBudget: d.OpponentBudget, runPoll: orDefault(d.RunPoll, 2*time.Second), runPause: orDefault(d.RunPause, time.Second),
 		labSweep: orDefault(d.LabSweep, defaultLabSweep),

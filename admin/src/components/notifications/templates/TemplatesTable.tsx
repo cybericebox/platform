@@ -42,7 +42,7 @@ type Row = {
   editor: { id: string | null; name: string } | null
 }
 
-const COLUMNS = [{ key: "name", width: 360 }, { key: "kind", width: 150 }, { key: "status", width: 240 }, { key: "updated", width: 180 }, { key: "updatedBy", width: 220 }]
+const COLUMNS = [{ key: "name", width: 360 }, { key: "kind", width: 150 }, { key: "status", width: 240, floor: 220 }, { key: "updated", width: 180 }, { key: "updatedBy", width: 220 }]
 const PLAIN_COLUMNS = COLUMNS.filter((column) => column.key !== "kind")
 const STATUSES = ["published", "draft", "unpublished", "none"]
 const statusLabel = (status: string) => (status === "manual" ? t("admin.notif.customTpl.manualOnly") : status === "none" ? t("admin.notif.tpl.notConfigured") : t(statusLabelKey(status)))
@@ -86,6 +86,10 @@ const SPEC: LocalSpec<Row> = {
   },
 }
 
+// The name takes the free room of this table; the kind gives way first.
+const sizedColumns = (columns: ColumnDef<Row>[]) => columns.map((column) =>
+  column.key === "name" ? { ...column, grow: 200 } : column.key === "kind" ? { ...column, drop: 1 } : column)
+
 function Templates({ channel }: { channel: TemplateChannel }) {
   const t = useT()
   const role = useRole()
@@ -103,16 +107,16 @@ function Templates({ channel }: { channel: TemplateChannel }) {
     rowId: (row) => row.id, fetch: async (query) => localPage(await load(), query, SPEC),
   })
   const columns: ColumnDef<Row>[] = [
-    ...templateColumns<Row>({
+    ...sizedColumns(templateColumns<Row>({
       labels: { template: t("admin.notif.customTpl.col.template"), kind: t("admin.notif.customTpl.col.kind"), status: t("admin.notif.list.colStatus"), updated: t("admin.notif.list.colUpdated") },
       kindLabel: (kind) => t(`admin.notif.customTpl.kind.${kind}`),
       date: formatListDateTime,
-      status: (row) => <span className="flex flex-wrap items-center gap-2">
+      status: (row) => <span className="inline-flex items-center gap-2 whitespace-nowrap">
         {row.status === "manual" || row.status === "none" ? <span className="text-sm text-muted-foreground">{statusLabel(row.status)}</span> : <StatusPill status={row.status} label={statusLabel(row.status)} />}
         {row.draftPending && <Badge tone="warn" size="sm">{t("admin.notif.list.draftPending")}</Badge>}
       </span>,
-    }),
-    { key: "updatedBy", label: t("admin.notif.list.colUpdatedBy"), sort: "updatedBy", width: 220, cell: (row) => !row.editor ? "—" : row.editor.id ? <Link href={`/users/detail?id=${row.editor.id}`} className="hover:underline">{row.editor.name}</Link> : row.editor.name },
+    })),
+    { key: "updatedBy", label: t("admin.notif.list.colUpdatedBy"), sort: "updatedBy", width: 220, grow: 120, drop: 2, text: (row) => row.editor?.name ?? "", cell: (row) => !row.editor ? "—" : row.editor.id ? <Link href={`/users/detail?id=${row.editor.id}`} className="hover:underline">{row.editor.name}</Link> : row.editor.name },
   ]
   const create = canCustom ? { href: customTemplateHref(channel), label: t("admin.notif.customTpl.create") } : canWrite ? { href: pathOf(channel), label: t(`${texts}.new`) } : null
   return <div className="ib-index">

@@ -12,7 +12,8 @@ type Labels = {
   tooltip: (bar: TimelineModel["bars"][number]) => string
 }
 
-const MIN_NAMED_BAR = 64
+/** The width a name takes, roughly: a bar narrower than this keeps it for the tip. */
+const nameWidth = (name: string, size: number) => name.length * size * 0.62 + 8
 
 /** 1, 2 or 5 times a power of ten, the first that is not below the value. */
 export function roundStep(value: number): number {
@@ -89,11 +90,12 @@ export function timelineOption(model: TimelineModel, resource: Resource, theme: 
           return {
             type: "rect", shape: { x: x0, y: top, width, height },
             style: { fill: color, opacity: bar.covered ? 0.5 : 0.28, stroke: color, lineWidth: 1, lineDash: bar.covered ? undefined : [5, 3] },
-            // The name stands on the bar; a bar too short for it says it in the tooltip only.
-            ...(width >= MIN_NAMED_BAR && to - from >= theme.fsAxis + 4 ? {
+            // The name stands on the bar; a bar too short for it says it in the tooltip only. `false` takes the name of an
+            // earlier drawing away: a redraw keeps whatever it is not told about.
+            ...(width >= nameWidth(bar.label, theme.fsAxis) && to - from >= theme.fsAxis + 4 ? {
               textConfig: { position: ["50%", middle], inside: true },
-              textContent: { type: "text", style: { text: bar.label, align: "center", verticalAlign: "middle", width: width - 8, overflow: "truncate", fill: inkColor, fontSize: theme.fsAxis, fontFamily: theme.font } },
-            } : {}),
+              textContent: { type: "text", style: { text: bar.label, align: "center", verticalAlign: "middle", fill: inkColor, fontSize: theme.fsAxis, fontFamily: theme.font } },
+            } : { textContent: false }),
           }
         },
         encode: { x: [0, 1], y: [2, 3] },

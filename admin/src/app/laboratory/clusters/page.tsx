@@ -1,6 +1,5 @@
 "use client"
 
-import Link from "next/link"
 import { Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import { useT } from "@/i18n/useT"
@@ -9,6 +8,7 @@ import { NoAccess } from "@/components/rbac/NoAccess"
 import { NodeProfilesCard } from "@/components/settings/NodeProfilesCard"
 import { PageHeader } from "@/components/ui/page-header"
 import { LoadingArea } from "@/components/ui/spinner"
+import { LinkTabs } from "@/components/ui/link-tabs"
 import { useAccess } from "@/lib/access"
 import { verdict } from "@/lib/pageGates"
 import { useRole } from "@/lib/useRole"
@@ -27,9 +27,7 @@ function Clusters() {
   if (!clusters && !profiles) return <NoAccess message={t("admin.labs.noAccess")} />
   const views: View[] = [...(clusters ? ["clusters"] as const : []), ...(profiles ? ["profiles"] as const : [])]
   const shown = views.find((view) => view === tab) ?? views[0]
-  const slices = views.length > 1 ? <nav aria-label={t("admin.clusters.slices")} className="ib-tabs ib-tabs--page min-w-0 max-w-full">
-    {views.map((view) => <Link key={view} href={view === "clusters" ? "/laboratory/clusters" : `/laboratory/clusters?tab=${view}`} aria-current={shown === view ? "page" : undefined}>{t(TITLE[view])}</Link>)}
-  </nav> : null
+  const slices = views.length > 1 ? <LinkTabs label={t("admin.clusters.slices")} value={shown} tabs={views.map((view) => ({ value: view, href: view === "clusters" ? "/laboratory/clusters" : `/laboratory/clusters?tab=${view}`, label: t(TITLE[view]) }))} /> : null
   if (shown === "clusters") return <AgentsPage slices={slices} />
   return <div className="ib-index">
     <PageHeader title={t("admin.nav.clusters")} onTitleLine="always" />

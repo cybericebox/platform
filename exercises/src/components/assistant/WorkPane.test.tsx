@@ -36,6 +36,22 @@ describe("WorkPane", () => {
     expect(screen.getByRole("button", { name: "exercises.assistant.startAgain" })).toBeEnabled()
   })
 
+  it("only proposes the check the chat asks for: the author starts it, once the module is in the catalogue", () => {
+    const made: AssistantEventBody[] = [{ type: "spec", spec: SPEC }, { type: "archive", name: "m.zip", size: 1 }, { type: "status", status: "done" }, { type: "check_asked", tasks: [] }]
+    const start = vi.fn()
+    const { rerender } = render(<WorkPane view="module" state={session(made)} {...NOOP} solve={{ card: null }} />)
+    expect(screen.getByText("exercises.solve.askedUnsaved")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "exercises.solve.action" })).toBeNull()
+    const saved = [...made, { type: "saved", exerciseId: "e1" } as const]
+    rerender(<WorkPane view="module" state={session(saved)} {...NOOP} solve={{ start, card: null }} />)
+    expect(screen.getByText("exercises.solve.asked")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "exercises.solve.action" }))
+    expect(start).toHaveBeenCalledOnce()
+    // Told how it went, the chat asks no more; without a solver nothing is offered.
+    rerender(<WorkPane view="module" state={session([...saved, { type: "check" }])} {...NOOP} solve={{ card: null }} />)
+    expect(screen.queryByText(/exercises\.solve/)).toBeNull()
+  })
+
   it("draws only the stages the plan names", () => {
     const state = session([{ type: "spec", spec: SPEC }, { type: "plan", steps: ["solve"] }])
     render(<WorkPane view="steps" state={state} {...NOOP} />)

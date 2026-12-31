@@ -5,6 +5,7 @@ import Link from "next/link"
 import { Send } from "lucide-react"
 import { bulkUsers, getUserFacets, listUsers, resendInvitation, type BulkAction, type UserQuery, type UserRow } from "@/api/users"
 import { tPlural } from "@/i18n/plural"
+import { signInMethod } from "@/lib/signInMethod"
 import { errorOr } from "@/i18n/apiError"
 import { RoleBadge, StatusBadge } from "@/components/users/RoleStatusBadge"
 import { Badge } from "@/components/ui/badge"
@@ -13,13 +14,14 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { SearchInput } from "@ui/table/search-input"
 import { PageHeader } from "@/components/ui/page-header"
 import { SortTh, TableState, TableWrap, Th, TimeText } from "@ui/table/DsTable"
-import { useFittedWidths } from "@ui/table/useFittedWidths"
+import { useAutoDrop } from "@ui/table/useAutoDrop"
 import { ColumnsMenu } from "@ui/table/ColumnsMenu"
 import { FilterBar, type FacetSource } from "@ui/table/FilterBar"
 import { ResetFilters } from "@ui/table/ResetFilters"
 import { ResizeHandle } from "@ui/table/ResizeHandle"
 import { SelectionBar } from "@ui/table/SelectionBar"
-import { columnWidth } from "@ui/table/columns"
+import { columnWidth, sameCols } from "@ui/table/columns"
+import { cn } from "@/utils/cn"
 import { activeCount, bagFromUrl, serializeCond, urlKey, type FilterBag, type FilterDef } from "@ui/table/filters"
 import { useTableView } from "@ui/table/view"
 import { useUrlState } from "@/lib/useUrlState"
@@ -60,13 +62,15 @@ const PHONE: Record<string, "end" | "sub" | "hide" | undefined> = { status: "end
 
 const COLUMNS = [
   // With the select and the actions columns all of them fit a 1440px screen; a wider one stretches them.
-  { key: "user", label: "admin.users.col.user", sort: "name", width: 180 },
-  { key: "email", label: "admin.users.col.email", sort: "email", width: 190 },
-  { key: "role", label: "admin.users.col.role", sort: "role", width: 120 },
+  // Sized by content: the name and the address take the free room and are cut, down to `grow`; then columns are
+  // given up in the order of `drop`. The widths are what a dragged table starts from.
+  { key: "user", label: "admin.users.col.user", sort: "name", width: 180, grow: 180 },
+  { key: "email", label: "admin.users.col.email", sort: "email", width: 190, grow: 170 },
+  { key: "role", label: "admin.users.col.role", sort: "role", width: 140, drop: 3 },
   { key: "status", label: "admin.users.col.status", sort: "status", width: 150 },
-  { key: "signIn", label: "admin.users.col.signIn", sort: "signIn", width: 170 },
-  { key: "lastSeen", label: "admin.users.col.lastSeen", sort: "lastSeen", width: 150 },
-  { key: "created", label: "admin.users.col.created", sort: "created", width: 170 },
+  { key: "signIn", label: "admin.users.col.signIn", sort: "signIn", width: 170, drop: 2 },
+  { key: "lastSeen", label: "admin.users.col.lastSeen", sort: "lastSeen", width: 154 },
+  { key: "created", label: "admin.users.col.created", sort: "created", width: 170, drop: 1 },
 ] as const
 const ALL_KEYS = COLUMNS.map((c) => c.key)
 const IDENTITY = "user"
@@ -118,7 +122,7 @@ function UsersList() {
     { key: "role", label: roleHeader, type: "choice", ops: ["in"], options: roleOptions },
     { key: "status", label: t("admin.users.col.status"), type: "choice", ops: ["in"], options: STATUSES.map((value) => ({ value, label: t(`admin.status.${value}`) })) },
     { key: "confirmed", label: t("admin.users.filterConfirmed"), type: "boolean", ops: ["is"] },
-    { key: "signIn", label: t("admin.users.col.signIn"), type: "choice", ops: ["in"], options: SIGN_IN.map((value) => ({ value, label: t(`admin.method.${value === "password" ? "email" : value}`) })) },
+    { key: "signIn", label: t("admin.users.col.signIn"), type: "choice", ops: ["in"], options: SIGN_IN.map((value) => ({ value, label: signInMethod(value) })) },
     { key: "inactive", label: t("admin.users.filterInactive"), type: "number", ops: ["gte"] },
     ...people,
   ], [roleHeader, roleOptions, people, t])
@@ -278,16 +282,24 @@ function UsersList() {
   const hasSelect = bulkActions.length > 0
   const widthOf = (key: string) => live[key] ?? columnWidth(colOf(key).width, view.widths?.[key])
   const fixed = (hasSelect ? SELECT_W : 0) + ACTIONS_W
-  const drawn = useFittedWidths(tableScrollRef, cols, { widthOf, identity: "user", fixed, saved: view.widths })
-  const tableWidth = fixed + cols.reduce((sum, key) => sum + drawn(key), 0)
-  const colCount = cols.length + (hasSelect ? 1 : 0) + 1
+  const sized = cols.every((key) => widthOf(key) === colOf(key).width)
+  const growOf = (key: string) => { const col = colOf(key); return sized && "grow" in col ? col.grow : undefined }
+  const dropOf = (key: string) => { const col = colOf(key); return "drop" in col ? col.drop : undefined }
+  const tableRef = useRef<HTMLTableElement>(null)
+  // A person's own set of columns is never cut.
+  const order = sized && sameCols(cols, ALL_KEYS) ? cols.filter(dropOf).sort((a, b) => dropOf(a)! - dropOf(b)!) : []
+  const gone = useAutoDrop(tableScrollRef, tableRef, order, users)
+  const shown = cols.filter((key) => !gone.has(key))
+  const grows = shown.filter(growOf).length
+  const tableWidth = fixed + shown.reduce((sum, key) => sum + widthOf(key), 0)
+  const colCount = shown.length + (hasSelect ? 1 : 0) + 1
   const canSelectAll = selectCount < total && total <= BULK_LIMIT && total > selectCount
 
   const cell = (key: string, u: UserRow) => {
     switch (key) {
       case "user": return <div className="ib-person">
         <Avatar picture={u.Picture} firstName={u.FirstName} lastName={u.LastName} email={u.Email} />
-        <Link href={`/users/detail?id=${u.ID}`} data-overflow-tip={fullName(u)} aria-label={fullName(u) === u.Email ? u.Email : undefined} className="ib-table__name block min-w-0 truncate py-1 hover:underline">{fullName(u) === u.Email ? "—" : fullName(u)}</Link>
+        <Link href={`/users/detail?id=${u.ID}`} data-overflow-tip={fullName(u)} className="ib-table__name block min-w-0 truncate py-1 hover:underline">{fullName(u)}</Link>
       </div>
       case "email": return u.Email
       case "role": {
@@ -296,7 +308,7 @@ function UsersList() {
         return held.length ? <span className="inline-flex flex-wrap gap-1 align-middle">{held.map((key) => <Badge key={key} size="sm">{roleName(key, access.roles.find((r) => r.Key === key)?.Name)}</Badge>)}</span> : "—"
       }
       case "status": return <StatusBadge status={u.Status} size="sm" />
-      case "signIn": return u.SignInMethods?.length ? u.SignInMethods.map((m) => t(`admin.method.${m}`)).join(", ") : "—"
+      case "signIn": return u.SignInMethods?.length ? u.SignInMethods.map(signInMethod).join(", ") : "—"
       case "lastSeen": return isUnsetDate(u.LastSeen) ? t("admin.users.never") : <HoverTooltip text={formatListDateTime(u.LastSeen)}><span><TimeText iso={u.LastSeen}>{relativeTime(u.LastSeen)}</TimeText></span></HoverTooltip>
       default: return <TimeText iso={u.CreatedAt}>{formatListDateTime(u.CreatedAt)}</TimeText>
     }
@@ -311,9 +323,10 @@ function UsersList() {
     : <>
       <SearchInput value={search} onChange={setSearch} label={t("admin.users.search")} />
       <FilterBar defs={defs} bag={bag} onChange={setBag} pinned={view.pinned ?? []} onPinned={(pinned) => update({ pinned })} facets={facets} />
-      <ResetFilters active={filtered} onReset={resetFilters} />
+      {/* over an empty result the button stands in the middle: once */}
+      <ResetFilters active={filtered && stateKind !== "empty"} onReset={resetFilters} />
       <span className="ml-auto">
-        <ColumnsMenu cols={cols} allKeys={ALL_KEYS} identity={IDENTITY} label={(key) => t(colOf(key).label)} onChange={(next) => update({ cols: next })} onReset={reset} resettable={changed} />
+        <ColumnsMenu cols={shown} allKeys={ALL_KEYS} identity={IDENTITY} label={(key) => t(colOf(key).label)} onChange={(next) => update({ cols: next })} onReset={reset} resettable={changed} />
       </span>
     </>
 
@@ -331,11 +344,11 @@ function UsersList() {
       <TableWrap fill scrollRef={tableScrollRef} label={t("admin.users.title")} rows={8} className="min-h-0" toolbar={toolbar}
         footer={<TablePagination page={page} pageSize={pageSize} total={total} busy={loading} unknown={!!error || firstLoad}
           onPage={goToPage} onPageSize={(size) => change({ size: String(size), page: "1" })} />}>
-        <table aria-busy={loading} style={{ width: tableWidth, minWidth: "100%" }}
-          className={`ib-table ib-table--cards ib-table--rows ib-table--fixed${hasSelect ? " ib-table--selectable" : ""}${loading && !firstLoad ? " is-refreshing" : ""}`} aria-label={t("admin.users.title")}>
+        <table ref={tableRef} aria-busy={loading} style={{ width: sized ? "100%" : tableWidth, minWidth: "100%" }}
+          className={`ib-table ib-table--cards ib-table--rows users-table ${sized ? "ib-table--content" : "ib-table--fixed"}${hasSelect ? " ib-table--selectable" : ""}${loading && !firstLoad ? " is-refreshing" : ""}`} aria-label={t("admin.users.title")}>
           <colgroup>
             {hasSelect && <col style={{ width: SELECT_W }} />}
-            {cols.map((key) => <col key={key} style={{ width: drawn(key) }} />)}
+            {shown.map((key) => <col key={key} style={{ width: !sized ? widthOf(key) : growOf(key) ? `${Math.floor(100 / grows)}%` : undefined }} />)}
             <col style={{ width: ACTIONS_W }} />
           </colgroup>
           <thead>
@@ -344,11 +357,12 @@ function UsersList() {
                 <Checkbox ref={selectAllRef} aria-label={t("ui.table.selectAll")} checked={allSelected} disabled={selectableIds.length === 0}
                   onChange={() => setSelected(allSelected ? new Set() : new Set(selectableIds))} />
               </th>}
-              {cols.map((key) => {
+              {shown.map((key) => {
                 const col = colOf(key)
                 return <SortTh key={key} className={key === IDENTITY ? "ib-table__pin" : undefined} label={key === "role" ? roleHeader : t(col.label)} field={col.sort} activeField={sortBy} direction={sortDir} onSort={sort}>
                   <ResizeHandle width={widthOf(key)} label={t(col.label)} onLive={(w) => setLive((current) => ({ ...current, [key]: w }))}
                     onCommit={(w) => { setLive((current) => { const next = { ...current }; delete next[key]; return next }); update({ widths: { ...view.widths, [key]: w } }) }} />
+                  {growOf(key) && <span aria-hidden className="ib-table__least" style={{ width: growOf(key) }} />}
                 </SortTh>
               })}
               <Th className="ib-table__actions"><span className="sr-only">{t("admin.users.col.actions")}</span></Th>
@@ -366,10 +380,10 @@ function UsersList() {
                   {hasSelect && <td className="ib-table__select">
                     <Checkbox aria-label={t("ui.table.selectRow", { name: fullName(u) })} checked={selected.has(u.ID)} disabled={!selectable(u)} onChange={() => toggleOne(u.ID)} />
                   </td>}
-                  {cols.map((key) => key === IDENTITY
-                    ? <td key={key} className="ib-table__primary ib-table__pin" data-phone="main">{cell(key, u)}</td>
-                    : <td key={key} className={key === "email" || key === "signIn" || key === "lastSeen" || key === "created" ? "ib-table__dim" : undefined} data-label={key === "role" ? roleHeader : t(colOf(key).label)}
-                        data-phone={PHONE[key]} data-short={key === "lastSeen" ? t("ui.table.labelValue", { label: t("admin.users.col.lastSeen"), value: isUnsetDate(u.LastSeen) ? t("admin.users.never") : relativeTime(u.LastSeen) }) : undefined}>{cell(key, u)}</td>)}
+                  {shown.map((key) => key === IDENTITY
+                    ? <td key={key} className={cn("ib-table__primary ib-table__pin", growOf(key) && "ib-table__grow")} data-phone="main">{cell(key, u)}</td>
+                    : <td key={key} className={cn((key === "email" || key === "signIn" || key === "lastSeen" || key === "created") && "ib-table__dim", growOf(key) && "ib-table__grow") || undefined} data-overflow-tip={growOf(key) && key === "email" ? u.Email : undefined} data-label={key === "role" ? roleHeader : t(colOf(key).label)}
+                        data-phone={(key === "email" && fullName(u) === u.Email) || (key === "role" && byAccess && !(u.Roles ?? []).some((role) => role !== "user")) ? "hide" : PHONE[key]} data-short={key === "lastSeen" ? t("ui.table.labelValue", { label: t("admin.users.col.lastSeen"), value: isUnsetDate(u.LastSeen) ? t("admin.users.never") : relativeTime(u.LastSeen) }) : undefined}>{cell(key, u)}</td>)}
                   <td className="ib-table__actions">
                     {canResend && u.Status === "incomplete" && selectable(u) && (
                       // An icon, so that the column takes no room from the data; its name is in the label and the hint.

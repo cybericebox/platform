@@ -15,7 +15,7 @@ describe("clusters page", () => {
     const view = render(<Page />)
     expect(screen.getByText("cluster table")).toBeInTheDocument()
     expect(screen.queryByText("profiles card")).not.toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Профілі вузлів" })).toHaveAttribute("href", "/laboratory/clusters?tab=profiles")
+    expect(screen.getByRole("tab", { name: "Профілі вузлів" })).toHaveAttribute("href", "/laboratory/clusters?tab=profiles")
     view.unmount()
     h.tab = "profiles"
     render(<Page />)
@@ -29,7 +29,7 @@ describe("clusters page", () => {
     const view = render(<Page />)
     expect(screen.getByText("cluster table")).toBeInTheDocument()
     expect(screen.queryByText("profiles card")).not.toBeInTheDocument()
-    expect(screen.queryByRole("link", { name: "Профілі вузлів" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("tab", { name: "Профілі вузлів" })).not.toBeInTheDocument()
     view.unmount()
     h.held = new Set(["platform.settings.read"])
     h.tab = ""

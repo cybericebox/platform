@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -67,6 +68,14 @@ func (s *Stub) CreateLabGroupClients(_ context.Context, in *labpb.CreateLabGroup
 			out.Results = append(out.Results, &labpb.LabGroupClientResult{Result: result(ref, labpb.ItemState_ITEM_STATE_EXISTS), Client: s.clientProto(s.clients[key], now)})
 			continue
 		}
+		var given []byte
+		if file := s.opts.VPNConfigFile; file != "" {
+			var readErr error
+			if given, readErr = os.ReadFile(file); readErr != nil {
+				out.Results = append(out.Results, &labpb.LabGroupClientResult{Result: failed(ref, "", "the VPN configuration of the test network cannot be read")})
+				continue
+			}
+		}
 		private, public, err := wireGuardKey()
 		if err != nil {
 			return nil, err
@@ -86,6 +95,9 @@ func (s *Stub) CreateLabGroupClients(_ context.Context, in *labpb.CreateLabGroup
 		view := s.clientProto(c, now)
 		// The private key is in this answer only, as with a real laboratory.
 		view.Status.Config = fmt.Sprintf("[Interface]\nPrivateKey = %s\nAddress = %s/32\n\n[Peer]\nPublicKey = %s\nEndpoint = vpn.stub.localhost:51820\nAllowedIPs = 10.128.0.0/9\nPersistentKeepalive = 15\n", private, c.ip, serverPublic)
+		if given != nil {
+			view.Status.Config = string(given)
+		}
 		out.Results = append(out.Results, &labpb.LabGroupClientResult{Result: result(ref, labpb.ItemState_ITEM_STATE_CREATED), Client: view})
 	}
 	return out, nil

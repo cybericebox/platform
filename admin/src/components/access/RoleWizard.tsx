@@ -51,7 +51,7 @@ export function RoleWizard({ source, onClose, onCreated }: { source?: AccessRole
 
   const steps: WizardStep[] = [
     { key: "name", title: t("admin.access.roles.name"), check: () => { if (name.trim()) return true; setNameError(t("admin.access.roles.nameRequired")); return false },
-      content: <div className="grid max-w-md gap-4">
+      content: <div data-wizard-fit className="grid max-w-md gap-4">
         <div className="space-y-1">
           <FieldLabel htmlFor="new-role-name" required>{t("admin.access.roles.name")}</FieldLabel>
           <Input id="new-role-name" autoFocus value={name} maxLength={100} aria-required disabled={busy} aria-invalid={!!nameError || undefined} aria-describedby={nameError ? "new-role-name-error" : undefined}
@@ -64,7 +64,7 @@ export function RoleWizard({ source, onClose, onCreated }: { source?: AccessRole
         </div>
       </div> },
     { key: "rights", title: t("admin.access.tab.rights"), content: <RightsPicker key={kind} kind={kind} catalogue={rights} chosen={chosen} held={held} readOnly={busy} onChange={setChosen} /> },
-    ...(has("roles.grant") && has("users.view") ? [{ key: "people", title: t("admin.access.roles.holders"), content: <UserPicker value={people} onChange={setPeople} /> }] : []),
+    ...(has("roles.grant") && has("users.view") ? [{ key: "people", title: t("admin.access.roles.holders"), content: <div data-wizard-fit><UserPicker side="top" value={people} onChange={setPeople} /></div> }] : []),
   ]
   return <Wizard title={t("admin.access.roles.newTitle")} steps={steps} submitLabel={t("admin.access.roles.create")} busy={busy} busyLabel={t("busy.creating")} error={error}
     dirty={name !== (source ? t("admin.access.roles.copyName", { name: roleName(source.Key, source.Name) }) : "") || kind !== (source?.Kind ?? "platform") || people.length > 0 || chosen.size !== (source?.Rights.length ?? 0) || !!source?.Rights.some((right) => !chosen.has(right))}

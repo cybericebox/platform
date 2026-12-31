@@ -51,6 +51,8 @@ export type BroadcastsSource<Audience> = {
   hidden?: string[]
   // Read the list again every few seconds while a broadcast is still being sent.
   poll?: boolean
+  // How the panel writes a count (grouped digits); as it comes where it has no rule.
+  count?: (value: number) => string
 }
 
 const COLUMNS = [
@@ -81,11 +83,11 @@ export function broadcastHeading(broadcast: { Subject: string; InAppTitle: strin
 }
 
 /** Sent / failed of a broadcast; the recipients whose letter was not sent at all are counted apart, when there are any. */
-export function BroadcastDelivery({ broadcast }: { broadcast: { SentCount: number; FailedCount: number; SkippedCount?: number } }) {
+export function BroadcastDelivery({ broadcast, count = String }: { broadcast: { SentCount: number; FailedCount: number; SkippedCount?: number }; count?: (value: number) => string }) {
   const t = useT()
   return <span>
-    {broadcast.SentCount} / <span className={broadcast.FailedCount > 0 ? "text-(--ib-danger)" : undefined}>{broadcast.FailedCount}</span>
-    {!!broadcast.SkippedCount && <span className="block text-xs text-(--ib-dim)">{t("ui.notif.broadcast.skipped", { count: broadcast.SkippedCount })}</span>}
+    {count(broadcast.SentCount)} / <span className={broadcast.FailedCount > 0 ? "text-(--ib-danger)" : undefined}>{count(broadcast.FailedCount)}</span>
+    {!!broadcast.SkippedCount && <span className="block text-xs text-(--ib-dim)">{t("ui.notif.broadcast.skipped", { count: count(broadcast.SkippedCount) })}</span>}
   </span>
 }
 
@@ -107,6 +109,7 @@ export function BroadcastsList<Audience>({ source }: { source: BroadcastsSource<
     return () => window.clearInterval(timer)
   }, [sending, reload])
 
+  const count = source.count ?? String
   const columns: ColumnDef<Row>[] = [
     { key: "message", label: t("ui.notif.broadcast.col.message"), sort: "subject", width: 300, cell: (row) => (
       <HoverTooltip text={broadcastHeading(row)} truncated className="max-w-full">
@@ -115,8 +118,8 @@ export function BroadcastsList<Audience>({ source }: { source: BroadcastsSource<
     ) },
     { key: "channels", label: t("ui.notif.broadcast.channels"), sort: "channels", width: 160, phone: "hide", cell: (row) => row.Channels.map(broadcastChannelLabel).join(", ") },
     { key: "audience", label: t("ui.notif.broadcast.col.audience"), sort: "audience", width: 200, phone: "hide", cell: (row) => source.audienceLabel(row.Audience) },
-    { key: "recipients", label: t("ui.notif.broadcast.col.recipients"), sort: "recipients", width: 130, floor: 120, cell: (row) => row.RecipientCount },
-    { key: "delivery", label: t("ui.notif.broadcast.col.delivery"), sort: "delivered", width: 190, floor: 185, short: (row) => t("ui.table.labelValue", { label: t("ui.notif.broadcast.col.delivery"), value: `${row.SentCount} / ${row.FailedCount}` }), cell: (row) => <BroadcastDelivery broadcast={row} /> },
+    { key: "recipients", label: t("ui.notif.broadcast.col.recipients"), sort: "recipients", width: 130, floor: 120, cell: (row) => count(row.RecipientCount) },
+    { key: "delivery", label: t("ui.notif.broadcast.col.delivery"), sort: "delivered", width: 190, floor: 185, short: (row) => t("ui.table.labelValue", { label: t("ui.notif.broadcast.col.delivery"), value: `${count(row.SentCount)} / ${count(row.FailedCount)}` }), cell: (row) => <BroadcastDelivery broadcast={row} count={source.count} /> },
     { key: "status", label: t("ui.notif.broadcast.col.status"), sort: "status", width: 140, floor: 116, cell: (row) => <Badge tone={TONES[row.Status as keyof typeof TONES] ?? "neutral"}>{broadcastStatusLabel(row.Status)}</Badge> },
     { key: "author", label: t("ui.notif.broadcast.col.author"), sort: "author", width: 180, cell: (row) => row.CreatedByName || "—" },
     { key: "created", label: t("ui.notif.broadcast.col.created"), sort: "created", firstDesc: true, dim: true, width: 180, floor: 178, cell: (row) => formatListDateTime(row.CreatedAt) },

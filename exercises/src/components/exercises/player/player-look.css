@@ -109,3 +109,13 @@ html[data-player-theme="p4a"] .player-tabs [role="tab"][aria-selected="false"]:h
 html[data-player-theme="p4a"] .player-sheet a:not(:where(.ib-btn)):hover{text-decoration-thickness:2px}
 html[data-player-theme="p4a"] :focus-visible{outline:2px solid var(--ib-accent);outline-offset:2px}
 /* the empty track has to be seen on the navy bar */
+
+/* ══ dark: the sheet, its dialogs and the author panel take the sites' dark surfaces; the navy frame stays ══ */
+html[data-player-theme="p4a"][data-theme="dark"]{color-scheme:dark;
+  --s-task:color-mix(in srgb,#403F41,#211A52 25%);--s-block:color-mix(in srgb,#4C4B4D,#211A52 25%);--s-raised:color-mix(in srgb,#58575A,#211A52 25%);
+  --s-rail:color-mix(in srgb,#343335,#211A52 25%);--s-field:color-mix(in srgb,#343335,#211A52 25%);
+  --s-line:color-mix(in srgb,#646363,#211A52 25%);--s-edge:#77748E;--s-control:#9896A6;
+  --s-head:#EEEDF6;--s-body:#DAD9E5;--s-dim:#C8C6D6;--s-btn:#E6E6EE;--s-hover:#F5F5F9;--s-onbtn:#211A52;
+  --s-ok:#7CE7AC;--s-okbg:#2F4440;--s-warn:#E8B45E;--s-warnbg:#453B38;--s-danger:#FDA69E;--s-dangerbg:#4C3344;--s-dangersolid:#C93A30;
+  --s-accent:#7FD0FA;--s-mark:#7FD0FA;--ib-backdrop:rgba(8,7,20,.6)}
+html[data-player-theme="p4a"][data-theme="dark"] :is(.player-sheet,.player-column+div) .ib-btn:not([class*="ib-btn--primary"]):not([class*="danger"]):not([class*="ib-btn--ghost"]):hover:not(:disabled){background:var(--s-block);border-color:color-mix(in srgb,var(--s-head) 45%,transparent)}

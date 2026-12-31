@@ -247,7 +247,7 @@ function TeamSection({event, info, team, participation, rosterOpen, finished, pr
         {(!preview || simulation.active) && <FormationCard team={team} captain={captain} formed={formed} needsConfirmation={simulation.active ? simulatedNeedsConfirmation(formed, lifecycle.data?.JoinPolicy) : !!participation?.TeamNeedsConfirmation} form={formCap}
             onForm={() => setConfirm({title: t("participation.team.formTitle"), text: t("participation.team.formText"), action: t("participation.team.formAction"), busy: t("common.busy.approving"), run: run(() => simulation.active ? Promise.resolve(simulation.update({team: {...team, Formed: true, FormedAt: new Date().toISOString()}})) : formEventTeam(event.EventID), t("participation.team.formed"), t("participation.team.formFailed"), true)})} />}
         {/* The columns come whole: filled one by one, they moved each other. */}
-        {started && teamState === "loading" || !preview && !simulation.active && members.isLoading ? <EventLoading event={event} label={t("participation.loading")} /> : <div className="event-pp-cols">
+        {started && teamState === "loading" || !preview && !simulation.active && members.isLoading ? <EventLoading event={event} page label={t("participation.loading")} /> : <div className="event-pp-cols">
             <div className="event-pp-column">
                 {!started && <BeforeStart todos={todos} blocking={progress?.blocking} />}
                 {!started && (answered || asked) && teamData}
@@ -302,7 +302,7 @@ export function TeamTab() {
     const now = useNow();
     const previewing = !access && staff.staff;
     const previewStats = useParticipationStats(event?.EventID, {preview: previewing, enabled: previewing});
-    if (!event) return <EventLoading label={t("participation.loading")} />;
+    if (!event) return <EventLoading page label={t("participation.loading")} />;
     if (simulation.active) {
         const team = simulation.state!.team;
         const allowed = {Allowed: true, Reason: ""};
@@ -311,7 +311,7 @@ export function TeamTab() {
         return team ? <TeamSection event={event} info={null} team={team} participation={simulatedParticipation} rosterOpen={!team.Formed} finished={false} preview now={now} />
             : <div className="event-pp is-board"><NoTeam event={event} rosterOpen closedReason="" linkCode={linkCode} preview /></div>;
     }
-    if (registration.isPending) return <EventLoading event={event} label={t("participation.loading")} />;
+    if (registration.isPending) return <EventLoading event={event} page label={t("participation.loading")} />;
     if (registration.isError) return <EventLoadError message={t("participation.team.loadFailed")} error={registration.error} onRetry={() => void registration.refetch()} />;
     const participation = registration.data ?? null;
     const rosterOpen = participation?.RosterOpen ?? false;
@@ -321,7 +321,7 @@ export function TeamTab() {
     if (previewing) {
         if (previewStats.unavailable) return <EmptyState picture="list" message={t("participation.preview.noModerators")} />;
         if (previewStats.notMember) return <EmptyState picture="list" message={t("participation.preview.notMember")} />;
-        if (previewStats.state === "loading") return <EventLoading event={event} label={t("participation.loading")} />;
+        if (previewStats.state === "loading") return <EventLoading event={event} page label={t("participation.loading")} />;
         if (!previewStats.stats) return <EventLoadError message={t("participation.team.loadFailed")} error={previewStats.error} onRetry={previewStats.retry} />;
     }
     const info = access?.participantInfo ?? null;

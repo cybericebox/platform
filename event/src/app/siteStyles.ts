@@ -80,4 +80,5 @@ import "@/styles/event-page-frame.css";
 import "@/styles/join-preview.css";
 import "@/styles/page-scrollbar.css";
 import "../../../ui/styles/dialog-look.css";
+import "../../../ui/styles/page-ground.css";
 import "@/styles/event-touch.css";

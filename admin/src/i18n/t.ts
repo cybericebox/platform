@@ -3,6 +3,7 @@
 // the moment it is called, so t() stays synchronous. Components take t from useT() (useT.ts), which renders them again on
 // a switch. messages/en.json and messages/uk.json carry the same keys (catalogParity.test).
 import type en from "../../messages/en.json"
+import { getLocale } from "@/lib/language"
 import { keepBrand } from "./brand"
 import { activeCatalog, loadedCatalogs } from "./catalogs"
 
@@ -17,7 +18,12 @@ export type MessageVars = Record<string, string | number>
 export function t(key: MessageKey | string, vars?: MessageVars): string {
   const msg = activeCatalog().messages[key] ?? key
   if (!vars) return keepBrand(msg)
-  return keepBrand(msg.replace(/(?<!\{)\{(\w+)\}(?!\})/g, (m, name: string) => (name in vars ? String(vars[name]) : m)))
+  return keepBrand(msg.replace(/(?<!\{)\{(\w+)\}(?!\})/g, (m, name: string) => (name in vars ? said(key, vars[name]) : m)))
+}
+
+// The counts the shared tables tell («Усього: 209 871») are grouped like every other number of the panel.
+function said(key: string, value: string | number): string {
+  return typeof value === "number" && key.startsWith("ui.table.") ? value.toLocaleString(getLocale()) : String(value)
 }
 
 /** A tab title written by the build in either language (app/layout metadata), in the active one. Others stay. */

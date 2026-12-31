@@ -171,7 +171,7 @@ function JournalTable({ slices }: { slices?: React.ReactNode }) {
         toolbar={<>
           <FilterBar defs={defs} bag={bag} onChange={setBag} pinned={pinned} onPinned={setPinned} />
           {object && <Chip name={object.name} label={t("admin.access.journal.clearObject")} onClear={() => pickObject(null)} />}
-          <ResetFilters active={filtered} onReset={reset} />
+          <ResetFilters active={filtered && state !== "empty"} onReset={reset} />
           <span className="ml-auto"><ColumnsMenu cols={cols} allKeys={COLUMNS} identity="when" label={(column) => t(`admin.access.journal.${column}`)} onChange={(next) => updateView({ cols: next })} onReset={resetView} resettable={viewChanged} /></span>
         </>}
         footer={<TablePagination page={page} pageSize={pageSize} total={null} cursor={{ hasNext: !!shown?.next }} busy={!!data && data.key !== key && !failed} unknown={!data || failed} onPage={trail.goToPage}

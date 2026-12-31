@@ -227,7 +227,7 @@ func (u *ImageRegistryUseCase) streamBlob(ctx context.Context, args jobsModel.Im
 		if errors.Is(err, imageRegistryModel.ErrRegistryNotConfigured.Err()) {
 			return imageRegistryModel.ReasonNotConfigured, false
 		}
-		return imageRegistryModel.ReasonUnreachable, false
+		return ReasonOf(err), false
 	}
 	if u.media == nil {
 		return imageRegistryModel.ReasonUploadMissing, false

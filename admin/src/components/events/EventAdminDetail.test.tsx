@@ -223,7 +223,7 @@ describe("EventAdminDetail", () => {
     const success = vi.spyOn(toast, "success")
     render(<EventAdminDetail id="event-1" />)
     await screen.findByDisplayValue("Spring CTF")
-    expect(screen.getByRole("button", { name: "admin.events.dialog.submit" })).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "admin.events.dialog.submit" })).not.toBeInTheDocument()
     fireEvent.change(await screen.findByRole("textbox", { name: /admin.events.field.name/ }), { target: { value: "Autumn CTF" } })
     fireEvent.change(screen.getByRole("textbox", { name: /admin.events.field.tag/ }), { target: { value: "autumn" } })
     fireEvent.click(screen.getByRole("button", { name: "admin.events.dialog.submit" }))
@@ -232,7 +232,7 @@ describe("EventAdminDetail", () => {
     fireEvent.click(await screen.findByRole("button", { name: "admin.events.tagChange.confirm" }))
     await waitFor(() => expect(mock.update).toHaveBeenCalledWith("event-1", expect.objectContaining({ Name: "Autumn CTF", Tag: "autumn" })))
     await waitFor(() => expect(success).toHaveBeenCalledWith("admin.events.details.saved"))
-    await waitFor(() => expect(screen.getByRole("button", { name: "admin.events.dialog.submit" })).toBeDisabled())
+    await waitFor(() => expect(screen.queryByRole("button", { name: "admin.events.dialog.submit" })).not.toBeInTheDocument())
   })
 
   it("saves a name change without asking about the address", async () => {
@@ -264,7 +264,7 @@ describe("EventAdminDetail", () => {
     render(<EventAdminDetail id="event-1" />)
     const name = await screen.findByDisplayValue("Spring CTF")
     fireEvent.change(name, { target: { value: " Spring CTF " } })
-    expect(screen.getByRole("button", { name: "admin.events.dialog.submit" })).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "admin.events.dialog.submit" })).not.toBeInTheDocument()
     fireEvent.submit(name.closest("form")!)
     expect(mock.update).not.toHaveBeenCalled()
     fireEvent.change(name, { target: { value: "First name" } })
@@ -274,7 +274,7 @@ describe("EventAdminDetail", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "admin.events.dialog.submit" })).toBeEnabled())
     expect(name).toHaveValue("Newer name")
     fireEvent.change(name, { target: { value: "First name" } })
-    expect(screen.getByRole("button", { name: "admin.events.dialog.submit" })).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "admin.events.dialog.submit" })).not.toBeInTheDocument()
   })
 
   it("keeps platform fields read-only for admins without events.write", async () => {

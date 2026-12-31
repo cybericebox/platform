@@ -152,7 +152,7 @@ export function ProfileTab({event, info, team, finished, preview, now, onOpenTea
             ? <NoTeamScene note={t("participation.noTeam.frozenAtStart")} />
             : <NoTeamScene note={t("participation.stats.noTeam")}><button type="button" className="ib-btn" onClick={onOpenTeam}>{t("participation.stats.toTeam")}</button></NoTeamScene>)}
         {/* The columns come whole: filled one by one, they moved each other. */}
-        {!noTeam && started && scopeState === "loading" || !organisers && !preview && !simulation.active && answers.isLoading ? <EventLoading event={event} label={t(scopeState === "loading" ? "participation.solves.loading" : "participation.loading")} /> : <div className="event-pp-cols">
+        {!noTeam && started && scopeState === "loading" || !organisers && !preview && !simulation.active && answers.isLoading ? <EventLoading event={event} page label={t(scopeState === "loading" ? "participation.solves.loading" : "participation.loading")} /> : <div className="event-pp-cols">
             <div className="event-pp-column">
                 {!started && !teamMode && <BeforeStart todos={todos} blocking={progress?.blocking} />}
                 {/* Nothing solved yet: no empty table. */}

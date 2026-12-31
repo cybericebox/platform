@@ -39,6 +39,7 @@
 @media(max-width:767px){.event-journal .journal-list{padding:var(--ib-4)}}
 /* «Спроби» and «Відкриті підказки»: the table starts where every other one does. */
 .event-journal.event-attempts .journal-list{padding-top:0}
+@media(max-width:767px){.event-journal.event-attempts .journal-list{padding-top:var(--ib-3)}}
 .event-attempt__wrong{display:flex;gap:var(--ib-2);margin:0 0 var(--ib-3);color:var(--ib-warn);font-size:var(--ib-fs-13);overflow-wrap:anywhere}
 .event-attempt__wrong svg{flex:none}
 .event-attempt__facts{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:var(--ib-2) var(--ib-3);margin:0 0 var(--ib-3);font-size:var(--ib-fs-13)}

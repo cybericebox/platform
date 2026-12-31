@@ -16,7 +16,8 @@ import { PageMenu } from "@/components/ui/page-menu"
 import { PageHeader } from "@/components/ui/page-header"
 import { TableState, TableWrap, Th, TimeText } from "@ui/table/DsTable"
 import { useUrlState } from "@/lib/useUrlState"
-import { formatDateTime } from "@/lib/locale"
+import { formatListDateTime } from "@/lib/locale"
+import { shortDateTime } from "@ui/table/shortDate"
 import { auditOutcome, auditSubject, auditVerb, type AuditOutcome } from "@/lib/auditAction"
 import { saveFile } from "@/lib/csv"
 import { rightLabel } from "@/lib/accessModel"
@@ -81,13 +82,15 @@ function ExportMenu({ filters, disabled }: { filters: AuditFilters; disabled: bo
 
 /** The objects of an entry by their kept names; only what still exists is a link. */
 function AuditTargets({ targets }: { targets: AuditRecord["Targets"] }) {
-  if (!targets?.length) return <span className="text-muted-foreground">—</span>
-  return <ul className="flex min-w-0 flex-col gap-0.5">{targets.map((target) => {
+  // An object with no name says nothing: it is left out.
+  const named = targets?.filter((target) => target.Name) ?? []
+  if (!named.length) return <span className="text-muted-foreground">—</span>
+  return <ul className="flex min-w-0 flex-col gap-0.5">{named.map((target) => {
     const kind = kindName(target.Kind)
     const link = auditTargetLink(target)
-    const name = target.Name || kind
+    const name = target.Name
     return <li key={target.Kind + target.ID} className="min-w-0 truncate" data-overflow-tip={`${kind}: ${name}`}>
-      {target.Name && <span className="text-muted-foreground">{kind}: </span>}
+      <span className="text-muted-foreground">{kind}: </span>
       {!link ? <span className="text-foreground">{name}</span>
         : link.external ? <a href={link.href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{name}</a>
         : <Link href={link.href} className="text-primary hover:underline">{name}</Link>}
@@ -102,7 +105,7 @@ function AuditRow({ row, cols, actor, open, onToggle }: { row: AuditRecord; cols
   const outcome = auditOutcome(row.ResponseStatus)
   const cell = (column: string) => {
     switch (column) {
-      case "time": return <TimeText iso={row.CreatedAt}>{formatDateTime(row.CreatedAt)}</TimeText>
+      case "time": return <TimeText iso={row.CreatedAt}>{formatListDateTime(row.CreatedAt)}</TimeText>
       case "actor": return <Link href={`/users/detail?id=${encodeURIComponent(row.ActorID)}`} className="font-medium hover:underline">{actor}</Link>
       case "what": return what
       case "target": return <AuditTargets targets={row.Targets} />
@@ -121,7 +124,7 @@ function AuditRow({ row, cols, actor, open, onToggle }: { row: AuditRecord; cols
 function AuditDetails({ row, actor, onClose }: { row: AuditRecord; actor: string; onClose: () => void }) {
   const t = useT()
   const what = t("admin.audit.what", { verb: t(`admin.audit.verb.${auditVerb(row.Method, row.Route)}`), subject: t(`admin.audit.subject.${auditSubject(row.Permission, row.Route)}`) })
-  return <Details title={what} meta={`${actor} · ${formatDateTime(row.CreatedAt)}`} onClose={onClose}>
+  return <Details title={what} meta={`${actor} · ${shortDateTime(row.CreatedAt, { seconds: true })}`} onClose={onClose}>
     <dl className="flex flex-col gap-3 text-sm">
       <div><dt className="text-muted-foreground">{t("admin.audit.col.target")}</dt><dd><AuditTargets targets={row.Targets} /></dd></div>
       <div><dt className="text-muted-foreground">{t("admin.audit.col.changes")}</dt><dd><AuditChanges changes={row.Changes} /></dd></div>
@@ -230,7 +233,7 @@ export function AuditLogPage({ slices }: { slices?: React.ReactNode }) {
       <Button type="button" variant={presetsActive.today ? "default" : "outline"} aria-pressed={presetsActive.today} onClick={() => setBag(presetsActive.today ? withoutKey(bag, "period") : { ...bag, period: { op: "after", v: [todayDay] } })}>{t("admin.audit.preset.today")}</Button>
     </div>
     <FilterBar defs={defs} bag={bag} onChange={setBag} pinned={pinned} onPinned={setPinned} />
-    <ResetFilters active={filtered} onReset={reset} />
+    <ResetFilters active={filtered && state !== "empty"} onReset={reset} />
     <span className="ml-auto"><ColumnsMenu cols={cols} allKeys={COLUMNS} identity="time" label={(column) => t(`admin.audit.col.${column}`)} onChange={(next) => updateView({ cols: next })} onReset={resetView} resettable={viewChanged} /></span>
     {badRange && <p id="audit-range-error" role="alert" className="text-xs text-destructive">{t("admin.audit.filter.rangeError")}</p>}
   </>

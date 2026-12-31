@@ -66,26 +66,23 @@ func (u *UseCase) AssistantSetEventStats(ctx context.Context, event uuid.UUID, m
 	return u.Assistant.SetEventStats(ctx, event, mode)
 }
 
-// The grader runs of a variant (the HTTP handler's port): authorized like the variant's test deploy.
+// The check of a module by solving it (the HTTP handler's port): authorized to edit the module.
 
-func (u *UseCase) StartGraderRun(ctx context.Context, actor exerciseUseCase.Actor, exerciseID, versionID, variantID uuid.UUID) (assistantModel.Run, error) {
-	return u.Assistant.StartGraderRun(ctx, actor, exerciseID, versionID, variantID)
+func (u *UseCase) StartCheck(ctx context.Context, actor exerciseUseCase.Actor, in assistantUseCase.CheckInput) (assistantUseCase.CheckView, error) {
+	return u.Assistant.StartCheck(ctx, actor, in)
 }
 
-func (u *UseCase) GraderRuns(ctx context.Context, actor exerciseUseCase.Actor, exerciseID, versionID, variantID uuid.UUID) ([]assistantModel.Run, error) {
-	return u.Assistant.GraderRuns(ctx, actor, exerciseID, versionID, variantID)
+func (u *UseCase) Check(ctx context.Context, actor exerciseUseCase.Actor, exerciseID uuid.UUID) (assistantUseCase.CheckView, error) {
+	return u.Assistant.Check(ctx, actor, exerciseID)
 }
 
-func (u *UseCase) GraderRun(ctx context.Context, actor exerciseUseCase.Actor, exerciseID, versionID, variantID, runID uuid.UUID) (assistantUseCase.RunView, error) {
-	return u.Assistant.GraderRun(ctx, actor, exerciseID, versionID, variantID, runID)
+func (u *UseCase) StopCheck(ctx context.Context, actor exerciseUseCase.Actor, exerciseID uuid.UUID) (assistantUseCase.CheckView, error) {
+	return u.Assistant.StopCheck(ctx, actor, exerciseID)
 }
 
-func (u *UseCase) StopGraderRun(ctx context.Context, actor exerciseUseCase.Actor, exerciseID, versionID, variantID, runID uuid.UUID) (assistantModel.Run, error) {
-	return u.Assistant.StopGraderRun(ctx, actor, exerciseID, versionID, variantID, runID)
-}
-
-func (u *UseCase) GraderRunEvents(ctx context.Context, actor exerciseUseCase.Actor, exerciseID, versionID, variantID, runID uuid.UUID) (func(ctx context.Context, after int64, limit int) ([]assistantModel.RunEvent, assistantModel.RunState, error), error) {
-	return u.Assistant.GraderRunEvents(ctx, actor, exerciseID, versionID, variantID, runID)
+// CheckRevision moves with the checks the person started; the signals carry it.
+func (u *UseCase) CheckRevision(ctx context.Context, user uuid.UUID) (string, error) {
+	return u.Assistant.CheckRevision(ctx, user)
 }
 
 // The opponent runs of a variant (the HTTP handler's port): authorized like the variant's test deploy.

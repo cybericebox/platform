@@ -29,7 +29,7 @@ const standId = (stand: Stand) => `${stand.EventID}:${stand.TeamID}`
 const standName = (stand: Stand) => `${stand.EventName || stand.EventTag} · ${teamLabel(stand)}`
 
 /** The "Stands" tab: team stands on the table standard, with "Recreate" one by one and in bulk. */
-export function StandsTab({ canWrite, initialStatus, onDetails }: { canWrite: boolean; initialStatus?: string; onDetails: (stand: Stand) => void }) {
+export function StandsTab({ canWrite, initialStatus, onDetails, details = null }: { canWrite: boolean; initialStatus?: string; onDetails: (stand: Stand) => void ; details?: React.ReactNode }) {
   const t = useT()
   const [events, setEvents] = useState<StandEventOption[]>([])
   useEffect(() => {
@@ -39,14 +39,14 @@ export function StandsTab({ canWrite, initialStatus, onDetails }: { canWrite: bo
   }, [])
 
   const columns = useMemo<ColumnDef<Stand>[]>(() => [
-    { key: IDENTITY, label: t("admin.labs.stands.col.event"), sort: "event", width: 180, cell: (s) => <span className="ib-table__name block whitespace-normal break-words">{s.EventName || s.EventTag}</span> },
+    { key: IDENTITY, label: t("admin.labs.stands.col.event"), sort: "event", width: 180, grow: 180, text: (s) => s.EventName || s.EventTag, cell: (s) => <span className="ib-table__name block truncate max-md:whitespace-normal">{s.EventName || s.EventTag}</span> },
     { key: "tag", label: t("admin.events.col.tag"), width: 150, cell: (s) => <EventSiteLink tag={s.EventTag} path="/manage/stands" tooltip={t("admin.labs.stands.openManage")} line /> },
-    { key: "team", label: t("admin.labs.stands.col.team"), sort: "team", width: 160, phone: "sub", cell: (s) => <span className="block whitespace-normal break-words">{teamLabel(s)}</span> },
-    { key: "status", label: t("admin.labs.stands.col.status"), sort: "status", width: 140, phone: "sub", cell: (s) => <span className="inline-flex flex-wrap items-center gap-1.5"><StandStatusBadge status={s.Status} /><LabQueueIndicator queue={s.Queue} labs={standQueueLabs(s.Queue)} />{s.ImageWarning && <ImageWarningIcon />}</span> },
-    { key: "reason", label: t("admin.labs.stands.col.reason"), sort: "reason", dim: true, width: 210, phone: "sub", short: (s) => s.Reason ? standReasonText(s.Reason) : null, cell: (s) => <span className="block whitespace-normal break-words">{s.Reason ? standReasonText(s.Reason) : "—"}</span> },
-    { key: "cpu", label: t("admin.labs.resources.cpu"), sort: "cpu", firstDesc: true, width: 140, phone: "sub", short: (s) => resourcesLine(s.Resources), cell: (s) => <ResourceCell resources={s.Resources} kind="cpu" /> },
-    { key: "memory", label: t("admin.labs.resources.memory"), sort: "memory", firstDesc: true, width: 110, phone: "hide", cell: (s) => <ResourceCell resources={s.Resources} kind="memory" /> },
-    { key: "updated", label: t("admin.labs.stands.col.time"), sort: "updatedAt", firstDesc: true, dim: true, width: 120, cell: (s) => <TimeText iso={s.UpdatedAt}>{formatListDateTime(s.UpdatedAt)}</TimeText> },
+    { key: "team", beside: true, label: t("admin.labs.stands.col.team"), sort: "team", width: 160, grow: 120, text: teamLabel, phone: "sub", cell: (s) => <span className="block truncate max-md:whitespace-normal">{teamLabel(s)}</span> },
+    { key: "status", beside: true, label: t("admin.labs.stands.col.status"), sort: "status", width: 220, phone: "sub", cell: (s) => <span className="inline-flex whitespace-nowrap items-center gap-1.5"><StandStatusBadge status={s.Status} /><LabQueueIndicator queue={s.Queue} labs={standQueueLabs(s.Queue)} />{s.ImageWarning && <ImageWarningIcon />}</span> },
+    { key: "reason", label: t("admin.labs.stands.col.reason"), sort: "reason", dim: true, width: 210, grow: 160, text: (s) => s.Reason ? standReasonText(s.Reason) : "", phone: "sub", short: (s) => s.Reason ? standReasonText(s.Reason) : null, cell: (s) => <span className="block truncate max-md:whitespace-normal">{s.Reason ? standReasonText(s.Reason) : "—"}</span> },
+    { key: "cpu", label: t("admin.labs.resources.cpu"), sort: "cpu", firstDesc: true, width: 140, drop: 3, phone: "sub", short: (s) => resourcesLine(s.Resources), cell: (s) => <ResourceCell resources={s.Resources} kind="cpu" /> },
+    { key: "memory", label: t("admin.labs.resources.memory"), sort: "memory", firstDesc: true, width: 110, drop: 2, phone: "hide", cell: (s) => <ResourceCell resources={s.Resources} kind="memory" /> },
+    { key: "updated", label: t("admin.labs.stands.col.time"), sort: "updatedAt", firstDesc: true, dim: true, width: 120, drop: 1, cell: (s) => <TimeText iso={s.UpdatedAt}>{formatListDateTime(s.UpdatedAt)}</TimeText> },
     { key: "generation", label: t("admin.labs.stands.col.generation"), sort: "generation", firstDesc: true, dim: true, width: 120, cell: (s) => s.Generation },
   ], [t])
 
@@ -87,7 +87,7 @@ export function StandsTab({ canWrite, initialStatus, onDetails }: { canWrite: bo
 
   return <div className="ib-index">
     <IndexTable<Stand>
-      bare list={list} columns={columns} identity={IDENTITY} facets={(def) => getStandFacets(def.key, { search: list.request.search, bag: list.bag })} title={t("admin.labs.stands.title")} rowId={standId} rowLabel={standName}
+      details={details} bare list={list} columns={columns} identity={IDENTITY} facets={(def) => getStandFacets(def.key, { search: list.request.search, bag: list.bag })} title={t("admin.labs.stands.title")} rowId={standId} rowLabel={standName}
       defs={defs} searchLabel={t("admin.labs.stands.search")} emptyLabel={t("admin.labs.stands.emptyFiltered")} emptyInitialLabel={t("admin.labs.stands.empty")} errorLabel={t("admin.labs.error.stands")}
       actionsLabel={t("admin.labs.stands.col.actions")} actionsWidth={canWrite ? 104 : 64} selectable={(s) => s.Status !== "removed"}
       bulk={canWrite ? <Button type="button" variant="outline" onClick={() => { setError(null); setBulk(true) }}><RotateCw aria-hidden="true" className="h-3.5 w-3.5" />{t("admin.labs.stands.recreate")}</Button> : undefined}

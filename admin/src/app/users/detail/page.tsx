@@ -6,6 +6,7 @@ import { useSearchParams, useRouter } from "next/navigation"
 import { apiGet, apiPatch, apiDelete } from "@/api/client"
 import { endUserSessions, resendInvitation } from "@/api/users"
 import { t } from "@/i18n/t"
+import { signInMethod } from "@/lib/signInMethod"
 import { errorOr, localizedError } from "@/i18n/apiError"
 import { useRole, type Role } from "@/lib/useRole"
 import { assignableRoles } from "@/lib/assignableRoles"
@@ -15,7 +16,6 @@ import { useAccess, useManagesAccounts } from "@/lib/access"
 import { roleLabel } from "@/lib/roles"
 import { Avatar } from "@/components/ui/avatar"
 import { PageMenu } from "@/components/ui/page-menu"
-import { PageTabs, usePageTab } from "@/components/ui/page-tabs"
 import { Participations } from "@/components/users/Participations"
 import { RoleBadge, StatusBadge } from "@/components/users/RoleStatusBadge"
 import { Button } from "@/components/ui/button"
@@ -55,9 +55,6 @@ const ROLE_RANK: Record<string, number> = { user: 0, admin_viewer: 1, admin: 2, 
 
 const usersCrumb = () => ({ label: t("admin.nav.users"), href: "/users" })
 
-const TABS = ["about", "events", "rights"] as const
-const KEEP = ["id"]
-
 function isNotFound(error: unknown): boolean {
   return !!error && typeof error === "object" && "status" in error && error.status === 404
 }
@@ -92,7 +89,6 @@ function Detail() {
     return () => { active = false }
   }, [id, reloadKey, setUser])
 
-  const [tab, setTab] = usePageTab(TABS, KEEP)
   const [granting, setGranting] = useState(false)
 
   const [endingSessions, setEndingSessions] = useState(false)
@@ -217,8 +213,8 @@ function Detail() {
   const blocked = user.Status === "blocked"
 
   return (
-    <div className="ib-index">
-      <PageHeader onTitleLine="always" title={name} crumbs={[usersCrumb(), { label: name }]} sub={user.Email}
+    <div className={`ib-index ib-show-title ib-mail-line${name === user.Email ? " ib-mail-title" : ""}`}>
+      <PageHeader onTitleLine="always" title={name} crumbs={[usersCrumb(), { label: name }]} sub={name === user.Email ? undefined : user.Email}
         badge={<>{!byAccess && <RoleBadge role={user.Role} />}<StatusBadge status={user.Status} /></>}
         actions={<>
           <PageMenu items={[
@@ -229,39 +225,35 @@ function Detail() {
             acts && canDelete && { label: t("admin.userDetail.delete"), icon: Trash2, danger: true, onSelect: () => access.act("users.delete", () => { setDeleteError(null); setDeleting(true) }) },
           ]} />
           {acts && canStatus && blocked && <Button variant="outline" onClick={() => access.act("users.status", () => setStatus("active"))}>{t("admin.userDetail.unblock")}</Button>}
-          {tab === "rights" && canGrant && <Button onClick={() => access.act("roles.grant", () => setGranting(true))}><Plus aria-hidden="true" className="h-4 w-4" />{t("admin.access.grants.add")}</Button>}
+          {canGrant && <Button onClick={() => access.act("roles.grant", () => setGranting(true))}><Plus aria-hidden="true" className="h-4 w-4" />{t("admin.access.grants.add")}</Button>}
         </>} />
 
-      <PageTabs value={tab === "rights" && !seesRoles ? "about" : tab} onChange={setTab} label={t("admin.userDetail.tabs")} tabs={[
-        { value: "about", label: t("admin.userDetail.about"), content: <div className="space-y-4">
-          <div className="flex flex-wrap items-start gap-6 rounded-lg border border-border bg-card p-5">
-            <Avatar picture={user.Picture} firstName={user.FirstName} lastName={user.LastName} email={user.Email} size="lg" />
-            <dl className="grid min-w-0 flex-1 grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Field label={t("admin.userDetail.signInMethods")}>
-                {user.SignInMethods.length ? user.SignInMethods.map((m) => t(`admin.method.${m}`)).join(", ") : "—"}
-              </Field>
-              <Field label={t("admin.userDetail.emailConfirmed")}>{user.EmailConfirmed ? t("admin.userDetail.yes") : t("admin.userDetail.no")}</Field>
-              <Field label={t("admin.userDetail.lastSeen")}>
-                {!isUnsetDate(user.LastSeen) ? <time dateTime={user.LastSeen}>{formatListDateTime(user.LastSeen)}</time> : t("admin.userDetail.never")}
-              </Field>
-              <Field label={t("admin.userDetail.created")}>{user.CreatedAt ? <time dateTime={user.CreatedAt}>{formatListDate(user.CreatedAt)}</time> : "—"}</Field>
-              {acts && canRole && <Field label={t("admin.userDetail.changeRole")}>
-                <SelectMenu
-                  value={user.Role}
-                  onChange={(role) => { if (role !== user.Role) ask({ kind: "role", role }) }}
-                  options={Array.from(new Set([user.Role, ...assignableRoles(can, callerRole, user.Role as Role)])).map((r) => ({ value: r, label: roleLabel(r) }))}
-                  ariaLabel={t("admin.userDetail.changeRole")}
-                  className="w-48"
-                />
-              </Field>}
-            </dl>
-          </div>
-          {(isSelf || protectedAccount) && <p className="text-sm text-muted-foreground">{t(isSelf ? "admin.userDetail.selfNote" : "admin.userDetail.protectedAccount")}</p>}
-        </div> },
-        { value: "events", label: t("admin.userDetail.participations"), content: <Participations userID={user.ID} /> },
-        ...(seesRoles ? [{ value: "rights" as const, label: t("admin.access.tab.rights"),
-          content: <GrantsTable subject={{ type: "user", id }} own={isSelf} adding={granting} onAdding={setGranting} onChanged={access.reload} /> }] : []),
-      ]} />
+      <div className="flex flex-wrap items-start gap-6 rounded-lg border border-border bg-card p-5">
+        <Avatar picture={user.Picture} firstName={user.FirstName} lastName={user.LastName} email={user.Email} size="lg" />
+        <dl className="grid min-w-0 flex-1 grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <Field label={t("admin.userDetail.signInMethods")}>
+            {user.SignInMethods.length ? user.SignInMethods.map(signInMethod).join(", ") : "—"}
+          </Field>
+          <Field label={t("admin.userDetail.emailConfirmed")}>{user.EmailConfirmed ? t("admin.userDetail.yes") : t("admin.userDetail.no")}</Field>
+          <Field label={t("admin.userDetail.lastSeen")}>
+            {!isUnsetDate(user.LastSeen) ? <time dateTime={user.LastSeen}>{formatListDateTime(user.LastSeen)}</time> : t("admin.userDetail.never")}
+          </Field>
+          <Field label={t("admin.userDetail.created")}>{user.CreatedAt ? <time dateTime={user.CreatedAt}>{formatListDate(user.CreatedAt)}</time> : "—"}</Field>
+          {acts && canRole && <Field label={t("admin.userDetail.changeRole")}>
+            <SelectMenu
+              value={user.Role}
+              onChange={(role) => { if (role !== user.Role) ask({ kind: "role", role }) }}
+              options={Array.from(new Set([user.Role, ...assignableRoles(can, callerRole, user.Role as Role)])).map((r) => ({ value: r, label: roleLabel(r) }))}
+              ariaLabel={t("admin.userDetail.changeRole")}
+              className="w-48"
+            />
+          </Field>}
+        </dl>
+      </div>
+      {(isSelf || protectedAccount) && <p className="text-sm text-muted-foreground">{t(isSelf ? "admin.userDetail.selfNote" : "admin.userDetail.protectedAccount")}</p>}
+
+      <Block title={t("admin.userDetail.participations")}><Participations userID={user.ID} /></Block>
+      {seesRoles && <Block title={t("admin.access.tab.rights")}><GrantsTable subject={{ type: "user", id }} own={isSelf} adding={granting} onAdding={setGranting} onChanged={access.reload} /></Block>}
 
       <ConfirmDialog open={deleting} onCancel={() => setDeleting(false)} tone="danger" busy={deleteBusy} busyLabel={t("busy.deleting")}
         title={t("admin.userDetail.deleteConfirmTitle", { name })} description={t("admin.userDetail.deleteConfirmBody")}
@@ -284,6 +276,10 @@ function Detail() {
         error={pendingError} onConfirm={() => void applyPending()} />
     </div>
   )
+}
+
+function Block({ title, children }: { title: string; children: React.ReactNode }) {
+  return <section data-table-flow className="flex min-w-0 flex-col gap-2"><h2 className="text-base font-semibold text-foreground">{title}</h2>{children}</section>
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {

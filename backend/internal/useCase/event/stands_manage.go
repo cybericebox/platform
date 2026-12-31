@@ -196,7 +196,7 @@ func (u *EventUseCase) GetEventStands(ctx context.Context, eventID uuid.UUID) (S
 		if item.Labs == nil {
 			item.Labs = []StandLabView{}
 		}
-		item.Status, item.Reason = standStatusAfterRemoval(item.Status, item.Reason, readinessOf(item.Labs))
+		item.Status, item.Reason = eventStandModel.AfterRemoval(item.Status, item.Reason, readinessOf(item.Labs))
 		view.Items = append(view.Items, item)
 		view.Summary.add(item.Status)
 	}
@@ -210,20 +210,6 @@ func toStandTeamView(team eventStandRepo.Team) StandTeamView {
 		item.TeamName = ""
 	}
 	return item
-}
-
-// standStatusAfterRemoval makes the stand of a team follow its labs once all of them are gone: after the end of an
-// event nothing assesses the stand again, and the stored status would keep saying it is being created.
-func standStatusAfterRemoval(status eventStandModel.Status, reason string, labs []labBindingModel.Readiness) (eventStandModel.Status, string) {
-	for _, lab := range labs {
-		if lab != labBindingModel.ReadinessDestroyed {
-			return status, reason
-		}
-	}
-	if len(labs) == 0 {
-		return status, reason
-	}
-	return eventStandModel.StatusRemoved, ""
 }
 
 func readinessOf(labs []StandLabView) []labBindingModel.Readiness {

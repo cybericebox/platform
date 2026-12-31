@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
 
 import { ServerDownPicture } from "@ui/state-pictures/StatePicture"
+import { PageOutline } from "@ui/page-outline/PageOutline"
 import { Button } from "@/components/ui/button"
 
 import { apiOrigin } from "@/lib/origins"
@@ -134,6 +135,7 @@ function ServiceDown({ onCheck }: { onCheck: () => Promise<void> }) {
   return <div ref={overlayRef} className="ib-service-down" style={style}>
     <div ref={cardRef} className="ib-service-down__card" role="alertdialog" aria-modal={whole || undefined} aria-labelledby={titleId} aria-describedby={textId} tabIndex={-1}>
       <ServerDownPicture />
+      <PageOutline kind="network" />
       <h2 className="ib-service-down__title" id={titleId}>{t("serviceGate.title")}</h2>
       <p className="ib-service-down__text" id={textId}>{t("serviceGate.body")}</p>
       <p className="ib-service-down__status">{checking ? t("serviceGate.checking") : t("serviceGate.nextTry", { seconds })}</p>

@@ -31,6 +31,9 @@ export type BroadcastDetailSource<Audience, Row extends BroadcastView<Audience>>
   // The page stands in a panel without page titles: the classes of its frame.
   frame?: string
   listHref: string
+  // How the panel writes a moment and a count; the browser's own where it has no rule.
+  date?: (iso: string) => string
+  count?: (value: number) => string
   // "Copy into a new broadcast", where the composer can be filled from one.
   copyHref?: string
   load: () => Promise<Row>
@@ -100,8 +103,8 @@ function Deliveries<Audience, Row extends BroadcastView<Audience>>({ source, sen
           <EmptyState picture={status ? "search" : "table"} className="flex-1" message={t(status ? "ui.notif.broadcast.deliveriesEmptyFiltered" : "ui.notif.broadcast.deliveriesEmpty")}
             action={status ? <Button type="button" variant="outline" onClick={() => { setStatus(""); setPage(1) }}>{t("ui.table.resetFilters")}</Button> : undefined} />
         ) : (
-          <div className="overflow-auto">
-            <table className={`ib-table${loading ? " is-refreshing" : ""}`} aria-label={t("ui.notif.broadcast.deliveries")}>
+          <div className="ib-table-wrap overflow-auto [container-type:inline-size]">
+            <table className={`ib-table ib-table--cards ib-table--rows${loading ? " is-refreshing" : ""}`} aria-label={t("ui.notif.broadcast.deliveries")}>
               <thead>
                 <tr>
                   <th scope="col">{t("ui.notif.delivery.recipient")}</th>
@@ -113,10 +116,10 @@ function Deliveries<Audience, Row extends BroadcastView<Audience>>({ source, sen
               <tbody>
                 {rows.map((row, index) => (
                   <tr key={`${row.DispatchID}-${row.Channel}-${index}`}>
-                    <td>{row.RecipientEmail || <span className="font-mono text-xs text-(--ib-dim)">{row.RecipientUserID.slice(0, 8)}</span>}</td>
-                    <td>{broadcastChannelLabel(row.Channel)}</td>
+                    <td className="ib-table__primary">{row.RecipientEmail || <span className="font-mono text-xs text-(--ib-dim)">{row.RecipientUserID.slice(0, 8)}</span>}</td>
+                    <td data-label={t("ui.notif.delivery.channel")}>{broadcastChannelLabel(row.Channel)}</td>
                     <td><Badge tone={source.deliveryStatus(row).tone}>{source.deliveryStatus(row).label}</Badge></td>
-                    <td className="max-w-80">{row.Error ? <HoverTooltip text={row.Error} truncated className="max-w-full"><span className="block truncate text-xs text-(--ib-danger)">{row.Error}</span></HoverTooltip> : <span className="text-(--ib-dim)">—</span>}</td>
+                    <td className="max-w-80" data-label={t("ui.notif.delivery.error")}>{row.Error ? <HoverTooltip text={row.Error} truncated className="max-w-full"><span className="block truncate text-xs text-(--ib-danger)">{row.Error}</span></HoverTooltip> : <span className="text-(--ib-dim)">—</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -184,6 +187,7 @@ export function BroadcastDetail<Audience, Row extends BroadcastView<Audience>>({
   }
   if (!broadcast) return <LoadingArea className="frost-panel frost-in h-full rounded-lg" label={t("ui.loading")} />
 
+  const date = source.date ?? ((iso: string) => new Date(iso).toLocaleString(getLocale()))
   const fact = (label: string, value: React.ReactNode) => <div><dt className="text-xs text-(--ib-dim)">{label}</dt><dd className="text-sm text-(--ib-body)">{value}</dd></div>
 
   return (
@@ -201,11 +205,11 @@ export function BroadcastDetail<Audience, Row extends BroadcastView<Audience>>({
       <dl className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
         {fact(t("ui.notif.broadcast.channels"), broadcast.Channels.map(broadcastChannelLabel).join(", "))}
         {fact(t("ui.notif.broadcast.col.audience"), source.audienceLabel(broadcast.Audience))}
-        {fact(t("ui.notif.broadcast.col.recipients"), broadcast.RecipientCount)}
-        {fact(t("ui.notif.broadcast.col.delivery"), <BroadcastDelivery broadcast={broadcast} />)}
+        {fact(t("ui.notif.broadcast.col.recipients"), (source.count ?? String)(broadcast.RecipientCount))}
+        {fact(t("ui.notif.broadcast.col.delivery"), <BroadcastDelivery broadcast={broadcast} count={source.count} />)}
         {fact(t("ui.notif.broadcast.col.author"), broadcast.CreatedByName || "—")}
-        {fact(t("ui.notif.broadcast.col.created"), new Date(broadcast.CreatedAt).toLocaleString(getLocale()))}
-        {broadcast.FinishedAt && fact(t("ui.notif.broadcast.finished"), new Date(broadcast.FinishedAt).toLocaleString(getLocale()))}
+        {fact(t("ui.notif.broadcast.col.created"), date(broadcast.CreatedAt))}
+        {broadcast.FinishedAt && fact(t("ui.notif.broadcast.finished"), date(broadcast.FinishedAt))}
       </dl>
 
       {source.preview(broadcast)}

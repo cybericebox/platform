@@ -65,7 +65,7 @@ export function NoTeam({event, rosterOpen, closedReason, linkCode, preview, crea
     ]);
     // Nothing to join or create: the page says so as a state, not as a line over an empty page.
     if (!rosterOpen) return <NoTeamScene note={closedReason || t("participation.noTeam.frozen")} />;
-    const lead = [t("participation.noTeam.note").replace(/([^.])$/, "$1."), min && max ? t("participation.my.teamSize", {min, max}) : "", until ? t("participation.my.gatherBy", {date: shortTime(until)}) : ""].filter(Boolean).join(" ");
+    const facts = [min && max ? t("participation.my.teamSize", {min, max}) : "", until ? t("participation.my.gatherBy", {date: shortTime(until)}) : ""].filter(Boolean).join(" ");
     const join = async (submit: FormEvent) => {
         submit.preventDefault();
         if (simulation.active) { simulation.update({team: {ID: crypto.randomUUID(), Name: t("participantPreview.joinedTeam"), Role: 1, MemberCount: Math.max(2, simulation.config?.MinTeamSize ?? 0), MinTeamSize: simulation.config?.MinTeamSize, MaxTeamSize: simulation.config?.MaxTeamSize, CaptainID: crypto.randomUUID(), JoinCode: "", JoinCodeExpiresAt: null, ExtraFields: {}, Admitted: true, Formed: false}}); return; }
@@ -123,7 +123,7 @@ export function NoTeam({event, rosterOpen, closedReason, linkCode, preview, crea
     };
     return <>
         {linkCode && <div className="event-participation__banners ib-banner-stack"><EventBanner tone="info" title={t("participation.noTeam.linkTitle")} /></div>}
-        <p className="event-pp-lead">{lead}</p>
+        <NoTeamScene title={t("participation.noTeam.invite")} note={t("participation.noTeam.note").replace(/([^.])$/, "$1.")} facts={facts} form={fieldsQuery.data?.Enabled ? "long" : "short"}>
         <section className="event-pp-card event-pp-one" aria-label={t("participation.noTeam.ways")}>
             <header className="event-pp-card__head">
                 <div className="ib-seg ib-seg--block event-pp-one__switch" role="group" aria-label={t("participation.noTeam.ways")}>{(["create", "join"] as const).map(way =>
@@ -144,5 +144,6 @@ export function NoTeam({event, rosterOpen, closedReason, linkCode, preview, crea
             }</div>
         </section>
         {error && <p className="ib-cmodal__msg is-error" role="alert">{error}</p>}
+        </NoTeamScene>
     </>;
 }

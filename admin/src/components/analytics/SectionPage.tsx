@@ -35,7 +35,7 @@ function Inner({ title, showPeriod = true, actions, children }: Props) {
       {/* One line on every analytics page: the period, the comparison and, at the right, the live sign. */}
       <PageHeader title={title} actions={actions} filters={<div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2">
         {showPeriod && <PeriodFilter period={period} />}
-        <span className="ml-auto"><LiveSign updatedAt={live.updatedAt} offline={live.offline} /></span>
+        <span className="ml-auto inline-flex"><LiveSign updatedAt={live.updatedAt} offline={live.offline} /></span>
       </div>} />
       {forbidden
         ? <ErrorPage mode="block" status={403} title={t("admin.platformAnalytics.forbidden")} text={t("error.page.body")} onRetry={() => { setForbidden(false); setAttempt((n) => n + 1) }} />

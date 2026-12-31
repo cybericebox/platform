@@ -188,7 +188,7 @@ func (u *EventUseCase) requireMediaVisible(ctx context.Context, eventID uuid.UUI
 		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
 	}
 	phase := e.Lifecycle.Status(time.Now())
-	if phase != eventModel.LifecycleNotPublished && phase != eventModel.LifecycleWithdrawn {
+	if phase.OpenToParticipants() {
 		return true, nil
 	}
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx)

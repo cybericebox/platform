@@ -94,11 +94,26 @@
   .ib-table--cards > tbody:not(.ib-table__state) > tr > td.ib-table__select { grid-column: 1; grid-row: 1; }
   .ib-table--cards > tbody:not(.ib-table__state) > tr:has(> td.ib-table__select) > td.ib-table__primary { grid-column: 2; }
   .ib-table--cards > tbody:not(.ib-table__state) > tr:has(> td.ib-table__select) > td.ib-table__actions { grid-column: 3; }
+  /* A chosen card is painted whole, not cell by cell. */
+  .ib-table--cards tbody > tr[aria-selected="true"] { background: linear-gradient(var(--ib-soft), var(--ib-soft)), var(--ib-surface); }
+  .ib-table--cards tbody > tr[aria-selected="true"] > td { background: none; }
 }
 
 /* Resizable columns: a fixed layout, widths from the view. The grip sits on the header's right edge. */
 .ib-table--fixed { table-layout: fixed; }
 .ib-table--fixed :is(th, td):not(.ib-table__actions) { overflow: hidden; text-overflow: ellipsis; }
+/* A table sized by its content: every value is whole on one line, a flexible column takes the free room and is cut. */
+.ib-table--content :is(th, td) { white-space: nowrap; }
+.ib-table--content > tbody.ib-table__state td { white-space: normal; }
+@container (min-width: 768px) { .ib-table--content td .flex-wrap { flex-wrap: nowrap !important; } }
+.ib-table--content td.ib-table__grow { max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ib-table__least { display: block; height: 0; }
+/* A sortable header is a flex row: the least width stands under the label there too, not beside it. */
+.ib-table--content th > span:has(> .ib-table__least) { display: inline-block; }
+@container (max-width: 767px) {
+  .ib-table--cards.ib-table--content { width: auto !important; min-width: 0 !important; }
+  .ib-table--cards .ib-table__least { display: none; }
+}
 .ib-resize { position: absolute; top: 0; right: 0; z-index: 4; width: 8px; height: 100%; cursor: col-resize; touch-action: none; }
 .ib-resize::after { content: ""; position: absolute; top: 25%; bottom: 25%; left: 4px; width: 1px; background: transparent; }
 .ib-table thead:hover .ib-resize::after { background: var(--ib-line); }
@@ -150,4 +165,22 @@
 @media (max-width: 767px) {
   .ib-index > .ib-table-frame--fill { flex: 1 0 auto; }
   .ib-index > .ib-table-frame--fill > .ib-table-wrap { flex: 1 0 auto; }
+}
+
+/* Rows shown as cards have no columns to choose. */
+.ib-table-frame:has(.ib-table--cards) { container: ib-frame / inline-size; }
+@container ib-frame (max-width: 767px) { .ib-columns { display: none; } }
+
+/* The selection bar on a phone holds two rows: the counter and "clear", the actions under them. While more rows
+   can be selected, "select all" takes the place beside the counter and "clear" ends the row of the actions. */
+@media (max-width: 767px) {
+  .ib-table-frame .ib-page-header__bulk { row-gap: 0; column-gap: var(--ib-2); padding: var(--ib-1); }
+  .ib-table-frame .ib-page-header__bulk > span:first-child { padding-left: var(--ib-1); }
+  .ib-table-frame .ib-page-header__bulk b { margin-right: 0; }
+  .ib-table-frame .ib-page-header__bulk button { padding-inline: var(--ib-2); }
+  .ib-table-frame .ib-page-header__bulk > .ib-page-header__end { order: 1; }
+  .ib-table-frame .ib-page-header__bulk > button { order: 1; }
+  .ib-table-frame .ib-page-header__bulk::after { content: ""; order: 2; flex-basis: 100%; }
+  .ib-table-frame .ib-page-header__bulk > span:not(:first-child, .ib-page-header__end) { order: 3; }
+  .ib-table-frame .ib-page-header__bulk:has(> button) > .ib-page-header__end { order: 4; }
 }

@@ -44,8 +44,8 @@ describe("period", () => {
   it("PeriodFilter marks the active preset and reports clicks", () => {
     const setPreset = vi.fn()
     render(<PeriodFilter period={{ preset: "30d", compare: false, setPreset, setCustom: vi.fn(), setCompare: vi.fn() }} />)
-    expect(screen.getByRole("button", { name: "30 днів" })).toHaveAttribute("aria-pressed", "true")
-    fireEvent.click(screen.getByRole("button", { name: "Весь час" }))
+    expect(screen.getByRole("radio", { name: "30 днів" })).toHaveAttribute("aria-checked", "true")
+    fireEvent.click(screen.getByRole("radio", { name: "Весь час" }))
     expect(setPreset).toHaveBeenCalledWith("all")
   })
   it("reads a custom range and the comparison from the address, with inclusive local days", () => {
@@ -70,13 +70,15 @@ describe("period", () => {
   })
   it("the custom range popover applies a valid range only", () => {
     const setCustom = vi.fn()
-    render(<PeriodFilter period={{ preset: "30d", compare: false, setPreset: vi.fn(), setCustom, setCompare: vi.fn() }} />)
-    fireEvent.click(screen.getByRole("button", { name: "Свій діапазон" }))
-    fireEvent.change(screen.getByLabelText("Від"), { target: { value: "2026-10-01" } })
-    fireEvent.change(screen.getByLabelText("До"), { target: { value: "2026-09-01" } })
+    const period = { preset: "custom" as const, compare: false, setPreset: vi.fn(), setCustom, setCompare: vi.fn() }
+    const bad = render(<PeriodFilter period={{ ...period, custom: { from: "2026-10-01", to: "2026-09-01" } }} />)
+    fireEvent.click(screen.getByRole("radio", { name: /01\.10/ }))
     expect(screen.getByRole("button", { name: "Застосувати" })).toBeDisabled()
-    fireEvent.change(screen.getByLabelText("До"), { target: { value: "2026-10-31" } })
+    bad.unmount()
+    render(<PeriodFilter period={{ ...period, custom: { from: "2026-10-01", to: "2026-10-31" } }} />)
+    fireEvent.click(screen.getByRole("radio", { name: /01\.10/ }))
     fireEvent.click(screen.getByRole("button", { name: "Застосувати" }))
     expect(setCustom).toHaveBeenCalledWith("2026-10-01", "2026-10-31")
   })
+
 })

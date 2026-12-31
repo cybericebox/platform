@@ -33,10 +33,10 @@ function Body() {
       <KpiTile {...tile} label={t(P + "kpi.rate")} hint={t(P + "kpi.rateHint")} value={data && percent(data.FailureRate, formatNumber)} delta={compareDelta(data?.FailureRate, previous?.FailureRate, true)} />
       <KpiTile {...tile} label={t(P + "kpi.fallbacks")} hint={t(P + "kpi.fallbacksHint")} value={data && formatNumber(data.Fallbacks)} delta={compareDelta(data?.Fallbacks, previous?.Fallbacks, true)} />
     </div>
-    <FunnelCards funnels={data?.Funnels} loading={loading} failed={failed} />
     <DailyBlock res={res} params={params} />
-    {/* One build and the same column widths: by channel, by type, by transport. */}
+    {/* The main things first: totals, days, channels. The long lists come after. */}
     <ChannelTableBlock res={res} params={params} />
+    <FunnelCards funnels={data?.Funnels} loading={loading} failed={failed} />
     <TypeTable options={options} />
     <KeyTableBlock res={res} params={params} title={t(P + "byTransport.title")} hint={t(P + "byTransport.hint")} table="by_transport" keyHeader={t(P + "col.transport")} label={transportLabel} rows={data?.ByTransport} />
     <ErrorsTable options={options} />

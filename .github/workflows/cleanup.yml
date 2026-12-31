@@ -16,6 +16,10 @@ on:
         description: Fail the run when a deletion failed or was refused (false after a promote, the release is already public)
         type: boolean
         default: false
+      released:
+        description: The version Promote has just published (vX.Y.Z); it counts as released before main has it
+        type: string
+        default: ""
   workflow_dispatch:
     inputs:
       dry_run:
@@ -66,6 +70,7 @@ jobs:
           PRUNE_KEEP: "10"
           DRY_RUN: ${{ inputs.dry_run }}
           STRICT: ${{ inputs.strict }}
+          RELEASED: ${{ inputs.released }}
           GH_TOKEN: ${{ github.token }}
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}

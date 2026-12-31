@@ -8,6 +8,7 @@ import { NotFoundBlock } from "@/components/ErrorPage"
 import { EmailPreview } from "@/components/notifications/editor/EmailPreview"
 import { InAppPreview } from "@/components/notifications/editor/InAppPreview"
 import { statusLabelKey } from "@/lib/templateStatus"
+import { formatDateTime, formatNumber } from "@/lib/locale"
 import { BroadcastDetail as Page, type BroadcastDetailSource } from "@ui/notifications/broadcasts/BroadcastDetail"
 import { audienceLabel } from "./AudiencePicker"
 import { broadcastSample } from "./broadcastLabels"
@@ -19,6 +20,9 @@ export function BroadcastDetail({ id }: { id: string }) {
   const previewValues = useMemo(() => Object.fromEntries(BROADCAST_VARIABLES.map((name) => [name, broadcastSample(name)])), [t])
   const source: BroadcastDetailSource<BroadcastAudience, Broadcast> = {
     id,
+    frame: "ib-show-title",
+    date: formatDateTime,
+    count: formatNumber,
     listHref: "/notifications/broadcasts",
     copyHref: `/notifications/broadcasts/new?copy=${encodeURIComponent(id)}`,
     load: () => getBroadcast(id),

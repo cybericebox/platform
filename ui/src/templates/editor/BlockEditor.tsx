@@ -328,7 +328,7 @@ export function BlockEditor({ value, onChange, variables, presets, onUploadImage
             {block.type === "facts" && (
               <div className="space-y-2">
                 {(block as FactsBlock).items.map((item, row) => (
-                  <div key={row} className="flex items-center gap-2">
+                  <div key={row} className="ib-fact-row flex items-center gap-2">
                     {(["label", "value"] as const).map((part) => <div key={part} className="min-w-0 flex-1">
                       <VariableRichText dotted disabled={disabled} variables={variables} value={item[part]} placeholder={t(part === "label" ? "ui.tpl.editor.factLabelPlaceholder" : "ui.tpl.editor.factValuePlaceholder")}
                         onChange={(text) => updateBlock(i, { ...(block as FactsBlock), items: (block as FactsBlock).items.map((it, k) => (k === row ? { ...it, [part]: text } : it)) })} />

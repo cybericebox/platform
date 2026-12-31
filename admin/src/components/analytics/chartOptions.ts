@@ -1,4 +1,7 @@
 import { readChartTheme, type ChartTheme } from "./chartTheme"
+import { formatNumber as localeNumber } from "@/lib/locale"
+
+const formatNumber = (value: number) => localeNumber(value)
 
 // Shared ECharts options for every analytics chart (design system chart theme): smooth monotone lines, axis tooltip,
 // Ctrl+wheel / slider zoom, axis labels 12px, legend 13px. Pass `theme` from useChartTheme() so the colours
@@ -51,7 +54,7 @@ function base(theme: ChartTheme, legend: boolean, valueFormatter?: (value: numbe
 const valueAxis = (theme: ChartTheme, minInterval?: number, formatter?: (value: number) => string) => ({
   type: "value", min: 0, ...(minInterval ? { minInterval } : {}),
   axisLine: { lineStyle: { color: theme.axisLine } }, axisTick: { lineStyle: { color: theme.axisLine } },
-  axisLabel: axisLabel(theme, formatter ? { formatter: (value: number) => formatter(value) } : {}),
+  axisLabel: axisLabel(theme, { formatter: (value: number) => (formatter ?? formatNumber)(value) }),
   splitLine: { lineStyle: { color: theme.splitLine } },
 })
 
@@ -118,7 +121,7 @@ export function hBarOption(items: Slice[], opts: { theme?: ChartTheme; valueForm
   return {
     ...base(theme, false, opts.valueFormatter),
     grid: { left: 8, right: 24, top: 8, bottom: 8, containLabel: true },
-    xAxis: { type: "value", min: 0, axisLabel: axisLabel(theme), splitLine: { lineStyle: { color: theme.splitLine } } },
+    xAxis: { type: "value", min: 0, axisLabel: axisLabel(theme, { formatter: (value: number) => formatNumber(value) }), splitLine: { lineStyle: { color: theme.splitLine } } },
     yAxis: { type: "category", inverse: true, data: sorted.map((item) => item.name), axisLine: { lineStyle: { color: theme.axisLine } }, axisLabel: axisLabel(theme, { width: 140, overflow: "truncate" }) },
     series: [{
       name: opts.name, type: "bar", barMaxWidth: 22, itemStyle: { borderRadius: [0, 3, 3, 0] },

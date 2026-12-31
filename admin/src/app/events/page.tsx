@@ -21,7 +21,7 @@ import { IndexTable, TimeText } from "@ui/table/IndexTable"
 import { useIndexList, type ColumnDef } from "@ui/table/useIndexList"
 import type { FacetSource } from "@ui/table/FilterBar"
 import type { FilterDef } from "@ui/table/filters"
-import { formatListDateTime } from "@/lib/locale"
+import { formatListDateTime, formatNumber } from "@/lib/locale"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
@@ -37,14 +37,14 @@ const BULK_LIMIT = 200
 const HIDDEN = ["tag", "owner", "availableFrom"]
 
 const eventName = (event: EventRow) => event.Name || event.Tag
-const standsText = (event: EventRow) => event.InfrastructureAllowed === false || event.StandsTotal === undefined || event.StandsTotal === null ? "—" : `${event.StandsReady ?? 0} / ${event.StandsTotal}`
+const standsText = (event: EventRow) => event.InfrastructureAllowed === false || event.StandsTotal === undefined || event.StandsTotal === null ? "—" : `${formatNumber(event.StandsReady ?? 0)} / ${formatNumber(event.StandsTotal)}`
 /** The owner of the event as told in the list: the name, the address, or the invitation that waits. */
 const ownerText = (event: EventRow) => {
   const head = event.Head
   if (!head) return ""
   return [head.FirstName, head.LastName].filter(Boolean).join(" ") || head.Email || head.InvitedEmail
 }
-const count = (value: number | undefined | null) => value === undefined || value === null ? "—" : String(value)
+const count = (value: number | undefined | null) => value === undefined || value === null ? "—" : formatNumber(value)
 
 /** Said only when something is wrong with the head of an event that still runs: there is none, or their account is inactive. */
 function HeadMark({ event }: { event: EventRow }) {
@@ -90,16 +90,16 @@ function EventsList() {
   }, [])
 
   const columns = useMemo<ColumnDef<EventRow>[]>(() => [
-    { key: IDENTITY, label: t("admin.events.col.name"), sort: "name", width: 220, floor: 170, text: eventName, cell: (ev) => <span className="flex min-w-0 flex-wrap items-center gap-x-2 whitespace-normal"><Link className="ib-table__name min-w-0 break-words hover:underline" href={`/events/detail?id=${encodeURIComponent(ev.ID)}`}>{eventName(ev)}</Link><HeadMark event={ev} /></span> },
+    { key: IDENTITY, label: t("admin.events.col.name"), sort: "name", width: 220, grow: 200, text: eventName, cell: (ev) => <span className="flex min-w-0 items-center gap-x-2"><Link className="ib-table__name min-w-0 truncate hover:underline" data-overflow-tip={eventName(ev)} href={`/events/detail?id=${encodeURIComponent(ev.ID)}`}>{eventName(ev)}</Link><HeadMark event={ev} /></span> },
     { key: "tag", label: t("admin.events.col.tag"), sort: "tag", width: 140, text: (ev) => ev.Tag, phone: "sub", cell: (ev) => <EventSiteLink tag={ev.Tag} line /> },
-    { key: "status", label: t("admin.events.col.status"), sort: "status", phone: "sub", width: 210, floor: 205, text: (ev) => t(`admin.events.lifecycle.${displayStatus(ev)}`), cell: (ev) => <EventStatusBadge event={ev} /> },
-    { key: "when", label: t("admin.events.col.when"), help: <FieldHelp text={t("admin.events.col.whenHelp")} />, sort: "start", firstDesc: true, dim: true, width: 220, floor: 192, phone: "sub", text: (ev) => whenText(t, ev), short: (ev) => ev.StartAt || ev.FinishAt ? whenText(t, ev) : null, cell: (ev) => <EventWhen t={t} StartAt={ev.StartAt} FinishAt={ev.FinishAt} /> },
-    { key: "owner", label: t("admin.events.col.owner"), width: 180, text: ownerText, phone: "hide", cell: (ev) => ownerText(ev) || "—" },
-    { key: "availableFrom", label: t("admin.events.col.organizerAccess"), help: <FieldHelp text={t("admin.events.col.organizerAccessHelp")} />, sort: "availableFrom", firstDesc: true, dim: true, width: 220, floor: 192, text: (ev) => whenText(t, { StartAt: ev.AvailableFrom, FinishAt: ev.ArchiveAt }), phone: "hide", cell: (ev) => <EventWhen t={t} StartAt={ev.AvailableFrom} FinishAt={ev.ArchiveAt} /> },
-    { key: "participants", label: t("admin.events.col.participants"), sort: "participants", firstDesc: true, width: 115, floor: 110, text: (ev) => String(ev.ParticipantsCount ?? ""), short: (ev) => ev.ParticipantsCount === undefined || ev.ParticipantsCount === null ? null : tPlural("admin.events.phone.participants", ev.ParticipantsCount), cell: (ev) => count(ev.ParticipantsCount) },
-    { key: "teams", label: t("admin.events.col.teams"), sort: "teams", firstDesc: true, width: 110, floor: 105, text: (ev) => String(ev.TeamsCount ?? ""), phone: "hide", cell: (ev) => count(ev.TeamsCount) },
-    { key: "stands", label: t("admin.events.col.stands"), sort: "stands", firstDesc: true, width: 100, floor: 100, text: (ev) => ev.StandsTotal === undefined || ev.StandsTotal === null ? "" : standsText(ev), phone: "hide", cell: (ev) => standsText(ev) },
-    { key: "updated", label: t("admin.events.col.updated"), sort: "updated", firstDesc: true, dim: true, width: 125, floor: 115, text: (ev) => formatListDateTime(ev.UpdatedAt), phone: "hide", cell: (ev) => <TimeText iso={ev.UpdatedAt}>{formatListDateTime(ev.UpdatedAt)}</TimeText> },
+    { key: "status", label: t("admin.events.col.status"), sort: "status", phone: "sub", width: 210, text: (ev) => t(`admin.events.lifecycle.${displayStatus(ev)}`), cell: (ev) => <EventStatusBadge event={ev} /> },
+    { key: "when", label: t("admin.events.col.when"), help: <FieldHelp text={t("admin.events.col.whenHelp")} />, sort: "start", firstDesc: true, dim: true, width: 250, phone: "sub", text: (ev) => whenText(t, ev), short: (ev) => ev.StartAt || ev.FinishAt ? whenText(t, ev) : null, cell: (ev) => <EventWhen t={t} StartAt={ev.StartAt} FinishAt={ev.FinishAt} /> },
+    { key: "owner", label: t("admin.events.col.owner"), width: 180, grow: 120, drop: 1, text: ownerText, phone: "hide", cell: (ev) => <span className="block truncate" data-overflow-tip={ownerText(ev)}>{ownerText(ev) || "—"}</span> },
+    { key: "availableFrom", label: t("admin.events.col.organizerAccess"), help: <FieldHelp text={t("admin.events.col.organizerAccessHelp")} />, sort: "availableFrom", firstDesc: true, dim: true, width: 220, drop: 3, text: (ev) => whenText(t, { StartAt: ev.AvailableFrom, FinishAt: ev.ArchiveAt }), phone: "hide", cell: (ev) => <EventWhen t={t} StartAt={ev.AvailableFrom} FinishAt={ev.ArchiveAt} /> },
+    { key: "participants", label: t("admin.events.col.participants"), sort: "participants", firstDesc: true, width: 115, drop: 6, text: (ev) => String(ev.ParticipantsCount ?? ""), short: (ev) => ev.ParticipantsCount === undefined || ev.ParticipantsCount === null ? null : tPlural("admin.events.phone.participants", ev.ParticipantsCount), cell: (ev) => count(ev.ParticipantsCount) },
+    { key: "teams", label: t("admin.events.col.teams"), sort: "teams", firstDesc: true, width: 110, drop: 4, text: (ev) => String(ev.TeamsCount ?? ""), phone: "hide", cell: (ev) => count(ev.TeamsCount) },
+    { key: "stands", label: t("admin.events.col.stands"), sort: "stands", firstDesc: true, width: 100, drop: 5, text: (ev) => ev.StandsTotal === undefined || ev.StandsTotal === null ? "" : standsText(ev), phone: "hide", cell: (ev) => standsText(ev) },
+    { key: "updated", label: t("admin.events.col.updated"), sort: "updated", firstDesc: true, dim: true, width: 125, drop: 2, text: (ev) => formatListDateTime(ev.UpdatedAt), phone: "hide", cell: (ev) => <TimeText iso={ev.UpdatedAt}>{formatListDateTime(ev.UpdatedAt)}</TimeText> },
   ], [t])
 
   const defs = useMemo<FilterDef[]>(() => [

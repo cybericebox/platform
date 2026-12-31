@@ -1710,6 +1710,58 @@ const docTemplate = `{
                 }
             }
         },
+        "/admin/errors/settings/candidates": {
+            "get": {
+                "description": "Active, confirmed accounts with the right to view errors, by a part of the name or the address.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "error-journal"
+                ],
+                "summary": "People who may be added to the error alerts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "part of the name or the address",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page, from 1",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "10 by default, at most 50",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/errorJournal.candidatesResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/admin/errors/settings/test": {
             "post": {
                 "description": "Reports each target. A chat that answers is no longer marked failing; one the bot may not write to is marked failing.",
@@ -29939,6 +29991,111 @@ const docTemplate = `{
                 }
             }
         },
+        "/exercises/{id}/solve-check": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "exercises"
+                ],
+                "summary": "The last check of a module by solving it",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/assistant.checkViewResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "exercises"
+                ],
+                "summary": "Check a module by having Cyber Brain solve its tasks as a participant",
+                "parameters": [
+                    {
+                        "description": "What to check",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/assistant.startCheckRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/assistant.checkViewResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/exercises/{id}/solve-check/stop": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "exercises"
+                ],
+                "summary": "Stop the check of a module; its stand is removed",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/assistant.checkViewResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/exercises/{id}/statistics": {
             "get": {
                 "produces": [
@@ -30493,143 +30650,6 @@ const docTemplate = `{
                         "description": "Service Unavailable",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/exercises/{id}/versions/{versionID}/variants/{variantID}/measure": {
-            "get": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "exercises"
-                ],
-                "summary": "The grader runs of a variant, newest first",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "type": "array",
-                                            "items": {
-                                                "$ref": "#/definitions/assistant.runResponse"
-                                            }
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "post": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "exercises"
-                ],
-                "summary": "Start a grader run on a variant",
-                "responses": {
-                    "202": {
-                        "description": "Accepted",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/assistant.runResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/exercises/{id}/versions/{versionID}/variants/{variantID}/measure/{runID}": {
-            "get": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "exercises"
-                ],
-                "summary": "One grader run with its judged answers",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/assistant.runDetailResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/exercises/{id}/versions/{versionID}/variants/{variantID}/measure/{runID}/events": {
-            "get": {
-                "produces": [
-                    "text/event-stream"
-                ],
-                "tags": [
-                    "exercises"
-                ],
-                "summary": "The events of a grader run, from storage (resume with ?after= or Last-Event-ID)",
-                "responses": {}
-            }
-        },
-        "/exercises/{id}/versions/{versionID}/variants/{variantID}/measure/{runID}/stop": {
-            "post": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "exercises"
-                ],
-                "summary": "Stop a grader run; its lab is torn down",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/assistant.runResponse"
-                                        }
-                                    }
-                                }
-                            ]
                         }
                     }
                 }
@@ -37435,7 +37455,7 @@ const docTemplate = `{
         },
         "/signals/live": {
             "get": {
-                "description": "Ask for names in want (run, pulse, me; an approved participant also board, team, results; an organiser also showing, reports, attempts, hints, people, stands, activity, each by the right of its read). The first event, hello, has the revision of every granted name; a name that is unknown or not allowed is left out, and the page keeps asking by itself. Then \"signal\" {Name, Rev, SpreadMs, GapMs} when a revision moves: read again within SpreadMs, no sooner than GapMs after the last time. A signal carries no data. \"bye\" {Reason: session, rights, lifetime} precedes the end the server chose; open a new stream and read what differs from its hello. The site is the site query parameter (with event for an event site), or the request Origin.",
+                "description": "Ask for names in want (run, pulse, me, checks; an approved participant also board, team, results; an organiser also showing, reports, attempts, hints, people, stands, activity, each by the right of its read). The first event, hello, has the revision of every granted name; a name that is unknown or not allowed is left out, and the page keeps asking by itself. Then \"signal\" {Name, Rev, SpreadMs, GapMs} when a revision moves: read again within SpreadMs, no sooner than GapMs after the last time. A signal carries no data. \"bye\" {Reason: session, rights, lifetime} precedes the end the server chose; open a new stream and read what differs from its hello. The site is the site query parameter (with event for an event site), or the request Origin.",
                 "produces": [
                     "text/event-stream"
                 ],
@@ -39059,6 +39079,120 @@ const docTemplate = `{
                 }
             }
         },
+        "assistant.checkResponse": {
+            "type": "object",
+            "properties": {
+                "Cost": {
+                    "type": "number"
+                },
+                "CreatedAt": {
+                    "type": "string"
+                },
+                "FailureReason": {
+                    "type": "string"
+                },
+                "FinishedAt": {
+                    "type": "string"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "SessionID": {
+                    "description": "SessionID is the chat it was started from.",
+                    "type": "string"
+                },
+                "State": {
+                    "description": "State is starting, running, closing, finished, failed or stopped.",
+                    "type": "string"
+                },
+                "Tasks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/assistant.checkTaskResponse"
+                    }
+                },
+                "Tokens": {
+                    "type": "integer"
+                },
+                "VariantID": {
+                    "type": "string"
+                },
+                "VersionID": {
+                    "type": "string"
+                }
+            }
+        },
+        "assistant.checkStepResponse": {
+            "type": "object",
+            "properties": {
+                "Label": {
+                    "type": "string"
+                },
+                "Number": {
+                    "type": "integer"
+                },
+                "Preview": {
+                    "type": "string"
+                }
+            }
+        },
+        "assistant.checkTaskResponse": {
+            "type": "object",
+            "properties": {
+                "Cost": {
+                    "type": "number"
+                },
+                "ExpectedMinutes": {
+                    "description": "ExpectedMinutes is an estimate of how long a person needs.",
+                    "type": "integer"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "Outcome": {
+                    "description": "Outcome is solved, unsolved, locked or unchecked; Reason is web, network, time, tries, judge, service, stopped, lab or limit.",
+                    "type": "string"
+                },
+                "Reason": {
+                    "type": "string"
+                },
+                "Seconds": {
+                    "type": "integer"
+                },
+                "State": {
+                    "description": "State is pending, running or done.",
+                    "type": "string"
+                },
+                "Steps": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/assistant.checkStepResponse"
+                    }
+                },
+                "TaskID": {
+                    "type": "string"
+                },
+                "Tokens": {
+                    "type": "integer"
+                }
+            }
+        },
+        "assistant.checkViewResponse": {
+            "type": "object",
+            "properties": {
+                "Available": {
+                    "description": "Available: a check can be started here by the reader.",
+                    "type": "boolean"
+                },
+                "Changed": {
+                    "description": "Changed: the module is not what was checked any more.",
+                    "type": "boolean"
+                },
+                "Check": {
+                    "$ref": "#/definitions/assistant.checkResponse"
+                }
+            }
+        },
         "assistant.runDetailResponse": {
             "type": "object",
             "properties": {
@@ -39186,6 +39320,28 @@ const docTemplate = `{
                 },
                 "State": {
                     "description": "State is none, pending, done or failed.",
+                    "type": "string"
+                }
+            }
+        },
+        "assistant.startCheckRequest": {
+            "type": "object",
+            "properties": {
+                "SessionID": {
+                    "description": "SessionID is the chat to tell how it went; it must have made the module.",
+                    "type": "string"
+                },
+                "Tasks": {
+                    "description": "Tasks are names of tasks; empty means all of them.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "VariantID": {
+                    "type": "string"
+                },
+                "VersionID": {
                     "type": "string"
                 }
             }
@@ -40711,6 +40867,37 @@ const docTemplate = `{
                 }
             }
         },
+        "errorJournal.candidateResponse": {
+            "type": "object",
+            "properties": {
+                "Email": {
+                    "type": "string"
+                },
+                "FirstName": {
+                    "type": "string"
+                },
+                "LastName": {
+                    "type": "string"
+                },
+                "UserID": {
+                    "type": "string"
+                }
+            }
+        },
+        "errorJournal.candidatesResponse": {
+            "type": "object",
+            "properties": {
+                "Items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/errorJournal.candidateResponse"
+                    }
+                },
+                "Total": {
+                    "type": "integer"
+                }
+            }
+        },
         "errorJournal.chatRequest": {
             "type": "object",
             "properties": {
@@ -40800,6 +40987,10 @@ const docTemplate = `{
                 },
                 "Role": {
                     "type": "string"
+                },
+                "SeesErrors": {
+                    "description": "SeesErrors is false for somebody who has lost the right to view errors: they get nothing.",
+                    "type": "boolean"
                 },
                 "Status": {
                     "type": "string"

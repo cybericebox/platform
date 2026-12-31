@@ -4,7 +4,7 @@
 .event-results-freeze.is-frozen>svg{color:var(--ib-action)}
 .event-results-freeze__text{flex:1 1 280px;min-width:0}
 .event-results-freeze__text strong{font-weight:var(--ib-w-semibold)}
-.event-manage-results>.event-manage-notice{margin:var(--ib-3) var(--ib-6) 0}
+.event-manage-results>.event-manage-notice{margin:0}
 /* A phone: two lines a team — place, name and points; under them the solves and the time. */
 @container (max-width:767px){
   .event-manage-results .ib-table--cards>tbody:not(.ib-table__state)>tr{grid-template-columns:minmax(28px,max-content) auto minmax(0,1fr);column-gap:var(--ib-2)}

@@ -19,8 +19,8 @@ export function CardActions({ dirty, busy = false, canSave = true, saveLabel, on
   const t = useT()
   return <>
     <OnChange dirty={dirty || busy}>
-      <SaveButton type="button" dirty={dirty && canSave} busy={busy} onClick={onSave}>{saveLabel ?? t("admin.settings.save")}</SaveButton>
       <Button type="button" variant="outline" disabled={busy || !dirty} onClick={onCancel}>{t("admin.settings.cancel")}</Button>
+      <SaveButton type="button" dirty={dirty && canSave} busy={busy} onClick={onSave}>{saveLabel ?? t("admin.settings.save")}</SaveButton>
     </OnChange>
     <LeaveGuard dirty={dirty} />
   </>

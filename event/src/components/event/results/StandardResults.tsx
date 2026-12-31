@@ -18,6 +18,13 @@ const phoneLegend = 5;
 // «2 000» in Ukrainian, «2,000» in English: four digits are grouped too.
 const amount = (value: number) => new Intl.NumberFormat(getLocale(), {useGrouping: "always"}).format(value);
 
+// Midnight is named by its day: an event of several days has a mark for each, and all of them would read «00:00».
+export function axisTime(value: number): string {
+    const at = new Date(value);
+    return at.getHours() === 0 && at.getMinutes() === 0
+        ? new Intl.DateTimeFormat(getLocale(), {day: "2-digit", month: "2-digit"}).format(at) : clockLabel(at);
+}
+
 function useNow(every: number) {
     const [now, setNow] = useState(() => Date.now());
     useEffect(() => {const timer = setInterval(() => setNow(Date.now()), every); return () => clearInterval(timer);}, [every]);
@@ -42,7 +49,7 @@ function Chart({event, results, lines, theme}: {event: PublicEventInfo; results:
         animation: false,
         grid: {left: 4, right: 24, top: 10, bottom: 0, containLabel: true},
         tooltip: {trigger: "axis", confine: true, order: "valueDesc", valueFormatter: (value: unknown) => amount(Number(value))},
-        xAxis: {type: "time", min: series.start, max: series.stop, axisLabel: {hideOverlap: true, showMaxLabel: false, formatter: (value: number) => clockLabel(value)}, axisPointer: {label: {show: false}}, splitLine: {show: false}},
+        xAxis: {type: "time", min: series.start, max: series.stop, axisLabel: {hideOverlap: true, showMaxLabel: false, formatter: axisTime}, axisPointer: {label: {show: false}}, splitLine: {show: false}},
         yAxis: {type: "value", minInterval: 1, splitNumber: 4, axisLabel: {formatter: amount}},
         series: series.lines.map(line => ({type: "line", name: line.name, smooth: true, smoothMonotone: "x", showSymbol: false, color: line.color, lineStyle: {width: 2}, data: line.data})),
     }), [series]);

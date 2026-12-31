@@ -44,9 +44,7 @@ export function ErrorNotifySettings() {
   const t = useT()
   const { can } = useRole()
   const writable = can("platform.errors.write")
-  const canReadUsers = can("users.read")
   const [removeRecipient, setRemoveRecipient] = useState<string | null>(null)
-  const [pickerOpen, setPickerOpen] = useState(false)
   const [recipients, setRecipients] = useState<Record<string, ErrorEmailRecipient>>({})
   const [settings, setSettings] = useState<ErrorSettings | null>(null)
   const { draft, setDraft, dirty, accept } = useSavedDraft(settings ? draftOf(settings) : null, normalizedDraft)
@@ -132,12 +130,10 @@ export function ErrorNotifySettings() {
         })}
         {draft.emails.length === 0 && <EmptyState picture="list" message={t("admin.errors.settings.noEmails")} />}
         {issuesOf("emails").map((issue, index) => <p key={index} role="alert" className="text-sm text-destructive">{t(issue.key, issue.vars)}</p>)}
-        {writable && canReadUsers && (pickerOpen
-          ? <ErrorEmailPicker selected={draft.emails} canInvite={can("users.invite")} onClose={() => setPickerOpen(false)} onSelect={(email, recipient) => {
-            setRecipients((previous) => ({ ...previous, [email.toLowerCase()]: recipient }))
-            set({ emails: [...draft.emails, email] })
-          }} />
-          : <Button type="button" variant="outline" disabled={draft.emails.length >= MAX_NOTIFY_EMAILS} onClick={() => setPickerOpen(true)}><Plus aria-hidden="true" className="h-4 w-4" />{t("admin.errors.settings.addEmail")}</Button>)}
+        {writable && draft.emails.length < MAX_NOTIFY_EMAILS && <ErrorEmailPicker selected={draft.emails} onSelect={(email, recipient) => {
+          setRecipients((previous) => ({ ...previous, [email.toLowerCase()]: recipient }))
+          set({ emails: [...draft.emails, email] })
+        }} />}
       </div></AnalyticsBlock>
 
       <AnalyticsBlock title={t("admin.errors.settings.telegram")} hint={t("admin.errors.settings.telegramHelp")}><div className="space-y-3">
@@ -166,8 +162,8 @@ export function ErrorNotifySettings() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <Button type="button" variant="outline" onClick={() => void test()} busy={testing} busyLabel={t("busy.sending")}>{t("admin.errors.settings.test")}</Button>
             <OnChange dirty={dirty || saving}>
-              <SaveButton type="button" onClick={() => void save()} dirty={dirty} busy={saving} disabled={issues.length > 0}>{t("admin.errors.settings.save")}</SaveButton>
               <Button type="button" variant="outline" disabled={saving || !dirty} onClick={() => { setDraft(draftOf(settings!)); setSaveError("") }}>{t("admin.settings.cancel")}</Button>
+              <SaveButton type="button" onClick={() => void save()} dirty={dirty} busy={saving} disabled={issues.length > 0}>{t("admin.errors.settings.save")}</SaveButton>
             </OnChange>
           </div>
           {dirty && <p className="text-xs text-muted-foreground">{t("admin.errors.settings.testSavedOnly")}</p>}

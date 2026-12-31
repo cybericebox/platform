@@ -66,7 +66,7 @@ export function ResultsBlock({eventID, page, blockID, preview, builtin, head}: {
     const [boxRef, box] = useElementSize<HTMLDivElement>();
     const theme = useSyncExternalStore(watchSiteTheme, siteTheme, () => "light" as const);
     const event = screen.data?.Event;
-    const results = demo.active ? {data: demoTasks && demoResults(demoTasks, demo.state!, t("participantPreview.joinedTeam"), number => t(event?.Participation === 1 ? "participantPreview.otherTeam" : "participantPreview.member", {number}), event?.StartTime ?? ""), isError: board.isError, error: board.error, refetch: board.refetch} : real;
+    const results = demo.active ? {data: demoTasks && demoResults(demoTasks, demo.state!, t("participantPreview.joinedTeam"), number => t(event?.Participation === 1 ? "participantPreview.otherTeam" : "participantPreview.member", {number}), event?.StartTime ?? "", event?.FinishTime), isError: board.isError, error: board.error, refetch: board.refetch} : real;
     const state = useLiveSceneState(event ?? placeholderEvent, results.data?.Freeze);
     // The outer box is always there, so its width is measured from the first render: a narrow page (a phone) stacks the
     // blocks, a wide one keeps the screen's own shape.
@@ -81,6 +81,12 @@ export function ResultsBlock({eventID, page, blockID, preview, builtin, head}: {
         <div className={`ib-block-results${builtin ? " is-page" : ""}`} ref={boxRef}>{body()}</div>
     </>;
 
+    // The built-in page shows its own title first: the logo stays where the page's loader stood.
+    function loading(): ReactNode {
+        if (builtin) return <EventLoading event={event} page label={t("live.loading")} />;
+        return <div className="ib-block-results--loading"><EventLoading event={event} compact label={t("live.loading")} /></div>;
+    }
+
     function body(): ReactNode {
         if (preview || !readable) return <EmptyState picture="table" message={t("content.results.preview")} />;
         // Before the organizer opens the results the server answers 404 (403 when they are hidden from this reader): a calm line, not an error.
@@ -91,7 +97,7 @@ export function ResultsBlock({eventID, page, blockID, preview, builtin, head}: {
                 ? <EmptyState picture="table" message={t("content.results.closed")} />
                 : <EventLoadError compact message={t("content.results.loadFailed")} error={screen.error} onRetry={() => void screen.refetch()} />;
         }
-        if (!screen.data || !event || !state) return <div className="ib-block-results--loading"><EventLoading event={event} compact label={t("live.loading")} /></div>;
+        if (!screen.data || !event || !state) return loading();
         if (results.isError && !results.data && closedFor(results.error)) return <EmptyState picture="table" message={t("content.results.closed")} />;
         if (results.isError && !results.data) return <EventLoadError compact message={t("content.results.loadFailed")} error={results.error} onRetry={() => void results.refetch()} />;
         // Nobody on the table yet: the whole page is one empty section, not a screen of empty blocks.
@@ -99,7 +105,7 @@ export function ResultsBlock({eventID, page, blockID, preview, builtin, head}: {
         if (standard) {
             const shown = liveResultsForScene(results.data, state);
             return shown ? <StandardResults event={event} results={shown} lines={standard.lines} theme={theme} />
-                : <div className="ib-block-results--loading"><EventLoading event={event} compact label={t("live.loading")} /></div>;
+                : loading();
         }
         if (!scene) return null;
         const layout = builtin ? {...scene, theme} : scene;
@@ -113,7 +119,7 @@ const builtinStackWidth = 520;
 
 // The demonstration's table: a few invented teams, so that the page is not empty, and its own team (or the one person)
 // once registered. Nothing of the real event is in it.
-function demoResults(tasks: OwnChallenge[], state: ParticipantPreviewState, teamName: string, invented: (number: number) => string, eventStart: string) {
+export function demoResults(tasks: OwnChallenge[], state: ParticipantPreviewState, teamName: string, invented: (number: number) => string, eventStart: string, eventFinish?: string | null) {
     const own = previewResults(previewProgress(tasks, {userID: state.userID, name: teamName, teamID: state.team?.ID, teamName: state.team?.Name || teamName}));
     const registered = state.status === 2;
     const total = tasks.reduce((sum, task) => sum + task.Points, 0) || 500;
@@ -123,16 +129,19 @@ function demoResults(tasks: OwnChallenge[], state: ParticipantPreviewState, team
     }));
     const Scoreboard = [...others, ...(registered ? own.Scoreboard : [])].sort((x, y) => y.Points - x.Points).map((row, index) => ({...row, Rank: index + 1}));
     // Every invented team got its points in two steps, spread over the time from the start of the event to the start of
-    // the demonstration (an hour, when the event has not begun), so the chart has even lines.
-    const from = Math.min(Date.parse(eventStart) || started, started - 3_600_000);
-    const at = (share: number) => new Date(from + (started - from) * share).toISOString();
+    // the demonstration or the finish of the event (an hour, when it has not begun), so the chart has even lines.
+    // A demonstration run after the event is drawn inside it: the chart stops at the finish, so no step may lie past it.
+    const end = Math.min(started, Date.parse(eventFinish ?? "") || started);
+    const from = Math.min(Date.parse(eventStart) || end, end - 3_600_000);
+    const at = (share: number) => new Date(from + (end - from) * share).toISOString();
     const steps = others.flatMap((team, index) => [at(0.15 + index * 0.08), at(0.55 + index * 0.1)].map(SolvedAt => ({
         EventTeamID: team.TeamID, EventChallengeID: team.TeamID, ChallengeName: "", Points: team.Points / 2, SolvedAt,
     })));
     // The demonstration's own line stays at nothing until the demonstration begins.
     const mine = own.Scoreboard[0];
-    const zero = {EventTeamID: mine.TeamID, EventChallengeID: mine.TeamID, ChallengeName: "", Points: 0, SolvedAt: new Date(started).toISOString()};
-    return {...own, Scoreboard, Timeline: [...steps, ...(registered ? [zero, ...own.Timeline] : [])], TotalTeams: Scoreboard.length, Display: {...own.Display, ChartTeams: Scoreboard.length}};
+    const zero = {EventTeamID: mine.TeamID, EventChallengeID: mine.TeamID, ChallengeName: "", Points: 0, SolvedAt: new Date(end).toISOString()};
+    const solves = own.Timeline.map(step => ({...step, SolvedAt: new Date(Math.min(Date.parse(step.SolvedAt), Date.parse(eventFinish ?? "") || Infinity)).toISOString()}));
+    return {...own, Scoreboard, Timeline: [...steps, ...(registered ? [zero, ...solves] : [])], TotalTeams: Scoreboard.length, Display: {...own.Display, ChartTeams: Scoreboard.length}};
 }
 
 // Until the screen answers there is no event to read the scene from.

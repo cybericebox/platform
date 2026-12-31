@@ -30,7 +30,6 @@ import (
 	"github.com/cybericebox/platform/backend/internal/limits"
 	challengeAttemptModel "github.com/cybericebox/platform/backend/internal/model/challengeAttempt"
 	"github.com/cybericebox/platform/backend/internal/model/clientip"
-	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
 	eventManagerModel "github.com/cybericebox/platform/backend/internal/model/eventManager"
 	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
@@ -277,7 +276,7 @@ func (h *Handler) publicInfo(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	if v.Status == eventModel.LifecycleNotPublished || v.Status == eventModel.LifecycleWithdrawn {
+	if !v.Status.OpenToParticipants() {
 		claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
 		if !ok {
 			response.AbortWithNotFound(ctx)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/platformStandRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
 	labMonitoringModel "github.com/cybericebox/platform/backend/internal/model/labMonitoring"
 )
@@ -14,7 +15,8 @@ import (
 type InfrastructureKindQueries interface {
 	ListPlatformInfraHoursByKind(context.Context, postgres.ListPlatformInfraHoursByKindParams) ([]postgres.ListPlatformInfraHoursByKindRow, error)
 	ListPlatformInfraPeaksByKind(context.Context, postgres.ListPlatformInfraPeaksByKindParams) ([]postgres.ListPlatformInfraPeaksByKindRow, error)
-	CountPlatformStandsByKindStatus(context.Context) ([]postgres.CountPlatformStandsByKindStatusRow, error)
+	platformStandRepo.RemovedQueries
+	CountPlatformStandsByKindStatus(context.Context, postgres.CountPlatformStandsByKindStatusParams) ([]postgres.CountPlatformStandsByKindStatusRow, error)
 	CountPlatformTestLabs(context.Context, time.Time) (postgres.CountPlatformTestLabsRow, error)
 	ListPlatformLabMonitoringCurrent(context.Context, postgres.ListPlatformLabMonitoringCurrentParams) ([]postgres.ListPlatformLabMonitoringCurrentRow, error)
 }
@@ -78,7 +80,11 @@ func (r *Repository) InfraPeaksByKind(ctx context.Context, from, to, now time.Ti
 // InfraKindCounts reads the moderators-team stand counts and the catalog test
 // lab counts (expired ones wait for the cleanup pass).
 func (r *Repository) InfraKindCounts(ctx context.Context, now time.Time) (InfraKindCounts, error) {
-	rows, err := r.q.CountPlatformStandsByKindStatus(ctx)
+	removed, removedStatus, err := platformStandRepo.Removed(ctx, r.q)
+	if err != nil {
+		return InfraKindCounts{}, err
+	}
+	rows, err := r.q.CountPlatformStandsByKindStatus(ctx, postgres.CountPlatformStandsByKindStatusParams{RemovedIds: removed, RemovedStatus: removedStatus})
 	if err != nil {
 		return InfraKindCounts{}, err
 	}

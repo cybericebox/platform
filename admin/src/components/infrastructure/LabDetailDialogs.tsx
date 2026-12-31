@@ -3,7 +3,7 @@
 import { useT } from "@/i18n/useT"
 import { useCallback, useState, type ReactNode } from "react"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Details } from "@ui/page/Details"
 import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
@@ -29,13 +29,9 @@ function withRescue(live: LabLive | null, device: string, enable: boolean): LabL
   return { ...live, Devices: live.Devices.map((item: LabDevice) => item.Name === device && item.Snapshot ? { ...item, Snapshot: { ...item.Snapshot, Rescue: enable } } : item) }
 }
 
-function Shell({ open, onClose, title, description, children }: { open: boolean; onClose: () => void; title: string; description: string; children: ReactNode }) {
-  return <Dialog open={open} onOpenChange={(next) => { if (!next) onClose() }}>
-    <DialogContent className="flex max-h-[88vh] max-w-3xl flex-col gap-4 overflow-hidden">
-      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{description}</DialogDescription></DialogHeader>
-      <div className="min-h-64 flex-1 overflow-y-auto pr-1">{children}</div>
-    </DialogContent>
-  </Dialog>
+// The shared details block beside the table, as in the journal and the audit: the state once, a close button on top.
+function Shell({ onClose, title, description, children }: { onClose: () => void; title: string; description: string; children: ReactNode }) {
+  return <Details title={title} meta={description} onClose={onClose}>{children}</Details>
 }
 
 function Body<T>({ data, error, onRetry, children }: { data: T | null; error: unknown; onRetry: () => void; children: (data: T) => ReactNode }) {
@@ -90,7 +86,7 @@ function StandDetail({ stand, canWrite, onClose }: { stand: Stand; canWrite: boo
       () => rescueStandDevice(stand.EventID, stand.TeamID, challengeId, device, enable))
   }
 
-  return <Shell open onClose={onClose}
+  return <Shell onClose={onClose}
     title={t("admin.labs.detail.stand.title", { team: teamLabel(stand) })}
     description={t("admin.labs.detail.stand.subtitle", { event: stand.EventName || stand.EventTag })}>
     <Body data={data} error={error} onRetry={refresh}>{(detail) => <div className="space-y-4">
@@ -106,15 +102,15 @@ function StandDetail({ stand, canWrite, onClose }: { stand: Stand; canWrite: boo
         : <ul className="space-y-4">{detail.Labs.map((lab) => <li key={lab.Lab?.ID ?? lab.ChallengeID} className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="min-w-0 break-words font-medium text-foreground">{lab.Lab?.ExerciseName ?? lab.ChallengeName}</h3>
-            <StandStatusBadge status={lab.Status} />
-            {lab.Reason && <span className="break-words text-sm text-muted-foreground">{standReasonText(lab.Reason)}</span>}
+            {lab.Status !== detail.Status && <StandStatusBadge status={lab.Status} />}
+            {lab.Reason && lab.Reason !== detail.Reason && <span className="break-words text-sm text-muted-foreground">{standReasonText(lab.Reason)}</span>}
           </div>
           {lab.Lab && <LifecycleFacts lab={lab.Lab} stale={!!error} />}
           {!!lab.Questions?.length && <div className="min-w-0 text-sm">
             <p className="text-xs text-muted-foreground">{t("admin.labs.lifecycle.questions")}</p>
             <ul className="list-inside list-disc">{lab.Questions.map((question) => <li className="break-words" key={question.EventChallengeID}>{question.Name}</li>)}</ul>
           </div>}
-          <LabLiveView live={lab.Live} unavailable={lab.LiveUnavailable} canWrite={canWrite && lab.Lab?.ClosedAt == null}
+          <LabLiveView live={lab.Live} said={lab.Status} unavailable={lab.LiveUnavailable} canWrite={canWrite && lab.Lab?.ClosedAt == null}
             onReset={(device) => setReset({ device, challengeId: lab.ChallengeID, run: () => resetStandDevice(stand.EventID, stand.TeamID, lab.ChallengeID, device) })}
             onRescue={(device, enable) => rescue(lab.ChallengeID, device, enable)} />
         </li>)}</ul>}
@@ -138,7 +134,7 @@ function TestLabDetail({ lab, canWrite, onClose }: { lab: TestLab; canWrite: boo
     enqueue((value) => ({ ...value, Live: withRescue(value.Live, device, enable) }), () => rescueTestLabDevice(lab.ID, device, enable))
   }
 
-  return <Shell open onClose={onClose}
+  return <Shell onClose={onClose}
     title={t("admin.labs.detail.testLab.title", { exercise: lab.ExerciseName })}
     description={t("admin.labs.detail.testLab.subtitle", { author: testLabAuthor(lab) })}>
     <Body data={data} error={error} onRetry={refresh}>{(detail) => <div className="space-y-4">
@@ -146,7 +142,7 @@ function TestLabDetail({ lab, canWrite, onClose }: { lab: TestLab; canWrite: boo
         <TestLabStatusBadge status={detail.Status} />
         {lab.ImageWarning && <ImageWarningIcon />}
       </div>
-      <LabLiveView live={detail.Live} canWrite={canWrite}
+      <LabLiveView live={detail.Live} said={detail.Status} canWrite={canWrite}
         onReset={(device) => setReset({ device, run: () => resetTestLabDevice(detail.ID, device) })}
         onRescue={rescue} />
     </div>}</Body>

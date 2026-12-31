@@ -47,7 +47,7 @@ export function GroupWizard({ onClose, onCreated }: { onClose: () => void; onCre
 
   const steps: WizardStep[] = [
     { key: "name", title: t("admin.access.groups.name"), check: () => { if (name.trim()) return true; setNameError(t("admin.access.groups.nameRequired")); return false },
-      content: <div className="grid max-w-md gap-4">
+      content: <div data-wizard-fit className="grid max-w-md gap-4">
         <div className="space-y-1">
           <FieldLabel htmlFor="new-group-name" required>{t("admin.access.groups.name")}</FieldLabel>
           <Input id="new-group-name" autoFocus value={name} maxLength={120} aria-required disabled={busy} aria-invalid={!!nameError || undefined} aria-describedby={nameError ? "new-group-name-error" : undefined}
@@ -59,8 +59,8 @@ export function GroupWizard({ onClose, onCreated }: { onClose: () => void; onCre
           <Input id="new-group-description" value={description} maxLength={300} disabled={busy} onChange={(event) => setDescription(event.target.value)} />
         </div>
       </div> },
-    ...(has("roles.grant") ? [{ key: "roles", title: t("admin.access.tab.rights"), content: <RolePicker value={roles} onChange={setRoles} /> }] : []),
-    ...(has("users.view") ? [{ key: "people", title: t("admin.access.groups.members"), content: <UserPicker value={people} onChange={setPeople} /> }] : []),
+    ...(has("roles.grant") ? [{ key: "roles", title: t("admin.access.tab.rights"), content: <div data-wizard-fit><RolePicker value={roles} onChange={setRoles} /></div> }] : []),
+    ...(has("users.view") ? [{ key: "people", title: t("admin.access.groups.members"), content: <div data-wizard-fit><UserPicker side="top" value={people} onChange={setPeople} /></div> }] : []),
   ]
   return <Wizard title={t("admin.access.groups.newTitle")} steps={steps} submitLabel={t("admin.access.groups.create")} busy={busy} busyLabel={t("busy.creating")} error={error} dirty={!!(name || description || roles.length || people.length)}
     onSubmit={create} onClose={() => { if (done.current.groupID) onCreated(done.current.groupID); else onClose() }} />

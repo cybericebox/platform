@@ -164,7 +164,6 @@ var exemptFromRateLimit = map[string]bool{
 	// the signals: held for minutes, they must take stream slots, never general ones
 	"/api/signals/live": true,
 	// the events of a grader's or an opponent's run: open for as long as the run goes
-	"/api/exercises/:id/versions/:versionID/variants/:variantID/measure/:runID/events":              true,
 	"/api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try/:runID/events": true,
 }
 

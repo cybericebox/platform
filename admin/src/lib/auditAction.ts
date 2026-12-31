@@ -2,13 +2,16 @@
 // the permission, the method and the route the server keeps; the raw values stay in the details of the row.
 
 const ROUTE_VERBS: Record<string, string> = {
-  export: "export", "export.csv": "export", "report.csv": "export", preview: "preview", "audience-count": "preview", test: "check", check: "check", validate: "check", publish: "publish",
+  export: "export", "export.csv": "export", "report.csv": "export", preview: "preview", "audience-count": "preview", test: "check", check: "check", validate: "check", "solve-check": "check", publish: "publish",
   archive: "archive", unarchive: "restore", restore: "restore", rollback: "restore", resend: "send", send: "send", cancel: "cancel", start: "start", stop: "stop", finish: "stop", terminate: "stop",
   reset: "reset", recreate: "reset", rotate: "reset", import: "import", copy: "copy", fork: "copy", approve: "approve", reject: "reject", block: "block", unblock: "unblock", invite: "invite", invitations: "invite",
 }
 
 export function auditVerb(method: string, route: string): string {
   const last = route.replace(/\/$/, "").split("/").pop() ?? ""
+  // A test stand is started from a variant and stopped by deleting it: neither is a creation or a removal.
+  if (method === "POST" && last === "deploy") return "start"
+  if (method === "DELETE" && route.startsWith("/api/exercises/deploys/") && !route.includes("/devices/")) return "stop"
   if (ROUTE_VERBS[last]) return ROUTE_VERBS[last]
   return method === "DELETE" ? "delete" : method === "POST" ? "create" : method === "GET" ? "view" : "update"
 }
@@ -37,6 +40,8 @@ const SUBJECTS: [prefix: string, subject: string][] = [
 const find = (list: [string, string][], value: string) => list.filter(([prefix]) => value.startsWith(prefix)).sort((a, b) => b[0].length - a[0].length)[0]?.[1]
 
 export function auditSubject(permission: string, route: string): string {
+  // The test stands of the catalogue: their routes carry the right of the person's own things.
+  if (route.startsWith("/api/exercises/deploys") || route.startsWith("/api/exercises/test-labs") || route.endsWith("/deploy")) return "testLab"
   return find(ROUTE_SUBJECTS, route) ?? find(SUBJECTS, permission) ?? "other"
 }
 

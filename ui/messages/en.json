@@ -183,6 +183,7 @@
   "ui.weekday.sun": "Su",
   "ui.dateTime.value": "{date}, {time}",
   "ui.dateTime.placeholder": "Pick a date and time",
+  "ui.dateTime.datePlaceholder": "Pick a date",
   "ui.dateTime.prevMonth": "Previous month",
   "ui.dateTime.nextMonth": "Next month",
   "ui.dateTime.hour": "Hour",

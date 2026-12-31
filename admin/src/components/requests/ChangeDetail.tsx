@@ -31,7 +31,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   return <div className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="break-words text-sm text-foreground">{children}</dd></div>
 }
 
-const when = (iso: string | null) => formatDateTime(iso, { dateStyle: "short", timeStyle: "short" })
+const when = (iso: string | null) => formatDateTime(iso)
 
 /** A change of an event's reservation: what would change, whether there is room, and the decision. */
 export function ChangeDetail({ id }: { id: string }) {

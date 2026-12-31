@@ -1,6 +1,6 @@
 /* Participant board: a single task grid grouped by the organizer, with URL-owned filters. */
 
-.ib-board{--ib-board-bg:var(--ib-paper);display:flex;flex-direction:column;min-height:0;background:var(--ib-board-bg)}
+.ib-board{--ib-board-bg:var(--ib-ground);display:flex;flex-direction:column;min-height:0}
 .ib-board--surface{--ib-board-bg:var(--ib-surface)}   /* board inside a card/panel on --ib-surface (landing demo, admin preview): sticky headers match the panel */
 .ib-board__bar{display:flex;align-items:center;gap:var(--ib-3);flex-wrap:wrap;padding:0 0 var(--ib-3);border-bottom:1px solid var(--ib-line)}
 .ib-board__body{min-height:0;overflow:auto;padding-bottom:var(--ib-6)}

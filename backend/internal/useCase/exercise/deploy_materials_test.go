@@ -60,13 +60,15 @@ const (
 	secretBoot     = "BOOT-SECRET-8814"
 )
 
+// The tasks of materialsFixture.
+var fixtureFlagTask, fixtureStateTask = uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+
 func materialsFixture(t *testing.T, files *memFiles, deployLab string) (*exercise.ExerciseUseCase, uuid.UUID, uuid.UUID, *fakeInfra) {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
 	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, deployID, exerciseID, versionID, variantID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	flagTask, stateTask := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	fileID := uuid.Must(uuid.NewV7())
 	if files != nil {
 		files.files[fileID], files.types[fileID] = []byte("the participant's file"), "text/plain"
@@ -77,7 +79,7 @@ func materialsFixture(t *testing.T, files *memFiles, deployLab string) (*exercis
 		Topology:  exerciseModel.Topology{Devices: []exerciseModel.Device{{Name: "web", Bootstrap: exerciseModel.Bootstrap{Env: []exerciseModel.EnvVar{{Name: "FLAG", Value: secretBoot}}}}}},
 		Tasks: []exerciseModel.Task{
 			{
-				ID: flagTask, Key: "login", Name: "Log in",
+				ID: fixtureFlagTask, Key: "login", Name: "Log in",
 				Description: documentOf(
 					paragraph(textNode("Open "), map[string]any{"type": "variable", "varName": "site"}, textNode(" and find the flag.")),
 					paragraph(textNode("Network "), map[string]any{"type": "variable", "varName": "net"}, map[string]any{"type": "linebreak"}, textNode("Host "), map[string]any{"type": "variable", "varName": "host"}),
@@ -92,7 +94,7 @@ func materialsFixture(t *testing.T, files *memFiles, deployLab string) (*exercis
 				Attachments: []exerciseModel.AttachmentRef{{FileID: fileID, Name: "notes.txt"}},
 			},
 			{
-				ID: stateTask, Key: "service", Name: "Fix the service", Description: documentOf(paragraph(textNode("Make it run."))),
+				ID: fixtureStateTask, Key: "service", Name: "Fix the service", Description: documentOf(paragraph(textNode("Make it run."))),
 				Check: exerciseModel.Check{State: &exerciseModel.StateCheck{Conditions: []exerciseModel.Condition{{File: &exerciseModel.FileObservation{Path: secretCheck}}}}},
 			},
 		},

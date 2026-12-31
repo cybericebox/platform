@@ -96,6 +96,11 @@ type Run struct {
 	LabReadyAt time.Time
 	// LabActivity is the activity of the run's lab, read before it was destroyed: nil while undecided, else a RunLabActivity.
 	LabActivity json.RawMessage
+	// SessionID is the chat a check (RoleCheck) belongs to ("" without one), TellUntil until when it is told how the check
+	// went (zero: nobody is told any more), ContentHash what the checked content was.
+	SessionID   string
+	TellUntil   time.Time
+	ContentHash string
 	// ExpiresAt is the longest the run may last.
 	ExpiresAt time.Time
 }
@@ -121,7 +126,7 @@ type RunAnswer struct {
 // runRoleExcluded lists the roles of a run and whether their runs are left out of the participant statistics. None is
 // counted: the grader measures the task and an opponent plays against it, so the figures stay those of people. A role
 // has to be listed here to exist.
-var runRoleExcluded = map[string]bool{RoleGrader: true, RoleLab: true, RoleTools: true, "attack": true, "defense": true, "attack-defense": true}
+var runRoleExcluded = map[string]bool{RoleGrader: true, RoleCheck: true, RoleLab: true, RoleTools: true, "attack": true, "defense": true, "attack-defense": true}
 
 // ExcludeRun says a run never counts in the participant statistics; a role that is not listed is left out too. The
 // statistics sources call it for any run-shaped fact they may read. The events source reads teams only, and a grader's

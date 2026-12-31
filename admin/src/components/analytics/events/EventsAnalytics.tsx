@@ -24,13 +24,13 @@ export function EventsAnalytics() {
   return <div className="space-y-6">
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       <KpiTile label={t("admin.platformAnalytics.events.kpi.events")} hint={t("admin.platformAnalytics.events.kpi.eventsHint")} href="/events"
-        value={formatCount(data?.Totals.Events)} delta={compareDelta(data?.Totals.Events, previous?.Totals.Events)} loading={loading} empty={!!error} />
+        value={formatCount(data?.Totals.Events)} delta={compareDelta(data?.Totals.Events, previous?.Totals.Events)} loading={loading} failed={!!error} />
       <KpiTile label={t("admin.platformAnalytics.events.kpi.created")} hint={t("admin.platformAnalytics.events.kpi.createdHint")}
-        value={formatCount(data?.Totals.Created)} delta={compareDelta(data?.Totals.Created, previous?.Totals.Created)} loading={loading} empty={!!error} />
+        value={formatCount(data?.Totals.Created)} delta={compareDelta(data?.Totals.Created, previous?.Totals.Created)} loading={loading} failed={!!error} />
       <KpiTile label={t("admin.platformAnalytics.events.kpi.started")} hint={t("admin.platformAnalytics.events.kpi.startedHint")}
-        value={formatCount(data?.Totals.Started)} delta={compareDelta(data?.Totals.Started, previous?.Totals.Started)} loading={loading} empty={!!error} />
+        value={formatCount(data?.Totals.Started)} delta={compareDelta(data?.Totals.Started, previous?.Totals.Started)} loading={loading} failed={!!error} />
       <KpiTile label={t("admin.platformAnalytics.events.kpi.registrations")} hint={t("admin.platformAnalytics.events.kpi.registrationsHint")}
-        value={formatCount(data?.Totals.Registrations)} delta={compareDelta(data?.Totals.Registrations, previous?.Totals.Registrations)} loading={loading} empty={!!error} />
+        value={formatCount(data?.Totals.Registrations)} delta={compareDelta(data?.Totals.Registrations, previous?.Totals.Registrations)} loading={loading} failed={!!error} />
     </div>
     <div className="grid gap-4 xl:grid-cols-3">
       <AnalyticsBlock className="xl:col-span-2" title={t("admin.platformAnalytics.events.series.title")}

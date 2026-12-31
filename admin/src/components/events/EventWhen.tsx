@@ -22,7 +22,7 @@ export const whenText = (t: T, dates: Dates) => whenParts(t, dates).join(" ")
 
 /** The dates of a table cell: the second one goes to its own line when the column is narrow, nothing is cut. */
 export function EventWhen({ t, ...dates }: Dates & { t: T }) {
-  return <span className="inline-flex flex-wrap gap-x-1 whitespace-normal tabular-nums">
+  return <span className="inline-flex flex-wrap gap-x-1 whitespace-normal leading-4 tabular-nums">
     {whenParts(t, dates).map((part) => <span key={part} className="whitespace-nowrap">{part}</span>)}
   </span>
 }

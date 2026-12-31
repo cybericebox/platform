@@ -24,6 +24,12 @@ import { useBrainUse } from "@/lib/useBrainUse"
 import { applyEvent, assistantBusy, canSend, EMPTY_SESSION, neverOpened, type SessionState } from "@/lib/assistant/session"
 import { downloadBlob } from "@/lib/downloadBlob"
 import { cn } from "@/utils/cn"
+import { getExercise } from "@/api/exercises/catalog"
+import { getVersion } from "@/api/exercises/versions"
+import { solveActive } from "@/api/exercises/solveCheck"
+import { SolveCheckCard } from "@/components/exercises/solveCheck/SolveCheckCard"
+import { SolveStartDialog } from "@/components/exercises/solveCheck/SolveStart"
+import { useSolveCheck } from "@/lib/useSolveCheck"
 import { ChatPane } from "./ChatPane"
 import { WorkPane, type WorkView } from "./WorkPane"
 import { downloadedToast } from "@ui/feedback/saved"
@@ -58,7 +64,7 @@ export function AssistantScreen() {
   const source: AssistantSource = useMemo(() => scenario ? createMockSource(scenario) : createHttpSource(), [scenario])
   const seed: SessionSeed | null = useMemo(() => from ? { exerciseId: from, versionId: version || null } : null, [from, version])
   if (use === null) return <LoadingArea className="h-full" label={t("admin.loading")} />
-  if (!use) return <NoAccessScreen mode="block" title={t("exercises.assistant.noAccess")} />
+  if (!use) return <NoAccessScreen mode="block" title={t("exercises.assistant.noAccess")} back={{ href: "/", label: t("exercises.assistant.backToCatalog") }} />
   // Another session is another page state: remount instead of resetting every hook.
   return <Session key={`${scenario ?? ""}:${sessionId ?? ""}:${from ?? ""}`} source={source} sessionId={sessionId} scenario={scenario} seed={seed} />
 }
@@ -192,6 +198,18 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
     ? { editing: state.messages.some((message) => message.code === "edit_loaded"), reason: current?.refused ? current.refused.reason : catalogError(new ApiError(0, null, undefined, undefined, Number(failedEvent?.code) || undefined)) }
     : null
 
+  // The module of this chat, once it is in the catalogue, may be checked by solving it; the chat is told how it went.
+  const solve = useSolveCheck(scenario ? null : state.savedExerciseId)
+  const [askSolve, setAskSolve] = useState(false)
+  async function startSolve(): Promise<boolean> {
+    const made = await getExercise(state.savedExerciseId!)
+    const versionId = made.DraftVersionID ?? made.PublishedVersionID
+    const variantId = versionId ? (await getVersion(made.ID, versionId)).Variants[0]?.ID : undefined
+    if (!versionId || !variantId) return false
+    await solve.start({ versionId, variantId, sessionId: sessionId ?? undefined, tasks: state.checkAsked?.tasks })
+    return true
+  }
+
   async function openSeeded(from: SessionSeed) {
     setPending("open")
     try {
@@ -236,7 +254,7 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
   // The panel fills the page at every width, so the message field stays in view and only the lists scroll.
   return <div className="flex h-full min-h-0 min-w-0 flex-col gap-3 overflow-hidden">
     <PageHeader title={t("exercises.assistant.title")} onTitleLine="always"
-      badge={sessionId && !blank && <><Badge tone={state.status === "failed" ? "warn" : state.status === "done" ? "ok" : "neutral"}>{t(`exercises.assistant.status.${state.status}`)}</Badge>{until && !closed && <span className="text-sm text-muted-foreground">{t("exercises.assistant.until", { time: until })}</span>}</>}
+      badge={sessionId && !blank && <><Badge tone={state.status === "failed" ? "warn" : state.status === "done" ? "ok" : "neutral"} className={state.status === "failed" || state.status === "done" ? undefined : "border border-border bg-card"}>{t(`exercises.assistant.status.${state.status}`)}</Badge>{until && !closed && <span className="text-sm text-muted-foreground">{t("exercises.assistant.until", { time: until })}</span>}</>}
       actions={(scenario || (sessionId && !blank)) && <>
         {scenario && <Segmented value={scenario} ariaLabel={t("exercises.assistant.demo")}
           onChange={(value) => router.replace(`/cyber-brain/?demo=${value}`)}
@@ -272,11 +290,13 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
               onStart={() => { void run("start", (id) => source.start(id)) }}
               onStop={() => void run("stop", (id) => source.stop(id))}
               saveProblem={saveProblem}
+              solve={{ start: solve.view?.Available && !solveActive(solve.view.Check) ? () => setAskSolve(true) : undefined, card: <SolveCheckCard read={solve} className="rounded-lg border border-border bg-card p-3" /> }}
               onSave={() => void save()}
               onDownload={() => void run("download", async (id) => { const file = await source.download(id); downloadBlob(file.blob, file.filename); downloadedToast(t) })} />}
           </div>
         </>}
 
+    <SolveStartDialog open={askSolve} start={startSolve} onClose={() => setAskSolve(false)} />
     <ConfirmDialog open={confirmNew} tone="danger" title={t("exercises.assistant.new.title")} description={t("exercises.assistant.new.text")}
       confirmLabel={t("exercises.assistant.new.confirm")} busyLabel={t("exercises.assistant.new.busy")} busy={pending === "close"}
       onCancel={() => setConfirmNew(false)} onConfirm={() => void startNew()} />

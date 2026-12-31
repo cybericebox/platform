@@ -69,12 +69,12 @@ function LabsPage() {
       {connected && status && <LabWarning status={status} />}
       {error && status && <LoadError message={t("admin.labs.error.status")} error={error.cause} compact onRetry={retry} />}
       {loading ? <LoadingArea className="flex-1" label={t("admin.loading")} /> : !status ? error && <LoadError message={t("admin.labs.error.status")} error={error.cause} onRetry={retry} className="flex-1" /> : !connected ? <EmptyState picture="labs" className="flex-1" message={t("admin.labs.notConnected")} /> :
-        <PageTabs label={t("admin.labs.tabsLabel")} value={tab} onChange={setTab} tabs={[
-          { value: "stands", label: t("admin.labs.tab.stands"), content: <StandsTab canWrite={canWrite} initialStatus={initialStatus} onDetails={setDetailStand} /> },
-          { value: "testLabs", label: t("admin.labs.tab.testLabs"), content: <TestLabsTab canWrite={canWrite} onDetails={setDetailLab} /> },
+        <PageTabs label={t("admin.labs.tabsLabel")} value={tab} onChange={(next) => { setDetailStand(null); setDetailLab(null); setTab(next) }} tabs={[
+          { value: "stands", label: t("admin.labs.tab.stands"), content: <StandsTab canWrite={canWrite} initialStatus={initialStatus} onDetails={(stand) => { setDetailLab(null); setDetailStand(stand) }}
+            details={detailStand && <StandDetailDialog stand={detailStand} canWrite={canWrite} onClose={() => setDetailStand(null)} />} /> },
+          { value: "testLabs", label: t("admin.labs.tab.testLabs"), content: <TestLabsTab canWrite={canWrite} onDetails={(lab) => { setDetailStand(null); setDetailLab(lab) }}
+            details={detailLab && <TestLabDetailDialog lab={detailLab} canWrite={canWrite} onClose={() => setDetailLab(null)} />} /> },
         ]} />}
-      <StandDetailDialog stand={detailStand} canWrite={canWrite} onClose={() => setDetailStand(null)} />
-      <TestLabDetailDialog lab={detailLab} canWrite={canWrite} onClose={() => setDetailLab(null)} />
     </div>
   </RequirePermission>
 }

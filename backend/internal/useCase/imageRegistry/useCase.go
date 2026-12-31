@@ -47,6 +47,8 @@ type (
 		NewExternalClient ExternalClientFactory
 		// Adapter defaults to provider.Default.
 		Adapter AdapterFactory
+		// Password defaults to the real API of Amazon ECR.
+		Password PasswordSource
 		// Now defaults to time.Now.
 		Now func() time.Time
 		// Media reads and drops the chunked uploads of image blobs; QueueBlobPush queues their background push.
@@ -91,6 +93,8 @@ type (
 		newClient     ClientFactory
 		external      ExternalClientFactory
 		adapter       AdapterFactory
+		password      PasswordSource
+		passwords     passwordCache
 		now           func() time.Time
 		available     *availabilityCache
 
@@ -98,9 +102,14 @@ type (
 	}
 )
 
-// DefaultClient talks to the provider's public registry host.
+// DefaultClient talks to the provider's public registry host. Google and Amazon ask for the
+// credentials on the registry host itself, so they are never sent to another host.
 func DefaultClient(p imageRegistryModel.Provider, repository, username, password string) *ociregistry.Client {
-	return ociregistry.New(ociregistry.Options{Host: p.RegistryHost(), Repository: repository, Username: username, Password: password})
+	host, path := p.Address(repository)
+	return ociregistry.New(ociregistry.Options{
+		Host: host, Repository: path, Username: username, Password: password,
+		SameHostCredentials: !p.ListsRepositories(),
+	})
 }
 
 // DefaultExternalClient talks to a user-supplied registry host through the
@@ -131,6 +140,7 @@ func New(deps Dependencies) *ImageRegistryUseCase {
 		newClient:     deps.NewClient,
 		external:      deps.NewExternalClient,
 		adapter:       deps.Adapter,
+		password:      deps.Password,
 		now:           deps.Now,
 		available:     newAvailabilityCache(),
 		headTimeout:   deps.HeadTimeout,
@@ -144,6 +154,9 @@ func New(deps Dependencies) *ImageRegistryUseCase {
 	}
 	if u.adapter == nil {
 		u.adapter = DefaultAdapter
+	}
+	if u.password == nil {
+		u.password = provider.NewAmazon(nil, nil).Password
 	}
 	if u.now == nil {
 		u.now = time.Now
@@ -169,13 +182,24 @@ func (u *ImageRegistryUseCase) PlatformRegistryClient(ctx context.Context, push 
 	if token == "" {
 		return nil, imageRegistryModel.Settings{}, imageRegistryModel.ErrRegistryNotConfigured.Err()
 	}
-	return u.newClient(s.Provider, s.Repository, s.Account, token), s, nil
+	client, _, err := u.client(ctx, s, token, false)
+	if err != nil {
+		name := pullTokenName
+		if push {
+			name = pushTokenName
+		}
+		return nil, imageRegistryModel.Settings{}, RegistryFailure(err, name)
+	}
+	return client, s, nil
 }
 
 // RequireImageUploads refuses an image upload before it starts while the platform registry is not configured
 // (ErrRegistryNotConfigured, as PlatformRegistryClient): the blobs would be uploaded for nothing.
 func (u *ImageRegistryUseCase) RequireImageUploads(ctx context.Context) error {
-	_, _, err := u.PlatformRegistryClient(ctx, true)
+	_, token, err := u.platformToken(ctx, true)
+	if err == nil && token == "" {
+		err = imageRegistryModel.ErrRegistryNotConfigured.Err()
+	}
 	return err
 }
 

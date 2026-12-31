@@ -8,6 +8,7 @@ import { Check, Copy } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { errorCode } from "@/components/ui/load-error"
 import { LoadErrorPicture, NoAccessPicture, NotFoundPicture } from "@ui/state-pictures/StatePicture"
+import { PageOutline } from "@ui/page-outline/PageOutline"
 import { t } from "@/i18n/t"
 import { feedbackHref } from "@/lib/feedback"
 import { isServerError, reference, reportHref } from "@/lib/errorReport"
@@ -53,6 +54,7 @@ export function ErrorPage({ mode, status, title, text, onRetry, error, report = 
   const column = (
     <>
       {status === 404 ? <NotFoundPicture /> : status === 403 ? <NoAccessPicture /> : <LoadErrorPicture />}
+      <PageOutline kind={status === 403 ? "shield" : "network"} />
       <Heading className="ib-error__title">
         {typeof title === "string" ? title : title.map((line) => <span key={line} className="ib-error__line">{line}</span>)}
       </Heading>

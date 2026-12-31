@@ -6,7 +6,7 @@ import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {liveSampleResults} from "@/components/event/live/liveSample";
 import {t} from "@/i18n/t";
 import {standardScreen} from "./standardScreen";
-import {StandardResults} from "./StandardResults";
+import {axisTime, StandardResults} from "./StandardResults";
 
 vi.mock("echarts-for-react", () => ({default: ({option}: {option: {series: unknown[]}}) => <div data-testid="chart" data-lines={option.series.length} />}));
 
@@ -26,6 +26,13 @@ describe("standardScreen", () => {
         expect(standardScreen(layout([widget("chart", 1), widget("table", 6, {showBars: true})]))).toBeNull();
         expect(standardScreen(layout([widget("table", 1), widget("chart", 6)]))).toBeNull();
         expect(standardScreen({...layout([widget("table", 1)]), brand: {background: "#102030"}})).toBeNull();
+    });
+});
+
+describe("axisTime", () => {
+    it("names midnight by its day and any other moment by its hour", () => {
+        expect(axisTime(new Date(2026, 11, 30).getTime())).toBe("30.12");
+        expect(axisTime(new Date(2026, 11, 30, 18, 5).getTime())).toBe("18:05");
     });
 });
 

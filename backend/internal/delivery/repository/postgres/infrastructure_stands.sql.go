@@ -13,11 +13,20 @@ import (
 )
 
 const countPlatformStandsByKindStatus = `-- name: CountPlatformStandsByKindStatus :many
-SELECT t.moderators, s.status, count(*)::bigint AS total
-FROM event_team_stands s
+SELECT t.moderators, s.status::smallint AS status, count(*)::bigint AS total
+FROM (SELECT event_id, event_team_id,
+             (CASE WHEN event_team_id = ANY ($1::uuid[]) THEN $2::smallint ELSE status END)::smallint AS status,
+             CASE WHEN event_team_id = ANY ($1::uuid[]) THEN NULL ELSE reason END AS reason,
+             updated_at, status_changed_at, generation
+      FROM event_team_stands) s
 JOIN event_teams t ON t.id = s.event_team_id
 GROUP BY t.moderators, s.status
 `
+
+type CountPlatformStandsByKindStatusParams struct {
+	RemovedIds    []uuid.UUID `json:"removed_ids"`
+	RemovedStatus int16       `json:"removed_status"`
+}
 
 type CountPlatformStandsByKindStatusRow struct {
 	Moderators bool  `json:"moderators"`
@@ -26,8 +35,8 @@ type CountPlatformStandsByKindStatusRow struct {
 }
 
 // The stand counts split by kind: moderators = the moderators team stand, else an event team stand.
-func (q *Queries) CountPlatformStandsByKindStatus(ctx context.Context) ([]CountPlatformStandsByKindStatusRow, error) {
-	rows, err := q.db.Query(ctx, countPlatformStandsByKindStatus)
+func (q *Queries) CountPlatformStandsByKindStatus(ctx context.Context, arg CountPlatformStandsByKindStatusParams) ([]CountPlatformStandsByKindStatusRow, error) {
+	rows, err := q.db.Query(ctx, countPlatformStandsByKindStatus, arg.RemovedIds, arg.RemovedStatus)
 	if err != nil {
 		return nil, err
 	}
@@ -47,18 +56,27 @@ func (q *Queries) CountPlatformStandsByKindStatus(ctx context.Context) ([]CountP
 }
 
 const countPlatformStandsByStatus = `-- name: CountPlatformStandsByStatus :many
-SELECT status, count(*)::bigint AS total
-FROM event_team_stands
-GROUP BY status
+SELECT s.status::smallint AS status, count(*)::bigint AS total
+FROM (SELECT event_id, event_team_id,
+             (CASE WHEN event_team_id = ANY ($1::uuid[]) THEN $2::smallint ELSE status END)::smallint AS status,
+             CASE WHEN event_team_id = ANY ($1::uuid[]) THEN NULL ELSE reason END AS reason,
+             updated_at, status_changed_at, generation
+      FROM event_team_stands) s
+GROUP BY s.status
 `
+
+type CountPlatformStandsByStatusParams struct {
+	RemovedIds    []uuid.UUID `json:"removed_ids"`
+	RemovedStatus int16       `json:"removed_status"`
+}
 
 type CountPlatformStandsByStatusRow struct {
 	Status int16 `json:"status"`
 	Total  int64 `json:"total"`
 }
 
-func (q *Queries) CountPlatformStandsByStatus(ctx context.Context) ([]CountPlatformStandsByStatusRow, error) {
-	rows, err := q.db.Query(ctx, countPlatformStandsByStatus)
+func (q *Queries) CountPlatformStandsByStatus(ctx context.Context, arg CountPlatformStandsByStatusParams) ([]CountPlatformStandsByStatusRow, error) {
+	rows, err := q.db.Query(ctx, countPlatformStandsByStatus, arg.RemovedIds, arg.RemovedStatus)
 	if err != nil {
 		return nil, err
 	}
@@ -84,26 +102,32 @@ FROM (SELECT CASE $1::text
                  WHEN 'kind' THEN CASE WHEN t.moderators THEN 'moderators' ELSE 'event' END
                  WHEN 'event' THEN s.event_id::text
              END AS key
-      FROM event_team_stands s
+      FROM (SELECT event_id, event_team_id,
+             (CASE WHEN event_team_id = ANY ($2::uuid[]) THEN $3::smallint ELSE status END)::smallint AS status,
+             CASE WHEN event_team_id = ANY ($2::uuid[]) THEN NULL ELSE reason END AS reason,
+             updated_at, status_changed_at, generation
+      FROM event_team_stands) s
                JOIN events e ON e.id = s.event_id
                JOIN event_teams t ON t.id = s.event_team_id
-      WHERE ($1::text = 'event' OR coalesce(cardinality($2::uuid[]), 0) = 0 OR s.event_id = ANY ($2::uuid[]))
-        AND ($1::text = 'status' OR $3::smallint[] IS NULL OR s.status = ANY($3::smallint[]))
-        AND ($1::text = 'kind' OR coalesce(cardinality($4::text[]), 0) = 0 OR (CASE WHEN t.moderators THEN 'moderators' ELSE 'event' END) = ANY ($4::text[]))
-        AND ($5::text = ''
-          OR e.name ILIKE '%' || $5::text || '%'
-          OR e.tag ILIKE '%' || $5::text || '%'
-          OR event_team_public_name(t.individual, t.event_id, t.captain_id, t.name) ILIKE '%' || $5::text || '%')) x
+      WHERE ($1::text = 'event' OR coalesce(cardinality($4::uuid[]), 0) = 0 OR s.event_id = ANY ($4::uuid[]))
+        AND ($1::text = 'status' OR $5::smallint[] IS NULL OR s.status = ANY($5::smallint[]))
+        AND ($1::text = 'kind' OR coalesce(cardinality($6::text[]), 0) = 0 OR (CASE WHEN t.moderators THEN 'moderators' ELSE 'event' END) = ANY ($6::text[]))
+        AND ($7::text = ''
+          OR e.name ILIKE '%' || $7::text || '%'
+          OR e.tag ILIKE '%' || $7::text || '%'
+          OR event_team_public_name(t.individual, t.event_id, t.captain_id, t.name) ILIKE '%' || $7::text || '%')) x
 WHERE x.key IS NOT NULL
 GROUP BY x.key
 `
 
 type FacetPlatformStandsParams struct {
-	Field    string      `json:"field"`
-	EventIds []uuid.UUID `json:"event_ids"`
-	Statuses []int16     `json:"statuses"`
-	Kinds    []string    `json:"kinds"`
-	Search   string      `json:"search"`
+	Field         string      `json:"field"`
+	RemovedIds    []uuid.UUID `json:"removed_ids"`
+	RemovedStatus int16       `json:"removed_status"`
+	EventIds      []uuid.UUID `json:"event_ids"`
+	Statuses      []int16     `json:"statuses"`
+	Kinds         []string    `json:"kinds"`
+	Search        string      `json:"search"`
 }
 
 type FacetPlatformStandsRow struct {
@@ -116,6 +140,8 @@ type FacetPlatformStandsRow struct {
 func (q *Queries) FacetPlatformStands(ctx context.Context, arg FacetPlatformStandsParams) ([]FacetPlatformStandsRow, error) {
 	rows, err := q.db.Query(ctx, facetPlatformStands,
 		arg.Field,
+		arg.RemovedIds,
+		arg.RemovedStatus,
 		arg.EventIds,
 		arg.Statuses,
 		arg.Kinds,
@@ -132,6 +158,36 @@ func (q *Queries) FacetPlatformStands(ctx context.Context, arg FacetPlatformStan
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPlatformRemovedStands = `-- name: ListPlatformRemovedStands :many
+SELECT event_team_id
+FROM lab_bindings
+GROUP BY event_team_id
+HAVING bool_and(readiness = $1::smallint)
+`
+
+// The teams whose labs are all destroyed: their stand is removed, whatever status is stored. This is the only place
+// the rule is written in SQL; the Go twin is AfterRemoval of the eventStand model. The queries below take the
+// answer as removed_ids.
+func (q *Queries) ListPlatformRemovedStands(ctx context.Context, destroyed int16) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listPlatformRemovedStands, destroyed)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var event_team_id uuid.UUID
+		if err := rows.Scan(&event_team_id); err != nil {
+			return nil, err
+		}
+		items = append(items, event_team_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -177,44 +233,50 @@ SELECT s.event_id, e.name AS event_name, e.tag AS event_tag, s.event_team_id, t.
        event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS team_name,
        s.status, COALESCE(s.reason, '')::text AS reason, s.updated_at, s.status_changed_at, s.generation,
        count(*) OVER ()::bigint AS total
-FROM event_team_stands s
+FROM (SELECT event_id, event_team_id,
+             (CASE WHEN event_team_id = ANY ($1::uuid[]) THEN $2::smallint ELSE status END)::smallint AS status,
+             CASE WHEN event_team_id = ANY ($1::uuid[]) THEN NULL ELSE reason END AS reason,
+             updated_at, status_changed_at, generation
+      FROM event_team_stands) s
 JOIN events e ON e.id = s.event_id
 JOIN event_teams t ON t.id = s.event_team_id
-WHERE (coalesce(cardinality($1::uuid[]), 0) = 0 OR s.event_id = ANY ($1::uuid[]))
-  AND ($2::smallint[] IS NULL OR s.status = ANY($2::smallint[]))
-  AND (coalesce(cardinality($3::text[]), 0) = 0 OR (CASE WHEN t.moderators THEN 'moderators' ELSE 'event' END) = ANY ($3::text[]))
-  AND ($4::text = ''
-    OR e.name ILIKE '%' || $4::text || '%'
-    OR e.tag ILIKE '%' || $4::text || '%'
-    OR event_team_public_name(t.individual, t.event_id, t.captain_id, t.name) ILIKE '%' || $4::text || '%')
+WHERE (coalesce(cardinality($3::uuid[]), 0) = 0 OR s.event_id = ANY ($3::uuid[]))
+  AND ($4::smallint[] IS NULL OR s.status = ANY($4::smallint[]))
+  AND (coalesce(cardinality($5::text[]), 0) = 0 OR (CASE WHEN t.moderators THEN 'moderators' ELSE 'event' END) = ANY ($5::text[]))
+  AND ($6::text = ''
+    OR e.name ILIKE '%' || $6::text || '%'
+    OR e.tag ILIKE '%' || $6::text || '%'
+    OR event_team_public_name(t.individual, t.event_id, t.captain_id, t.name) ILIKE '%' || $6::text || '%')
 ORDER BY
-  CASE WHEN $5::text = 'event' AND $6::text = 'asc' THEN lower(e.name) END ASC,
-  CASE WHEN $5::text = 'event' AND $6::text = 'desc' THEN lower(e.name) END DESC,
-  CASE WHEN $5::text = 'team' AND $6::text = 'asc' THEN lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)) END ASC,
-  CASE WHEN $5::text = 'team' AND $6::text = 'desc' THEN lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)) END DESC,
-  CASE WHEN $5::text = 'status' AND $6::text = 'asc' THEN s.status END ASC,
-  CASE WHEN $5::text = 'status' AND $6::text = 'desc' THEN s.status END DESC,
-  CASE WHEN $5::text = 'reason' AND $6::text = 'asc' THEN lower(COALESCE(s.reason, '')) END ASC,
-  CASE WHEN $5::text = 'reason' AND $6::text = 'desc' THEN lower(COALESCE(s.reason, '')) END DESC,
-  CASE WHEN $5::text = 'updatedAt' AND $6::text = 'asc' THEN s.updated_at END ASC,
-  CASE WHEN $5::text = 'updatedAt' AND $6::text = 'desc' THEN s.updated_at END DESC,
-  CASE WHEN $5::text = 'generation' AND $6::text = 'asc' THEN s.generation END ASC,
-  CASE WHEN $5::text = 'generation' AND $6::text = 'desc' THEN s.generation END DESC,
-  CASE WHEN $5::text = 'statusChangedAt' AND $6::text = 'asc' THEN s.status_changed_at END ASC,
-  CASE WHEN $5::text = 'statusChangedAt' AND $6::text = 'desc' THEN s.status_changed_at END DESC,
+  CASE WHEN $7::text = 'event' AND $8::text = 'asc' THEN lower(e.name) END ASC,
+  CASE WHEN $7::text = 'event' AND $8::text = 'desc' THEN lower(e.name) END DESC,
+  CASE WHEN $7::text = 'team' AND $8::text = 'asc' THEN lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)) END ASC,
+  CASE WHEN $7::text = 'team' AND $8::text = 'desc' THEN lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)) END DESC,
+  CASE WHEN $7::text = 'status' AND $8::text = 'asc' THEN s.status END ASC,
+  CASE WHEN $7::text = 'status' AND $8::text = 'desc' THEN s.status END DESC,
+  CASE WHEN $7::text = 'reason' AND $8::text = 'asc' THEN lower(COALESCE(s.reason, '')) END ASC,
+  CASE WHEN $7::text = 'reason' AND $8::text = 'desc' THEN lower(COALESCE(s.reason, '')) END DESC,
+  CASE WHEN $7::text = 'updatedAt' AND $8::text = 'asc' THEN s.updated_at END ASC,
+  CASE WHEN $7::text = 'updatedAt' AND $8::text = 'desc' THEN s.updated_at END DESC,
+  CASE WHEN $7::text = 'generation' AND $8::text = 'asc' THEN s.generation END ASC,
+  CASE WHEN $7::text = 'generation' AND $8::text = 'desc' THEN s.generation END DESC,
+  CASE WHEN $7::text = 'statusChangedAt' AND $8::text = 'asc' THEN s.status_changed_at END ASC,
+  CASE WHEN $7::text = 'statusChangedAt' AND $8::text = 'desc' THEN s.status_changed_at END DESC,
   s.updated_at DESC, s.event_team_id
-LIMIT $8 OFFSET $7
+LIMIT $10 OFFSET $9
 `
 
 type ListPlatformStandsParams struct {
-	EventIds  []uuid.UUID `json:"event_ids"`
-	Statuses  []int16     `json:"statuses"`
-	Kinds     []string    `json:"kinds"`
-	Search    string      `json:"search"`
-	SortBy    string      `json:"sort_by"`
-	SortDir   string      `json:"sort_dir"`
-	OffsetVal int32       `json:"offset_val"`
-	LimitVal  int32       `json:"limit_val"`
+	RemovedIds    []uuid.UUID `json:"removed_ids"`
+	RemovedStatus int16       `json:"removed_status"`
+	EventIds      []uuid.UUID `json:"event_ids"`
+	Statuses      []int16     `json:"statuses"`
+	Kinds         []string    `json:"kinds"`
+	Search        string      `json:"search"`
+	SortBy        string      `json:"sort_by"`
+	SortDir       string      `json:"sort_dir"`
+	OffsetVal     int32       `json:"offset_val"`
+	LimitVal      int32       `json:"limit_val"`
 }
 
 type ListPlatformStandsRow struct {
@@ -236,6 +298,8 @@ type ListPlatformStandsRow struct {
 // 'event' for event teams or 'moderators' for the moderators team.
 func (q *Queries) ListPlatformStands(ctx context.Context, arg ListPlatformStandsParams) ([]ListPlatformStandsRow, error) {
 	rows, err := q.db.Query(ctx, listPlatformStands,
+		arg.RemovedIds,
+		arg.RemovedStatus,
 		arg.EventIds,
 		arg.Statuses,
 		arg.Kinds,

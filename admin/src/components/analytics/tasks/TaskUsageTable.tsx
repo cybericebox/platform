@@ -19,14 +19,14 @@ function rowKey(row: TaskUsageRow): string {
 
 function identityColumns(): Column<TaskUsageRow>[] {
   return [
-    { key: "task", header: t("admin.platformAnalytics.tasks.col.task"), sortValue: (row) => row.Task || row.Exercise, cell: (row) => <span className="flex min-w-0 flex-col">
-      <a href={`${exercisesOrigin}/detail?id=${encodeURIComponent(row.ExerciseID)}`} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline">{row.Task || row.Exercise}</a>
-      {row.Task && row.Task !== row.Exercise && <span className="text-xs text-muted-foreground">{row.Exercise}</span>}
+    { key: "task", grow: 200, header: t("admin.platformAnalytics.tasks.col.task"), sortValue: (row) => row.Task || row.Exercise, cell: (row) => <span className="flex min-w-0 flex-col">
+      <a href={`${exercisesOrigin}/detail?id=${encodeURIComponent(row.ExerciseID)}`} target="_blank" rel="noopener noreferrer" data-overflow-tip={row.Task || row.Exercise} className="truncate font-medium text-primary hover:underline max-md:whitespace-normal">{row.Task || row.Exercise}</a>
+      {row.Task && row.Task !== row.Exercise && <span className="truncate text-xs text-muted-foreground max-md:whitespace-normal" data-overflow-tip={row.Exercise}>{row.Exercise}</span>}
     </span> },
     { key: "level", header: t("admin.platformAnalytics.tasks.col.level"), sortValue: (row) => row.Level, cell: (row) => levelLabel(row.Level), filterValues: (row) => row.Level ? [{ value: row.Level, label: levelLabel(row.Level) }] : [] },
     { key: "categories", header: t("admin.platformAnalytics.tasks.col.categories"), cell: (row) => row.Categories.length ? row.Categories.join(", ") : "–", filterValues: (row) => row.Categories.map((tag) => ({ value: tag, label: tag })) },
     { key: "eventsUsed", header: t("admin.platformAnalytics.tasks.col.events"), numeric: true, sortValue: (row) => row.EventsUsed, cell: (row) => formatCount(row.EventsUsed) },
-    { key: "attempts", header: t("admin.platformAnalytics.tasks.col.attempts"), numeric: true, sortValue: (row) => row.Attempts, cell: (row) => formatCount(row.Attempts) },
+    { key: "attempts", drop: 2, header: t("admin.platformAnalytics.tasks.col.attempts"), numeric: true, sortValue: (row) => row.Attempts, cell: (row) => formatCount(row.Attempts) },
   ]
 }
 
@@ -37,7 +37,7 @@ function usageColumns(): Column<TaskUsageRow>[] {
     { key: "solves", header: t("admin.platformAnalytics.tasks.col.solves"), numeric: true, sortValue: (row) => row.Solves, cell: (row) => formatCount(row.Solves) },
     { key: "solveRate", header: t("admin.platformAnalytics.tasks.col.solveRate"), numeric: true, sortValue: (row) => (row.TeamsTried > 0 ? row.SolveRate : null),
       cell: (row) => row.TeamsTried > 0 ? formatPercent(row.SolveRate) : "–" },
-    { key: "medianSolveSeconds", header: t("admin.platformAnalytics.tasks.col.median"), numeric: true, sortValue: (row) => row.MedianSolveSeconds,
+    { key: "medianSolveSeconds", drop: 1, header: t("admin.platformAnalytics.tasks.col.median"), numeric: true, sortValue: (row) => row.MedianSolveSeconds,
       cell: (row) => <span className="whitespace-nowrap">{formatDuration(row.MedianSolveSeconds)}</span> },
     { key: "hintRate", optional: true, header: t("admin.platformAnalytics.tasks.col.hintRate"), numeric: true, sortValue: (row) => (row.TeamsEngaged > 0 ? row.HintRate : null),
       cell: (row) => row.TeamsEngaged > 0 ? formatPercent(row.HintRate) : "–" },
@@ -60,7 +60,7 @@ function unsolvedColumns(): Column<TaskUsageRow>[] {
 export function TaskUsageTable({ variant, tags, levels }: { variant: "usage" | "unsolved"; tags: readonly string[]; levels: readonly string[] }) {
   const t = useT()
   const unsolved = variant === "unsolved"
-  return <PagedTable<TaskUsageRow> section="tasks" path={unsolved ? "unsolved" : "table"} columns={unsolved ? unsolvedColumns() : usageColumns()} rowKey={rowKey}
+  return <PagedTable<TaskUsageRow> short section="tasks" path={unsolved ? "unsolved" : "table"} columns={unsolved ? unsolvedColumns() : usageColumns()} rowKey={rowKey}
     title={t(`admin.platformAnalytics.tasks.${variant}.title`)} hint={t(`admin.platformAnalytics.tasks.${variant}.hint`)}
     filters={[
       { key: "category", label: t("admin.platformAnalytics.tasks.col.categories"), type: "choice", ops: ["in"], options: tags.map((value) => ({ value, label: value })) },

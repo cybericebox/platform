@@ -30,7 +30,17 @@
 .subtask-form[data-reading] button[aria-haspopup="menu"]:disabled { opacity:1; }
 .subtask-form[data-reading] button[aria-haspopup="menu"]:disabled>svg { display:none; }
 .subtask-form[data-reading] [data-required-mark] { display:none; }
-.subtask-form[data-reading] .editor-scroll { height:auto; min-height:0; resize:none; }
+.subtask-form[data-reading] .editor-scroll { height:auto; min-height:0; max-height:none !important; resize:none; }
+/* Reading a task: plain text under small names, no field frames and no help marks. */
+.subtask-form[data-reading] :is(label, [id$="-label"]) { font-size:12px; font-weight:400; color:var(--ib-dim); }
+.subtask-form[data-reading] :has(> span > button > .lucide-circle-help) { display:none; }
+.subtask-form[data-reading] :is(input:not([type=checkbox],[type=radio],[type=file]), textarea, button[aria-haspopup="menu"]:disabled) { border-color:transparent; background:transparent; padding-inline:0; opacity:1; color:var(--ib-ink); cursor:default; box-shadow:none; }
+.subtask-form[data-reading] button[aria-haspopup="menu"]:disabled { justify-content:flex-start; }
+.subtask-form[data-reading] :has(> .editor-scroll) { border-color:transparent; background:transparent; }
+.subtask-form[data-reading] .editor-scroll [data-lexical-editor] { padding-inline:0; }
+.subtask-form[data-reading] .subtask-flag-box { border:0; padding:0; }
+.subtask-form[data-reading] div.rounded-md.border.bg-card { border-color:transparent; background:transparent; }
+.subtask-form[data-reading] div.rounded-md.border.bg-card>button[aria-haspopup="menu"]:disabled { margin-right:8px; background:transparent; }
 .link-btn { background:none; border:0; padding:0; font:inherit; cursor:pointer; }
 .subtask-add-left .subtask-section-action { margin-left:0; }
 @container task-screen (min-width:900px) { section.subtasks { grid-template-columns:250px minmax(0,1fr); } }

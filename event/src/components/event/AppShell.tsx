@@ -135,7 +135,8 @@ function ShellContent({children, event, privateEvent, unavailable, failure, sign
         // Server reads are anonymous, so an unpublished event is absent here. Every other route
         // retries in the browser with the session; the bootstrap shows the one
         // «not found or no access» screen when the browser answer is no either.
-        return <PrivateEventBootstrap initialEvent={privateEvent}>{children}</PrivateEventBootstrap>;
+        return <PrivateEventBootstrap initialEvent={privateEvent}
+            open={known => <ShellContent event={known} unavailable={false} signedIn crash={crash}>{children}</ShellContent>}>{children}</PrivateEventBootstrap>;
     }
     // A session page of a visible event opened without a session goes to the sign-in at once.
     if (!crash && needsSession(pathname) && currentUser.isSuccess && !currentUser.data) return <SignInGate event={event} />;

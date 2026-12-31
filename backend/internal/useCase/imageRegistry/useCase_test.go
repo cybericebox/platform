@@ -41,6 +41,8 @@ type fakeRegistry struct {
 	mu    sync.Mutex
 	seen  []string
 	allow map[string]bool
+	// account is the user name accepted with them.
+	account string
 	// gone answers 404 for a request path ending in one of these (a blob lost from the registry).
 	gone map[string]bool
 	// immutable refuses a manifest PUT under a tag that already exists with 403 DENIED, as a Docker Hub repository
@@ -51,7 +53,7 @@ type fakeRegistry struct {
 }
 
 func newFakeRegistry(t *testing.T) *fakeRegistry {
-	f := &fakeRegistry{allow: map[string]bool{pushToken: true, pullToken: true}, gone: map[string]bool{}, tags: map[string]bool{}}
+	f := &fakeRegistry{account: "acme", allow: map[string]bool{pushToken: true, pullToken: true}, gone: map[string]bool{}, tags: map[string]bool{}}
 	inner := registry.New(registry.Logger(log.New(io.Discard, "", 0)))
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u, p, ok := r.BasicAuth()
@@ -60,7 +62,7 @@ func newFakeRegistry(t *testing.T) *fakeRegistry {
 			f.seen = append(f.seen, p)
 			f.mu.Unlock()
 		}
-		if !ok || u != "acme" || !f.allow[p] {
+		if !ok || u != f.account || !f.allow[p] {
 			w.Header().Set("WWW-Authenticate", `Basic realm="fake"`)
 			w.WriteHeader(http.StatusUnauthorized)
 			return

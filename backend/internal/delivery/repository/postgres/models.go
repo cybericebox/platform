@@ -62,6 +62,39 @@ type AssistantRun struct {
 	LabActivity     []byte             `json:"lab_activity"`
 	SpecID          string             `json:"spec_id"`
 	ToolsIndex      int32              `json:"tools_index"`
+	SessionID       string             `json:"session_id"`
+	TellUntil       pgtype.Timestamptz `json:"tell_until"`
+	ContentHash     string             `json:"content_hash"`
+}
+
+type AssistantRunTask struct {
+	RunID           uuid.UUID          `json:"run_id"`
+	Position        int32              `json:"position"`
+	TaskID          uuid.UUID          `json:"task_id"`
+	TaskKey         string             `json:"task_key"`
+	Name            string             `json:"name"`
+	Requires        []string           `json:"requires"`
+	JudgedByState   bool               `json:"judged_by_state"`
+	State           string             `json:"state"`
+	Outcome         string             `json:"outcome"`
+	Reason          string             `json:"reason"`
+	RequestID       string             `json:"request_id"`
+	SolverID        string             `json:"solver_id"`
+	SolverAddress   string             `json:"solver_address"`
+	SolverEndsAt    pgtype.Timestamptz `json:"solver_ends_at"`
+	SolverRemoved   bool               `json:"solver_removed"`
+	Remade          bool               `json:"remade"`
+	Judged          []byte             `json:"judged"`
+	Tries           int32              `json:"tries"`
+	Steps           int32              `json:"steps"`
+	Tokens          int64              `json:"tokens"`
+	TokensBefore    int64              `json:"tokens_before"`
+	Cost            float64            `json:"cost"`
+	ExpectedMinutes int32              `json:"expected_minutes"`
+	Report          []byte             `json:"report"`
+	StartedAt       pgtype.Timestamptz `json:"started_at"`
+	FinishedAt      pgtype.Timestamptz `json:"finished_at"`
+	UpdatedAt       time.Time          `json:"updated_at"`
 }
 
 type AssistantTaskFact struct {

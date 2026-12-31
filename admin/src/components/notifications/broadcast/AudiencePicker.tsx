@@ -4,7 +4,7 @@ import { useMemo, useState } from "react"
 import type { Broadcast, BroadcastAudience } from "@/api/notifications/broadcasts"
 import { FilterBar } from "@ui/table/FilterBar"
 import { isComplete, type FilterBag, type FilterDef } from "@ui/table/filters"
-import { Segmented } from "@/components/ui/segmented"
+import { DotChoice } from "@ui/table/dot-choice"
 import { t } from "@/i18n/t"
 import { useAccess } from "@/lib/access"
 import { roleName, sortRoles } from "@/lib/accessModel"
@@ -78,8 +78,14 @@ export function AudiencePicker({ value, onChange }: { value: AudienceState; onCh
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <Segmented<AudienceState["kind"]> label={t("ui.notif.broadcast.audience.title")} value={value.kind} onChange={(kind) => onChange({ ...value, kind })} className="self-start"
-        options={(["all", "filter", "users"] as const).map((kind) => ({ value: kind, label: t(`ui.notif.broadcast.audience.${kind}`) }))} />
+      <div role="radiogroup" aria-label={t("ui.notif.broadcast.audience.title")} className="grid gap-3 md:grid-cols-3">
+        {(["all", "filter", "users"] as const).map((kind) => <div key={kind} className="flex rounded-lg border border-border bg-card p-2 has-[:checked]:border-[var(--ib-action)]">
+          <DotChoice name="audience-kind" checked={value.kind === kind} onPick={() => onChange({ ...value, kind })} label={<>
+            <span className="block font-medium text-foreground">{t(`ui.notif.broadcast.audience.${kind}`)}</span>
+            <span className="block text-muted-foreground">{t(`admin.notif.broadcast.audienceHint.${kind}`)}</span>
+          </>} />
+        </div>)}
+      </div>
       {value.kind === "filter" && <div className="rounded-lg border border-border bg-card p-3"><FilterBar defs={defs} bag={value.bag} onChange={(bag) => onChange({ ...value, bag: withEventPart(bag) })} pinned={pinned} onPinned={setPinned} /></div>}
       {value.kind === "users" && <UserPicker value={value.users} onChange={(users) => onChange({ ...value, users })} />}
     </div>

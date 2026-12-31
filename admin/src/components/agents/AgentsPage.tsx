@@ -219,7 +219,7 @@ export function AgentsPage({ slices }: { slices?: ReactNode } = {}) {
   const lines = (first: ReactNode, second: string) => <span className="block min-w-0"><span className="block truncate">{first}</span><span className="block truncate text-xs text-muted-foreground" data-overflow-tip={second}>{second}</span></span>
   const width = Object.fromEntries(COLUMNS.map((column) => [column.key, column.width]))
   const columns: ColumnDef<Agent>[] = [
-    { key: IDENTITY, label: t("admin.agents.form.name"), sort: "name", width: width.name, text: (agent) => agent.Name, cell: (agent) => lines(
+    { key: IDENTITY, label: t("admin.agents.form.name"), sort: "name", width: width.name, grow: 200, text: (agent) => agent.Name, cell: (agent) => lines(
       editable(agent) ? <button type="button" className="ib-table__name max-w-full truncate text-primary hover:underline" onClick={() => setEditing(agent)}>{agent.Name}</button> : <span className="ib-table__name">{agent.Name}</span>,
       [agent.Endpoint, agent.Tenant].filter(Boolean).join(" · ") || "—") },
     { key: "state", label: t("admin.agents.col.state"), sort: "state", width: width.state, text: stateText, cell: (agent) => {
@@ -232,13 +232,13 @@ export function AgentsPage({ slices }: { slices?: ReactNode } = {}) {
     { key: "enabled", label: t("admin.agents.col.enabled"), sort: "enabled", firstDesc: true, width: width.enabled, text: (agent) => t(agent.Enabled ? "ui.table.yes" : "ui.table.no"), cell: (agent) => agent.ArchivedAt ? "—"
       : <Switch checked={agent.Enabled} onCheckedChange={(Enabled) => saves.change(list.patch, agent, { Enabled })} disabled={!canWrite} aria-label={t("admin.agents.enabledLabel", { name: agent.Name })} /> },
     { key: "cpu", label: t("admin.agents.col.cpu"), sort: "cpu", firstDesc: true, width: width.cpu, text: (agent) => usageText(agent, "cpu"), cell: (agent) => <CapacityCell agent={agent} observation={observed(agent)} resource="cpu" /> },
-    { key: "memory", label: t("admin.agents.col.memory"), sort: "memory", firstDesc: true, width: width.memory, text: (agent) => usageText(agent, "memory"), cell: (agent) => <CapacityCell agent={agent} observation={observed(agent)} resource="memory" /> },
-    { key: "groups", label: t("admin.agents.col.groups"), sort: "groups", firstDesc: true, width: width.groups, text: (agent) => String(agent.Groups), cell: (agent) => agent.Groups },
-    { key: "deviceMax", label: t("admin.agents.col.deviceMax"), width: width.deviceMax, text: deviceMax, cell: (agent) => deviceMax(agent) || "—" },
-    { key: "priority", label: t("admin.agents.fact.priority"), sort: "priority", width: width.priority, text: (agent) => String(agent.Priority), cell: (agent) => agent.Priority },
-    { key: "cert", label: t("admin.agents.fact.cert"), sort: "cert", dim: true, width: width.cert, text: certText, cell: (agent) => { const days = certDaysLeft(agent); return <span className={days !== null && days < CERT_WARN_DAYS ? "text-[var(--ib-warn)]" : undefined}>{certText(agent)}</span> } },
-    { key: "source", label: t("admin.agents.col.source"), sort: "source", dim: true, width: width.source, text: sourceText, cell: sourceText },
-    { key: "features", label: t("admin.agents.col.features"), dim: true, width: width.features, text: (agent) => (featureChips(agent) ?? []).join(", "), cell: (agent) => (featureChips(agent) ?? [t("admin.agents.feature.unknown")]).join(" · ") },
+    { key: "memory", label: t("admin.agents.col.memory"), sort: "memory", firstDesc: true, width: width.memory, drop: 6, text: (agent) => usageText(agent, "memory"), cell: (agent) => <CapacityCell agent={agent} observation={observed(agent)} resource="memory" /> },
+    { key: "groups", label: t("admin.agents.col.groups"), sort: "groups", firstDesc: true, width: width.groups, drop: 5, text: (agent) => String(agent.Groups), cell: (agent) => agent.Groups },
+    { key: "deviceMax", label: t("admin.agents.col.deviceMax"), width: width.deviceMax, drop: 3, text: deviceMax, cell: (agent) => deviceMax(agent) || "—" },
+    { key: "priority", label: t("admin.agents.fact.priority"), sort: "priority", width: width.priority, drop: 4, text: (agent) => String(agent.Priority), cell: (agent) => agent.Priority },
+    { key: "cert", label: t("admin.agents.fact.cert"), sort: "cert", dim: true, width: width.cert, drop: 2, text: certText, cell: (agent) => { const days = certDaysLeft(agent); return <span className={days !== null && days < CERT_WARN_DAYS ? "text-[var(--ib-warn)]" : undefined}>{certText(agent)}</span> } },
+    { key: "source", label: t("admin.agents.col.source"), sort: "source", dim: true, width: width.source, drop: 1, text: sourceText, cell: sourceText },
+    { key: "features", label: t("admin.agents.col.features"), dim: true, width: width.features, grow: 160, drop: 1, text: (agent) => (featureChips(agent) ?? []).join(", "), cell: (agent) => (featureChips(agent) ?? [t("admin.agents.feature.unknown")]).join(" · ") },
   ]
 
   return <div className="ib-index">

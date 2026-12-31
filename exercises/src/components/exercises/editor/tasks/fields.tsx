@@ -2,6 +2,7 @@
 
 import { NumberField } from "@ui/controls/number-field"
 import { useState, type ReactNode } from "react"
+import { Check } from "lucide-react"
 import { Controller, useFormContext } from "react-hook-form"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@ui/controls/textarea"
@@ -28,6 +29,15 @@ export function Field({ path, label, required, help, children, className, htmlFo
     {children}
     <FieldError path={path} />
   </div>
+}
+
+/** Reading a task: the options that are on, each with a check mark; the ones that are off are not shown. */
+export function ReadOptions({ options }: { options: { label: string; on: boolean }[] }) {
+  const on = options.filter((option) => option.on)
+  if (on.length === 0) return null
+  return <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-foreground">
+    {on.map((option) => <li key={option.label} className="flex items-center gap-1.5"><Check aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />{option.label}</li>)}
+  </ul>
 }
 
 /** A single-line text bound to a form path; the error and `aria-*` are wired. */
