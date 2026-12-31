@@ -230,7 +230,7 @@ function Detail() {
 
       <div className="flex flex-wrap items-start gap-6 rounded-lg border border-border bg-card p-5">
         <Avatar picture={user.Picture} firstName={user.FirstName} lastName={user.LastName} email={user.Email} size="lg" />
-        <dl className="grid min-w-0 flex-1 grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+        <dl className="grid min-w-0 flex-1 grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           <Field label={t("admin.userDetail.signInMethods")}>
             {user.SignInMethods.length ? user.SignInMethods.map(signInMethod).join(", ") : "—"}
           </Field>

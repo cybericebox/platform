@@ -74,7 +74,7 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
   /* The bar of a phone cuts a long name: the page of an object says it in full. */
   :root[data-ib-panel] .ib-show-title .ib-page-header .ib-page-header__title { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; overflow-wrap: anywhere; }
   /* All tabs of a page are seen: they take a second row instead of hiding beyond the edge. */
-  .ib-tabs.ib-tabs--page { flex-wrap: wrap; column-gap: var(--ib-4); overflow: visible; }
+  .ib-tabs.ib-tabs--page { flex-wrap: wrap; column-gap: var(--ib-4); row-gap: 0; overflow: visible; }
 }
 
 /* Who gets a broadcast: on a phone the choices stand under one another, none is cut off. */
