@@ -98,9 +98,14 @@ type (
 	}
 )
 
-// DefaultClient talks to the provider's public registry host.
+// DefaultClient talks to the provider's public registry host. A Google key opens more than one registry and the token
+// exchange of Artifact Registry is on the registry host itself, so the key is never sent to another host.
 func DefaultClient(p imageRegistryModel.Provider, repository, username, password string) *ociregistry.Client {
-	return ociregistry.New(ociregistry.Options{Host: p.RegistryHost(), Repository: repository, Username: username, Password: password})
+	host, path := p.Address(repository)
+	return ociregistry.New(ociregistry.Options{
+		Host: host, Repository: path, Username: username, Password: password,
+		SameHostCredentials: p == imageRegistryModel.ProviderGoogle,
+	})
 }
 
 // DefaultExternalClient talks to a user-supplied registry host through the

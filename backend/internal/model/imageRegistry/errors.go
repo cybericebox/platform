@@ -10,7 +10,7 @@ import (
 // `mise run lint:errors`. Vars without a call site yet are used by the later
 // image-registry layers (settings, upload, availability use cases).
 //
-// ImageRegistryObjectCode — next free detail code: 34
+// ImageRegistryObjectCode — next free detail code: 35
 var (
 	ErrRegistryNotConfigured = err.ErrConflict.WithObjectCode(model.ImageRegistryObjectCode).
 					WithMessage("The image registry is not configured").WithDetailCode(1)
@@ -96,6 +96,10 @@ var (
 	// unauthorized, unreachable, unsupported: the Service* reasons of the image checks).
 	ErrImagePinFailed = err.ErrConflict.WithObjectCode(model.ImageRegistryObjectCode).
 				WithMessage("The image cannot be fixed by its digest: the registry did not return it").WithDetailCode(33)
+	// ErrInvalidServiceAccountKey: a token of the Google provider is not the JSON key of a service account. Public
+	// context "token" names which one ("push" or "pull"), never its value.
+	ErrInvalidServiceAccountKey = err.ErrInvalidData.WithObjectCode(model.ImageRegistryObjectCode).
+					WithMessage("The key is not the JSON key of a service account").WithDetailCode(34)
 )
 
 // ContextReason is the public error context of ErrRegistryUnavailable naming

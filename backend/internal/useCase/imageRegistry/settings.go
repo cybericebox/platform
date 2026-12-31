@@ -30,7 +30,8 @@ type (
 	}
 
 	// SaveSettingsInput: an empty token keeps the stored one (when the provider
-	// and account stay the same); ClearPullToken removes the pull token.
+	// and account stay the same); ClearPullToken removes the pull token. For Google the repository opens with the
+	// registry host, the account is always _json_key and a token is the JSON key of a service account.
 	SaveSettingsInput struct {
 		Provider, Account, Repository string
 		PushToken, PullToken          string
@@ -88,6 +89,12 @@ func (u *ImageRegistryUseCase) SaveImageRegistrySettings(ctx context.Context, in
 	now := u.now()
 	next, err := imageRegistryModel.NewSettings(in.Provider, in.Account, in.Repository, now)
 	if err != nil {
+		return SettingsView{}, err
+	}
+	if in.PushToken, err = newToken(next.Provider, in.PushToken, pushTokenName); err != nil {
+		return SettingsView{}, err
+	}
+	if in.PullToken, err = newToken(next.Provider, in.PullToken, pullTokenName); err != nil {
 		return SettingsView{}, err
 	}
 	prev, found, err := u.load(ctx)
@@ -152,7 +159,7 @@ func (u *ImageRegistryUseCase) ListImageRegistryRepositories(ctx context.Context
 	p := imageRegistryModel.Provider(strings.TrimSpace(in.Provider))
 	account := strings.TrimSpace(in.Account)
 	adapter := u.adapter(p)
-	if !p.Valid() || account == "" || adapter == nil {
+	if !p.ListsRepositories() || account == "" || adapter == nil {
 		return nil, imageRegistryModel.ErrInvalidRepositoryListing.Err()
 	}
 	var prev imageRegistryModel.Settings
@@ -190,7 +197,7 @@ func (u *ImageRegistryUseCase) ClearImageRegistrySettings(ctx context.Context) e
 // settled tells about the credentials a save has fixed: a token that was broken and has just been proven works
 // again; a pull token that was broken and is now removed leaves its alert closed without a note.
 func (u *ImageRegistryUseCase) settled(ctx context.Context, prev, next imageRegistryModel.Settings, now time.Time) {
-	label := next.Provider.RefHost() + "/" + next.Repository
+	label := next.Provider.Reference(next.Repository)
 	alert := func(key string) inboxUseCase.RegistryCredentialAlert {
 		return inboxUseCase.RegistryCredentialAlert{Key: key, Kind: key, Label: label, At: now}
 	}
@@ -204,6 +211,18 @@ func (u *ImageRegistryUseCase) settled(ctx context.Context, prev, next imageRegi
 			u.closeAlert(ctx, keyPlatformPull)
 		}
 	}
+}
+
+// newToken is a typed token as the provider needs it ("" stays ""); a refusal names which token it was.
+func newToken(p imageRegistryModel.Provider, token, name string) (string, error) {
+	if token == "" {
+		return "", nil
+	}
+	token, err := p.NormalizeToken(token)
+	if err != nil {
+		return "", imageRegistryModel.ErrInvalidServiceAccountKey.WithPublicContext(imageRegistryModel.ContextToken, name).Err()
+	}
+	return token, nil
 }
 
 // pushToken is the token to use: the given one, else the stored push token of

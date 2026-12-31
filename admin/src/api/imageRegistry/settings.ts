@@ -10,13 +10,16 @@
  *
  * Tokens are write-only: responses carry PushTokenSet / PullTokenSet only. A PUT with an
  * empty PushToken / PullToken keeps the stored one; ClearPullToken removes the pull token.
+ *
+ * Google Artifact Registry has no account and no repository list: Repository opens with the registry host
+ * (<location>-docker.pkg.dev/<project>/<repository>/<image>) and a token is the JSON key of a service account.
  */
 import { ApiError, apiDelete, apiGet, apiPost, apiPut } from "@/api/client"
 
 const BASE = "/api/settings/image-registry"
 
-export type RegistryProvider = "dockerhub" | "ghcr"
-export const REGISTRY_PROVIDERS: RegistryProvider[] = ["dockerhub", "ghcr"]
+export type RegistryProvider = "dockerhub" | "ghcr" | "google"
+export const REGISTRY_PROVIDERS: RegistryProvider[] = ["dockerhub", "ghcr", "google"]
 
 /** "ok" works, "broken" the registry refused the credential, "" never checked. */
 export type RegistryCheckState = "ok" | "broken" | ""
@@ -92,6 +95,12 @@ export async function listImageRegistryRepositories(input: ImageRegistryListInpu
   const result = await apiPost<{ Repositories: string[] | null }>(`${BASE}/repositories`, input)
   return result?.Repositories ?? []
 }
+
+/** The user name a service account key signs in with; the server sets it by itself. */
+export const GOOGLE_ACCOUNT = "_json_key"
+
+/** The refusal of a token that is not the JSON key of a service account; Status.Context.token names which one. */
+export const ERR_INVALID_SERVICE_ACCOUNT_KEY = 22834
 
 export type RegistryFailure = { reason: string; token: "push" | "pull" | "" }
 

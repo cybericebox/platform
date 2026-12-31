@@ -282,6 +282,7 @@
   "22822": "The image must be a linux/amd64 image with a valid config",
   "22829": "The image archive cannot be imported",
   "22831": "The device image is not a valid image reference",
+  "22834": "The key is not the JSON key of a service account",
   "22901": "Import targets do not match the archive items",
   "22902": "An exercise cannot receive several items from one archive",
   "22903": "Choose exactly one archive source",
