@@ -98,3 +98,10 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
 
 /* A phone folds the row actions into one menu button, so the row keeps room for that button only. */
 @media (max-width: 639px) { .ib-table--rows:has(td.ib-table__actions > span.sm\:hidden > button[aria-haspopup="menu"]) { --ib-actions-w: 56px !important; } }
+
+/* A switch of a phone row says its name; in the table the column header does. */
+.notif-flag__name { display: none; }
+@container (max-width: 767px) {
+  .notif-flag { display: flex; align-items: center; justify-content: space-between; gap: var(--ib-3); min-height: var(--ib-control-h); }
+  .notif-flag__name { display: inline; }
+}

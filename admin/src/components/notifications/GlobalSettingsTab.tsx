@@ -60,9 +60,11 @@ export function GlobalSettingsTab() {
   const switchLabel = (s: Setting, flag: string) => t("admin.notif.settings.switchLabel", { type: label(s), channel: notifChannelLabel(s.Channel), flag: t(`admin.notif.settings.${flag}`) })
   const columns: ColumnDef<Setting>[] = [
     { key: "type", label: t("admin.notif.settings.type"), sort: "type", width: 340, cell: label },
-    { key: "channel", label: t("admin.notif.settings.channel"), sort: "channel", width: 160, dim: true, cell: (s) => notifChannelLabel(s.Channel) },
+    { key: "channel", label: t("admin.notif.settings.channel"), sort: "channel", width: 160, dim: true, phone: "end", cell: (s) => notifChannelLabel(s.Channel) },
     ...FLAGS.map(({ key, field }): ColumnDef<Setting> => ({ key, label: t(`admin.notif.settings.${key}`), sort: key, firstDesc: true, width: COLUMNS.find((c) => c.key === key)!.width,
-      cell: (s) => <Switch checked={s[field]} disabled={!canWrite} aria-label={switchLabel(s, key)} onCheckedChange={(v) => { if (field === "Enabled" && !v && CRITICAL_TYPES.has(s.NotificationType)) setConfirmOff(s); else toggle(s, field, v) }} /> })),
+      // On a phone every switch takes a line of its own and says what it switches.
+      phone: "sub",
+      cell: (s) => <span className="notif-flag"><span aria-hidden="true" className="notif-flag__name">{t(`admin.notif.settings.${key}`)}</span><Switch checked={s[field]} disabled={!canWrite} aria-label={switchLabel(s, key)} onCheckedChange={(v) => { if (field === "Enabled" && !v && CRITICAL_TYPES.has(s.NotificationType)) setConfirmOff(s); else toggle(s, field, v) }} /></span> })),
   ]
 
   return <>
