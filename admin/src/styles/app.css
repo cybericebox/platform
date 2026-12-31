@@ -59,10 +59,10 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
   .ib-block > :is(.ib-table-frame, .ib-table-inset) .ib-table--cards > tbody:not(.ib-table__state) > tr > td:first-child { padding-left: 0; }
 }
 
-/* In the scrolling column of a settings page a table is as high as its rows: there is no height left to fill. */
-[data-settings-cards] .ib-table-frame--fill, [data-settings-cards] .ib-table-frame--fill .ib-table-wrap--fill { flex: none; }
+/* In the scrolling column of a settings page, and of a page of several lists, a table is as high as its rows: there is no height left to fill. */
+:is([data-settings-cards], [data-table-flow]) .ib-table-frame--fill, :is([data-settings-cards], [data-table-flow]) .ib-table-frame--fill .ib-table-wrap--fill { flex: none; }
 /* The shared fill wrap measures itself from the outside; here it is measured by its rows. */
-[data-settings-cards] .ib-table-frame--fill .ib-table-wrap--fill { container-type: inline-size !important; }
+:is([data-settings-cards], [data-table-flow]) .ib-table-frame--fill .ib-table-wrap--fill { container-type: inline-size !important; }
 
 /* A choice of a few long words stands as a list on a phone instead of breaking into two rows. */
 @media (max-width: 639px) {

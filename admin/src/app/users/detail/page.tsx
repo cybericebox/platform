@@ -278,7 +278,7 @@ function Detail() {
 }
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
-  return <section className="flex min-w-0 flex-col gap-2"><h2 className="text-base font-semibold text-foreground">{title}</h2>{children}</section>
+  return <section data-table-flow className="flex min-w-0 flex-col gap-2"><h2 className="text-base font-semibold text-foreground">{title}</h2>{children}</section>
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
