@@ -2955,8 +2955,6 @@
   "admin.access.roles.tabs": "Role sections",
   "admin.access.roles.created": "Role created",
   "admin.access.roles.partly": "The role is created, but not everyone got it: {error}",
-  "admin.userDetail.tabs": "User sections",
-  "admin.userDetail.about": "About",
   "admin.userDetail.event": "Event",
   "admin.userDetail.team": "Team",
   "admin.userDetail.teamRole": "Place in the team",

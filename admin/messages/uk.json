@@ -2955,8 +2955,6 @@
   "admin.access.roles.tabs": "Розділи ролі",
   "admin.access.roles.created": "Роль створено",
   "admin.access.roles.partly": "Роль створено, але не всім надано: {error}",
-  "admin.userDetail.tabs": "Розділи користувача",
-  "admin.userDetail.about": "Про користувача",
   "admin.userDetail.event": "Захід",
   "admin.userDetail.team": "Команда",
   "admin.userDetail.teamRole": "Роль у команді",

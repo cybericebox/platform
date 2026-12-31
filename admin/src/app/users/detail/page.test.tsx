@@ -20,6 +20,9 @@ const user = {
 }
 
 // The rare actions of the account stand in the page's «⋯»; the menu stays open after this.
+// The page reads the events of the person beside the person, so only the account itself is replaced.
+const serveUser = (value: unknown) => mocks.get.mockImplementation((path: string) => Promise.resolve(path.endsWith("/participations") ? mocks.participations : value))
+
 const openMenu = async () => {
   if (!screen.queryByRole("menu")) fireEvent.keyDown(await screen.findByRole("button", { name: "ui.pageMenu" }), { key: "ArrowDown" })
   return screen.findByRole("menu")
@@ -90,7 +93,7 @@ describe("admin user detail", () => {
   })
 
   it("does not offer a blocked-status action for an incomplete account", async () => {
-    mocks.get.mockResolvedValue({ ...user, Status: "incomplete" })
+    serveUser({ ...user, Status: "incomplete" })
     render(<Page />)
     expect(await screen.findByRole("heading", { level: 1, name: "Олена Коваль" })).toBeInTheDocument()
     await openMenu()
@@ -172,7 +175,7 @@ describe("admin user detail", () => {
     it(`hides every account action on a ${target} from an ordinary administrator`, async () => {
       mocks.permissions = ["users"]
       mocks.role = "admin"
-      mocks.get.mockResolvedValue({ ...user, Role: target })
+      serveUser({ ...user, Role: target })
       render(<Page />)
       expect(await screen.findByRole("heading", { level: 1, name: "Олена Коваль" })).toBeInTheDocument()
       expect(screen.queryByRole("button", { name: "admin.userDetail.changeRole" })).not.toBeInTheDocument()
@@ -195,7 +198,7 @@ describe("admin user detail", () => {
 
   it("unblocks optimistically without a confirmation and keeps other controls enabled while the save is pending", async () => {
     let finish: () => void = () => {}
-    mocks.get.mockResolvedValue({ ...user, Status: "blocked" })
+    serveUser({ ...user, Status: "blocked" })
     mocks.patch.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve }))
     render(<Page />)
     await screen.findByRole("heading", { level: 1, name: "Олена Коваль" })
@@ -225,7 +228,7 @@ describe("admin user detail", () => {
   })
 
   it("lowers a role through a danger confirmation", async () => {
-    mocks.get.mockResolvedValue({ ...user, Role: "admin_viewer" })
+    serveUser({ ...user, Role: "admin_viewer" })
     render(<Page />)
     await screen.findByRole("heading", { level: 1, name: "Олена Коваль" })
     fireEvent.keyDown(screen.getByRole("button", { name: "admin.userDetail.changeRole" }), { key: "ArrowDown" })
@@ -238,7 +241,6 @@ describe("admin user detail", () => {
   it("lists the person's events with team and event role, and links to the audit log filtered by them", async () => {
     mocks.participations = [{ EventID: "ev-1", EventName: "KhCTF", EventTag: "khctf", TeamID: "t-1", TeamName: "Лисиці", Role: "captain" }]
     render(<Page />)
-    fireEvent.mouseDown(await screen.findByRole("tab", { name: "admin.userDetail.participations" }))
     const link = await screen.findByRole("link", { name: "KhCTF" })
     expect(link).toHaveAttribute("href", "/events/detail?id=ev-1")
     expect(within(link.closest("tr")!).getByText("Лисиці")).toBeInTheDocument()
@@ -247,9 +249,15 @@ describe("admin user detail", () => {
     expect(mocks.push).toHaveBeenCalledWith("/logs/audit?f.actor=in:user-1")
   })
 
+  it("is one page: the facts and under them the events, with no tabs", async () => {
+    render(<Page />)
+    expect(await screen.findByRole("heading", { level: 2, name: "admin.userDetail.participations" })).toBeInTheDocument()
+    expect(screen.getByText("admin.userDetail.signInMethods")).toBeInTheDocument()
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument()
+  })
+
   it("says so when the person takes part in no event", async () => {
     render(<Page />)
-    fireEvent.mouseDown(await screen.findByRole("tab", { name: "admin.userDetail.participations" }))
     expect(await screen.findByText("admin.userDetail.participationsEmpty")).toBeInTheDocument()
   })
 
