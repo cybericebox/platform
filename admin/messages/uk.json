@@ -2413,7 +2413,7 @@
   "admin.resources.shrink.title": "Зменшити резерв?",
   "admin.resources.shrink.body": "У резерві вже працює більше, ніж новий розмір. Лабораторії, що не вмістяться, кластер видалить через {minutes} хв.",
   "admin.resources.shrink.confirm": "Зменшити",
-  "admin.users.col.email": "Електронна пошта",
+  "admin.users.col.email": "Пошта",
   "admin.users.col.signIn": "Спосіб входу",
   "admin.users.col.actions": "Дії",
   "admin.users.filterConfirmed": "Підтвердження пошти",

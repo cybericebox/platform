@@ -85,6 +85,8 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
 
 /* Users on a phone: the status ends on one line in every card, whether the card has a button or not. */
 @container (max-width: 767px) { .users-table > tbody:not(.ib-table__state) > tr > td.ib-table__actions:empty { display: block; width: var(--ib-control-h); } }
+/* A long address wraps inside its own column instead of pushing the status to a line of its own. */
+@container (max-width: 767px) { .ib-table.users-table > tbody:not(.ib-table__state) > tr > td[data-phone="main"] { flex-basis: 0; } }
 
 /* The text fields with variables stand like every other field: the same height and border. */
 .variable-richtext.variable-richtext { min-height: var(--ib-control-h); padding-block: 5px; border-color: var(--ib-line); }
@@ -94,3 +96,6 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
   .ib-fact-row > div { grid-column: 1; }
   .ib-fact-row > button { grid-column: 2; grid-row: 1; }
 }
+
+/* A phone folds the row actions into one menu button, so the row keeps room for that button only. */
+@media (max-width: 639px) { .ib-table--rows:has(td.ib-table__actions > span.sm\:hidden > button[aria-haspopup="menu"]) { --ib-actions-w: 56px !important; } }

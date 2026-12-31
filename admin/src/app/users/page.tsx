@@ -60,13 +60,13 @@ const PHONE: Record<string, "end" | "sub" | "hide" | undefined> = { status: "end
 
 const COLUMNS = [
   // With the select and the actions columns all of them fit a 1440px screen; a wider one stretches them.
-  { key: "user", label: "admin.users.col.user", sort: "name", width: 180 },
-  { key: "email", label: "admin.users.col.email", sort: "email", width: 190 },
+  { key: "user", label: "admin.users.col.user", sort: "name", width: 180, floor: 148 },
+  { key: "email", label: "admin.users.col.email", sort: "email", width: 190, floor: 100 },
   // The floors hold a whole badge and a whole header word: the address gives up room first.
-  { key: "role", label: "admin.users.col.role", sort: "role", width: 140, floor: 132 },
-  { key: "status", label: "admin.users.col.status", sort: "status", width: 150, floor: 132 },
-  { key: "signIn", label: "admin.users.col.signIn", sort: "signIn", width: 170 },
-  { key: "lastSeen", label: "admin.users.col.lastSeen", sort: "lastSeen", width: 150, floor: 140 },
+  { key: "role", label: "admin.users.col.role", sort: "role", width: 140, floor: 126 },
+  { key: "status", label: "admin.users.col.status", sort: "status", width: 150, floor: 124 },
+  { key: "signIn", label: "admin.users.col.signIn", sort: "signIn", width: 170, floor: 126 },
+  { key: "lastSeen", label: "admin.users.col.lastSeen", sort: "lastSeen", width: 154, floor: 154 },
   { key: "created", label: "admin.users.col.created", sort: "created", width: 170, floor: 108 },
 ] as const
 const ALL_KEYS = COLUMNS.map((c) => c.key)
