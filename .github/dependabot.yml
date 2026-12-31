@@ -40,6 +40,13 @@ updates:
       timezone: Europe/Kyiv
     open-pull-requests-limit: 5
     groups:
+      # Radix moves as one, patch and minor together: its packages pin one version of their shared layer, and an update of
+      # some of them installs a second copy (a dialog then blocks the clicks in what opens over it). A dependency goes to
+      # the first group it matches, so this one stays first.
+      npm-radix:
+        applies-to: version-updates
+        patterns: ["@radix-ui/*"]
+        update-types: [patch, minor]
       npm-patch:
         applies-to: version-updates
         patterns: ["*"]
