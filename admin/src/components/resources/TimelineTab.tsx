@@ -42,8 +42,8 @@ const MAINTENANCE_BAND = "block h-full w-full rounded-sm border border-[var(--ib
 
 function maintenanceText(band: MaintenanceBand) {
   const { window } = band
-  const from = formatDateTime(window.From, { dateStyle: "short", timeStyle: "short" })
-  const to = window.To ? formatDateTime(window.To, { dateStyle: "short", timeStyle: "short" }) : t("admin.resources.timeline.maintenanceNoEnd")
+  const from = formatDateTime(window.From)
+  const to = window.To ? formatDateTime(window.To) : t("admin.resources.timeline.maintenanceNoEnd")
   const hasLeft = window.Left.CPUMillicores > 0 || window.Left.MemoryBytes > 0
   return [window.Name, window.Reason, `${from} – ${to}`, hasLeft ? t("admin.resources.timeline.maintenanceLeft", { amount: formatAmount(window.Left) }) : ""].filter(Boolean).join("\n")
 }

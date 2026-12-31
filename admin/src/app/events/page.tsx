@@ -21,7 +21,7 @@ import { IndexTable, TimeText } from "@ui/table/IndexTable"
 import { useIndexList, type ColumnDef } from "@ui/table/useIndexList"
 import type { FacetSource } from "@ui/table/FilterBar"
 import type { FilterDef } from "@ui/table/filters"
-import { formatListDateTime } from "@/lib/locale"
+import { formatListDateTime, formatNumber } from "@/lib/locale"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
@@ -37,14 +37,14 @@ const BULK_LIMIT = 200
 const HIDDEN = ["tag", "owner", "availableFrom"]
 
 const eventName = (event: EventRow) => event.Name || event.Tag
-const standsText = (event: EventRow) => event.InfrastructureAllowed === false || event.StandsTotal === undefined || event.StandsTotal === null ? "—" : `${event.StandsReady ?? 0} / ${event.StandsTotal}`
+const standsText = (event: EventRow) => event.InfrastructureAllowed === false || event.StandsTotal === undefined || event.StandsTotal === null ? "—" : `${formatNumber(event.StandsReady ?? 0)} / ${formatNumber(event.StandsTotal)}`
 /** The owner of the event as told in the list: the name, the address, or the invitation that waits. */
 const ownerText = (event: EventRow) => {
   const head = event.Head
   if (!head) return ""
   return [head.FirstName, head.LastName].filter(Boolean).join(" ") || head.Email || head.InvitedEmail
 }
-const count = (value: number | undefined | null) => value === undefined || value === null ? "—" : String(value)
+const count = (value: number | undefined | null) => value === undefined || value === null ? "—" : formatNumber(value)
 
 /** Said only when something is wrong with the head of an event that still runs: there is none, or their account is inactive. */
 function HeadMark({ event }: { event: EventRow }) {

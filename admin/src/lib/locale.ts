@@ -11,7 +11,9 @@ export function formatNumber(value: number, options?: Intl.NumberFormatOptions):
 export function formatDateTime(iso: string | null | undefined, options?: Intl.DateTimeFormatOptions): string {
   if (!iso) return "—"
   const date = new Date(iso)
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString(getLocale(), options)
+  if (Number.isNaN(date.getTime())) return "—"
+  // With nothing asked for: the one date of the panel.
+  return options ? date.toLocaleString(getLocale(), options) : shortDateTime(date)
 }
 
 // The one date of tables and detail pages (@ui/table/shortDate): 06.10, 19:05.

@@ -62,7 +62,7 @@ function Requests() {
     { key: "kind", label: t("admin.requests.col.kind"), sort: "kind", width: 150, cell: (item) => t(`admin.requests.kind.${item.Kind}`) },
     { key: "author", label: t("admin.requests.col.author"), sort: "author", width: 170, cell: (item) => item.RequestedByName || "—" },
     { key: "asked", label: t("admin.requests.col.asked"), width: 170, phone: "sub", cell: (item) => item.AskedCPUMillicores === null ? t(item.DatesAsked ? "admin.requests.askedDates" : "admin.requests.askedOther") : formatAmount({ CPUMillicores: item.AskedCPUMillicores, MemoryBytes: item.AskedMemoryBytes ?? 0 }) },
-    { key: "requested", label: t("admin.requests.col.requestedAt"), sort: "requested", firstDesc: true, dim: true, width: 150, cell: (item) => <TimeText iso={item.RequestedAt}>{formatDateTime(item.RequestedAt, { dateStyle: "short", timeStyle: "short" })}</TimeText> },
+    { key: "requested", label: t("admin.requests.col.requestedAt"), sort: "requested", firstDesc: true, dim: true, width: 150, cell: (item) => <TimeText iso={item.RequestedAt}>{formatDateTime(item.RequestedAt)}</TimeText> },
     { key: "fits", label: t("admin.requests.col.fits"), width: 120, phone: "sub", short: (item) => item.Fits === null ? null : t("admin.requests.fitsShort", { value: t(item.Fits ? "admin.requests.fits.yes" : "admin.requests.fits.no") }), cell: (item) => item.Fits === null ? "—" : <Badge size="sm" tone={item.Fits ? "ok" : "danger"}>{t(item.Fits ? "admin.requests.fits.yes" : "admin.requests.fits.no")}</Badge> },
     { key: "status", label: t("admin.requests.col.status"), sort: "status", width: 120, cell: (item) => <StatusBadge status={item.Status} /> },
   ], [t])

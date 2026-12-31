@@ -16,7 +16,8 @@ import { PageMenu } from "@/components/ui/page-menu"
 import { PageHeader } from "@/components/ui/page-header"
 import { TableState, TableWrap, Th, TimeText } from "@ui/table/DsTable"
 import { useUrlState } from "@/lib/useUrlState"
-import { formatDateTime } from "@/lib/locale"
+import { formatListDateTime } from "@/lib/locale"
+import { shortDateTime } from "@ui/table/shortDate"
 import { auditOutcome, auditSubject, auditVerb, type AuditOutcome } from "@/lib/auditAction"
 import { saveFile } from "@/lib/csv"
 import { rightLabel } from "@/lib/accessModel"
@@ -104,7 +105,7 @@ function AuditRow({ row, cols, actor, open, onToggle }: { row: AuditRecord; cols
   const outcome = auditOutcome(row.ResponseStatus)
   const cell = (column: string) => {
     switch (column) {
-      case "time": return <TimeText iso={row.CreatedAt}>{formatDateTime(row.CreatedAt)}</TimeText>
+      case "time": return <TimeText iso={row.CreatedAt}>{formatListDateTime(row.CreatedAt)}</TimeText>
       case "actor": return <Link href={`/users/detail?id=${encodeURIComponent(row.ActorID)}`} className="font-medium hover:underline">{actor}</Link>
       case "what": return what
       case "target": return <AuditTargets targets={row.Targets} />
@@ -123,7 +124,7 @@ function AuditRow({ row, cols, actor, open, onToggle }: { row: AuditRecord; cols
 function AuditDetails({ row, actor, onClose }: { row: AuditRecord; actor: string; onClose: () => void }) {
   const t = useT()
   const what = t("admin.audit.what", { verb: t(`admin.audit.verb.${auditVerb(row.Method, row.Route)}`), subject: t(`admin.audit.subject.${auditSubject(row.Permission, row.Route)}`) })
-  return <Details title={what} meta={`${actor} · ${formatDateTime(row.CreatedAt)}`} onClose={onClose}>
+  return <Details title={what} meta={`${actor} · ${shortDateTime(row.CreatedAt, { seconds: true })}`} onClose={onClose}>
     <dl className="flex flex-col gap-3 text-sm">
       <div><dt className="text-muted-foreground">{t("admin.audit.col.target")}</dt><dd><AuditTargets targets={row.Targets} /></dd></div>
       <div><dt className="text-muted-foreground">{t("admin.audit.col.changes")}</dt><dd><AuditChanges changes={row.Changes} /></dd></div>

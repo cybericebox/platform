@@ -36,7 +36,7 @@ export function AlarmsTab({ canWrite, version, onChanged }: { canWrite: boolean;
     { key: "kind", header: t("admin.resources.alarms.kind"), sortValue: kind, filterValues: (alarm) => [{ value: alarm.Kind, label: kind(alarm) }], cell: (alarm) => <span className="inline-flex flex-wrap items-center gap-1.5"><Badge tone="warn">{kind(alarm)}</Badge><span className="text-xs text-muted-foreground">{t("admin.resources.alarms.stage", { stage: alarm.Stage })}</span></span> },
     { key: "agent", header: t("admin.resources.col.agent"), sortValue: (alarm) => alarm.AgentName, filterValues: (alarm) => alarm.AgentID ? [{ value: alarm.AgentID, label: alarm.AgentName }] : [], cell: (alarm) => alarm.Units > 0 ? `${alarm.AgentName || "—"} ×${alarm.Units}` : alarm.AgentName || "—" },
     amountColumn("shortage", t("admin.resources.alarms.shortage"), (alarm) => alarm.Shortage),
-    { key: "raised", header: t("admin.resources.alarms.raised"), sortValue: (alarm) => Date.parse(alarm.RaisedAt), cell: (alarm) => <TimeText iso={alarm.RaisedAt}>{formatDateTime(alarm.RaisedAt, { dateStyle: "short", timeStyle: "short" })}</TimeText> },
+    { key: "raised", header: t("admin.resources.alarms.raised"), sortValue: (alarm) => Date.parse(alarm.RaisedAt), cell: (alarm) => <TimeText iso={alarm.RaisedAt}>{formatDateTime(alarm.RaisedAt)}</TimeText> },
     { key: "state", header: t("admin.resources.col.state"), sortValue: (alarm) => acked(alarm).label, filterValues: (alarm) => [acked(alarm)], cell: (alarm) => alarm.AckedAt || !canWrite ? <Badge>{acked(alarm).label}</Badge>
       : <Button type="button" variant="outline" busy={busy === alarm.ID} busyLabel={t("busy.confirming")} onClick={() => void acknowledge(alarm)}>{t("admin.resources.alarms.acknowledge")}</Button> },
   ]
