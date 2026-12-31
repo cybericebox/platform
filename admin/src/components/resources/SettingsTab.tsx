@@ -62,7 +62,7 @@ export function SettingsTab({ canWrite, onSaved, stats, statsError, onRetryStats
       <AnalyticsBlock title={t("admin.resources.settings.testPool")}>
         {settings.error && settings.data === null ? <LoadError className={BLOCK} message={t("admin.resources.settings.loadError")} error={settings.error} onRetry={() => void settings.refresh(true)} />
           : settings.data === null ? <LoadingArea className={BLOCK} label={t("admin.loading")} />
-          : <form method="post" className="space-y-3" onSubmit={(event) => { event.preventDefault(); void save(false) }}>
+          : <form method="post" noValidate className="space-y-3" onSubmit={(event) => { event.preventDefault(); void save(false) }}>
             <p className="text-sm text-muted-foreground">{t("admin.resources.settings.testPoolHelp")}{stats && ` ${t("admin.resources.settings.held", { amount: formatAmount(stats.TestLabsHeld) })}`}</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1"><FieldLabel htmlFor="pool-cpu" required>{t("admin.resources.settings.cpu")}</FieldLabel><NumberField decimal id="pool-cpu" value={text.cpu} onValue={(cpu) => setText({ ...text, cpu })} disabled={!canWrite} /></div>

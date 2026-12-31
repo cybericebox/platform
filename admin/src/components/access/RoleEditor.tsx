@@ -125,7 +125,7 @@ function RoleForm({ source, onSaved }: { source: AccessRole; onSaved: () => void
   }
 
   return (
-    <div className="ib-index">
+    <div className="ib-index ib-show-title">
       <PageHeader onTitleLine="always" title={base.name} crumbs={[crumb(), { label: base.name }]}
         sub={[t("admin.access.roles.appliesTo", { kind: t(`admin.access.kind.${source.Kind}`) }), source.Builtin ? t("admin.access.roles.fixed") : own ? t("admin.access.roles.own") : ""].filter(Boolean).join(" · ")}
         actions={<>

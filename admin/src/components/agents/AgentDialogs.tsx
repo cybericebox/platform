@@ -191,7 +191,7 @@ export function ReconnectDialog({ agent, onClose, onDone }: { agent: Agent; onCl
 
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}>
     <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
-      <form method="post" className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void submit() }}>
+      <form method="post" noValidate className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void submit() }}>
         <DialogHeader>
           <DialogTitle>{t("admin.agents.reconnect.title", { name: agent.Name })}</DialogTitle>
           <DialogDescription>{t("admin.agents.reconnect.description")}</DialogDescription>
@@ -241,7 +241,7 @@ export function EditAgentDialog({ agent, onClose, onDone }: { agent: Agent; onCl
 
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}>
     <DialogContent className="max-w-md">
-      <form method="post" className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void submit() }}>
+      <form method="post" noValidate className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void submit() }}>
         <DialogHeader>
           <DialogTitle>{t("admin.agents.edit.title", { name: agent.Name })}</DialogTitle>
           <DialogDescription>{t("admin.agents.edit.description")}</DialogDescription>

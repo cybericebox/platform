@@ -61,7 +61,7 @@ export function SaveTemplateDialog({ open, message, onClose }: { open: boolean; 
           <DialogTitle>{t("admin.notif.customTpl.saveAs.title")}</DialogTitle>
           <DialogDescription>{t("admin.notif.customTpl.saveAs.body")}</DialogDescription>
         </DialogHeader>
-        <form method="post" onSubmit={(event) => { event.preventDefault(); void save() }}>
+        <form method="post" noValidate onSubmit={(event) => { event.preventDefault(); void save() }}>
           <TemplateNameField id="bc-save-template-name" value={name} onChange={setName} onBlur={() => setLeft(true)} error={nameError} />
         </form>
         {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}

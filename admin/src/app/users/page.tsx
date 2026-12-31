@@ -62,11 +62,12 @@ const COLUMNS = [
   // With the select and the actions columns all of them fit a 1440px screen; a wider one stretches them.
   { key: "user", label: "admin.users.col.user", sort: "name", width: 180 },
   { key: "email", label: "admin.users.col.email", sort: "email", width: 190 },
-  { key: "role", label: "admin.users.col.role", sort: "role", width: 120 },
-  { key: "status", label: "admin.users.col.status", sort: "status", width: 150 },
+  // The floors hold a whole badge and a whole header word: the address gives up room first.
+  { key: "role", label: "admin.users.col.role", sort: "role", width: 140, floor: 132 },
+  { key: "status", label: "admin.users.col.status", sort: "status", width: 150, floor: 132 },
   { key: "signIn", label: "admin.users.col.signIn", sort: "signIn", width: 170 },
-  { key: "lastSeen", label: "admin.users.col.lastSeen", sort: "lastSeen", width: 150 },
-  { key: "created", label: "admin.users.col.created", sort: "created", width: 170 },
+  { key: "lastSeen", label: "admin.users.col.lastSeen", sort: "lastSeen", width: 150, floor: 140 },
+  { key: "created", label: "admin.users.col.created", sort: "created", width: 170, floor: 108 },
 ] as const
 const ALL_KEYS = COLUMNS.map((c) => c.key)
 const IDENTITY = "user"
@@ -278,7 +279,7 @@ function UsersList() {
   const hasSelect = bulkActions.length > 0
   const widthOf = (key: string) => live[key] ?? columnWidth(colOf(key).width, view.widths?.[key])
   const fixed = (hasSelect ? SELECT_W : 0) + ACTIONS_W
-  const drawn = useFittedWidths(tableScrollRef, cols, { widthOf, identity: "user", fixed, saved: view.widths })
+  const drawn = useFittedWidths(tableScrollRef, cols, { widthOf, floorOf: (key) => { const col = colOf(key); return "floor" in col ? col.floor : undefined }, identity: "user", fixed, saved: view.widths })
   const tableWidth = fixed + cols.reduce((sum, key) => sum + drawn(key), 0)
   const colCount = cols.length + (hasSelect ? 1 : 0) + 1
   const canSelectAll = selectCount < total && total <= BULK_LIMIT && total > selectCount

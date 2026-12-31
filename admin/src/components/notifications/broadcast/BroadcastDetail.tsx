@@ -19,6 +19,7 @@ export function BroadcastDetail({ id }: { id: string }) {
   const previewValues = useMemo(() => Object.fromEntries(BROADCAST_VARIABLES.map((name) => [name, broadcastSample(name)])), [t])
   const source: BroadcastDetailSource<BroadcastAudience, Broadcast> = {
     id,
+    frame: "ib-show-title",
     listHref: "/notifications/broadcasts",
     copyHref: `/notifications/broadcasts/new?copy=${encodeURIComponent(id)}`,
     load: () => getBroadcast(id),

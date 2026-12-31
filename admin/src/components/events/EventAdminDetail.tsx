@@ -257,7 +257,7 @@ export function EventAdminDetail({ id, initialTab, initialReserve = false }: { i
     <TabsContent value="overview" className="space-y-4">
     <Card><CardContent className="pt-5">
       <h2 className="mb-4 flex items-center gap-1.5 text-base font-semibold text-foreground">{t("admin.events.details.title")}<FieldHelp text={t("admin.events.details.description")} /></h2>
-      <form method="post" className="space-y-4" onSubmit={save}>
+      <form method="post" noValidate className="space-y-4" onSubmit={save}>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1"><FieldLabel htmlFor="event-name" required help={t("admin.events.field.nameHelp")}>{t("admin.events.field.name")}</FieldLabel><FieldValidation label={t("admin.events.field.name")} error={fields.Name}><Input id="event-name" value={draft.Name} onChange={(e) => { setFields((current) => ({ ...current, Name: "" })); setDraft({ ...draft, Name: e.target.value }) }} required disabled={!writable} /></FieldValidation></div>
           <div className="space-y-1"><FieldLabel htmlFor="event-tag" required help={t("admin.events.field.tagHelp")}>{t("admin.events.field.tag")}</FieldLabel><FieldValidation label={t("admin.events.field.tag")} error={fields.Tag}><Input id="event-tag" value={draft.Tag} onChange={(e) => { setFields((current) => ({ ...current, Tag: "" })); setDraft({ ...draft, Tag: e.target.value }) }} required disabled={!writable} /></FieldValidation></div>

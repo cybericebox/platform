@@ -49,7 +49,7 @@ export function GrantRoleDialog({ subject, roles, onClose, onGiven }: {
     <Dialog open onOpenChange={(next) => { if (!next && !busy) onClose() }}>
       <DialogContent className="max-w-md" aria-describedby={undefined}>
         <DialogHeader><DialogTitle>{t("admin.access.grants.add")}</DialogTitle></DialogHeader>
-        <form method="post" onSubmit={(event) => void submit(event)} className="grid gap-4">
+        <form method="post" noValidate onSubmit={(event) => void submit(event)} className="grid gap-4">
           <div className="space-y-1">
             <FieldLabel required>{t("admin.access.grants.role")}</FieldLabel>
             <SelectMenu ariaLabel={t("admin.access.grants.role")} value={role} onChange={setRole} disabled={busy} className="w-full" placeholder={t("admin.access.grants.choose")}
