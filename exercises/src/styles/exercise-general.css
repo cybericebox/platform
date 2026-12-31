@@ -83,12 +83,8 @@
 @container task-screen (min-width:1100px) { .editor-panel .editor-general--view>.general-main { grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); } }
 /* One column of the page (a phone, a narrow window): the contents first, then who has access and the facts. */
 @container task-screen (max-width:899.98px) { .editor-general>.general-aside { display:contents; } }
-/* A wide screen reads the module in two even columns: the contents, and beside it access, the facts and the cover. */
-@container task-screen (min-width:1300px) {
-  .editor-panel .editor-general.editor-general--view { display:block; columns:2; column-gap:24px; }
-  .editor-general--view>.general-main, .editor-general--view>.general-aside, .editor-general--view .exercise-general-fields, .editor-general--view .general-primary-fields, .editor-general--view .general-contents { display:contents; }
-  .editor-general--view :is(.general-section, .general-facts, .module-stats) { break-inside:avoid; margin-bottom:16px; }
-}
+/* A wide screen keeps the three columns; the right one only grows to a comfortable width. */
+@container task-screen (min-width:1300px) { .editor-panel .editor-general.editor-general--view { grid-template-columns:minmax(0,1fr) 340px; } }
 @media(max-width:767px) {
   /* Phone: the main actions in a bar fixed at the bottom, within thumb reach; the page keeps room for it. */
   .exercise-general-screen:has(.general-primary-actions) { padding-bottom:72px; }
