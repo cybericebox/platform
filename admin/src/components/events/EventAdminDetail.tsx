@@ -11,7 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@ui/cont
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react"
 import { getEvent, getEventSchedule, listEventManagers, setEventInfrastructure, updateEvent, type Event, type EventManager, type EventRow, type EventSchedule } from "@/api/events/catalog"
 import { useEventSiteAddress } from "@/lib/eventSite"
-import { formatDateTime } from "@/lib/locale"
+import { formatDateTime, formatNumber } from "@/lib/locale"
 import { ExternalLink } from "lucide-react"
 import { EventAnalyticsTab } from "@/components/events/EventAnalyticsTab"
 import { EventHeadCard } from "@/components/events/EventHeadCard"
@@ -51,7 +51,7 @@ function payloadOf(draft: ReturnType<typeof formOf> | null) {
   return draft ? { Name: draft.Name.trim(), Tag: draft.Tag, AvailableFrom: localToIso(draft.AvailableFrom), ArchiveAt: draft.ArchiveAt ? localToIso(draft.ArchiveAt) : null } : null
 }
 
-const dash = (value: number | undefined | null) => value === undefined || value === null ? "—" : String(value)
+const dash = (value: number | undefined | null) => value === undefined || value === null ? "—" : formatNumber(value)
 
 /** The way into the event itself: its organisers' panel. */
 function PanelButton({ tag }: { tag: string }) {
@@ -81,7 +81,7 @@ function EventSummary({ event, schedule }: { event: EventRow; schedule: EventSch
     [t("admin.events.summary.teams"), dash(event.TeamsCount)],
   ]
   // Without infrastructure an event has no stands to count.
-  if (event.InfrastructureAllowed !== false) facts.push([t("admin.events.summary.stands"), event.StandsTotal === undefined || event.StandsTotal === null ? "—" : `${event.StandsReady ?? 0} / ${event.StandsTotal}`])
+  if (event.InfrastructureAllowed !== false) facts.push([t("admin.events.summary.stands"), event.StandsTotal === undefined || event.StandsTotal === null ? "—" : `${formatNumber(event.StandsReady ?? 0)} / ${formatNumber(event.StandsTotal)}`])
   return <Card><CardContent className="pt-5">
     <dl className={`grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3 lg:grid-cols-4`}>
       {facts.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 break-words text-sm text-foreground">{value}</dd></div>)}

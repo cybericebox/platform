@@ -34,6 +34,8 @@ export type BannerSource = {
   table: string
   scope?: string
   canWrite: boolean
+  // How the panel writes a moment; the browser's own where it has no rule.
+  date?: (iso: string) => string
   // The page stands in a panel without page titles: the classes of its frame.
   frame?: string
   // The panel has its own name line: it puts the page's name and action there.

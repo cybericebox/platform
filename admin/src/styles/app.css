@@ -72,7 +72,14 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
 
 @media (max-width: 767px) {
   /* The bar of a phone cuts a long name: the page of an object says it in full. */
-  :root[data-ib-panel] .ib-show-title .ib-page-header .ib-page-header__title { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; overflow-wrap: anywhere; }
+  :root[data-ib-panel] :is(.ib-show-title .ib-page-header, .ib-page-header:has(> .ib-page-header__back)) .ib-page-header__title { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; overflow-wrap: anywhere; }
+  /* The state of the object stands under its name, never beside it squeezing it. */
+  :root[data-ib-panel] .ib-page-header:has(> .ib-page-header__back) .ib-page-header__heading > div:has(> h1) { flex-wrap: wrap; }
+  :root[data-ib-panel] .ib-page-header:has(> .ib-page-header__back) .ib-page-header__title { flex-basis: 100%; }
+  /* An address is never broken in the middle of a word. */
+  :root[data-ib-panel] .ib-mail-line .ib-page-header__sub, :root[data-ib-panel] .ib-mail-title .ib-page-header__heading h1.ib-page-header__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  /* Where the path does not fit, the sections between go, their strokes with them. */
+  .ib-topbar .ib-topbar__crumbs li:not(:first-child, :last-child) { display: none; }
   /* All tabs of a page are seen: they take a second row instead of hiding beyond the edge. */
   .ib-tabs.ib-tabs--page { flex-wrap: wrap; column-gap: var(--ib-4); row-gap: 0; overflow: visible; }
 }

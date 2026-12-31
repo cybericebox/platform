@@ -360,10 +360,10 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
           {/* Save becomes the primary action only when there are local changes. */}
           {!isReadOnly && (
             <OnChange dirty={isDirty || busyAction === "save"}>
+              <Button type="button" variant="outline" disabled={busy} onClick={() => load()}>{t("admin.settings.cancel")}</Button>
               <SaveButton dirty={isDirty} onClick={() => void handleSave()} busy={busyAction === "save"} disabled={busy || !notificationType}>
                 {t("admin.notif.tpl.save")}
               </SaveButton>
-              <Button type="button" variant="outline" disabled={busy} onClick={() => load()}>{t("admin.settings.cancel")}</Button>
             </OnChange>
           )}
           <PageMenu items={[

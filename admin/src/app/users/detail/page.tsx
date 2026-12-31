@@ -213,7 +213,7 @@ function Detail() {
   const blocked = user.Status === "blocked"
 
   return (
-    <div className="ib-index ib-show-title">
+    <div className={`ib-index ib-show-title ib-mail-line${name === user.Email ? " ib-mail-title" : ""}`}>
       <PageHeader onTitleLine="always" title={name} crumbs={[usersCrumb(), { label: name }]} sub={name === user.Email ? undefined : user.Email}
         badge={<>{!byAccess && <RoleBadge role={user.Role} />}<StatusBadge status={user.Status} /></>}
         actions={<>

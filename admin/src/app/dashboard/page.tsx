@@ -15,6 +15,7 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { PageHeader } from "@/components/ui/page-header"
 import { Button } from "@/components/ui/button"
 import { usePolling } from "@/lib/usePolling"
+import { formatNumber } from "@/lib/locale"
 import { useRole } from "@/lib/useRole"
 import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
 import { useMayOpen } from "@/components/shell/useMayOpen"
@@ -43,7 +44,7 @@ export default function Page() {
   const attention = summary?.Attention ?? []
   const canEvent = can("events.write")
   const canInvite = can("users.invite")
-  const said = (item: (typeof attention)[number]) => t(`admin.dashboard.attention.${item.Kind}`, { count: item.Count })
+  const said = (item: (typeof attention)[number]) => t(`admin.dashboard.attention.${item.Kind}`, { count: formatNumber(item.Count) })
 
   return <div className="flex min-h-full flex-col gap-4">
     <PageHeader title={t("admin.dashboard.title")} actions={<>

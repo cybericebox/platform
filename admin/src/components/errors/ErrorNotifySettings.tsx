@@ -162,8 +162,8 @@ export function ErrorNotifySettings() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <Button type="button" variant="outline" onClick={() => void test()} busy={testing} busyLabel={t("busy.sending")}>{t("admin.errors.settings.test")}</Button>
             <OnChange dirty={dirty || saving}>
-              <SaveButton type="button" onClick={() => void save()} dirty={dirty} busy={saving} disabled={issues.length > 0}>{t("admin.errors.settings.save")}</SaveButton>
               <Button type="button" variant="outline" disabled={saving || !dirty} onClick={() => { setDraft(draftOf(settings!)); setSaveError("") }}>{t("admin.settings.cancel")}</Button>
+              <SaveButton type="button" onClick={() => void save()} dirty={dirty} busy={saving} disabled={issues.length > 0}>{t("admin.errors.settings.save")}</SaveButton>
             </OnChange>
           </div>
           {dirty && <p className="text-xs text-muted-foreground">{t("admin.errors.settings.testSavedOnly")}</p>}

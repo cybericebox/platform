@@ -73,8 +73,8 @@ const BANNER_STATE_KEY = {
   scheduled: "ui.notif.banners.stateScheduled",
 } as const
 
-function windowLabel(banner: Banner): string {
-  const fmt = (iso: string) => new Date(iso).toLocaleString(getLocale(), { dateStyle: "short", timeStyle: "short" })
+function windowLabel(banner: Banner, date?: (iso: string) => string): string {
+  const fmt = date ?? ((iso: string) => new Date(iso).toLocaleString(getLocale(), { dateStyle: "short", timeStyle: "short" }))
   if (!banner.ActiveFrom && !banner.ActiveTo) return t("ui.notif.banners.windowAlways")
   return `${banner.ActiveFrom ? fmt(banner.ActiveFrom) : "…"} — ${banner.ActiveTo ? fmt(banner.ActiveTo) : "…"}`
 }
@@ -274,7 +274,7 @@ export function BannersPage({ source }: { source: BannerSource }) {
   const columns: ColumnDef<Banner>[] = ([
     { key: "text", label: t("ui.notif.banners.text"), sort: "text", width: 200, cell: (banner) => <span data-overflow-tip={banner.Text} className={cn("block truncate", targeting && "max-md:whitespace-normal")}>{banner.Text}</span> },
     { key: "level", label: t("ui.notif.banners.level"), sort: "level", firstDesc: true, width: 135, cell: (banner) => <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", LEVEL_CHIP[banner.Level])}>{levelLabel(banner)}</span> },
-    { key: "window", label: t("ui.notif.banners.window"), sort: "window", firstDesc: true, width: 240, dim: true, cell: windowLabel },
+    { key: "window", label: t("ui.notif.banners.window"), sort: "window", firstDesc: true, width: 240, dim: true, cell: (banner: Banner) => windowLabel(banner, source.date) },
     ...(targeting ? [{ key: "targets", label: t("ui.notif.banners.targets.title"), sort: "targets", width: 140, cell: (banner: Banner) => <span data-overflow-tip={targetSummary(banner)} className="block truncate">{targetSummary(banner)}</span> }] : []),
     { key: "audience", label: t("ui.notif.banners.audience"), sort: "audience", width: 155, cell: (banner) => t(`ui.notif.banners.audience.${banner.Audience}`) },
     { key: "state", label: t("ui.notif.banners.state"), sort: "state", width: 130, cell: targeting ? (banner) => <Badge tone={bannerState(banner) === "active" ? "ok" : "neutral"}>{stateLabel(banner)}</Badge> : stateLabel },

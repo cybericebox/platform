@@ -13,5 +13,5 @@ export function pluralSuffix(count: number, locale: string = getLocale()): "one"
 
 /** Translates `<key>.one|few|many` by the count; `count` is also passed as a variable unless `vars` sets it. */
 export function tPlural(key: string, count: number, vars: MessageVars = {}): string {
-  return t(`${key}.${pluralSuffix(count)}`, { count, ...vars })
+  return t(`${key}.${pluralSuffix(count)}`, { count: count >= 1000 ? count.toLocaleString(getLocale()) : count, ...vars })
 }

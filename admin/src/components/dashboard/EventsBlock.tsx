@@ -23,7 +23,7 @@ export function EventsBlock({ events, canCreate }: { events: DashboardEvent[]; c
       : event.LifecycleStatus ? <EventStatusBadge key="status" status={event.LifecycleStatus} /> : null,
     event.StartAt || event.FinishAt ? <EventWhen key="when" t={t} StartAt={event.StartAt} FinishAt={event.FinishAt} /> : "—",
     event.Participants === undefined ? null : formatNumber(event.Participants),
-    event.StandsTotal ? `${event.StandsReady ?? 0}/${event.StandsTotal}` : "—",
+    event.StandsTotal ? `${formatNumber(event.StandsReady ?? 0)}/${formatNumber(event.StandsTotal)}` : "—",
   ]
   const label = t("admin.dashboard.nowSoon")
   return <AnalyticsBlock title={label} actions={mayOpen("/events") && <Link href="/events" className="text-sm text-primary hover:underline">{t("admin.dashboard.allEvents")}</Link>}>

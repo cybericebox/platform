@@ -183,6 +183,7 @@
   "ui.weekday.sun": "Нд",
   "ui.dateTime.value": "{date}, {time}",
   "ui.dateTime.placeholder": "Оберіть дату й час",
+  "ui.dateTime.datePlaceholder": "Оберіть дату",
   "ui.dateTime.prevMonth": "Попередній місяць",
   "ui.dateTime.nextMonth": "Наступний місяць",
   "ui.dateTime.hour": "Година",

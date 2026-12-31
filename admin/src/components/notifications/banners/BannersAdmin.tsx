@@ -6,6 +6,7 @@ import { createBanner, deleteBanner, listBanners, updateBanner } from "@/api/not
 import { SiteBanner } from "@/components/shell/SiteBanner"
 import { localizedError } from "@/i18n/apiError"
 import { useRole } from "@/lib/useRole"
+import { formatDateTime } from "@/lib/locale"
 import { BannersPage } from "@ui/notifications/banners/BannersPage"
 import type { BannerField, BannerSource } from "@ui/notifications/banners/model"
 import { EventPicker } from "./EventPicker"
@@ -32,6 +33,7 @@ export function BannersAdmin() {
   const source: BannerSource = {
     table: "admin.notif.banners",
     canWrite,
+    date: formatDateTime,
     list: listBanners,
     create: createBanner,
     update: updateBanner,

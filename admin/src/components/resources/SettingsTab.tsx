@@ -71,8 +71,8 @@ export function SettingsTab({ canWrite, onSaved, stats, statsError, onRetryStats
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             {conflicts.length > 0 && <ul className="space-y-1 text-sm" data-testid="settings-conflicts">{conflicts.map((conflict) => <li key={`${conflict.From}-${conflict.To}`} className="flex flex-wrap items-center gap-2"><Badge tone="danger">{t("admin.resources.conflict.pool")}</Badge><span className="tabular-nums">{formatWindow(conflict.From, conflict.To)}</span></li>)}</ul>}
             {canWrite && <div className="flex gap-2"><OnChange dirty={dirty || busy}>
-              <SaveButton type="submit" dirty={dirty} busy={busy}>{t("admin.resources.settings.save")}</SaveButton>
               <Button type="button" variant="outline" disabled={busy || !dirty} onClick={() => { setText(textOf(settings.data?.TestPool)); setError(""); setConflicts(NONE) }}>{t("admin.settings.cancel")}</Button>
+              <SaveButton type="submit" dirty={dirty} busy={busy}>{t("admin.resources.settings.save")}</SaveButton>
             </OnChange></div>}
           </form>}
       </AnalyticsBlock>

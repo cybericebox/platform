@@ -4,6 +4,7 @@ import { listBroadcastsPage, type BroadcastAudience } from "@/api/notifications/
 import { useRole } from "@/lib/useRole"
 import { BroadcastsList as Page, type BroadcastsSource } from "@ui/notifications/broadcasts/BroadcastsList"
 import { audienceLabel } from "./AudiencePicker"
+import { formatNumber } from "@/lib/locale"
 
 const STATUSES = ["sending", "done", "failed", "canceled"]
 
@@ -11,6 +12,7 @@ const STATUSES = ["sending", "done", "failed", "canceled"]
 export function BroadcastsList() {
   const source: BroadcastsSource<BroadcastAudience> = {
     table: "admin.notif.broadcasts",
+    count: formatNumber,
     canSend: useRole().can("notifications.broadcast"),
     statuses: STATUSES,
     list: listBroadcastsPage,

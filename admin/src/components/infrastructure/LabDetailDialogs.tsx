@@ -102,15 +102,15 @@ function StandDetail({ stand, canWrite, onClose }: { stand: Stand; canWrite: boo
         : <ul className="space-y-4">{detail.Labs.map((lab) => <li key={lab.Lab?.ID ?? lab.ChallengeID} className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="min-w-0 break-words font-medium text-foreground">{lab.Lab?.ExerciseName ?? lab.ChallengeName}</h3>
-            {(detail.Labs.length > 1 || lab.Status !== detail.Status) && <StandStatusBadge status={lab.Status} />}
-            {lab.Reason && <span className="break-words text-sm text-muted-foreground">{standReasonText(lab.Reason)}</span>}
+            {lab.Status !== detail.Status && <StandStatusBadge status={lab.Status} />}
+            {lab.Reason && lab.Reason !== detail.Reason && <span className="break-words text-sm text-muted-foreground">{standReasonText(lab.Reason)}</span>}
           </div>
           {lab.Lab && <LifecycleFacts lab={lab.Lab} stale={!!error} />}
           {!!lab.Questions?.length && <div className="min-w-0 text-sm">
             <p className="text-xs text-muted-foreground">{t("admin.labs.lifecycle.questions")}</p>
             <ul className="list-inside list-disc">{lab.Questions.map((question) => <li className="break-words" key={question.EventChallengeID}>{question.Name}</li>)}</ul>
           </div>}
-          <LabLiveView live={lab.Live} unavailable={lab.LiveUnavailable} canWrite={canWrite && lab.Lab?.ClosedAt == null}
+          <LabLiveView live={lab.Live} said={lab.Status} unavailable={lab.LiveUnavailable} canWrite={canWrite && lab.Lab?.ClosedAt == null}
             onReset={(device) => setReset({ device, challengeId: lab.ChallengeID, run: () => resetStandDevice(stand.EventID, stand.TeamID, lab.ChallengeID, device) })}
             onRescue={(device, enable) => rescue(lab.ChallengeID, device, enable)} />
         </li>)}</ul>}
@@ -142,7 +142,7 @@ function TestLabDetail({ lab, canWrite, onClose }: { lab: TestLab; canWrite: boo
         <TestLabStatusBadge status={detail.Status} />
         {lab.ImageWarning && <ImageWarningIcon />}
       </div>
-      <LabLiveView live={detail.Live} canWrite={canWrite}
+      <LabLiveView live={detail.Live} said={detail.Status} canWrite={canWrite}
         onReset={(device) => setReset({ device, run: () => resetTestLabDevice(detail.ID, device) })}
         onRescue={rescue} />
     </div>}</Body>
