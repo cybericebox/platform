@@ -2242,33 +2242,33 @@ func (mr *MockQuerierMockRecorder) CountPlainBlobs(ctx any) *gomock.Call {
 }
 
 // CountPlatformStandsByKindStatus mocks base method.
-func (m *MockQuerier) CountPlatformStandsByKindStatus(ctx context.Context) ([]postgres.CountPlatformStandsByKindStatusRow, error) {
+func (m *MockQuerier) CountPlatformStandsByKindStatus(ctx context.Context, arg postgres.CountPlatformStandsByKindStatusParams) ([]postgres.CountPlatformStandsByKindStatusRow, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CountPlatformStandsByKindStatus", ctx)
+	ret := m.ctrl.Call(m, "CountPlatformStandsByKindStatus", ctx, arg)
 	ret0, _ := ret[0].([]postgres.CountPlatformStandsByKindStatusRow)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // CountPlatformStandsByKindStatus indicates an expected call of CountPlatformStandsByKindStatus.
-func (mr *MockQuerierMockRecorder) CountPlatformStandsByKindStatus(ctx any) *gomock.Call {
+func (mr *MockQuerierMockRecorder) CountPlatformStandsByKindStatus(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountPlatformStandsByKindStatus", reflect.TypeOf((*MockQuerier)(nil).CountPlatformStandsByKindStatus), ctx)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountPlatformStandsByKindStatus", reflect.TypeOf((*MockQuerier)(nil).CountPlatformStandsByKindStatus), ctx, arg)
 }
 
 // CountPlatformStandsByStatus mocks base method.
-func (m *MockQuerier) CountPlatformStandsByStatus(ctx context.Context) ([]postgres.CountPlatformStandsByStatusRow, error) {
+func (m *MockQuerier) CountPlatformStandsByStatus(ctx context.Context, arg postgres.CountPlatformStandsByStatusParams) ([]postgres.CountPlatformStandsByStatusRow, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CountPlatformStandsByStatus", ctx)
+	ret := m.ctrl.Call(m, "CountPlatformStandsByStatus", ctx, arg)
 	ret0, _ := ret[0].([]postgres.CountPlatformStandsByStatusRow)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // CountPlatformStandsByStatus indicates an expected call of CountPlatformStandsByStatus.
-func (mr *MockQuerierMockRecorder) CountPlatformStandsByStatus(ctx any) *gomock.Call {
+func (mr *MockQuerierMockRecorder) CountPlatformStandsByStatus(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountPlatformStandsByStatus", reflect.TypeOf((*MockQuerier)(nil).CountPlatformStandsByStatus), ctx)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountPlatformStandsByStatus", reflect.TypeOf((*MockQuerier)(nil).CountPlatformStandsByStatus), ctx, arg)
 }
 
 // CountPlatformTestLabs mocks base method.
@@ -15726,6 +15726,21 @@ func (m *MockQuerier) ListPlatformOverviewDailyUsers(ctx context.Context, arg po
 func (mr *MockQuerierMockRecorder) ListPlatformOverviewDailyUsers(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPlatformOverviewDailyUsers", reflect.TypeOf((*MockQuerier)(nil).ListPlatformOverviewDailyUsers), ctx, arg)
+}
+
+// ListPlatformRemovedStands mocks base method.
+func (m *MockQuerier) ListPlatformRemovedStands(ctx context.Context, destroyed int16) ([]uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListPlatformRemovedStands", ctx, destroyed)
+	ret0, _ := ret[0].([]uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListPlatformRemovedStands indicates an expected call of ListPlatformRemovedStands.
+func (mr *MockQuerierMockRecorder) ListPlatformRemovedStands(ctx, destroyed any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPlatformRemovedStands", reflect.TypeOf((*MockQuerier)(nil).ListPlatformRemovedStands), ctx, destroyed)
 }
 
 // ListPlatformSMTPProviders mocks base method.

@@ -112,7 +112,8 @@ func TestListCapacityMonitoringPaginates(t *testing.T) {
 
 func TestInfrastructureSummaryCountsStandsAndSumsClusterCapacity(t *testing.T) {
 	uc, q := newTestUseCase(t)
-	q.EXPECT().CountPlatformStandsByKindStatus(gomock.Any()).Return([]postgres.CountPlatformStandsByKindStatusRow{
+	q.EXPECT().ListPlatformRemovedStands(gomock.Any(), gomock.Any()).Return(nil, nil)
+	q.EXPECT().CountPlatformStandsByKindStatus(gomock.Any(), gomock.Any()).Return([]postgres.CountPlatformStandsByKindStatusRow{
 		{Status: int16(eventStandModel.StatusCreating), Total: 1}, {Status: int16(eventStandModel.StatusReady), Total: 4},
 		{Status: int16(eventStandModel.StatusFailed), Total: 3}, {Status: int16(eventStandModel.StatusRemoved), Total: 7},
 		{Moderators: true, Status: int16(eventStandModel.StatusCreating), Total: 1}, {Moderators: true, Status: int16(eventStandModel.StatusReady), Total: 1},
@@ -144,7 +145,8 @@ func TestInfrastructureSummaryCountsStandsAndSumsClusterCapacity(t *testing.T) {
 
 func TestInfrastructureSummaryWithoutCapacityHasNoPercentages(t *testing.T) {
 	uc, q := newTestUseCase(t)
-	q.EXPECT().CountPlatformStandsByKindStatus(gomock.Any()).Return(nil, nil)
+	q.EXPECT().ListPlatformRemovedStands(gomock.Any(), gomock.Any()).Return(nil, nil)
+	q.EXPECT().CountPlatformStandsByKindStatus(gomock.Any(), gomock.Any()).Return(nil, nil)
 	q.EXPECT().CountPlatformTestLabs(gomock.Any(), fixedNow).Return(postgres.CountPlatformTestLabsRow{}, nil)
 	q.EXPECT().ListLatestPlatformLabCapacityObservations(gomock.Any()).Return(nil, nil)
 	got, err := uc.InfrastructureSummary(context.Background())
@@ -159,6 +161,7 @@ func TestInfrastructureSummaryWithoutCapacityHasNoPercentages(t *testing.T) {
 func TestListStandsHidesTheTechnicalModeratorsTeamNameAndPages(t *testing.T) {
 	uc, q := newTestUseCase(t)
 	standEvent, standTeam := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	q.EXPECT().ListPlatformRemovedStands(gomock.Any(), gomock.Any()).Return(nil, nil)
 	q.EXPECT().ListPlatformStands(gomock.Any(), gomock.Cond(func(x any) bool {
 		p := x.(postgres.ListPlatformStandsParams)
 		return p.LimitVal == 25 && p.OffsetVal == 50 && p.Search == "red" && len(p.Statuses) == 2
@@ -199,6 +202,7 @@ func TestListStandsHidesTheTechnicalModeratorsTeamNameAndPages(t *testing.T) {
 func TestListStandsReportsTheLaunchQueueOfAStand(t *testing.T) {
 	uc, q := newTestUseCase(t)
 	standEvent, standTeam := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	q.EXPECT().ListPlatformRemovedStands(gomock.Any(), gomock.Any()).Return(nil, nil)
 	q.EXPECT().ListPlatformStands(gomock.Any(), gomock.Any()).Return([]postgres.ListPlatformStandsRow{
 		{EventID: standEvent, EventTeamID: standTeam, EventName: "CTF", Status: int16(eventStandModel.StatusCreating), Total: 2},
 		{EventName: "CTF", Status: int16(eventStandModel.StatusReady), Total: 2},
@@ -222,7 +226,8 @@ func TestListStandsReportsTheLaunchQueueOfAStand(t *testing.T) {
 
 func TestInfrastructureSummaryReadsTheTenantCapacityView(t *testing.T) {
 	uc, q := newTestUseCase(t)
-	q.EXPECT().CountPlatformStandsByKindStatus(gomock.Any()).Return(nil, nil)
+	q.EXPECT().ListPlatformRemovedStands(gomock.Any(), gomock.Any()).Return(nil, nil)
+	q.EXPECT().CountPlatformStandsByKindStatus(gomock.Any(), gomock.Any()).Return(nil, nil)
 	q.EXPECT().CountPlatformTestLabs(gomock.Any(), fixedNow).Return(postgres.CountPlatformTestLabsRow{}, nil)
 	q.EXPECT().ListLatestPlatformLabCapacityObservations(gomock.Any()).Return([]postgres.PlatformLabCapacityObservation{
 		{Payload: []byte(`{"tenant":"platform","hasCpuQuota":true,"cpuQuotaMillicores":"8000","hasMemoryQuota":true,"memoryQuotaBytes":"2000","cpuReservedMillicores":"2000","memoryReservedBytes":"500","cpuFreeMillicores":"6000"}`)},

@@ -6,6 +6,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/platformStandRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
 )
 
@@ -14,7 +15,8 @@ type InfrastructureQueries interface {
 	ListPlatformInfraStandHours(context.Context, postgres.ListPlatformInfraStandHoursParams) ([]postgres.ListPlatformInfraStandHoursRow, error)
 	ListPlatformInfraPeaks(context.Context, postgres.ListPlatformInfraPeaksParams) ([]postgres.ListPlatformInfraPeaksRow, error)
 	ListPlatformInfraFailures(context.Context, postgres.ListPlatformInfraFailuresParams) ([]postgres.ListPlatformInfraFailuresRow, error)
-	CountPlatformStandsByStatus(context.Context) ([]postgres.CountPlatformStandsByStatusRow, error)
+	platformStandRepo.RemovedQueries
+	CountPlatformStandsByStatus(context.Context, postgres.CountPlatformStandsByStatusParams) ([]postgres.CountPlatformStandsByStatusRow, error)
 }
 
 type (
@@ -106,7 +108,11 @@ func (r *Repository) InfraFailures(ctx context.Context, from, to time.Time) ([]I
 // InfraStandCounts reads the current stand count per status (the same
 // statement the admin infrastructure summary uses).
 func (r *Repository) InfraStandCounts(ctx context.Context) (InfraStandCounts, error) {
-	rows, err := r.q.CountPlatformStandsByStatus(ctx)
+	removed, removedStatus, err := platformStandRepo.Removed(ctx, r.q)
+	if err != nil {
+		return InfraStandCounts{}, err
+	}
+	rows, err := r.q.CountPlatformStandsByStatus(ctx, postgres.CountPlatformStandsByStatusParams{RemovedIds: removed, RemovedStatus: removedStatus})
 	if err != nil {
 		return InfraStandCounts{}, err
 	}

@@ -1,3 +1,12 @@
+-- name: ListPlatformRemovedStands :many
+-- The teams whose labs are all destroyed: their stand is removed, whatever status is stored. This is the only place
+-- the rule is written in SQL; the Go twin is AfterRemoval of the eventStand model. The queries below take the
+-- answer as removed_ids.
+SELECT event_team_id
+FROM lab_bindings
+GROUP BY event_team_id
+HAVING bool_and(readiness = sqlc.arg(destroyed)::smallint);
+
 -- name: ListPlatformStands :many
 -- Stands of every event. An empty filter keeps everything; several values of one filter are alternatives. kinds:
 -- 'event' for event teams or 'moderators' for the moderators team.
@@ -5,7 +14,11 @@ SELECT s.event_id, e.name AS event_name, e.tag AS event_tag, s.event_team_id, t.
        event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS team_name,
        s.status, COALESCE(s.reason, '')::text AS reason, s.updated_at, s.status_changed_at, s.generation,
        count(*) OVER ()::bigint AS total
-FROM event_team_stands s
+FROM (SELECT event_id, event_team_id,
+             (CASE WHEN event_team_id = ANY (sqlc.arg(removed_ids)::uuid[]) THEN sqlc.arg(removed_status)::smallint ELSE status END)::smallint AS status,
+             CASE WHEN event_team_id = ANY (sqlc.arg(removed_ids)::uuid[]) THEN NULL ELSE reason END AS reason,
+             updated_at, status_changed_at, generation
+      FROM event_team_stands) s
 JOIN events e ON e.id = s.event_id
 JOIN event_teams t ON t.id = s.event_team_id
 WHERE (coalesce(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0 OR s.event_id = ANY (sqlc.arg(event_ids)::uuid[]))
@@ -40,14 +53,22 @@ WHERE EXISTS (SELECT 1 FROM event_team_stands s WHERE s.event_id = e.id)
 ORDER BY e.name, e.id;
 
 -- name: CountPlatformStandsByStatus :many
-SELECT status, count(*)::bigint AS total
-FROM event_team_stands
-GROUP BY status;
+SELECT s.status::smallint AS status, count(*)::bigint AS total
+FROM (SELECT event_id, event_team_id,
+             (CASE WHEN event_team_id = ANY (sqlc.arg(removed_ids)::uuid[]) THEN sqlc.arg(removed_status)::smallint ELSE status END)::smallint AS status,
+             CASE WHEN event_team_id = ANY (sqlc.arg(removed_ids)::uuid[]) THEN NULL ELSE reason END AS reason,
+             updated_at, status_changed_at, generation
+      FROM event_team_stands) s
+GROUP BY s.status;
 
 -- name: CountPlatformStandsByKindStatus :many
 -- The stand counts split by kind: moderators = the moderators team stand, else an event team stand.
-SELECT t.moderators, s.status, count(*)::bigint AS total
-FROM event_team_stands s
+SELECT t.moderators, s.status::smallint AS status, count(*)::bigint AS total
+FROM (SELECT event_id, event_team_id,
+             (CASE WHEN event_team_id = ANY (sqlc.arg(removed_ids)::uuid[]) THEN sqlc.arg(removed_status)::smallint ELSE status END)::smallint AS status,
+             CASE WHEN event_team_id = ANY (sqlc.arg(removed_ids)::uuid[]) THEN NULL ELSE reason END AS reason,
+             updated_at, status_changed_at, generation
+      FROM event_team_stands) s
 JOIN event_teams t ON t.id = s.event_team_id
 GROUP BY t.moderators, s.status;
 
@@ -60,7 +81,11 @@ FROM (SELECT CASE sqlc.arg(field)::text
                  WHEN 'kind' THEN CASE WHEN t.moderators THEN 'moderators' ELSE 'event' END
                  WHEN 'event' THEN s.event_id::text
              END AS key
-      FROM event_team_stands s
+      FROM (SELECT event_id, event_team_id,
+             (CASE WHEN event_team_id = ANY (sqlc.arg(removed_ids)::uuid[]) THEN sqlc.arg(removed_status)::smallint ELSE status END)::smallint AS status,
+             CASE WHEN event_team_id = ANY (sqlc.arg(removed_ids)::uuid[]) THEN NULL ELSE reason END AS reason,
+             updated_at, status_changed_at, generation
+      FROM event_team_stands) s
                JOIN events e ON e.id = s.event_id
                JOIN event_teams t ON t.id = s.event_team_id
       WHERE (sqlc.arg(field)::text = 'event' OR coalesce(cardinality(sqlc.arg(event_ids)::uuid[]), 0) = 0 OR s.event_id = ANY (sqlc.arg(event_ids)::uuid[]))

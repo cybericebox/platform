@@ -301,8 +301,8 @@ type Querier interface {
 	CountPendingTeamInvitations(ctx context.Context, arg CountPendingTeamInvitationsParams) (int64, error)
 	CountPlainBlobs(ctx context.Context) (int64, error)
 	// The stand counts split by kind: moderators = the moderators team stand, else an event team stand.
-	CountPlatformStandsByKindStatus(ctx context.Context) ([]CountPlatformStandsByKindStatusRow, error)
-	CountPlatformStandsByStatus(ctx context.Context) ([]CountPlatformStandsByStatusRow, error)
+	CountPlatformStandsByKindStatus(ctx context.Context, arg CountPlatformStandsByKindStatusParams) ([]CountPlatformStandsByKindStatusRow, error)
+	CountPlatformStandsByStatus(ctx context.Context, arg CountPlatformStandsByStatusParams) ([]CountPlatformStandsByStatusRow, error)
 	// active = lease not over yet, expired = the lease is over but the lab is not cleaned up yet.
 	CountPlatformTestLabs(ctx context.Context, now time.Time) (CountPlatformTestLabsRow, error)
 	// Counts one start of the enrolment of a first factor in the hour of the person. No row when max_starts starts were
@@ -2304,6 +2304,10 @@ type Querier interface {
 	ListPlatformOverviewDailyMail(ctx context.Context, arg ListPlatformOverviewDailyMailParams) ([]ListPlatformOverviewDailyMailRow, error)
 	// New accounts per UTC day, zero-filled over [from, to).
 	ListPlatformOverviewDailyUsers(ctx context.Context, arg ListPlatformOverviewDailyUsersParams) ([]ListPlatformOverviewDailyUsersRow, error)
+	// The teams whose labs are all destroyed: their stand is removed, whatever status is stored. This is the only place
+	// the rule is written in SQL; the Go twin is AfterRemoval of the eventStand model. The queries below take the
+	// answer as removed_ids.
+	ListPlatformRemovedStands(ctx context.Context, destroyed int16) ([]uuid.UUID, error)
 	// Platform SMTP providers (scope_event_id IS NULL): a list ordered by priority.
 	ListPlatformSMTPProviders(ctx context.Context) ([]MailSmtpConfig, error)
 	ListPlatformSettings(ctx context.Context) ([]AppSetting, error)
