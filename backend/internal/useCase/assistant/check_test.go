@@ -154,7 +154,7 @@ func newFakeSolve() *fakeSolve {
 func (f *fakeSolve) AuthorizeExercise(context.Context, exerciseUseCase.Actor, uuid.UUID, exerciseUseCase.Action) (exerciseUseCase.Access, error) {
 	return exerciseUseCase.Access{}, f.denied
 }
-func (f *fakeSolve) MaySolve(context.Context, exerciseUseCase.Actor) (bool, error) {
+func (f *fakeSolve) MaySolve(context.Context, exerciseUseCase.Actor, uuid.UUID) (bool, error) {
 	return f.noBrain == nil, nil
 }
 func (f *fakeSolve) AuthorizeSolving(context.Context, exerciseUseCase.Actor) error { return f.noBrain }

@@ -5,15 +5,22 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/platform/backend/internal/model"
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 )
 
-// AuthorizeTestDeploy: write access to the exercise, the version belongs to
+// AuthorizeTestDeploy: write access to the exercise and the right to test it, the version belongs to
 // it, the variant belongs to the version, and an event exercise's owner event allows infrastructure. A static variant (no devices) runs no
 // laboratory, so the infrastructure check does not apply to it.
 func (u *ExerciseUseCase) AuthorizeTestDeploy(ctx context.Context, actor Actor, exerciseID, versionID, variantID uuid.UUID) error {
 	if _, err := u.AuthorizeExercise(ctx, actor, exerciseID, ActionWrite); err != nil {
+		return err
+	}
+	e, err := u.loadModule(ctx, exerciseID)
+	if err != nil {
+		return err
+	}
+	if err = u.allow(ctx, actor, rights.ModuleChecks, moduleOf(e)); err != nil {
 		return err
 	}
 	version, err := u.GetVersion(ctx, exerciseID, versionID)
@@ -33,10 +40,6 @@ func (u *ExerciseUseCase) AuthorizeTestDeploy(ctx context.Context, actor Actor, 
 	}
 	if !variant.Topology.HasLab() {
 		return nil
-	}
-	e, err := u.exercises.GetByID(ctx, exerciseID)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get exercise").Err()
 	}
 	if !e.IsEventScoped() {
 		return nil

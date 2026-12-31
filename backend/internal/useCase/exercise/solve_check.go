@@ -137,10 +137,18 @@ func webOnly(task exerciseModel.Task, hasLab, joins bool) bool {
 	return link && !address
 }
 
-// MaySolve says whether the actor may have tasks solved by Cyber Brain: the right to work with it, beside the one to edit the
-// module. AuthorizeSolving refuses who may not.
-func (u *ExerciseUseCase) MaySolve(ctx context.Context, actor Actor) (bool, error) {
-	return u.can(ctx, actor, rights.BrainUse, rights.All())
+// MaySolve says whether the actor may have the tasks of the module solved by Cyber Brain: the right to work with it and the one
+// to test the module, beside the one to edit it. AuthorizeTestDeploy and AuthorizeSolving refuse who may not.
+func (u *ExerciseUseCase) MaySolve(ctx context.Context, actor Actor, exerciseID uuid.UUID) (bool, error) {
+	may, err := u.can(ctx, actor, rights.BrainUse, rights.All())
+	if err != nil || !may {
+		return false, err
+	}
+	e, err := u.loadModule(ctx, exerciseID)
+	if err != nil {
+		return false, err
+	}
+	return u.can(ctx, actor, rights.ModuleChecks, moduleOf(e))
 }
 
 func (u *ExerciseUseCase) AuthorizeSolving(ctx context.Context, actor Actor) error {

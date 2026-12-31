@@ -39,7 +39,7 @@ type (
 	// SolveCatalog is what a check takes from the exercise use case beside the lab itself (LabRunner).
 	SolveCatalog interface {
 		AuthorizeExercise(ctx context.Context, actor exerciseUseCase.Actor, id uuid.UUID, action exerciseUseCase.Action) (exerciseUseCase.Access, error)
-		MaySolve(ctx context.Context, actor exerciseUseCase.Actor) (bool, error)
+		MaySolve(ctx context.Context, actor exerciseUseCase.Actor, exerciseID uuid.UUID) (bool, error)
 		AuthorizeSolving(ctx context.Context, actor exerciseUseCase.Actor) error
 		SolvePlanOf(ctx context.Context, versionID, variantID uuid.UUID) (exerciseUseCase.SolvePlan, error)
 		SolveContentHash(ctx context.Context, exerciseID uuid.UUID) (string, error)
@@ -272,7 +272,7 @@ func (u *UseCase) Check(ctx context.Context, actor exerciseUseCase.Actor, exerci
 	if err != nil {
 		return none, model.ErrPlatform.WithError(err).WithMessage("Failed to read the last check").Err()
 	}
-	may, err := u.solve.MaySolve(ctx, actor)
+	may, err := u.solve.MaySolve(ctx, actor, exerciseID)
 	if err != nil {
 		return none, err
 	}
