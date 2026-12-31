@@ -3253,6 +3253,5 @@
   "admin.notif.list.notFound": "Шаблонів не знайдено",
   "ui.tpl.editor.factLabelPlaceholder": "Назва…",
   "ui.notif.banners.title": "Банери",
-  "ui.notif.banners.targets.site.exercises": "Каталог завдань",
   "ui.notif.menu.journal": "Журнал сповіщень"
 }
