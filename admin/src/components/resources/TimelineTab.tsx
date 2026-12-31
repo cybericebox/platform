@@ -5,6 +5,7 @@ import { useMemo, useState, type ReactNode } from "react"
 import { ChevronLeft, ChevronRight, Pencil, RefreshCw, X } from "lucide-react"
 import { getTimeline, type Reservation } from "@/api/resourceCalendar"
 import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
+import { TagLine } from "@/components/ui/tag-line"
 import { DataTable, type Column } from "@/components/analytics/DataTable"
 import { AnalyticsChart } from "@/components/analytics/AnalyticsChart"
 import type { ChartTheme } from "@/components/analytics/chartTheme"
@@ -57,6 +58,9 @@ export type TimelineTabProps = {
   version: number
 }
 
+// The gravest state is the one shown when only one fits.
+const TONE_WEIGHT = { muted: 0, ok: 1, warn: 2, danger: 3 }
+
 export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: TimelineTabProps) {
   const t = useT()
   const [start, setStart] = useState(startOfToday)
@@ -99,11 +103,11 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
   ]
   const columns: Column<Reservation>[] = [
     { key: "name", header: t("admin.resources.col.reservation"), sortValue: nameOf, cell: (reservation) => <span className="font-medium">{nameOf(reservation)}</span> },
-    { key: "window", header: t("admin.resources.col.window"), sortValue: (reservation) => reservation.From, cell: (reservation) => <span className="text-muted-foreground tabular-nums">{formatWindow(reservation.From, reservation.To)}</span> },
+    { key: "window", header: t("admin.resources.col.window"), sortValue: (reservation) => reservation.From, className: "!whitespace-normal min-w-36", cell: (reservation) => <span className="text-muted-foreground tabular-nums">{formatWindow(reservation.From, reservation.To)}</span> },
     { key: "size", header: t("admin.resources.col.allocated"), sortValue: (reservation) => reservation.Size.CPUMillicores, cell: (reservation) => formatAmount(reservation.Size) },
     { key: "used", header: t("admin.resources.col.used"), sortValue: (reservation) => reservation.Used.CPUMillicores, cell: (reservation) => <span className="text-muted-foreground">{formatAmount(reservation.Used)}</span> },
-    { key: "placement", header: t("admin.resources.col.agent"), filterValues: (reservation) => (reservation.Placement ?? []).map((share) => ({ value: share.AgentName, label: share.AgentName })), cell: (reservation) => <span className="text-muted-foreground">{(reservation.Placement ?? []).map((share) => `${share.AgentName} ×${share.Units}`).join(", ") || "—"}</span> },
-    { key: "state", header: t("admin.resources.col.state"), filterValues: statesOf, cell: (reservation) => <span className="inline-flex flex-wrap gap-1.5">{statesOf(reservation).map((state) => <Badge key={state.value} tone={state.tone}>{state.text}</Badge>)}</span> },
+    { key: "placement", header: t("admin.resources.col.agent"), filterValues: (reservation) => (reservation.Placement ?? []).map((share) => ({ value: share.AgentName, label: share.AgentName })), className: "!whitespace-normal", cell: (reservation) => <span className="text-muted-foreground">{(reservation.Placement ?? []).map((share) => `${share.AgentName} ×${share.Units}`).join(", ") || "—"}</span> },
+    { key: "state", header: t("admin.resources.col.state"), filterValues: statesOf, cell: (reservation) => <TagLine tags={[...statesOf(reservation)].sort((a, b) => TONE_WEIGHT[b.tone] - TONE_WEIGHT[a.tone]).map((state) => ({ key: state.value, text: state.text, badge: <Badge tone={state.tone}>{state.text}</Badge> }))} /> },
   ]
   const rowActions = (reservation: Reservation) => {
     if (reservation.Kind !== "event") return null
