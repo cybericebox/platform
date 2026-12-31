@@ -6,11 +6,11 @@
  *   PUT    /api/settings/<card>   save, all keys       (platform.settings.write)
  *   DELETE /api/settings/<card>   back to the defaults (platform.settings.write)
  *
- * Durations are seconds, sizes bytes, counts plain integers. Fields come in display order.
+ * Durations are seconds, sizes bytes, factors tenths, counts plain integers. Fields come in display order.
  */
 import { apiDelete, apiGet, apiPut } from "@/api/client"
 
-export type LimitKind = "duration" | "size" | "count"
+export type LimitKind = "duration" | "size" | "count" | "factor"
 
 export type LimitField = {
   Key: string

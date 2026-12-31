@@ -34,12 +34,11 @@ const report: EventsAnalytics = {
   ],
   EventsTotal: 250,
   EventsLimit: 200,
-  Upcoming: [{ ID: "e3", Tag: "autumn", Name: "Autumn cup", StartAt: "2026-10-20T09:00:00Z", Published: true, Registrations: 17 }],
 }
 const empty: EventsAnalytics = {
   Period: period, Totals: { Events: 0, Created: 0, Started: 0, Registrations: 0 },
   Series: [{ Day: "2026-09-30T00:00:00Z", EventsCreated: 0, EventsStarted: 0, Registrations: 0 }],
-  Statuses: [], Events: [], EventsTotal: 0, EventsLimit: 200, Upcoming: [],
+  Statuses: [], Events: [], EventsTotal: 0, EventsLimit: 200,
 }
 
 /** The report and the paged events table answer on their own paths. */
@@ -64,7 +63,7 @@ describe("platform analytics: events", () => {
     await screen.findAllByTestId("echart")
   })
 
-  it("shows the totals, the per-event table with links to the event analytics, and the upcoming events", async () => {
+  it("shows the totals, the per-event table with links to the event analytics", async () => {
     serve(report)
     render(<Page />)
     const table = await screen.findByRole("table", { name: "Заходи періоду" })
@@ -73,15 +72,14 @@ describe("platform analytics: events", () => {
     expect(screen.getByText("42")).toBeInTheDocument()
     expect(within(table).getByRole("link", { name: "Spring CTF" })).toHaveAttribute("href", "/events/detail?id=e1")
     expect(within(table).getByText("80%")).toBeInTheDocument()
-    expect(within(table).getByText("4 год")).toBeInTheDocument()
-    const link = within(table).getByRole("link", { name: /spring\.cybericebox\.test/ })
+    // One column says when; teams and duration wait in «Колонки».
+    expect(within(table).getByRole("columnheader", { name: /Проведення заходу/ })).toBeInTheDocument()
+    expect(within(table).queryByRole("columnheader", { name: /Тривалість|Команди/ })).not.toBeInTheDocument()
+    const link = within(table).getByRole("link", { name: /: spring$/ })
     expect(link.getAttribute("href")).toMatch(/^https:\/\/spring\.cybericebox\.test\/manage\/results\/analytics\/tasks\?from=/)
     expect(screen.getByText("Усього: 250")).toBeInTheDocument()
-    const upcoming = screen.getByRole("table", { name: "Найближчі заходи" })
-    expect(within(upcoming).getByText("Autumn cup")).toBeInTheDocument()
-    expect(within(upcoming).getByText("17")).toBeInTheDocument()
     expect((await screen.findAllByTestId("echart")).length).toBe(2)
-    expect(screen.getAllByRole("button", { name: "Дії сторінки" })).toHaveLength(3)
+    expect(screen.getAllByRole("button", { name: "Дії сторінки" })).toHaveLength(2)
   })
 
   it("sorts the table on the server and searches it, starting again from the first page", async () => {
@@ -98,8 +96,7 @@ describe("platform analytics: events", () => {
     serve(empty)
     const { container } = render(<Page />)
     await waitFor(() => expect(screen.getAllByText("Немає заходів за цей період").length).toBeGreaterThan(0))
-    expect(screen.getByText("Немає запланованих заходів")).toBeInTheDocument()
-    expect(container.querySelectorAll("[data-empty-state]").length).toBeGreaterThanOrEqual(4)
+    expect(container.querySelectorAll("[data-empty-state]").length).toBeGreaterThanOrEqual(3)
     expect(screen.queryByTestId("echart")).toBeNull()
   })
 
@@ -122,5 +119,19 @@ describe("platform analytics: events", () => {
     expect(await screen.findByText("42")).toBeInTheDocument()
     expect(mocks.apiGet.mock.calls.some(([path]) => String(path).startsWith("/api/analytics/events?") && String(path).includes("compare=true"))).toBe(true)
     expect(screen.getByText("+100%")).toBeInTheDocument()
+  })
+
+  it("counts the fair play findings per event only when the server gives them", async () => {
+    serve(report, [{ ...report.Events[0], FairPlayFindings: 3 }, { ...report.Events[1], FairPlayFindings: 0 }])
+    render(<Page />)
+    expect(await screen.findByRole("columnheader", { name: /events.col.fairPlay|Знахідки чесної гри/ })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "3" })).toHaveAttribute("href", "/events/detail?id=e1")
+  })
+
+  it("draws no fair play column without the right to see the findings", async () => {
+    serve(report, report.Events.map((row) => ({ ...row, FairPlayFindings: null })))
+    render(<Page />)
+    await screen.findByRole("link", { name: "Draft event" })
+    expect(screen.queryByRole("columnheader", { name: /events.col.fairPlay|Знахідки чесної гри/ })).not.toBeInTheDocument()
   })
 })

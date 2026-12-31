@@ -4,7 +4,7 @@ import { cacheGeneration, recall, remember } from "@/lib/pageCache"
 import { useCallback, useContext, useEffect, useRef, useState } from "react"
 import { ApiError } from "@/api/client"
 import { getAnalytics, unwrapCompared, type AnalyticsParams } from "@/api/platformAnalytics"
-import { usePolling } from "@/lib/usePolling"
+import { POLL_INTERVAL_MS, usePolling } from "@/lib/usePolling"
 import { SectionContext } from "./sectionContext"
 import { withDefaults } from "./emptyReports"
 
@@ -26,8 +26,8 @@ export type AnalyticsResource<T> = {
 
 /**
  * GET /api/analytics/<section> with cancellation. Inside SectionPage the chosen
- * period (from / to) is added to the query, and, when auto-refresh is on, the data
- * is refetched silently on an interval. A period change keeps the previous data
+ * period (from / to) is added to the query and the data is refetched quietly on an
+ * interval, as on every page that updates itself. A period change keeps the previous data
  * until the new answer arrives (only the very first load reports `loading`). `params` (extra filters) override the period
  * keys. Pass `{ period: false }` for a section that ignores the period.
  */
@@ -56,7 +56,6 @@ export function useAnalyticsResource<T>(section: string, params: AnalyticsParams
     controller.current = ctl
     started.current = cur.key
     if (!silent) setState((prev) => ({ key: cur.key, data: prev.data, done: false, at: prev.at }))
-    cur.ctx?.reportBusy(1)
     try {
       const query = { ...(cur.withPeriod && cur.ctx ? cur.ctx.period.resolve() : {}), ...cur.params }
       const answer = await getAnalytics<T>(cur.section, query, { signal: ctl.signal })
@@ -73,23 +72,19 @@ export function useAnalyticsResource<T>(section: string, params: AnalyticsParams
       cur.ctx?.reportForbidden(false)
     } catch (error) {
       if (ctl.signal.aborted) return
-      if (silent && hasData.current) return // a failed background refresh keeps the last data
+      if (silent && hasData.current) { cur.ctx?.reportFailed(); return } // a failed background refresh keeps the last data
       setState((prev) => ({ key: cur.key, done: true, error, at: prev.at }))
       if (error instanceof ApiError && error.status === 403) cur.ctx?.reportForbidden(true)
-    } finally {
-      cur.ctx?.reportBusy(-1)
     }
   }, [born])
 
-  const polling = ctx?.autoRefresh ?? false
-  const { refresh } = usePolling(useCallback(async () => { await run(hasData.current) }, [run]), polling)
+  usePolling(useCallback(async () => { await run(hasData.current) }, [run]), ctx !== null, POLL_INTERVAL_MS, false)
 
   useEffect(() => {
     if (started.current === key) return
     hasData.current = false
-    if (polling) void refresh(true)
-    else void run(false)
-  }, [key, polling, refresh, run])
+    void run(false)
+  }, [key, run])
 
   const current = state.key === key
   const error = current ? state.error : undefined

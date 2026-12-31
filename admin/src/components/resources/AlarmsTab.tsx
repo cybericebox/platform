@@ -8,8 +8,7 @@ import { DataTable, type Column } from "@/components/analytics/DataTable"
 import { TimeText } from "@ui/table/DsTable"
 import { toastApiError } from "@/components/ui/toastApiError"
 import { formatDateTime } from "@/lib/locale"
-import { Badge, useCalendarResource } from "./resourceView"
-import { amountColumn } from "./StatsTab"
+import { Badge, amountColumn, useCalendarResource } from "./resourceView"
 
 export function AlarmsTab({ canWrite, version, onChanged }: { canWrite: boolean; version: number; onChanged: () => void }) {
   const t = useT()
@@ -41,6 +40,6 @@ export function AlarmsTab({ canWrite, version, onChanged }: { canWrite: boolean;
     { key: "state", header: t("admin.resources.col.state"), sortValue: (alarm) => acked(alarm).label, filterValues: (alarm) => [acked(alarm)], cell: (alarm) => alarm.AckedAt || !canWrite ? <Badge>{acked(alarm).label}</Badge>
       : <Button type="button" variant="outline" busy={busy === alarm.ID} busyLabel={t("busy.confirming")} onClick={() => void acknowledge(alarm)}>{t("admin.resources.alarms.acknowledge")}</Button> },
   ]
-  return <DataTable fill columns={columns} rows={data ?? undefined} rowKey={(alarm) => alarm.ID} loading={data === null && !error} error={data === null ? error ?? undefined : undefined} onRetry={() => void refresh(true)} ariaLabel={t("admin.resources.tabs.alarms")}
+  return <DataTable cards fill columns={columns} rows={data ?? undefined} rowKey={(alarm) => alarm.ID} loading={data === null && !error} error={data === null ? error ?? undefined : undefined} onRetry={() => void refresh(true)} ariaLabel={t("admin.resources.tabs.alarms")}
     search={{ label: t("admin.resources.alarms.search"), text: (alarm) => `${name(alarm)} ${alarm.AgentName}` }} defaultSort={{ field: "raised", direction: "desc" }} emptyMessage={t("admin.resources.alarms.empty")} errorMessage={t("admin.resources.alarms.loadError")} />
 }

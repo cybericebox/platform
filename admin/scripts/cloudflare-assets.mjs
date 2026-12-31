@@ -1,12 +1,11 @@
 // Prepares the static export for Cloudflare Workers static assets (wrangler.jsonc). Run after `mise run build`, with the same environment.
 // - Content-Security-Policy: a <meta> tag in every page, with the hashes of that page's inline scripts (deploy/csp.sh says why hashes).
 //   A _headers line is limited to 2,000 characters and a file to 100 rules, so the hashes cannot go there.
-// - out/_redirects: /errors/<id> is the one exported errors page (as deploy/nginx/server.conf).
 // - out/_headers: what a <meta> tag cannot say (frame-ancestors) and the other response headers.
 // The policy is the one of deploy/csp.sh (tests/cloudflare-assets.test.ts keeps the two equal).
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { registerHooks } from "node:module"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -93,14 +92,6 @@ export function headersFile(env) {
   return HEADERS
 }
 
-// A file of that page must not be taken for an id, so it stands first with a rule of its own.
-export function redirects(out) {
-  const rules = ["", "/en"]
-    .filter((prefix) => existsSync(join(out, prefix, "errors", "index.html")))
-    .flatMap((prefix) => [`${prefix}/errors/index.txt ${prefix}/errors/index.txt 200`, `${prefix}/errors/:id ${prefix}/errors/ 200`])
-  return rules.length ? `${rules.join("\n")}\n` : ""
-}
-
 const FINAL_TAG = /^v(\d+)\.(\d+)\.(\d+)$/
 
 /**
@@ -161,9 +152,6 @@ export function prepare(out, env) {
   }
   if (headersFile(env).split("\n").some((line) => line.length > HEADER_LINE_LIMIT)) throw new Error("a header line is over the limit")
   writeFileSync(join(out, "_headers"), headersFile(env))
-  const rules = redirects(out)
-  if (rules) writeFileSync(join(out, "_redirects"), rules)
-  else rmSync(join(out, "_redirects"), { force: true })
   return pages.length
 }
 

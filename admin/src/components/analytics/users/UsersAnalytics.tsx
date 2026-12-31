@@ -3,16 +3,12 @@
 import { useT } from "@/i18n/useT"
 import { EMPTY_USERS } from "@/components/analytics/emptyReports"
 import { compareDelta } from "../overview/format"
-import Link from "next/link"
-import { AnalyticsBlock, AnalyticsChart, CsvExportButton, DataTable, KpiTile, barOption, donutOption, lineOption, useAnalyticsResource, type ChartTheme, type Column } from "@/components/analytics"
+import { AnalyticsBlock, AnalyticsChart, CsvExportButton, KpiTile, barOption, donutOption, lineOption, useAnalyticsResource, type ChartTheme } from "@/components/analytics"
 import { formatNumber } from "@/lib/locale"
-import { roleLabel } from "@/lib/roles"
 import { useRole } from "@/lib/useRole"
 import type { UsersReport } from "@/api/platformAnalyticsOverview"
 import { deltaOf, formatCount, previousLine } from "../overview/format"
 import { PeopleTable } from "./PeopleTable"
-
-type RoleRow = UsersReport["ByRole"][number]
 
 /** Body of the "Users" section: the admin user stats bound to the period, activity, sign-in methods, event retention and, for super admins, the most active accounts. */
 export function UsersAnalytics() {
@@ -41,13 +37,8 @@ export function UsersAnalytics() {
     [{ name: t("admin.platformAnalytics.users.retention.accounts"), data: [retention.One, retention.Two, retention.ThreePlus] }], { theme },
   ) : undefined
 
-  const roleColumns: Column<RoleRow>[] = [
-    { key: "role", header: t("admin.platformAnalytics.users.role.role"), cell: (row) => <Link href={`/users?f.role=in%3A${encodeURIComponent(row.Role)}`} className="text-primary hover:underline">{roleLabel(row.Role)}</Link>, sortValue: (row) => roleLabel(row.Role) },
-    { key: "count", header: t("admin.platformAnalytics.users.role.count"), cell: (row) => formatCount(row.Count), sortValue: (row) => row.Count, numeric: true },
-  ]
-
   return <div className="space-y-6">
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
       <KpiTile label={t("admin.platformAnalytics.users.kpi.total")} hint={t("admin.platformAnalytics.users.kpi.totalHint")} href="/users"
         value={formatCount(data?.Total)} loading={loading} empty={failed} />
       <KpiTile label={t("admin.platformAnalytics.users.kpi.blocked")} hint={t("admin.platformAnalytics.users.kpi.blockedHint")} href="/users"
@@ -71,7 +62,7 @@ export function UsersAnalytics() {
           ariaLabel={t("admin.platformAnalytics.users.series.activeTitle")} />
       </AnalyticsBlock>
     </div>
-    <div className="grid gap-4 xl:grid-cols-3">
+    <div className="grid gap-4 xl:grid-cols-2">
       <AnalyticsBlock title={t("admin.platformAnalytics.users.methodsTitle")} hint={t("admin.platformAnalytics.users.methodsHint")}
         actions={<CsvExportButton section="users" table="methods" disabled={busy || methods.length === 0} />}>
         <AnalyticsChart option={methodsOption} loading={loading} error={error} empty={methods.length === 0} onRetry={reload} height={260}
@@ -82,10 +73,6 @@ export function UsersAnalytics() {
         actions={<CsvExportButton section="users" table="retention" disabled={busy} />}>
         <AnalyticsChart option={retentionOption} loading={loading} error={error} empty={retentionEmpty} onRetry={reload} height={260}
           ariaLabel={t("admin.platformAnalytics.users.retention.title")} emptyMessage={t("admin.platformAnalytics.users.retention.empty")} />
-      </AnalyticsBlock>
-      <AnalyticsBlock title={t("admin.platformAnalytics.users.role.title")}>
-        <DataTable columns={roleColumns} rows={data?.ByRole} rowKey={(row) => row.Role} loading={loading} error={error} onRetry={reload} minHeight={260}
-          ariaLabel={t("admin.platformAnalytics.users.role.title")} emptyMessage={t("admin.platformAnalytics.users.role.empty")} defaultSort={{ field: "count", direction: "desc" }} />
       </AnalyticsBlock>
     </div>
     {can("analytics.users.read") && <PeopleTable />}

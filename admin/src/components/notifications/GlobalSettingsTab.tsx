@@ -68,7 +68,7 @@ export function GlobalSettingsTab() {
   return <>
     <IndexTable<Setting> bare list={list} columns={columns} identity="type" title={t("admin.notif.settings.tabPlatform")} rowId={rowKey} rowLabel={label} defs={defs}
       facets={async (def, others) => localFacets(await read(), def, others, SPEC)}
-      searchLabel={t("admin.notif.settings.search")} emptyLabel={t("ui.table.nothingFound")} emptyInitialLabel={t("admin.notif.settings.empty")} errorLabel={t("admin.notif.loadError")} actionsLabel={t("admin.notif.logs.actions")} />
+      searchLabel={t("admin.notif.settings.search")} emptyLabel={t("admin.notif.settings.notFound")} emptyInitialLabel={t("admin.notif.settings.empty")} errorLabel={t("admin.notif.loadError")} actionsLabel={t("admin.notif.logs.actions")} />
     <ConfirmDialog open={confirmOff !== null} onCancel={() => setConfirmOff(null)} tone="danger"
       title={t("admin.notif.settings.critical.title", { type: confirmOff ? label(confirmOff) : "", channel: confirmOff ? notifChannelLabel(confirmOff.Channel) : "" })}
       description={t("admin.notif.settings.critical.body")} confirmLabel={t("admin.notif.settings.critical.confirm")}

@@ -119,7 +119,7 @@ export function ErrorGroupDetailPage({ groupID }: { groupID: string }) {
 
   return (
     <div className="flex min-h-full min-w-0 flex-col md:h-full md:min-h-0 gap-4">
-      <PageHeader title={group ? errorTitle(group.Title) : t("admin.nav.errors")} crumbs={[{ label: t("admin.nav.errors"), href: "/errors" }, { label: group ? errorTitle(group.Title) : t("admin.loading") }]} />
+      <PageHeader title={group ? errorTitle(group.Title) : t("admin.nav.errors")} crumbs={[{ label: t("admin.nav.errors"), href: "/logs/errors" }, { label: group ? errorTitle(group.Title) : t("admin.loading") }]} />
       {missing ? <EmptyState picture="search" message={t("admin.errors.notFound")} className="flex-1" />
         : failure && !detail ? <LoadError message={t("admin.errors.detailLoadError")} error={failure} onRetry={resync} className="flex-1" />
         : !detail || !group ? <LoadingArea className="flex-1" label={t("admin.loading")} />

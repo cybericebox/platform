@@ -17,8 +17,9 @@ export const PEOPLE_FILTER_KEYS = ["event", "part", "group", "active"]
 /** People by what they belong to: the events (and whom of them), the groups and the last sign-in. The same everywhere people are listed or chosen. byEvent: an event is chosen already. */
 export function usePeopleFilters(byEvent: boolean): FilterDef[] {
   const t = useT()
-  const { status, has } = useAccess()
-  const seesGroups = has("groups.manage")
+  const { status, has, mine } = useAccess()
+  // A sleeping right (no second factor) asks for nothing: the server would refuse.
+  const seesGroups = has("groups.manage") && !mine?.All.Inactive.includes("groups.manage")
   const [events, setEvents] = useState<EventRow[]>([])
   const [groups, setGroups] = useState<Group[]>([])
   useEffect(() => {

@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Wizard } from "@/components/ui/wizard"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
-import { NumberInput } from "@/components/ui/number-input"
+import { NumberField } from "@ui/controls/number-field"
 import { PasswordInput } from "@/components/ui/password-input"
 import { FilePicker } from "@/components/ui/file-picker"
 import { CA_ACCEPT, certificateFromFile, certificateFromText, type CaError } from "@/lib/certificate"
@@ -150,7 +150,7 @@ export function EnrollDialog({ onClose, onDone }: { onClose: () => void; onDone:
         <Input id="agent-endpoint" value={endpoint} autoComplete="off" spellCheck={false} placeholder="agent.example.com:443" onChange={(event) => { setServerFields((current) => ({ ...current, endpoint: "" })); setEndpoint(event.target.value) }} />
       </Field>
       <Field error={fields.priority || serverFields.priority} id="agent-priority" label={t("admin.agents.form.priority")} help={t("admin.agents.form.priorityHelp")} required>
-        <NumberInput id="agent-priority" value={priority} onChange={(value) => { setServerFields((current) => ({ ...current, priority: "" })); setPriority(value) }} />
+        <NumberField id="agent-priority" value={priority} onValue={(value) => { setServerFields((current) => ({ ...current, priority: "" })); setPriority(value) }} />
       </Field>
     </div> },
     { key: "access", title: t("admin.agents.add.stepAccess"), check: () => valid(["token", "ca"]), content: <div className="grid gap-4">
@@ -250,7 +250,7 @@ export function EditAgentDialog({ agent, onClose, onDone }: { agent: Agent; onCl
           <Input id="agent-edit-name" value={name} maxLength={AGENT_NAME_MAX} autoComplete="off" onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
         </Field>
         <Field error={(validated && (parsePriority(priority) === null) ? t("admin.agents.error.priority", { max: AGENT_PRIORITY_MAX }) : "")} id="agent-edit-priority" label={t("admin.agents.form.priority")} help={t("admin.agents.form.priorityHelp")}>
-          <NumberInput id="agent-edit-priority" value={priority} onChange={(priority) => setDraft({ ...draft, priority })} />
+          <NumberField id="agent-edit-priority" value={priority} onValue={(priority) => setDraft({ ...draft, priority })} />
         </Field>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <DialogFooter>

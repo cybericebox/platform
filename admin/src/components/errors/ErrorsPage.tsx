@@ -12,20 +12,13 @@ import { ErrorGroupDetailPage } from "./ErrorGroupDetail"
 import { ErrorNotifySettings } from "./ErrorNotifySettings"
 import { NotFoundStats } from "./NotFoundStats"
 
-const DETAIL_PATH = /^\/errors\/([0-9a-fA-F-]{36})\/?$/
-
 const subscribe = (notify: () => void) => { window.addEventListener("popstate", notify); return () => window.removeEventListener("popstate", notify) }
 
-/**
- * The query-based group link works on static hosts without server rewrites.
- * Legacy /errors/<id> links remain supported where nginx serves the errors page.
- */
+/** The group named in the address (`?group=`); the link works on static hosts without server rewrites. */
 export function groupIDOf(address: string): string | null {
   const [pathname, search = ""] = address.split("?", 2)
-  const legacy = DETAIL_PATH.exec(pathname)?.[1]
-  if (legacy) return legacy
   const id = new URLSearchParams(search).get("group")
-  return /^\/errors\/?$/.test(pathname) && id && /^[0-9a-fA-F-]{36}$/.test(id) ? id : null
+  return /^\/logs\/errors\/?$/.test(pathname) && id && /^[0-9a-fA-F-]{36}$/.test(id) ? id : null
 }
 
 const TABS = ["journal", "notFound", "notify"] as const
@@ -35,7 +28,7 @@ function ErrorsList() {
   const t = useT()
   const [tab, setTab] = usePageTab(TABS, NO_KEEP)
   return <>
-    <PageHeader title={t("admin.nav.errors")} help={t("admin.errors.sub")} />
+    <PageHeader title={t("admin.nav.errors")} />
     <PageTabs label={t("admin.errors.tabs")} value={tab} onChange={setTab} tabs={[
       { value: "journal", label: t("admin.errors.tab.journal"), content: <ErrorGroupsList /> },
       { value: "notFound", label: t("admin.errors.tab.notFound"), content: <NotFoundStats /> },
@@ -46,11 +39,11 @@ function ErrorsList() {
 
 function ErrorsRoute() {
   // Next Link can change only the query without popstate or a pathname change.
-  // Subscribe to both router values; legacy rewritten paths still come from the live address.
+  // Subscribe to both router values, and the live address.
   const t = useT()
   const routed = usePathname()
   const params = useSearchParams()
-  const address = useSyncExternalStore(subscribe, () => window.location.pathname + window.location.search, () => `${routed || "/errors"}${params?.size ? `?${params}` : ""}`)
+  const address = useSyncExternalStore(subscribe, () => window.location.pathname + window.location.search, () => `${routed || "/logs/errors"}${params?.size ? `?${params}` : ""}`)
   const groupID = groupIDOf(address)
   return (
     <RequirePermission perm="platform.errors.read" fallback={<NoAccess message={t("admin.errors.noAccess")} />}>

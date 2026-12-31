@@ -1,7 +1,7 @@
 // What each analytics report is when the backend sends nothing for a part of it (an empty or older answer): zero
 // counts and empty lists, so a block shows its EmptyState instead of failing on a missing field.
 import type { OverviewReport, UsersReport } from "@/api/platformAnalyticsOverview"
-import type { EventsAnalytics, TasksAnalytics } from "@/api/platformAnalyticsCatalog"
+import type { CatalogSummary, EventsAnalytics, TasksAnalytics } from "@/api/platformAnalyticsCatalog"
 import type { InfrastructureData } from "./infrastructure/types"
 import type { MailData } from "./notifications/types"
 
@@ -17,13 +17,20 @@ export const EMPTY_OVERVIEW = {
 } as unknown as OverviewReport
 
 export const EMPTY_USERS = {
-  Period: period, Total: 0, Blocked: 0, ByRole: [], New: metric, Active: metric, AvgDailyActive: 0, Registrations: [], ActiveByDay: [], Methods: [],
+  Period: period, Total: 0, Blocked: 0, New: metric, Active: metric, AvgDailyActive: 0, Registrations: [], ActiveByDay: [], Methods: [],
   Retention: { One: 0, Two: 0, ThreePlus: 0, Never: 0 },
 } as unknown as UsersReport
 
 export const EMPTY_EVENTS = {
-  Period: period, Totals: { Events: 0, Created: 0, Started: 0, Registrations: 0 }, Series: [], Statuses: [], Events: [], EventsTotal: 0, EventsLimit: 0, Upcoming: [],
+  Period: period, Totals: { Events: 0, Created: 0, Started: 0, Registrations: 0 }, Series: [], Statuses: [], Events: [], EventsTotal: 0, EventsLimit: 0,
 } as unknown as EventsAnalytics
+
+export const EMPTY_CATALOG = {
+  Period: period,
+  Modules: { Total: 0, Published: 0, Draft: 0, Archived: 0, NeverUsed: 0 },
+  Authors: { Active: 0, Publishing: 0, VersionsPublished: 0, ModulesFirstPublished: 0 },
+  Proposals: { Waiting: 0, OldestWaitingSince: null, MedianWaitingSeconds: null, Offered: 0, Accepted: 0, Returned: 0, Declined: 0, Withdrawn: 0, MedianDecisionSeconds: null },
+} as CatalogSummary
 
 export const EMPTY_TASKS = {
   Period: period, Totals: { TasksUsed: 0, Uses: 0, Attempts: 0, Solves: 0, NeverSolved: 0, SolveRate: 0 }, Categories: [], Levels: [],
@@ -32,7 +39,7 @@ export const EMPTY_TASKS = {
 
 export const EMPTY_INFRASTRUCTURE = {
   Period: period, Bucket: "day", Stands: stands, StandHours: { TotalHours: 0, TotalEvents: 0, Events: [] }, Peaks: [], PeakMax: 0, Failures: [],
-  FailedLabs: 0, FailedStands: 0, Capacity: [], CapacityStepSeconds: 0,
+  FailedLabs: 0, FailedStands: 0,
 } as unknown as InfrastructureData
 
 export const EMPTY_MAIL = {

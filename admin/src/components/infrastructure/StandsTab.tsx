@@ -6,7 +6,7 @@ import { Info, RotateCw } from "lucide-react"
 import { bulkRecreateStands, getStandFacets, listStandEvents, listStandsIndex, type Stand, type StandEventOption } from "@/api/infrastructure"
 import { EventSiteLink } from "@/components/events/EventSiteLink"
 import { ImageWarningIcon, LabQueueIndicator, standQueueLabs } from "@/components/infrastructure/LabIndicators"
-import { ResourceCell } from "@/components/infrastructure/ResourceCell"
+import { ResourceCell, resourcesLine } from "@/components/infrastructure/ResourceCell"
 import { STAND_KIND_FILTERS, STAND_STATUS_FILTERS, StandStatusBadge, teamLabel } from "@/components/infrastructure/labView"
 import { IndexTable, TimeText } from "@ui/table/IndexTable"
 import { useIndexList, type ColumnDef } from "@ui/table/useIndexList"
@@ -23,6 +23,8 @@ import { usePolling } from "@/lib/usePolling"
 
 const IDENTITY = "event"
 const BULK_LIMIT = 50
+// Off until asked for in «Колонки», so the rest fits a 1440 screen without cutting.
+const HIDDEN = ["tag", "generation"]
 const standId = (stand: Stand) => `${stand.EventID}:${stand.TeamID}`
 const standName = (stand: Stand) => `${stand.EventName || stand.EventTag} · ${teamLabel(stand)}`
 
@@ -37,14 +39,14 @@ export function StandsTab({ canWrite, initialStatus, onDetails }: { canWrite: bo
   }, [])
 
   const columns = useMemo<ColumnDef<Stand>[]>(() => [
-    { key: IDENTITY, label: t("admin.labs.stands.col.event"), sort: "event", width: 260, cell: (s) => <span className="ib-table__name block truncate">{s.EventName || s.EventTag}</span> },
+    { key: IDENTITY, label: t("admin.labs.stands.col.event"), sort: "event", width: 180, cell: (s) => <span className="ib-table__name block whitespace-normal break-words">{s.EventName || s.EventTag}</span> },
     { key: "tag", label: t("admin.events.col.tag"), width: 150, cell: (s) => <EventSiteLink tag={s.EventTag} path="/manage/stands" tooltip={t("admin.labs.stands.openManage")} line /> },
-    { key: "team", label: t("admin.labs.stands.col.team"), sort: "team", width: 180, cell: (s) => teamLabel(s) },
-    { key: "status", label: t("admin.labs.stands.col.status"), sort: "status", width: 200, cell: (s) => <span className="inline-flex flex-wrap items-center gap-1.5"><StandStatusBadge status={s.Status} /><LabQueueIndicator queue={s.Queue} labs={standQueueLabs(s.Queue)} />{s.ImageWarning && <ImageWarningIcon />}</span> },
-    { key: "reason", label: t("admin.labs.stands.col.reason"), sort: "reason", dim: true, width: 220, cell: (s) => s.Reason ? standReasonText(s.Reason) : "—" },
-    { key: "cpu", label: t("admin.labs.resources.cpu"), sort: "cpu", firstDesc: true, width: 150, cell: (s) => <ResourceCell resources={s.Resources} kind="cpu" /> },
-    { key: "memory", label: t("admin.labs.resources.memory"), sort: "memory", firstDesc: true, width: 150, cell: (s) => <ResourceCell resources={s.Resources} kind="memory" /> },
-    { key: "updated", label: t("admin.labs.stands.col.time"), sort: "updatedAt", firstDesc: true, dim: true, width: 170, cell: (s) => <TimeText iso={s.UpdatedAt}>{formatListDateTime(s.UpdatedAt)}</TimeText> },
+    { key: "team", label: t("admin.labs.stands.col.team"), sort: "team", width: 160, phone: "sub", cell: (s) => <span className="block whitespace-normal break-words">{teamLabel(s)}</span> },
+    { key: "status", label: t("admin.labs.stands.col.status"), sort: "status", width: 140, phone: "sub", cell: (s) => <span className="inline-flex flex-wrap items-center gap-1.5"><StandStatusBadge status={s.Status} /><LabQueueIndicator queue={s.Queue} labs={standQueueLabs(s.Queue)} />{s.ImageWarning && <ImageWarningIcon />}</span> },
+    { key: "reason", label: t("admin.labs.stands.col.reason"), sort: "reason", dim: true, width: 210, phone: "sub", short: (s) => s.Reason ? standReasonText(s.Reason) : null, cell: (s) => <span className="block whitespace-normal break-words">{s.Reason ? standReasonText(s.Reason) : "—"}</span> },
+    { key: "cpu", label: t("admin.labs.resources.cpu"), sort: "cpu", firstDesc: true, width: 140, phone: "sub", short: (s) => resourcesLine(s.Resources), cell: (s) => <ResourceCell resources={s.Resources} kind="cpu" /> },
+    { key: "memory", label: t("admin.labs.resources.memory"), sort: "memory", firstDesc: true, width: 110, phone: "hide", cell: (s) => <ResourceCell resources={s.Resources} kind="memory" /> },
+    { key: "updated", label: t("admin.labs.stands.col.time"), sort: "updatedAt", firstDesc: true, dim: true, width: 120, cell: (s) => <TimeText iso={s.UpdatedAt}>{formatListDateTime(s.UpdatedAt)}</TimeText> },
     { key: "generation", label: t("admin.labs.stands.col.generation"), sort: "generation", firstDesc: true, dim: true, width: 120, cell: (s) => s.Generation },
   ], [t])
 
@@ -55,7 +57,7 @@ export function StandsTab({ canWrite, initialStatus, onDetails }: { canWrite: bo
   ], [events, t])
 
   const list = useIndexList<Stand>({
-    table: "admin.labs.stands", columns, identity: IDENTITY, defs, defaultSort: { key: "updatedAt", dir: "desc" },
+    table: "admin.labs.stands", columns, identity: IDENTITY, hidden: HIDDEN, defs, defaultSort: { key: "updatedAt", dir: "desc" },
     fetch: listStandsIndex, rowId: standId, selectable: (s) => s.Status !== "removed", selectLimit: BULK_LIMIT,
   })
   // A link from the dashboard (?status=failed) opens the tab already filtered, unless the address has its own filter.

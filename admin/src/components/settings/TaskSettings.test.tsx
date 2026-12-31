@@ -9,7 +9,6 @@ vi.mock("@/api/imageRegistry/settings", async (importOriginal) => ({
   getImageRegistrySettings: () => Promise.resolve({ Configured: false }),
 }))
 vi.mock("@/components/settings/ImageRegistryCard", () => ({ ImageRegistryCard: () => <section><h2>Реєстр образів</h2></section> }))
-vi.mock("@/components/settings/NodeProfilesCard", () => ({ NodeProfilesCard: () => <section><h2>Профілі вузлів</h2></section> }))
 vi.mock("@/components/settings/LimitSettingsCard", () => ({
   LimitSettingsCard: (props: { card: string; title: string; units: Record<string, string[]>; groups: unknown[] }) => {
     limits.cards.push(props)
@@ -22,11 +21,11 @@ import { TaskSettings as Page } from "./TaskSettings"
 describe("settings tasks page", () => {
   beforeEach(() => { limits.cards = [] })
 
-  it("shows the four cards in order", async () => {
+  it("shows the three cards in order", async () => {
     render(<Page />)
     await screen.findByText("Реєстр образів", { selector: "h2" })
     const titles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)
-    expect(titles).toEqual(["Реєстр образів", "Ліміти архівів", "Тестові запуски", "Профілі вузлів"])
+    expect(titles).toEqual(["Реєстр образів", "Ліміти архівів", "Тестові запуски"])
   })
 
   it("passes the units of each limit card", async () => {
@@ -36,6 +35,6 @@ describe("settings tasks page", () => {
     expect(archive.card).toBe("archive-limits")
     expect(archive.units).toEqual({ ArchiveBytes: ["MiB", "GiB"], EntryBytes: ["MiB", "GiB"], UnpackedBytes: ["MiB", "GiB"], Entries: [] })
     expect(runs.card).toBe("test-runs")
-    expect(runs.units).toEqual({ Lease: ["hours", "days"], LeaseMax: ["hours", "days"] })
+    expect(runs.units).toEqual({ Lease: ["hours", "days"], LeaseMax: ["hours", "days"], LimitFactor: ["times"] })
   })
 })

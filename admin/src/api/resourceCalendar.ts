@@ -190,13 +190,6 @@ export const putEventReservation = (eventID: string, body: ReservationInput) => 
 export const deleteEventReservation = (eventID: string) => apiDelete<void>(`${BASE}/events/${encodeURIComponent(eventID)}/reservation`)
 export const replanReservation = (reservationID: string, allowConflicts: boolean) => apiPost<ReservationResult>(`${BASE}/reservations/${encodeURIComponent(reservationID)}/replan`, { AllowConflicts: allowConflicts })
 
-export const listChangeRequests = (filter: { status?: ChangeStatus; eventID?: string } = {}) => {
-  const query = new URLSearchParams()
-  if (filter.status) query.set("status", filter.status)
-  if (filter.eventID) query.set("eventID", filter.eventID)
-  const text = query.toString()
-  return apiGet<ChangeRequest[]>(`${BASE}/change-requests${text ? `?${text}` : ""}`)
-}
 export const decideChangeRequest = (requestID: string, body: { Approve: boolean; Note: string; AllowConflicts?: boolean }) => apiPost<ChangeRequest>(`${BASE}/change-requests/${encodeURIComponent(requestID)}/decision`, body)
 
 export const listOpenAlarms = () => apiGet<Alarm[]>(`${BASE}/alarms?open=1`)

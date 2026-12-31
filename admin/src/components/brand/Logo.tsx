@@ -3,11 +3,11 @@ import Link from "next/link"
 
 /* eslint-disable @next/next/no-img-element -- The crest is a static file with fixed dimensions and needs no image optimization. */
 
-// The CyberICEBox crest: a static, cached file from the design system (public/crest-128.png, 128x125), not embedded in the page.
-export const CREST_SRC = "/crest-128.png"
+// The CyberICEBox crest: a static, cached file from the design system (public/crest.webp, 512x512: sharp when the page is zoomed in), not embedded in the page.
+export const CREST_SRC = "/crest.webp"
 
 export interface LogoProps {
-  /** Rendered height in px (width scales with the 128:125 aspect). */
+  /** Rendered height in px (width scales with the square aspect). */
   size?: number
   className?: string
   /**
@@ -23,7 +23,7 @@ export function Logo({ size = 64, className, href }: LogoProps) {
     <img
       src={CREST_SRC}
       alt="CyberICEBox"
-      width={Math.round((size * 128) / 125)}
+      width={size}
       height={size}
       className={className}
       style={{ display: "inline-block", objectFit: "contain" }}

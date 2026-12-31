@@ -182,5 +182,5 @@ function Holders({ roleKey, elsewhere }: { roleKey: string; elsewhere: boolean }
     { key: "until", label: t("admin.access.grants.until"), sort: "until", width: 180, dim: true, cell: (holder) => holder.ExpiresAt ? <time dateTime={holder.ExpiresAt}>{formatListDateTime(holder.ExpiresAt)}</time> : t("admin.access.grants.noEnd") },
   ]
   return <IndexTable bare list={list} columns={columns} identity="holder" title={t("admin.access.roles.holders")} rowId={(holder) => holder.ID} rowLabel={holderName} defs={defs}
-    searchLabel={t("admin.users.search")} emptyLabel={t("ui.table.nothingFound")} emptyInitialLabel={t(elsewhere ? "admin.access.roles.heldElsewhere" : "admin.access.roles.noHolders")} errorLabel={t("admin.access.grants.loadError")} actionsLabel={t("admin.users.col.actions")} />
+    searchLabel={t("admin.users.search")} emptyLabel={t("admin.users.notFound")} emptyInitialLabel={t(elsewhere ? "admin.access.roles.heldElsewhere" : "admin.access.roles.noHolders")} errorLabel={t("admin.access.grants.loadError")} actionsLabel={t("admin.users.col.actions")} />
 }

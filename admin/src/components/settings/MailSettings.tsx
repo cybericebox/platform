@@ -7,11 +7,11 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { MAIL_NAME_MAX, getMailSettings, isValidEmail, isValidSendingDomain, saveMailIdentity, type MailFieldSource, type MailSettings } from "@/api/mail/settings"
 import { localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
-import { RequirePermission } from "@/components/rbac/RequirePermission"
 import { MailFooterCard } from "@/components/settings/MailFooterCard"
 import { MailProvidersCard } from "@/components/settings/MailProvidersCard"
 import { useRole } from "@/lib/useRole"
 import { CardActions } from "@/components/settings/CardActions"
+import { useCardPending } from "@/components/settings/cardPending"
 import { sameTemplateValue } from "@/lib/templateEditorState"
 import { FormCard, FormRow } from "@ui/page/FormPage"
 import { FieldHelp } from "@/components/ui/field-help"
@@ -122,6 +122,7 @@ export function MailSettings() {
     setSettings((current) => current && { ...current, Providers: next.Providers })
   }, [setSettings])
 
+  useCardPending(allowed && !loadError && (!settings || !identity))
   const disabled = !canWrite
   const effective = settings?.Effective
   const sendingDomain = settings?.SendingDomain || ""
@@ -135,7 +136,7 @@ export function MailSettings() {
           <LoadingArea className="flex-1" label={t("admin.loading")} />
         ) : (
           <>
-            <FormCard title={t("admin.mail.addressesTitle")}>
+            <FormCard title={t("admin.mail.addressesTitle")} actions={canWrite && <CardActions dirty={identityDirty} busy={identityBusy} saveLabel={t("admin.mail.save")} onSave={saveIdentity} onCancel={cancelIdentity} />}>
                 <FormRow>
                   <Field error={fields.SendingDomain || domainError} id="mail-sending-domain" label={t("admin.mail.sendingDomain")} help={`${withSource(t("admin.mail.sendingDomainHelp"), settings.Sources.SendingDomain, "SMTP_SENDER_EMAIL")}\n${t("admin.mail.eventSenderHint", { domain: sendingDomain || t("admin.mail.domainPlaceholder") })}`}><Input id="mail-sending-domain" value={identity.SendingDomain} onChange={(event) => changeIdentity("SendingDomain", event.target.value)} disabled={disabled} placeholder={settings.EnvSendingDomain || t("admin.mail.domainPlaceholder")} autoComplete="off" spellCheck={false} /></Field>
                 </FormRow>
@@ -154,11 +155,7 @@ export function MailSettings() {
                   </FormRow>
                 </section>
                 {error && <p role="alert" className="rounded-md bg-[var(--ib-danger-bg)] p-3 text-sm text-[var(--ib-danger)]">{error}</p>}
-                {notice && <p role="status" className="rounded-md bg-[var(--ib-ok-bg)] p-3 text-sm text-foreground">{notice}</p>}
-                <RequirePermission perm="platform.settings.write">
-                  <CardActions dirty={identityDirty} busy={identityBusy} saveLabel={t("admin.mail.save")} onSave={saveIdentity} onCancel={cancelIdentity} />
-                </RequirePermission>
-              </FormCard>
+                {notice && <p role="status" className="rounded-md bg-[var(--ib-ok-bg)] p-3 text-sm text-foreground">{notice}</p>}              </FormCard>
 
             <MailFooterCard footer={settings.Footer} canWrite={canWrite} onSaved={(next) => setSettings((current) => current && { ...current, Footer: next.Footer })} />
 

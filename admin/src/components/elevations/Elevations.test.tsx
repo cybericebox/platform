@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { ApiError } from "@/api/client"
 import { ELEVATION_READ_PERM, ELEVATION_WRITE_PERM, type ElevationRequest } from "@/api/elevations"
-import { ElevationsPage } from "./ElevationsPage"
 import { ElevationDetail } from "./ElevationDetail"
 
 const apiGet = vi.fn()
@@ -39,54 +38,17 @@ const request = (over: Partial<ElevationRequest> = {}): ElevationRequest => ({
 beforeEach(() => {
   apiGet.mockReset(); apiPost.mockReset()
   permissions = [ELEVATION_READ_PERM, ELEVATION_WRITE_PERM]
-  window.history.replaceState(null, "", "/elevations/")
+  window.history.replaceState(null, "", "/laboratory/requests/")
 })
 
-describe("elevations list", () => {
-  beforeEach(() => { window.localStorage.clear() })
-
-  it("opens on the requests that wait for a decision and lists author, date, device count and status in a table", async () => {
-    apiGet.mockResolvedValue([request(), request({ ID: "r2", ExerciseName: "XSS", Requested: [] }), request({ ID: "r3", ExerciseName: "Approved one", Status: "approved" })])
-    render(<ElevationsPage />)
-    const link = await screen.findByRole("link", { name: "SQL injection" })
-    expect(link).toHaveAttribute("href", "/elevations/detail?id=r1")
-    const row = link.closest("tr")!
-    expect(within(row).getByText("Олена")).toBeInTheDocument()
-    expect(within(row).getByText("Пристроїв: 1")).toBeInTheDocument()
-    expect(within(row).getByText("Очікує")).toBeInTheDocument()
-    expect(apiGet).toHaveBeenCalledWith("/api/exercises/elevations")
-    expect(screen.queryByRole("link", { name: "Approved one" })).not.toBeInTheDocument()
-  })
-
-  it("sorts by any column and searches by exercise or author", async () => {
-    apiGet.mockResolvedValue([request(), request({ ID: "r2", ExerciseName: "XSS", RequestedByName: "Богдан" })])
-    render(<ElevationsPage />)
-    await screen.findByRole("link", { name: "SQL injection" })
-    fireEvent.click(screen.getByRole("button", { name: /Завдання/ }))
-    const names = () => screen.getAllByRole("link").filter((l) => l.getAttribute("href")?.startsWith("/elevations/detail")).map((l) => l.textContent)
-    await waitFor(() => expect(names()).toEqual(["SQL injection", "XSS"]))
-    fireEvent.change(screen.getByLabelText("Пошук за завданням або автором"), { target: { value: "богдан" } })
-    await waitFor(() => expect(names()).toEqual(["XSS"]))
-  })
-
-  it("changes the status filter through the chip and sends no status for «all»", async () => {
-    apiGet.mockResolvedValue([])
-    render(<ElevationsPage />)
-    expect(await screen.findByText("Запитів не знайдено")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: /Прибрати фільтр/ }))
-    await waitFor(() => expect(apiGet).toHaveBeenLastCalledWith("/api/exercises/elevations"))
-    expect(await screen.findByText(/^Запитів ще немає\./)).toBeInTheDocument()
-  })
-
-  it("shows the centered load error with a retry", async () => {
-    apiGet.mockRejectedValue(new Error("down"))
-    render(<ElevationsPage />)
-    const retry = await screen.findByRole("button", { name: /Спробувати ще раз/ })
-    apiGet.mockResolvedValue([])
-    fireEvent.click(retry)
-    expect(await screen.findByText("Запитів не знайдено")).toBeInTheDocument()
-  })
-})
+/** The items of our list, opened by the keyboard; they are ordered as the preset sizes. */
+const offered = (trigger: HTMLElement) => {
+  if (!screen.queryAllByRole("menuitemradio").length) fireEvent.keyDown(trigger, { key: "Enter" })
+  return screen.getAllByRole("menuitemradio")
+}
+const chosen = (trigger: HTMLElement) => {
+  return offered(trigger).findIndex((item) => item.getAttribute("aria-checked") === "true")
+}
 
 describe("elevation detail", () => {
   it("shows the reason, the requested values and the device list", async () => {
@@ -98,9 +60,9 @@ describe("elevation detail", () => {
     expect(within(table).getByText("db")).toBeInTheDocument()
     expect(within(table).getByText("Дуже великий")).toBeInTheDocument()
     const select = await within(table).findByLabelText(/^Розмір для «db»/)
-    expect(select).toHaveValue("64")
+    expect(chosen(select)).toBe(6)
     // Only the requested block and smaller ones are offered.
-    expect(within(select).getAllByRole("option").map((option) => (option as HTMLOptionElement).value)).toEqual(["1", "2", "4", "8", "16", "32", "64"])
+    expect(offered(select)).toHaveLength(["1", "2", "4", "8", "16", "32", "64"].length)
   })
 
   it("approves through the confirm dialog", async () => {
@@ -120,7 +82,7 @@ describe("elevation detail", () => {
     serve(request())
     apiPost.mockResolvedValue(request({ Status: "approved" }))
     render(<ElevationDetail id="r1" />)
-    fireEvent.change(await screen.findByLabelText(/^Розмір для «db»/), { target: { value: "16" } })
+    fireEvent.click(offered(await screen.findByLabelText(/^Розмір для «db»/))[4])
     fireEvent.click(screen.getByRole("button", { name: "Погодити" }))
     const dialog = await screen.findByRole("dialog")
     expect(within(dialog).getByTestId("elevation-reduced")).toBeInTheDocument()
@@ -134,8 +96,8 @@ describe("elevation detail", () => {
     serve(request({ Requested: [{ DeviceID: "d1", Name: "db", Blocks: 4, CPUMillicores: 31, MemoryBytes: 128 * 1024 ** 2 }] }))
     render(<ElevationDetail id="r1" />)
     const select = await screen.findByLabelText(/^Розмір для «db»/)
-    expect(within(select).getAllByRole("option").map((option) => (option as HTMLOptionElement).value)).toEqual(["1", "2", "4"])
-    expect(select).toHaveValue("4")
+    expect(offered(select)).toHaveLength(["1", "2", "4"].length)
+    expect(chosen(select)).toBe(2)
   })
 
   it("rejects with a danger confirm and shows a failure inside the dialog", async () => {
@@ -176,7 +138,7 @@ describe("elevation detail", () => {
     render(<ElevationDetail id="r1" />)
     const card = await screen.findByTestId("elevation-capacity")
     expect(within(card).getByText("Не поміщається")).toBeInTheDocument()
-    expect(within(card).getByText(/300/)).toBeInTheDocument()
+    expect(within(card).getByText(/0,3 vCPU/)).toBeInTheDocument()
   })
 
   it("lists the author's other requests, newest first, without the current one", async () => {

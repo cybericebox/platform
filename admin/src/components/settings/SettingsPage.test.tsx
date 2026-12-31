@@ -1,29 +1,27 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
-import { CardActions } from "./CardActions"
+import { useCardPending } from "./cardPending"
 import { SettingsPage } from "./SettingsPage"
 
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ can: () => true, isLoading: false, permissions: ["*"] }) }))
-vi.mock("@/components/rbac/RequirePermission", () => ({ RequirePermission: ({ children }: { children: React.ReactNode }) => <>{children}</> }))
 vi.mock("next/navigation", () => ({ usePathname: () => "/settings/mail" }))
 
-describe("the one Save of a settings page", () => {
-  it("stands in the head, waits for a change and saves only the changed cards", () => {
-    const first = vi.fn(), second = vi.fn(), cancel = vi.fn()
-    const page = (changed: boolean) => <SettingsPage>
-      <CardActions dirty={changed} onSave={first} onCancel={cancel} />
-      <CardActions dirty={false} onSave={second} onCancel={vi.fn()} />
-    </SettingsPage>
-    const view = render(page(false))
-    const save = () => screen.getByRole("button", { name: "Зберегти" })
-    expect(save()).toBeDisabled()
-    view.rerender(page(true))
-    expect(screen.getAllByRole("button", { name: "Зберегти" })).toHaveLength(1)
-    fireEvent.click(save())
-    expect(first).toHaveBeenCalledTimes(1)
-    expect(second).not.toHaveBeenCalled()
-    fireEvent.keyDown(screen.getByRole("button", { name: "Ще дії" }), { key: "Enter" })
-    fireEvent.click(screen.getByRole("menuitem", { name: "Скасувати зміни" }))
-    expect(cancel).toHaveBeenCalledTimes(1)
+function Card({ pending, name }: { pending: boolean; name: string }) {
+  useCardPending(pending)
+  return <section data-testid={name}>{name}</section>
+}
+
+describe("a settings page", () => {
+  it("shows its cards together, when the last one has its data, and then keeps them", async () => {
+    const page = (first: boolean, second: boolean) => <SettingsPage><Card name="first" pending={first} /><Card name="second" pending={second} /></SettingsPage>
+    const view = render(page(true, true))
+    const cards = () => screen.getByTestId("first").parentElement!
+    expect(cards()).toHaveClass("invisible")
+    view.rerender(page(false, true))
+    expect(cards()).toHaveClass("invisible")
+    view.rerender(page(false, false))
+    await waitFor(() => expect(cards()).not.toHaveClass("invisible"))
+    view.rerender(page(true, false))
+    expect(cards()).not.toHaveClass("invisible")
   })
 })

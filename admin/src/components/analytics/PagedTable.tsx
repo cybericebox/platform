@@ -15,11 +15,12 @@ import { TablePagination } from "@ui/table/table-pagination"
  * A table of an analytics section read page by page from `<section>/<table>` (page, pageSize, search, sortBy, sortDir,
  * the period of the page, plus `extra` filters): the whole list, not the newest N. The found total drives the paging.
  */
-export function PagedTable<Row>({ section, path, extra, columns, rowKey, title, hint, subtitle, actions, ariaLabel, emptyMessage, notFoundMessage, errorMessage, searchLabel, defaultSort, period = true, filters = [] }: {
+export function PagedTable<Row>({ section, path, extra, columns, rowKey, title, hint, subtitle, actions, ariaLabel, emptyMessage, notFoundMessage, errorMessage, searchLabel, defaultSort, period = true, filters = [], rowActions, actionsLabel }: {
   section: string
   path: string
   extra?: AnalyticsParams
-  columns: Column<Row>[]
+  /** A function: the columns depend on what the rows carry. */
+  columns: Column<Row>[] | ((rows: Row[] | undefined) => Column<Row>[])
   rowKey: (row: Row) => string
   title: string
   hint?: string
@@ -37,6 +38,8 @@ export function PagedTable<Row>({ section, path, extra, columns, rowKey, title, 
   defaultSort: { field: string; direction: "asc" | "desc" }
   /** False: the table does not follow the period of the page. */
   period?: boolean
+  rowActions?: (row: Row) => ReactNode
+  actionsLabel?: string
 }) {
   const [search, setSearch] = useState("")
   const [query, setQuery] = useState("")
@@ -58,7 +61,7 @@ export function PagedTable<Row>({ section, path, extra, columns, rowKey, title, 
   const { data, loading, error, reload } = useAnalyticsResource<{ Items: Row[]; Total: number }>(`${section}/${path}`, { ...extra, ...params, page, pageSize, search: query, sortBy: sort.field, sortDir: sort.direction }, { period })
   const rows = data?.Items
   return <AnalyticsBlock title={title} hint={hint} subtitle={subtitle} actions={actions?.({ loading, error, empty: !rows?.length, params: { ...params, search: query, sortBy: sort.field, sortDir: sort.direction } })}>
-    <DataTable columns={columns} rows={rows} rowKey={rowKey} loading={loading} error={error} onRetry={reload} ariaLabel={ariaLabel} emptyMessage={query || filtered ? notFoundMessage : emptyMessage} emptyPicture={query || filtered ? "search" : "table"} errorMessage={errorMessage}
+    <DataTable rowActions={rowActions} actionsLabel={actionsLabel} columns={typeof columns === "function" ? columns(rows) : columns} rows={rows} rowKey={rowKey} loading={loading} error={error} onRetry={reload} ariaLabel={ariaLabel} emptyMessage={query || filtered ? notFoundMessage : emptyMessage} emptyPicture={query || filtered ? "search" : "table"} errorMessage={errorMessage}
       onReset={query || filtered ? () => { setSearch(""); change({}) } : undefined}
       toolbar={<><SearchInput value={search} onChange={setSearch} label={searchLabel} />{filters.length > 0 && <FilterBar defs={filters} bag={bag} onChange={change} pinned={pinned} onPinned={setPinned} />}<ResetFilters active={filtered} onReset={() => change({})} /></>}
       footer={<TablePagination page={page} pageSize={pageSize} total={data?.Total ?? 0} unknown={!!error || !data} busy={loading} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(1) }} />}

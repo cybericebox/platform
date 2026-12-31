@@ -2,12 +2,11 @@ import { readdirSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
 import { describe, expect, it } from "vitest"
 
-// A block that takes the place of a section shows a picture when it is empty. The small tray icon
-// (EmptyState compact or tray) is only for dropdowns, popovers, menus and narrow side blocks: a file gets
+// A block that takes the place of a section shows a picture when it is empty. The small sign
+// (EmptyState with a kind) is only for dropdowns, popovers, menus and narrow side blocks: a file gets
 // into this list only when its block is one of those.
 const SMALL_PLACES: string[] = [
     "components/events/EventSourcePicker.tsx",
-  "components/infrastructure/MonitoringFacts.tsx",
   "components/notifications/banners/EventPicker.tsx",
 ]
 
@@ -17,16 +16,16 @@ const sources = (dir: string): string[] => readdirSync(dir, { withFileTypes: tru
   if (entry.isDirectory()) return sources(path)
   return /\.tsx$/.test(entry.name) && !/\.test\.tsx$/.test(entry.name) ? [path] : []
 })
-const usesTray = (source: string) => /<EmptyState\s[^>]*?\b(compact|tray)\b/.test(source)
+const usesSign = (source: string) => /<EmptyState\s[^>]*?\bkind=/.test(source)
 
-describe("the tray icon stays in small places", () => {
-  const found = sources(root).filter((path) => usesTray(readFileSync(path, "utf8"))).map((path) => relative(root, path).replaceAll("\\", "/")).sort()
+describe("the small sign stays in small places", () => {
+  const found = sources(root).filter((path) => usesSign(readFileSync(path, "utf8"))).map((path) => relative(root, path).replaceAll("\\", "/")).sort()
 
   it("is used by no other file than the listed small places", () => {
     expect(found).toEqual([...SMALL_PLACES].sort())
   })
 
   it("is never what a table draws", () => {
-    for (const table of ["../../ui/src/table/DsTable.tsx", "components/analytics/DataTable.tsx", "../../ui/src/table/IndexTable.tsx", "app/users/page.tsx", "components/resources/ChangeRequestsTab.tsx"]) expect(usesTray(readFileSync(join(root, table), "utf8")), table).toBe(false)
+    for (const table of ["../../ui/src/table/DsTable.tsx", "components/analytics/DataTable.tsx", "../../ui/src/table/IndexTable.tsx", "app/users/page.tsx", "components/requests/ChangeDetail.tsx"]) expect(usesSign(readFileSync(join(root, table), "utf8")), table).toBe(false)
   })
 })

@@ -17,7 +17,7 @@ import { FieldHelp } from "@/components/ui/field-help"
 import { FieldLabel } from "@/components/ui/field-label"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { LoadError } from "@/components/ui/load-error"
-import { NumberInput } from "@/components/ui/number-input"
+import { NumberField } from "@ui/controls/number-field"
 import { LoadingArea } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { toast } from "@/components/ui/toast"
@@ -230,13 +230,13 @@ export function ReservationEditor({ target, canWrite, onClose, onSaved, onCancel
         {saved && <ReservationParts parts={saved.Reservation.Parts} />}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("admin.resources.editor.teams")} help={t("admin.resources.editor.teamsHelp")}>
-            <NumberInput value={form.teams} onChange={(teams) => set({ teams })} aria-label={t("admin.resources.editor.teams")} disabled={disabled} />
+            <NumberField value={form.teams} onValue={(teams) => set({ teams })} aria-label={t("admin.resources.editor.teams")} disabled={disabled} />
           </Field>
           <Field label={t("admin.resources.editor.buffer")} help={t("admin.resources.editor.bufferHelp")}>
-            <NumberInput value={form.buffer} onChange={(buffer) => set({ buffer })} aria-label={t("admin.resources.editor.buffer")} disabled={disabled} />
+            <NumberField value={form.buffer} onValue={(buffer) => set({ buffer })} aria-label={t("admin.resources.editor.buffer")} disabled={disabled} />
           </Field>
           <Field label={t("admin.resources.editor.dynamic")} help={t("admin.resources.editor.dynamicHelp")}>
-            <NumberInput decimal value={form.dynamicGB} onChange={(dynamicGB) => set({ dynamicGB })} aria-label={t("admin.resources.editor.dynamic")} disabled={disabled} />
+            <NumberField decimal value={form.dynamicGB} onValue={(dynamicGB) => set({ dynamicGB })} aria-label={t("admin.resources.editor.dynamic")} disabled={disabled} />
           </Field>
         </div>
         <div className="space-y-3">
@@ -253,10 +253,10 @@ export function ReservationEditor({ target, canWrite, onClose, onSaved, onCancel
             </Field>
           </div> : <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t("admin.resources.editor.startLead")} help={t("admin.resources.editor.startLeadHelp")}>
-              <NumberInput value={form.startLead} onChange={(startLead) => set({ startLead })} aria-label={t("admin.resources.editor.startLead")} disabled={disabled} />
+              <NumberField value={form.startLead} onValue={(startLead) => set({ startLead })} aria-label={t("admin.resources.editor.startLead")} disabled={disabled} />
             </Field>
             <Field label={t("admin.resources.editor.tailGap")} help={t("admin.resources.editor.tailGapHelp")}>
-              <NumberInput value={form.tailGap} onChange={(tailGap) => set({ tailGap })} aria-label={t("admin.resources.editor.tailGap")} disabled={disabled} />
+              <NumberField value={form.tailGap} onValue={(tailGap) => set({ tailGap })} aria-label={t("admin.resources.editor.tailGap")} disabled={disabled} />
             </Field>
           </div>}
         </div>

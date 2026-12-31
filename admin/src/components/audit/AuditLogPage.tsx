@@ -237,8 +237,7 @@ export function AuditLogPage({ slices }: { slices?: React.ReactNode }) {
 
   return (
     <div className="ib-index">
-      <PageHeader title={t("admin.nav.audit")} help={t("admin.audit.sub")}
-        actions={<ExportMenu filters={filters} disabled={!data || badRange} />} />
+      <PageHeader title={t("admin.nav.audit")}        actions={<ExportMenu filters={filters} disabled={!data || badRange} />} />
       {slices}
 
       <DetailsSplit details={picked ? <AuditDetails key={picked.ID} row={picked} actor={actorOf(picked)} onClose={() => setOpenRow(null)} /> : null}>

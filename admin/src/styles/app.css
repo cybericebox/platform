@@ -53,3 +53,26 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
 .ib-block > .ib-table-frame > div:not(.ib-table-wrap) { padding-inline: var(--ib-4); }
 .ib-block > .ib-table-inset .ib-table tbody tr:last-child td { border-bottom: 0; }
 .ib-block > :is(.ib-table-frame, .ib-table-inset) .ib-table :is(th, td):first-child { padding-left: var(--ib-4); }
+/* As cards the rows stand under the title of the block, every line of a card from one edge. */
+@container (max-width: 767px) {
+  .ib-block > .ib-table-inset .ib-table--cards > tbody:not(.ib-table__state) > tr { padding-inline: var(--ib-4); }
+  .ib-block > :is(.ib-table-frame, .ib-table-inset) .ib-table--cards > tbody:not(.ib-table__state) > tr > td:first-child { padding-left: 0; }
+}
+
+/* In the scrolling column of a settings page a table is as high as its rows: there is no height left to fill. */
+[data-settings-cards] .ib-table-frame--fill, [data-settings-cards] .ib-table-frame--fill .ib-table-wrap--fill { flex: none; }
+/* The shared fill wrap measures itself from the outside; here it is measured by its rows. */
+[data-settings-cards] .ib-table-frame--fill .ib-table-wrap--fill { container-type: inline-size !important; }
+
+/* A choice of a few long words stands as a list on a phone instead of breaking into two rows. */
+@media (max-width: 639px) {
+  .ib-seg.ib-seg--stack { display: flex; flex-direction: column; width: 100%; }
+  .ib-seg.ib-seg--stack > button { justify-content: center; }
+}
+
+@media (max-width: 767px) {
+  /* The bar of a phone cuts a long name: the page of an object says it in full. */
+  :root[data-ib-panel] .ib-show-title .ib-page-header .ib-page-header__title { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; overflow-wrap: anywhere; }
+  /* All tabs of a page are seen: they take a second row instead of hiding beyond the edge. */
+  .ib-tabs.ib-tabs--page { flex-wrap: wrap; column-gap: var(--ib-4); overflow: visible; }
+}

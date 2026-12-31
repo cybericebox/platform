@@ -1,5 +1,7 @@
 "use client"
 
+import { EventWhen } from "@/components/events/EventWhen"
+import { OnChange } from "@ui/page/OnChange"
 import { useT } from "@/i18n/useT"
 import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useRouter } from "next/navigation"
@@ -7,11 +9,10 @@ import { MoreHorizontal } from "lucide-react"
 import { EventActionDialog, EventActionItems, type Confirming } from "@/components/events/EventLifecycle"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@ui/controls/dropdown-menu"
-import { useCallback, useEffect, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react"
 import { getEvent, getEventSchedule, listEventManagers, setEventInfrastructure, updateEvent, type Event, type EventManager, type EventRow, type EventSchedule } from "@/api/events/catalog"
 import { useEventSiteAddress } from "@/lib/eventSite"
-import { formatDateTime, formatListDateTime } from "@/lib/locale"
-import { isUnsetEventDate } from "@/lib/eventDates"
+import { formatDateTime } from "@/lib/locale"
 import { ExternalLink } from "lucide-react"
 import { EventAnalyticsTab } from "@/components/events/EventAnalyticsTab"
 import { EventHeadCard } from "@/components/events/EventHeadCard"
@@ -75,16 +76,15 @@ function PanelOpens({ availableFrom }: { availableFrom: string }) {
 /** The summary on top of the card: dates, participants, teams and stands. */
 function EventSummary({ event, schedule }: { event: EventRow; schedule: EventSchedule | null }) {
   const t = useT()
-  const when = (iso: string | null | undefined) => !iso || isUnsetEventDate(iso) ? "—" : formatListDateTime(iso)
-  const facts: [string, string][] = [
-    [t("admin.events.summary.start"), when(event.StartAt ?? (schedule?.Configured ? schedule.StartAt : null))],
-    [t("admin.events.summary.finish"), when(event.FinishAt ?? schedule?.FinishAt)],
+  const facts: [string, ReactNode][] = [
+    [t("admin.events.col.when"), <EventWhen key="when" t={t} StartAt={event.StartAt ?? (schedule?.Configured ? schedule.StartAt : null)} FinishAt={event.FinishAt ?? schedule?.FinishAt} />],
     [t("admin.events.summary.participants"), dash(event.ParticipantsCount)],
     [t("admin.events.summary.teams"), dash(event.TeamsCount)],
-    [t("admin.events.summary.stands"), event.StandsTotal === undefined || event.StandsTotal === null ? "—" : `${event.StandsReady ?? 0} / ${event.StandsTotal}`],
   ]
+  // Without infrastructure an event has no stands to count.
+  if (event.InfrastructureAllowed !== false) facts.push([t("admin.events.summary.stands"), event.StandsTotal === undefined || event.StandsTotal === null ? "—" : `${event.StandsReady ?? 0} / ${event.StandsTotal}`])
   return <Card><CardContent className="pt-5">
-    <dl className="grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
+    <dl className={`grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3 lg:grid-cols-4`}>
       {facts.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 break-words text-sm text-foreground">{value}</dd></div>)}
     </dl>
   </CardContent></Card>
@@ -228,7 +228,7 @@ export function EventAdminDetail({ id, initialTab, initialReserve = false }: { i
     <LoadError message={t("admin.events.loadError")} error={loadError?.cause} onRetry={id ? retryEvent : undefined} className="flex-1" />
   </div>
 
-  return <div className="space-y-4">
+  return <div className="ib-show-title space-y-4">
     <PageHeader title={event.Name || event.Tag} crumbs={[{ label: t("admin.nav.events"), href: "/events" }, { label: event.Name || event.Tag }]}
       badge={<EventStatusBadge event={event} size={undefined} />} sub={<EventSiteLink tag={event.Tag} />} actions={<>
         {can("events.write") && <DropdownMenu>
@@ -272,7 +272,12 @@ export function EventAdminDetail({ id, initialTab, initialReserve = false }: { i
           <FieldHelp text={t("admin.events.field.infrastructureHelp")} />
         </div>
         {event.InfrastructureAllowed && event.Status !== "archived" && <div data-testid="event-reservation"><EventReservationButton eventID={event.ID} name={event.Name} initialOpen={reserve} onClosed={forgetReserve} /></div>}
-        {writable && <div className="flex justify-end"><SaveButton type="submit" dirty={isDirty} busy={saving}>{t("admin.events.dialog.submit")}</SaveButton></div>}
+        {writable && <div className="flex justify-end gap-2">
+          <OnChange dirty={isDirty || saving}>
+            <SaveButton type="submit" dirty={isDirty} busy={saving}>{t("admin.events.dialog.submit")}</SaveButton>
+            <Button type="button" variant="outline" disabled={!isDirty || saving} onClick={() => { setFields({}); setDraft(formOf(event)) }}>{t("admin.settings.cancel")}</Button>
+          </OnChange>
+        </div>}
       </form>
     </CardContent></Card>
 
@@ -280,7 +285,7 @@ export function EventAdminDetail({ id, initialTab, initialReserve = false }: { i
 
     </TabsContent>
     <TabsContent value="analytics">
-      <EventAnalyticsTab eventID={event.ID} tag={event.Tag} canOpenJournal={canOpenJournal} />
+      <EventAnalyticsTab eventID={event.ID} tag={event.Tag} infrastructure={event.InfrastructureAllowed !== false} canOpenJournal={canOpenJournal} />
     </TabsContent>
     </Tabs>
 

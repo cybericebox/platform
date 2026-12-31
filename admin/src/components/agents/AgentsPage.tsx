@@ -2,11 +2,17 @@
 
 import { useT } from "@/i18n/useT"
 import { useMemo, useState, type ReactNode } from "react"
-import { MoreHorizontal, Plus, RefreshCw } from "lucide-react"
+import { MoreHorizontal, Plus } from "lucide-react"
+import { LiveSign } from "@ui/live/LiveSign"
 import {
   checkAgent, deleteAgent, listAgents, previewAgentDelete, renewAgentCertificate, rotateAgentAccessKey, updateAgent,
   type Agent, type DeletePreview,
 } from "@/api/agents"
+import { getCurrentCapacity, type CapacityObservation } from "@/api/infrastructure"
+import { formatBytes, formatCpu } from "@/lib/infrastructureMonitoring"
+import { getCapacity, type Capacity } from "@/api/resourceCalendar"
+import { formatAmount } from "@/components/resources/resourceView"
+import { CapacityCell, resourceOf, type Resource } from "./CapacityCell"
 import { IndexTable } from "@ui/table/IndexTable"
 import { useIndexList, type ColumnDef } from "@ui/table/useIndexList"
 import { useRowSaves } from "@ui/table/useRowSaves"
@@ -27,7 +33,7 @@ import { formatDateTime } from "@/lib/locale"
 import { usePolling } from "@/lib/usePolling"
 import { useRole } from "@/lib/useRole"
 import { DeleteBlockedDialog, EditAgentDialog, EnrollDialog, ReconnectDialog, ReservationImpactList } from "./AgentDialogs"
-import { CERT_WARN_DAYS, agentState, capacityText, certDaysLeft, featureChips, unmetLines, type AgentState } from "./agentView"
+import { CERT_WARN_DAYS, agentState, certDaysLeft, featureChips, unmetLines, type AgentState } from "./agentView"
 
 const STATE_TONE: Record<AgentState, BadgeTone> = { online: "ok", unreachable: "warn", offline: "warn", disabled: "neutral", archived: "neutral" }
 
@@ -52,17 +58,18 @@ function problems(agent: Agent): string[] {
 
 const IDENTITY = "name"
 const COLUMNS = [
-  { key: IDENTITY, width: 220 }, { key: "state", width: 200 }, { key: "enabled", width: 110 }, { key: "capacity", width: 170 }, { key: "groups", width: 170 },
-  { key: "priority", width: 110 }, { key: "cert", width: 220 }, { key: "source", width: 170 }, { key: "features", width: 380 },
+  { key: IDENTITY, width: 220 }, { key: "state", width: 170 }, { key: "enabled", width: 115 }, { key: "cpu", width: 120 }, { key: "memory", width: 150 }, { key: "groups", width: 90 }, { key: "deviceMax", width: 200 },
+  { key: "priority", width: 120 }, { key: "cert", width: 220 }, { key: "source", width: 170 }, { key: "features", width: 380 },
 ]
 // Off until asked for in «Колонки»: the default set fits a 1440 screen beside the menu.
-const HIDDEN = ["cert", "source", "features"]
+const HIDDEN = ["deviceMax", "cert", "source", "features"]
+type CapacityAgent = NonNullable<Capacity["Agents"]>[number]
 const rowKey = (agent: Agent) => agent.ID
 const SPEC: LocalSpec<Agent> = {
   search: (agent) => `${agent.Name} ${agent.Endpoint ?? ""} ${agent.Tenant ?? ""}`,
   sort: {
     name: (agent) => agent.Name, state: (agent) => STATES.indexOf(stateOf(agent)), enabled: (agent) => Number(agent.Enabled), priority: (agent) => agent.Priority, groups: (agent) => agent.Groups,
-    capacity: (agent) => !agent.Capacity.SeenAt ? -1 : agent.Capacity.CPUMillicores ?? Number.MAX_SAFE_INTEGER, cert: (agent) => Date.parse(agent.CertExpiresAt ?? "") || 0, source: sourceText,
+    cpu: (agent) => !agent.Capacity.SeenAt ? -1 : agent.Capacity.CPUMillicores ?? Number.MAX_SAFE_INTEGER, memory: (agent) => !agent.Capacity.SeenAt ? -1 : agent.Capacity.MemoryBytes ?? Number.MAX_SAFE_INTEGER, cert: (agent) => Date.parse(agent.CertExpiresAt ?? "") || 0, source: sourceText,
   },
   match: {
     state: (agent, cond) => matchChoice([stateOf(agent)], cond),
@@ -75,7 +82,7 @@ const SPEC: LocalSpec<Agent> = {
 type Action = "check" | "renew" | "rotate" | "preview" | "delete"
 type Confirm = { kind: "clearCa"; agent: Agent } | { kind: "rotate"; agent: Agent } | { kind: "renew"; agent: Agent } | { kind: "delete"; agent: Agent; preview: DeletePreview }
 
-export function AgentsPage() {
+export function AgentsPage({ slices }: { slices?: ReactNode } = {}) {
   const t = useT()
   const { can } = useRole()
   const canWrite = can("infrastructure.write")
@@ -91,6 +98,7 @@ export function AgentsPage() {
   const [confirmError, setConfirmError] = useState("")
 
   const saves = useRowSaves<Agent>(rowKey, (agent) => updateAgent(agent.ID, { Enabled: agent.Enabled }))
+  const [live, setLive] = useState({ updatedAt: 0, offline: false })
   const defs = useMemo<FilterDef[]>(() => [
     { key: "state", label: t("admin.agents.col.state"), type: "choice", ops: ["in"], options: STATES.map((value) => ({ value, label: t(`admin.agents.state.${value}`) })) },
     { key: "source", label: t("admin.agents.col.source"), type: "choice", ops: ["in"], options: ["admin", "env"].map((value) => ({ value, label: t(`admin.agents.source.${value}`) })) },
@@ -99,9 +107,36 @@ export function AgentsPage() {
   ], [t])
   // The removed agents are history: they are shown only when the state filter asks for them.
   const read = async (withArchived: boolean) => { await saves.settled(); const all = (await listAgents(withArchived)).Items ?? []; saves.remember(all, rowKey); return all }
+  // What the labs reserve in each cluster; without it the table still says what each cluster gives.
+  const [measured, setMeasured] = useState<CapacityObservation[]>([])
+  const measure = () => getCurrentCapacity().then((rows) => setMeasured(Array.isArray(rows) ? rows : []), () => undefined)
+  // The largest device a cluster takes is told by the resource calendar, not by the list of clusters.
+  const [limits, setLimits] = useState<CapacityAgent[]>([])
+  const readLimits = () => getCapacity().then((capacity) => setLimits(capacity?.Agents ?? []), () => undefined)
+  const deviceMax = (agent: Agent) => {
+    const max = limits.find((item) => item.ID === agent.ID)?.DeviceMax
+    return max && (max.CPUMillicores || max.MemoryBytes) ? formatAmount(max) : ""
+  }
+  const observed = (agent: Agent) => measured.find((row) => row.AgentID === agent.ID)
+  const usageText = (agent: Agent, resource: Resource) => {
+    const { used, total } = resourceOf(agent, observed(agent), resource)
+    const format = resource === "cpu" ? formatCpu : formatBytes
+    return total === undefined && used === null ? "" : `${format(used)} / ${total === null ? t("admin.agents.capacity.unlimited") : format(total ?? null)}`
+  }
   const list = useIndexList<Agent>({
     table: "admin.agents", columns: COLUMNS, identity: IDENTITY, hidden: HIDDEN, defs, defaultSort: { key: "priority", dir: "asc" }, rowId: rowKey,
-    fetch: async (query) => localPage(await read(!!query.bag.state?.v.includes("archived")), query, SPEC),
+    fetch: async (query) => {
+      void measure()
+      void readLimits()
+      try {
+        const page = localPage(await read(!!query.bag.state?.v.includes("archived")), query, SPEC)
+        setLive({ updatedAt: Date.now(), offline: false })
+        return page
+      } catch (err) {
+        setLive((now) => ({ ...now, offline: true }))
+        throw err
+      }
+    },
   })
   const { refresh } = usePolling(async () => { list.reload() }, true)
   const upsert = (agent: Agent) => list.patch(agent.ID, agent)
@@ -196,8 +231,10 @@ export function AgentsPage() {
     } },
     { key: "enabled", label: t("admin.agents.col.enabled"), sort: "enabled", firstDesc: true, width: width.enabled, text: (agent) => t(agent.Enabled ? "ui.table.yes" : "ui.table.no"), cell: (agent) => agent.ArchivedAt ? "—"
       : <Switch checked={agent.Enabled} onCheckedChange={(Enabled) => saves.change(list.patch, agent, { Enabled })} disabled={!canWrite} aria-label={t("admin.agents.enabledLabel", { name: agent.Name })} /> },
-    { key: "capacity", label: t("admin.agents.fact.capacity"), sort: "capacity", firstDesc: true, width: width.capacity, text: capacityText, cell: capacityText },
-    { key: "groups", label: t("admin.agents.fact.groups"), sort: "groups", firstDesc: true, width: width.groups, text: (agent) => String(agent.Groups), cell: (agent) => agent.Groups },
+    { key: "cpu", label: t("admin.agents.col.cpu"), sort: "cpu", firstDesc: true, width: width.cpu, text: (agent) => usageText(agent, "cpu"), cell: (agent) => <CapacityCell agent={agent} observation={observed(agent)} resource="cpu" /> },
+    { key: "memory", label: t("admin.agents.col.memory"), sort: "memory", firstDesc: true, width: width.memory, text: (agent) => usageText(agent, "memory"), cell: (agent) => <CapacityCell agent={agent} observation={observed(agent)} resource="memory" /> },
+    { key: "groups", label: t("admin.agents.col.groups"), sort: "groups", firstDesc: true, width: width.groups, text: (agent) => String(agent.Groups), cell: (agent) => agent.Groups },
+    { key: "deviceMax", label: t("admin.agents.col.deviceMax"), width: width.deviceMax, text: deviceMax, cell: (agent) => deviceMax(agent) || "—" },
     { key: "priority", label: t("admin.agents.fact.priority"), sort: "priority", width: width.priority, text: (agent) => String(agent.Priority), cell: (agent) => agent.Priority },
     { key: "cert", label: t("admin.agents.fact.cert"), sort: "cert", dim: true, width: width.cert, text: certText, cell: (agent) => { const days = certDaysLeft(agent); return <span className={days !== null && days < CERT_WARN_DAYS ? "text-[var(--ib-warn)]" : undefined}>{certText(agent)}</span> } },
     { key: "source", label: t("admin.agents.col.source"), sort: "source", dim: true, width: width.source, text: sourceText, cell: sourceText },
@@ -205,11 +242,11 @@ export function AgentsPage() {
   ]
 
   return <div className="ib-index">
-    <IndexTable<Agent> list={list} columns={columns} identity={IDENTITY} title={t("admin.nav.agents")} help={t("admin.agents.subtitle")} rowId={rowKey} rowLabel={(agent) => agent.Name}
+    <IndexTable<Agent> underHead={slices} list={list} columns={columns} identity={IDENTITY} title={t("admin.nav.clusters")} rowId={rowKey} rowLabel={(agent) => agent.Name}
       defs={defs} facets={async (def, others) => localFacets(await read(true), def, others, SPEC)} searchLabel={t("admin.agents.search")} errorLabel={t("admin.agents.error.load")}
       emptyLabel={t("admin.agents.emptyFiltered")} emptyInitialLabel={t(canWrite ? "admin.agents.empty" : "admin.agents.emptyReadonly")} actionsLabel={t("admin.resources.col.actions")} actionsWidth={96}
-      exportName="agents" menuItems={[{ label: t("admin.labs.refresh"), icon: RefreshCw, onSelect: () => void refresh(true) }]}
-      actions={canWrite && <Button type="button" onClick={() => setEnrolling(true)}><Plus aria-hidden="true" className="h-4 w-4" />{t("admin.agents.add")}</Button>}
+      exportName="agents"
+      actions={<><LiveSign updatedAt={live.updatedAt} offline={live.offline} />{canWrite && <Button type="button" onClick={() => setEnrolling(true)}><Plus aria-hidden="true" className="h-4 w-4" />{t("admin.agents.add")}</Button>}</>}
       emptyAction={canWrite && <Button type="button" onClick={() => setEnrolling(true)}><Plus aria-hidden="true" className="h-4 w-4" />{t("admin.agents.add")}</Button>}
       rowActions={(agent) => <span className="flex items-center justify-end gap-1">{busy[agent.ID] && <Spinner size="sm" label={t(`admin.agents.working.${busy[agent.ID]}`)} />}{editable(agent) && menu(agent)}</span>} />
 

@@ -18,6 +18,8 @@
  *   (new)       → editable; Save button; type selector visible
  */
 
+import {NumberField, PlainNumberField} from "@ui/controls/number-field"
+import { OnChange } from "@ui/page/OnChange"
 import { useT } from "@/i18n/useT"
 import { CONTROL_SHAPE } from "@/components/ui/control"
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
@@ -30,7 +32,6 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { LoadError } from "@/components/ui/load-error"
 import { ApiError } from "@/api/client"
 import { NotFoundBlock } from "@/components/ErrorPage"
-import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { RequirePermission } from "@/components/rbac/RequirePermission"
 import { NoAccess } from "@/components/rbac/NoAccess"
@@ -381,9 +382,12 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
           ]} />
           {/* Save becomes the primary action only when there are local changes. */}
           {!isReadOnly && (
-            <SaveButton dirty={isDirty} onClick={() => void handleSave()} busy={busyAction === "save"} disabled={busy || !notificationType}>
-              {t("admin.notif.tpl.save")}
-            </SaveButton>
+            <OnChange dirty={isDirty || busyAction === "save"}>
+              <SaveButton dirty={isDirty} onClick={() => void handleSave()} busy={busyAction === "save"} disabled={busy || !notificationType}>
+                {t("admin.notif.tpl.save")}
+              </SaveButton>
+              <Button type="button" variant="outline" disabled={busy} onClick={() => load()}>{t("admin.settings.cancel")}</Button>
+            </OnChange>
           )}
           {/* Only a saved draft can be published. */}
           {isDraft && !isDirty && canWrite && (
@@ -520,8 +524,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
                 <span className="text-xs font-medium text-muted-foreground">
                   {t("admin.notif.editor.ctaBorderRadius")}
                 </span>
-                <Input
-                  type="number"
+                <NumberField
                   min={0}
                   max={50}
                   value={ctaBorderRadius}
@@ -537,8 +540,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
                 <span className="text-xs font-medium text-muted-foreground">
                   {t("admin.notif.editor.ctaFontSize")}
                 </span>
-                <Input
-                  type="number"
+                <NumberField
                   min={8}
                   max={48}
                   value={ctaFontSize}
@@ -553,16 +555,11 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
               <details className="col-span-2 rounded-md border border-border p-3">
                 <summary className="cursor-pointer text-sm font-medium text-foreground">{t("admin.notif.editor.advancedStyling")}</summary>
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+                  <div className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
                     {t("admin.notif.editor.fontFamily")}
-                    <select value={String(styling.font_family ?? "sans-serif")} onChange={(e) => setStylingKey("font_family", e.target.value)}
-                      className={`${CONTROL_SHAPE} px-2 text-foreground`}>
-                      <option value="sans-serif">{t("admin.notif.editor.fontSansSerif")}</option>
-                      <option value="Arial, sans-serif">Arial</option>
-                      <option value="Georgia, serif">Georgia</option>
-                      <option value="Verdana, sans-serif">Verdana</option>
-                    </select>
-                  </label>
+                    <SelectMenu ariaLabel={t("admin.notif.editor.fontFamily")} value={String(styling.font_family ?? "sans-serif")} onChange={(font) => setStylingKey("font_family", font)}
+                      className="w-full" options={[{ value: "sans-serif", label: t("admin.notif.editor.fontSansSerif") }, ...["Arial", "Georgia", "Verdana"].map((name) => ({ value: `${name}, ${name === "Georgia" ? "serif" : "sans-serif"}`, label: name }))]} />
+                  </div>
                   {([
                     ["text_font_size", "admin.notif.editor.textFontSize", "14px", 8, 32, "px"],
                     ["text_line_height", "admin.notif.editor.textLineHeight", "1.5", 1, 3, ""],
@@ -575,7 +572,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
                   ] as const).map(([key, label, fallback, min, max, unit]) =>
                     <label key={key} className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
                       {t(label)}
-                      <input type="number" min={min} max={max} step={unit ? 1 : 0.1}
+                      <PlainNumberField min={min} max={max} step={unit ? 1 : 0.1}
                         value={parseFloat(String(styling[key] ?? fallback))}
                         onChange={(e) => setStylingKey(key, `${e.target.value}${unit}`)}
                         className={`${CONTROL_SHAPE} px-2 text-foreground`} />

@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state"
 import type { EmptyKind } from "@ui/state-pictures/StatePicture"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
+import { useMediaQuery } from "@/components/shell/useMediaQuery"
 import { useChartTheme, type ChartTheme } from "./chartTheme"
 import type { ChartOption } from "./chartOptions"
 import { CHART_LOCALE } from "./chartLocaleName"
@@ -28,6 +29,14 @@ function allZero(option: ChartOption | undefined): boolean {
     const value = Array.isArray(raw) ? raw[raw.length - 1] : raw
     return typeof value === "number" && value === 0
   })
+}
+
+// On a phone the legend above a chart wraps: the plot starts under a line for each of its names, so none covers the axis.
+export function roomForLegend(option: ChartOption | undefined): ChartOption | undefined {
+  const legend = option?.legend as { show?: boolean; top?: unknown } | undefined
+  const series = option?.series
+  if (!option || !legend || legend.show === false || legend.top !== 0 || !Array.isArray(series) || series.length < 2) return option
+  return { ...option, grid: { ...(option.grid as object), top: 12 + 22 * series.length } }
 }
 
 // Which empty picture stands for a chart that has no data: the shape it would have had.
@@ -64,7 +73,9 @@ export function AnalyticsChart({ option, loading = false, error, empty = false, 
   const t = useT()
   const theme = useChartTheme()
   const failed = error !== undefined && error !== null && error !== false
-  const resolved = typeof option === "function" ? option(theme) : option
+  const narrow = useMediaQuery("(max-width: 640px)", false)
+  const made = typeof option === "function" ? option(theme) : option
+  const resolved = narrow ? roomForLegend(made) : made
   const state = loading ? "loading" : failed ? "error" : empty || !option || allZero(resolved) ? "empty" : "ready"
   // Only the canvas is an image: the state components keep their own roles (a retry button inside role=img is unreachable).
   return <div className={className} style={{ height, "--analytics-block-h": `${height}px` } as CSSProperties} role={state === "ready" ? "img" : undefined} aria-label={state === "ready" ? ariaLabel : undefined} aria-busy={loading}>

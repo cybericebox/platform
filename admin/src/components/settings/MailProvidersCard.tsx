@@ -1,4 +1,5 @@
 "use client"
+import { NumberField, parseNumberInput } from "@ui/controls/number-field"
 import { useT } from "@/i18n/useT"
 import Link from "next/link"
 import { ApiError } from "@/api/client"
@@ -24,7 +25,6 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { FieldHelp } from "@/components/ui/field-help"
 import { FieldLabel } from "@/components/ui/field-label"
 import { Input } from "@/components/ui/input"
-import { NumberInput, parseNumberInput } from "@/components/ui/number-input"
 import { PasswordInput } from "@/components/ui/password-input"
 import { SelectMenu } from "@ui/controls/select-menu"
 import { Switch } from "@/components/ui/switch"
@@ -370,7 +370,7 @@ function ProviderRow({ provider, position, first, last, canWrite, testing, resul
       {failedLastAttempt && provider.LastErrorAt && (
         <p className="break-words text-xs text-destructive" data-testid="mail-provider-error">{t("admin.mail.providers.lastAttemptFailed", { date: dateText(provider.LastErrorAt), error: provider.LastError })}</p>
       )}
-      <Link href={`/errors/?kind=mail&status=all&q=${encodeURIComponent(`smtp-provider:${provider.ID}`)}`} className="inline-block text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
+      <Link href={`/logs/errors/?kind=mail&status=all&q=${encodeURIComponent(`smtp-provider:${provider.ID}`)}`} className="inline-block text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
         {t("admin.mail.providers.errorHistory")}
       </Link>
       {result && <Alert variant={result.Sent ? "success" : "destructive"}>{testText(result)}</Alert>}
@@ -472,7 +472,7 @@ function ProviderDialog({ provider, onClose, onSaved, onTested }: {
           </Field>
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-4">
             <Field error={fields.Port} id="mail-port" label={t("admin.mail.port")} required>
-              <Input id="mail-port" type="number" min={1} max={65535} value={form.Port} onChange={(event) => change("Port", event.target.value)} />
+              <NumberField id="mail-port" min={1} max={65535} value={form.Port} onChange={(event) => change("Port", event.target.value)} />
             </Field>
             <div className="space-y-1">
               <FieldLabel>{t("admin.mail.encryption")}</FieldLabel>
@@ -507,10 +507,10 @@ function ProviderDialog({ provider, onClose, onSaved, onTested }: {
             {passwordSet && !form.ClearPassword && <p className="text-xs text-muted-foreground">{t("admin.mail.passwordKeepHint")}</p>}
           </Field>
           <Field error={fields.MaxPerSecond} id="mail-max-per-second" label={t("admin.mail.maxPerSecond")} help={t("admin.mail.maxPerSecondHelp")}>
-            <NumberInput id="mail-max-per-second" decimal value={form.MaxPerSecond} onChange={(value) => change("MaxPerSecond", value)} placeholder={t("admin.mail.limitPlaceholder")} />
+            <NumberField id="mail-max-per-second" decimal value={form.MaxPerSecond} onValue={(value) => change("MaxPerSecond", value)} placeholder={t("admin.mail.limitPlaceholder")} />
           </Field>
           <Field error={fields.DailyQuota} id="mail-daily-quota" label={t("admin.mail.providers.dailyLimit")} help={t("admin.mail.providers.dailyLimitHelp")}>
-            <NumberInput id="mail-daily-quota" value={form.DailyQuota} onChange={(value) => change("DailyQuota", value)} placeholder={t("admin.mail.limitPlaceholder")} />
+            <NumberField id="mail-daily-quota" value={form.DailyQuota} onValue={(value) => change("DailyQuota", value)} placeholder={t("admin.mail.limitPlaceholder")} />
           </Field>
         </div>
 

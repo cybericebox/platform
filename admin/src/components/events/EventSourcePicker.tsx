@@ -1,5 +1,6 @@
 "use client"
 
+import { SearchInput } from "@ui/table/search-input"
 import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import * as Popover from "@radix-ui/react-popover"
@@ -7,7 +8,6 @@ import { ChevronDown } from "lucide-react"
 import { listEventsIndex, type EventRow } from "@/api/events/catalog"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
-import { Input } from "@/components/ui/input"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 
@@ -81,11 +81,11 @@ export function EventSourcePicker({ value, onChange, help }: { value: EventRow |
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content align="start" sideOffset={8} className="z-50 w-[var(--radix-popover-trigger-width)] space-y-2 rounded-md border border-border bg-card p-2">
-          <Input type="search" value={text} onChange={(event) => setText(event.target.value)} placeholder={t("admin.events.search")} aria-label={t("admin.events.search")} />
+          <SearchInput className="w-full flex-none lg:max-w-none" clearLabel={t("ui.table.searchClear")} value={text} onChange={setText} label={t("admin.events.search")} />
           <div className="flex h-56 flex-col overflow-auto">
             {failed?.query === query ? <LoadError compact className="flex-1" message={t("admin.events.loadError")} error={failed.cause} onRetry={() => { setFailed(null); setHits(null); setAttempt((n) => n + 1) }} />
               : !settled ? <LoadingArea compact className="flex-1" label={t("admin.loading")} />
-              : hits.items.length === 0 ? <EmptyState compact className="flex-1" message={t("admin.events.empty")} />
+              : hits.items.length === 0 ? <EmptyState kind="event" search={!!query} compact className="flex-1" message={t("admin.events.empty")} />
               : <ul role="radiogroup" aria-label={label}>
                 {!query && option("", t("admin.events.create.copyNone"), !value, () => choose(null))}
                 {hits.items.map((item) => option(item.ID, eventName(item), value?.ID === item.ID, () => choose(item)))}

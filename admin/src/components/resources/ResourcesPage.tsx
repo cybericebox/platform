@@ -13,16 +13,14 @@ import { toast } from "@/components/ui/toast"
 import { toastApiError } from "@/components/ui/toastApiError"
 import { useRole } from "@/lib/useRole"
 import { AlarmsTab } from "./AlarmsTab"
-import { ChangeRequestsTab } from "./ChangeRequestsTab"
 import { CancelReservationDialog, ReplanDialog } from "./ReservationDialogs"
 import { NeedsReservationTab } from "./NeedsReservationTab"
 import { ReservationEditor } from "./ReservationEditor"
 import { SettingsTab } from "./SettingsTab"
-import { StatsTab } from "./StatsTab"
 import { TimelineTab } from "./TimelineTab"
 import { useCalendarResource } from "./resourceView"
 
-const TABS = ["timeline", "stats", "needs", "requests", "alarms", "settings"] as const
+const TABS = ["timeline", "needs", "alarms", "settings"] as const
 const KEEP: readonly string[] = []
 
 type Target = { eventID: string; name: string }
@@ -57,15 +55,12 @@ export function ResourcesPage() {
   }
 
   return <div className="ib-index">
-    <PageHeader onTitleLine="always" title={t("admin.nav.resources")} help={t("admin.resources.subtitle")}
-      actions={canWrite && <PageMenu items={[{ label: t("admin.resources.alarms.recheck"), icon: RefreshCw, onSelect: () => void recheck() }]} />} />
+    <PageHeader onTitleLine="always" title={t("admin.nav.resources")}      actions={canWrite && <PageMenu items={[{ label: t("admin.resources.alarms.recheck"), icon: RefreshCw, onSelect: () => void recheck() }]} />} />
     <PageTabs value={tab} onChange={setTab} label={t("admin.resources.tabsLabel")} tabs={[
       { value: "timeline", label: t("admin.resources.tabs.timeline"), content: <TimelineTab canWrite={canWrite} version={version} onEdit={setEditing} onReplan={setReplanning} onCancel={setCancelling} /> },
-      { value: "stats", label: t("admin.resources.tabs.stats"), content: <StatsTab stats={stats.data} error={stats.error} onRetry={() => void stats.refresh(true)} /> },
       { value: "needs", label: t("admin.resources.tabs.needs"), badge: <Count value={needingTotal} />, content: <NeedsReservationTab events={needing} error={allEvents.error ?? stats.error} onRetry={() => { void allEvents.refresh(true); void stats.refresh(true) }} canRead={can("infrastructure.read")} onEdit={setEditing} /> },
-      { value: "requests", label: t("admin.resources.tabs.requests"), badge: <Count value={stats.data?.PendingChangeRequests ?? 0} />, content: <ChangeRequestsTab canWrite={canWrite} version={version} onDecided={changed} /> },
       { value: "alarms", label: t("admin.resources.tabs.alarms"), badge: <Count value={stats.data?.OpenAlarms ?? 0} />, content: <AlarmsTab canWrite={canWrite} version={version} onChanged={changed} /> },
-      { value: "settings", label: t("admin.resources.tabs.settings"), content: <SettingsTab canWrite={canWrite} onSaved={changed} /> },
+      { value: "settings", label: t("admin.resources.tabs.settings"), content: <SettingsTab canWrite={canWrite} onSaved={changed} stats={stats.data} statsError={stats.error} onRetryStats={() => void stats.refresh(true)} /> },
     ]} />
     <ReservationEditor target={editing} canWrite={canWrite} onClose={() => setEditing(null)} onSaved={(close) => { if (close) setEditing(null); changed() }}
       onCancelReservation={(target) => { setEditing(null); setCancelling(target) }} />

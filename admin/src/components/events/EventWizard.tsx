@@ -126,7 +126,7 @@ export function EventWizard({ onClose, onCreated }: { onClose: () => void; onCre
         {fields.InfrastructureAllowed && <p role="alert" className="text-xs text-destructive">{fields.InfrastructureAllowed}</p>}
         {infrastructureAvailable === false && <p className="text-xs text-muted-foreground">{t("admin.events.field.infrastructureUnavailable")}{" "}
           {/* A new tab: what is typed in the wizard stays; on the way back the answer is read again. */}
-          {can("infrastructure.write") ? <a href="/agents?add=1" target="_blank" rel="noopener" className="text-primary hover:underline">{t("admin.agents.add")}</a> : t("admin.events.field.infrastructureAskAdmin")}</p>}
+          {can("infrastructure.write") ? <a href="/laboratory/clusters?add=1" target="_blank" rel="noopener" className="text-primary hover:underline">{t("admin.agents.add")}</a> : t("admin.events.field.infrastructureAskAdmin")}</p>}
       </div>}
     </div> },
     { key: "time", title: t("admin.events.create.step.time"), check: () => check("time"), content: <div className="grid max-w-xl gap-4">

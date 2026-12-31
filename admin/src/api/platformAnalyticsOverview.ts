@@ -34,7 +34,6 @@ export type UsersReport = {
   Period: OverviewPeriod
   Total: number
   Blocked: number
-  ByRole: { Role: string; Count: number }[]
   New: Metric
   Active: Metric
   /** Mean daily active accounts over the period. */

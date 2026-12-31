@@ -157,3 +157,39 @@ describe("HoverTooltip placing", () => {
     expect(screen.getByRole("tooltip", { hidden: true }).parentElement).toBe(screen.getByRole("dialog"))
   })
 })
+
+describe("a bubble that asks for the right side", () => {
+  it.each([
+    ["stands to the right while there is room", { left: 100, right: 300 }, "307px", "translate(0px, -50%)"],
+    ["flips to the left when the right has none", { left: 700, right: 1000 }, "693px", "translate(-100%, -50%)"],
+    ["goes above the row when neither side has", { left: 40, right: 1000 }, "520px", "translate(-50%, -100%)"],
+  ])("%s", (_, row, left, transform) => {
+    const bounds = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      if (this.getAttribute("role") === "tooltip") return { left: 0, right: 200, top: 0, bottom: 30, width: 200, height: 30 } as DOMRect
+      return { ...row, top: 300, bottom: 330, width: row.right - row.left, height: 30 } as DOMRect
+    })
+    render(<HoverTooltip text="Клік: виключити" side="right"><button type="button">row</button></HoverTooltip>)
+    act(() => screen.getByRole("button").focus())
+    const bubble = screen.getByRole("tooltip", { hidden: true })
+    expect(bubble.style.left).toBe(left)
+    expect(bubble.style.transform).toBe(transform)
+    bounds.mockRestore()
+  })
+})
+
+describe("a bubble over a row of a list", () => {
+  it.each([["above the row", 300, "293px", "translate(0px, -100%)"], ["below it when there is no room above", 10, "47px", "translate(0px)"]])("stands %s, from the row's text, and lets the mouse through", (_, top, at, transform) => {
+    const bounds = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      if (this.getAttribute("role") === "tooltip") return { left: 0, right: 200, top: 0, bottom: 30, width: 200, height: 30 } as DOMRect
+      return { left: this.hasAttribute("data-text") ? 132 : 100, right: 400, top, bottom: top + 30, width: 300, height: 30 } as DOMRect
+    })
+    render(<HoverTooltip text="Клік: виключити" alignTo="[data-text]" passive><button type="button"><span data-text="">row</span></button></HoverTooltip>)
+    act(() => screen.getByRole("button").focus())
+    const bubble = screen.getByRole("tooltip", { hidden: true })
+    expect(bubble.style.left).toBe("132px")
+    expect(bubble.style.top).toBe(at)
+    expect(bubble.style.transform).toBe(transform)
+    expect(bubble.style.pointerEvents).toBe("none")
+    bounds.mockRestore()
+  })
+})

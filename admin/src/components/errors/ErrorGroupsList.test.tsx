@@ -24,7 +24,7 @@ const resolved: ErrorGroup = { ...open, ID: "resolved-group", Title: "Queue reco
 
 describe("error journal status filters", () => {
   beforeEach(() => {
-    window.history.replaceState(null, "", "/errors")
+    window.history.replaceState(null, "", "/logs/errors")
     mocks.list.mockReset()
     mocks.list.mockImplementation((filters: ErrorFilters) => {
       const items = [open, resolved].filter((group) => !filters.statuses.length || filters.statuses.includes(group.Status))
@@ -53,7 +53,7 @@ describe("error journal status filters", () => {
   })
 
   it("honours a shared link to resolved errors", async () => {
-    window.history.replaceState(null, "", "/errors?status=resolved")
+    window.history.replaceState(null, "", "/logs/errors?status=resolved")
     render(<ErrorGroupsList />)
     expect(await screen.findByText(resolved.Title)).toBeInTheDocument()
     expect(screen.queryByText(open.Title)).not.toBeInTheDocument()
@@ -69,7 +69,7 @@ describe("error journal status filters", () => {
 
 describe("error journal bulk actions and new groups", () => {
   beforeEach(() => {
-    window.history.replaceState(null, "", "/errors")
+    window.history.replaceState(null, "", "/logs/errors")
     mocks.list.mockReset()
     mocks.bulk.mockReset()
     mocks.list.mockResolvedValue({ Items: [open, { ...open, ID: "second", Title: "Mail queue stuck" }], Total: 2, Limit: 50, Offset: 0 })

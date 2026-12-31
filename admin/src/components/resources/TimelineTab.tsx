@@ -18,7 +18,7 @@ import { t } from "@/i18n/t"
 import { formatBytes, formatCpu } from "@/lib/infrastructureMonitoring"
 import { formatDateTime } from "@/lib/locale"
 import { attentionIDs, buildMaintenanceTracks, buildTimelineModel, rangeFrom, type Bar, type MaintenanceBand, type Resource } from "@/lib/resourceCalendar"
-import { RefreshIndicator } from "@/components/infrastructure/RefreshIndicator"
+import { LiveSign } from "@ui/live/LiveSign"
 import { Badge, formatAmount, formatWindow, useCalendarResource } from "./resourceView"
 import { timelineOption } from "./timelineOption"
 
@@ -62,7 +62,7 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
   const [start, setStart] = useState(startOfToday)
   const [days, setDays] = useState(7)
   const range = useMemo(() => rangeFrom(start, days), [start, days])
-  const { data, error, updatedAt, refreshing, refresh } = useCalendarResource("timeline", () => getTimeline(range.from, range.to), true, `${range.from}|${range.to}|${version}`)
+  const { data, error, updatedAt, refresh } = useCalendarResource("timeline", () => getTimeline(range.from, range.to), true, `${range.from}|${range.to}|${version}`)
 
   const cpu = useMemo(() => (data ? buildTimelineModel(data, "cpu") : null), [data])
   const memory = useMemo(() => (data ? buildTimelineModel(data, "memory") : null), [data])
@@ -86,20 +86,23 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
   }
 
   const nameOf = (reservation: Reservation) => reservation.Kind === "event" ? reservation.EventName || reservation.EventTag : t("admin.resources.timeline.kindBooking")
+  const [now] = useState(() => Date.now())
+  const timeState = (reservation: Reservation) => Date.parse(reservation.To) <= now ? [] : Date.parse(reservation.From) > now
+    ? [{ value: "upcoming", label: t("admin.resources.stats.upcoming"), tone: "muted" as const, text: t("admin.resources.stats.upcoming") }]
+    : [{ value: "now", label: t("admin.resources.stats.now"), tone: "ok" as const, text: t("admin.resources.stats.now") }]
   const statesOf = (reservation: Reservation) => [
+    ...timeState(reservation),
     ...(!reservation.Covered ? [{ value: "uncovered", label: t("admin.resources.uncovered"), tone: "warn" as const, text: t("admin.resources.uncovered") }] : []),
     ...(reservation.Unplaced > 0 ? [{ value: "unplaced", label: t("admin.resources.unplacedState"), tone: "danger" as const, text: t("admin.resources.unplaced", { count: reservation.Unplaced }) }] : []),
     ...(attention.has(reservation.ID) && reservation.Covered ? [{ value: "conflict", label: t("admin.resources.timeline.inConflict"), tone: "danger" as const, text: t("admin.resources.timeline.inConflict") }] : []),
     ...((reservation.Alarms ?? []).length > 0 ? [{ value: "alarms", label: t("admin.resources.tabs.alarms"), tone: "warn" as const, text: t("admin.resources.alarmsCount", { count: (reservation.Alarms ?? []).length }) }] : []),
   ]
-  const kindOf = (reservation: Reservation) => t(reservation.Kind === "event" ? "admin.resources.timeline.kindEvent" : "admin.resources.timeline.kindBooking")
   const columns: Column<Reservation>[] = [
     { key: "name", header: t("admin.resources.col.reservation"), sortValue: nameOf, cell: (reservation) => <span className="font-medium">{nameOf(reservation)}</span> },
-    { key: "kind", header: t("admin.resources.col.kind"), sortValue: kindOf, filterValues: (reservation) => [{ value: reservation.Kind, label: kindOf(reservation) }], cell: kindOf },
     { key: "window", header: t("admin.resources.col.window"), sortValue: (reservation) => reservation.From, cell: (reservation) => <span className="text-muted-foreground tabular-nums">{formatWindow(reservation.From, reservation.To)}</span> },
-    { key: "size", header: t("admin.resources.col.size"), sortValue: (reservation) => reservation.Size.CPUMillicores, cell: (reservation) => formatAmount(reservation.Size) },
+    { key: "size", header: t("admin.resources.col.allocated"), sortValue: (reservation) => reservation.Size.CPUMillicores, cell: (reservation) => formatAmount(reservation.Size) },
     { key: "used", header: t("admin.resources.col.used"), sortValue: (reservation) => reservation.Used.CPUMillicores, cell: (reservation) => <span className="text-muted-foreground">{formatAmount(reservation.Used)}</span> },
-    { key: "placement", header: t("admin.resources.col.placement"), filterValues: (reservation) => (reservation.Placement ?? []).map((share) => ({ value: share.AgentName, label: share.AgentName })), cell: (reservation) => <span className="text-muted-foreground">{(reservation.Placement ?? []).map((share) => `${share.AgentName} ×${share.Units}`).join(", ") || "—"}</span> },
+    { key: "placement", header: t("admin.resources.col.agent"), filterValues: (reservation) => (reservation.Placement ?? []).map((share) => ({ value: share.AgentName, label: share.AgentName })), cell: (reservation) => <span className="text-muted-foreground">{(reservation.Placement ?? []).map((share) => `${share.AgentName} ×${share.Units}`).join(", ") || "—"}</span> },
     { key: "state", header: t("admin.resources.col.state"), filterValues: statesOf, cell: (reservation) => <span className="inline-flex flex-wrap gap-1.5">{statesOf(reservation).map((state) => <Badge key={state.value} tone={state.tone}>{state.text}</Badge>)}</span> },
   ]
   const rowActions = (reservation: Reservation) => {
@@ -123,8 +126,7 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
         options={DAY_OPTIONS.map((value) => ({ value: String(value), label: t("admin.resources.timeline.days", { count: value }) }))} />
       <span className="text-sm text-muted-foreground tabular-nums">{formatWindow(range.from, range.to)}</span>
       <span className="ml-auto flex items-center gap-2">
-        <RefreshIndicator updatedAt={updatedAt} refreshing={refreshing} />
-        <Button type="button" variant="ghost" size="icon" aria-label={t("admin.resources.refresh")} onClick={() => void refresh(true)}><RefreshCw className="h-4 w-4" aria-hidden /></Button>
+        <LiveSign updatedAt={updatedAt ?? 0} offline={!!error} />
       </span>
     </div>
 
@@ -132,6 +134,25 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
       : data === null ? <LoadingArea className="flex-1" label={t("admin.loading")} />
       : empty ? <EmptyState className="flex-1" picture="area" message={t("admin.resources.timeline.empty")} />
       : <>
+        {(data.Conflicts ?? []).length > 0 && <AnalyticsBlock title={t("admin.resources.timeline.conflicts")}><div className="space-y-3 text-sm" data-testid="timeline-conflicts">
+            {(data.Conflicts ?? []).map((conflict) => {
+              const inside = (data.Reservations ?? []).filter((reservation) => (conflict.ReservationIDs ?? []).includes(reservation.ID))
+              const first = inside.find((reservation) => reservation.Kind === "event")
+              return <div key={`${conflict.From}-${conflict.To}`} className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 space-y-1">
+                  <p className="flex flex-wrap items-center gap-2">
+                    <Badge tone="danger">{t(conflict.PoolShort ? "admin.resources.conflict.pool" : "admin.resources.conflict.range")}</Badge>
+                    <span className="tabular-nums">{formatWindow(conflict.From, conflict.To)}</span>
+                    <span className="text-muted-foreground">{t("admin.resources.conflict.short", { amount: formatAmount(conflict.Short) })}</span>
+                    {conflict.Unplaced > 0 && <span className="text-muted-foreground">{t("admin.resources.conflict.unplaced", { count: conflict.Unplaced })}</span>}
+                  </p>
+                  {inside.length > 0 && <p className="text-muted-foreground">{inside.map(nameOf).join(", ")}</p>}
+                </div>
+                {canWrite && first && <Button type="button" variant="outline" onClick={() => onEdit({ eventID: first.EventID, name: nameOf(first) })}>{t("admin.resources.timeline.editConflict")}</Button>}
+              </div>
+            })}
+          </div></AnalyticsBlock>}
+
         <Legend items={[
           { label: t("admin.resources.timeline.kindEvent"), color: "var(--ib-s1)" },
           { label: t("admin.resources.timeline.kindBooking"), color: "var(--ib-s3)" },
@@ -140,12 +161,12 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
           { label: t("admin.resources.timeline.conflict"), color: "var(--ib-danger)", fill: 15 },
           ...(tracks.length > 0 ? [{ label: t("admin.resources.timeline.maintenanceLegend"), color: "var(--ib-warn)", fill: 30 }] : []),
         ]} />
-        {charts.map(({ resource, model }) => model && <AnalyticsBlock key={resource} title={t(resource === "cpu" ? "admin.resources.cpu" : "admin.resources.memory")}><div className="space-y-2">
+        <div className="grid gap-4 xl:grid-cols-2">{charts.map(({ resource, model }) => model && <AnalyticsBlock key={resource} title={t(resource === "cpu" ? "admin.resources.cpu" : "admin.resources.memory")}><div className="space-y-2">
             <AnalyticsChart height={260} option={chartOption(resource, model)} ariaLabel={t("admin.resources.timeline.chartLabel", { resource: t(resource === "cpu" ? "admin.resources.cpu" : "admin.resources.memory") })}
               onEvents={{ click: (params: { data?: { bar?: Bar } }) => { if (params.data?.bar) openBar(params.data.bar) } }} />
             {model.capacity === null && <p className="text-sm text-muted-foreground">{t("admin.resources.timeline.noCapacity")}</p>}
             {model.unlimited && <p className="text-sm text-muted-foreground" data-testid={`unlimited-${resource}`}>{t("admin.resources.timeline.unlimited", { resource: t(resource === "cpu" ? "admin.resources.cpu" : "admin.resources.memory") })}</p>}
-          </div></AnalyticsBlock>)}
+          </div></AnalyticsBlock>)}</div>
 
         {(tracks.length > 0 || !data.MaintenanceReported) && <AnalyticsBlock title={t("admin.resources.timeline.maintenance")}><div className="space-y-2" data-testid="timeline-maintenance">
             {tracks.map((track) => <div key={track.agentID} className="flex items-center gap-3 text-sm">
@@ -161,17 +182,8 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
             {!data.MaintenanceReported && <p className="text-sm text-muted-foreground" data-testid="maintenance-not-reported">{t("admin.resources.timeline.maintenanceNotReported")}</p>}
           </div></AnalyticsBlock>}
 
-        {(data.Conflicts ?? []).length > 0 && <AnalyticsBlock title={t("admin.resources.timeline.conflicts")}><div className="space-y-1 text-sm" data-testid="timeline-conflicts">
-            {(data.Conflicts ?? []).map((conflict) => <div key={`${conflict.From}-${conflict.To}`} className="flex flex-wrap items-center gap-2">
-              <Badge tone="danger">{t(conflict.PoolShort ? "admin.resources.conflict.pool" : "admin.resources.conflict.range")}</Badge>
-              <span className="tabular-nums">{formatWindow(conflict.From, conflict.To)}</span>
-              <span className="text-muted-foreground">{t("admin.resources.conflict.short", { amount: formatAmount(conflict.Short) })}</span>
-              {conflict.Unplaced > 0 && <span className="text-muted-foreground">{t("admin.resources.conflict.unplaced", { count: conflict.Unplaced })}</span>}
-            </div>)}
-          </div></AnalyticsBlock>}
-
         <AnalyticsBlock title={t("admin.resources.timeline.reservations")}>
-          <DataTable columns={columns} rows={data.Reservations ?? []} rowKey={(reservation) => reservation.ID} ariaLabel={t("admin.resources.timeline.reservations")} defaultSort={{ field: "window", direction: "asc" }}
+          <DataTable cards columns={columns} rows={data.Reservations ?? []} rowKey={(reservation) => reservation.ID} ariaLabel={t("admin.resources.timeline.reservations")} defaultSort={{ field: "window", direction: "asc" }}
             emptyMessage={t("admin.resources.timeline.noReservations")} search={{ label: t("admin.resources.timeline.search"), text: nameOf }}
             rowActions={rowActions} actionsLabel={t("admin.resources.col.actions")} />
         </AnalyticsBlock>

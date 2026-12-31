@@ -56,5 +56,5 @@ export function SignalDefaultsSection() {
   ]
   return <IndexTable<Row> bare list={list} columns={columns} identity="type" title={t("admin.notif.signalDefaults.title")} rowId={rowKey} rowLabel={label} defs={defs}
     facets={async (def, others) => localFacets(await read(), def, others, SPEC)}
-    searchLabel={t("admin.notif.settings.search")} emptyLabel={t("ui.table.nothingFound")} emptyInitialLabel={t("admin.notif.settings.empty")} errorLabel={t("admin.notif.loadError")} actionsLabel={t("admin.notif.logs.actions")} />
+    searchLabel={t("admin.notif.settings.search")} emptyLabel={t("admin.notif.settings.notFound")} emptyInitialLabel={t("admin.notif.settings.empty")} errorLabel={t("admin.notif.loadError")} actionsLabel={t("admin.notif.logs.actions")} />
 }

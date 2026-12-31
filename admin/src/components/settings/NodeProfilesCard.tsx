@@ -1,7 +1,7 @@
 "use client"
 import { useT } from "@/i18n/useT"
 import { TriangleAlert } from "lucide-react"
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { getNodeProfiles, saveNodeProfiles, type NodeProfile, type NodeProfileSettings } from "@/api/platformLimits"
 import { localizedError } from "@/i18n/apiError"
 import { hasCached, useCachedState } from "@/lib/pageCache"
@@ -11,7 +11,6 @@ import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Switch } from "@/components/ui/switch"
-import { CardActions } from "@/components/settings/CardActions"
 import { toast } from "@/components/ui/toast"
 
 const PROFILES: NodeProfile[] = ["Container", "MicroVM", "VM"]
@@ -24,20 +23,20 @@ function ticksOf(settings: NodeProfileSettings): Ticks {
   return { Container: value("Container"), MicroVM: value("MicroVM"), VM: value("VM") }
 }
 
-/** One switch per node profile; the changed set is saved with the card's "Save". */
+/** One switch per node profile; each saves by itself. Running stands are not touched: the set says what the catalog takes. */
 export function NodeProfilesCard() {
   const t = useT()
   const canWrite = useRole().can("platform.settings.write")
   const idPrefix = useId()
   const [settings, setSettings] = useCachedState<NodeProfileSettings | null>(CACHE_KEY, null)
-  // The switches not saved yet; null shows the saved set.
+  // What the person chose and the server has not answered yet; null shows the saved set.
   const [draft, setDraft] = useState<Ticks | null>(null)
   const [loadError, setLoadError] = useState<{ cause: unknown } | null>(null)
   // The profile whose switching off was refused: at least one profile stays on.
   const [refused, setRefused] = useState<NodeProfile | null>(null)
-  const [saving, setSaving] = useState(false)
-  const latest = useRef(draft)
-  useLayoutEffect(() => { latest.current = draft }, [draft])
+  // Saves go one after another, so quick changes never race; only the last answer is shown.
+  const queue = useRef(Promise.resolve())
+  const newest = useRef(0)
 
   const load = useCallback(async () => {
     setLoadError(null)
@@ -51,9 +50,7 @@ export function NodeProfilesCard() {
 
   useEffect(() => { queueMicrotask(() => void load()) }, [load])
 
-  const saved = settings ? ticksOf(settings) : null
-  const ticks = draft ?? saved
-  const dirty = !!draft && !!saved && PROFILES.some((key) => draft[key] !== saved[key])
+  const ticks = draft ?? (settings ? ticksOf(settings) : null)
 
   function toggle(profile: NodeProfile, on: boolean) {
     if (!ticks) return
@@ -64,27 +61,20 @@ export function NodeProfilesCard() {
     }
     setRefused(null)
     setDraft(next)
-  }
-
-  function cancel() {
-    setRefused(null)
-    setDraft(null)
-  }
-
-  async function save() {
-    if (saving || !dirty || !draft) return
-    const submitted = draft
-    setSaving(true)
-    try {
-      setSettings(await saveNodeProfiles({ Container: Number(submitted.Container), MicroVM: Number(submitted.MicroVM), VM: Number(submitted.VM) }))
-      // What was switched while saving stays unsaved.
-      if (latest.current === submitted) setDraft(null)
-      toast.success(t("admin.limits.saved"))
-    } catch (err) {
-      toast.error(localizedError(err))
-    } finally {
-      setSaving(false)
-    }
+    const mine = ++newest.current
+    queue.current = queue.current.then(async () => {
+      try {
+        const answer = await saveNodeProfiles({ Container: Number(next.Container), MicroVM: Number(next.MicroVM), VM: Number(next.VM) })
+        setSettings(answer)
+        if (mine !== newest.current) return
+        setDraft(null)
+        toast.success(t("admin.nodeProfiles.saved"), { id: CACHE_KEY })
+      } catch (err) {
+        if (mine !== newest.current) return
+        setDraft(null)
+        toast.error(localizedError(err), { id: CACHE_KEY })
+      }
+    })
   }
 
   return (
@@ -118,7 +108,6 @@ export function NodeProfilesCard() {
                 </div>
               )
             })}
-            {canWrite && <CardActions dirty={dirty} busy={saving} onSave={() => void save()} onCancel={cancel} />}
           </>
         )}
       </div>

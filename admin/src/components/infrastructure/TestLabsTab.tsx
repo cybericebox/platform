@@ -6,7 +6,7 @@ import Link from "next/link"
 import { ExternalLink, Info, Power } from "lucide-react"
 import { bulkTerminateTestLabs, getTestLabFacets, listTestLabsIndex, type TestLab } from "@/api/infrastructure"
 import { ImageWarningIcon, LabQueueIndicator } from "@/components/infrastructure/LabIndicators"
-import { ResourceCell } from "@/components/infrastructure/ResourceCell"
+import { ResourceCell, resourcesLine } from "@/components/infrastructure/ResourceCell"
 import { TestLabStatusBadge, testLabAuthor } from "@/components/infrastructure/labView"
 import { IndexTable, TimeText } from "@ui/table/IndexTable"
 import { useIndexList, type ColumnDef } from "@ui/table/useIndexList"
@@ -25,25 +25,26 @@ import { usePolling } from "@/lib/usePolling"
 const IDENTITY = "author"
 const BULK_LIMIT = 100
 const STATUSES = ["active", "expired"]
+const HIDDEN = ["variant"]
 
 /** The "Test labs" tab: catalog test labs on the table standard, with "End" one by one and in bulk. */
 export function TestLabsTab({ canWrite, onDetails }: { canWrite: boolean; onDetails: (lab: TestLab) => void }) {
   const t = useT()
   const columns = useMemo<ColumnDef<TestLab>[]>(() => [
-    { key: IDENTITY, label: t("admin.labs.testLabs.col.author"), sort: "author", width: 240, cell: (lab) => <Link href={`/users/detail?id=${encodeURIComponent(lab.AuthorID)}`} className="ib-table__name block min-w-0 truncate text-primary hover:underline">{testLabAuthor(lab)}</Link> },
-    { key: "exercise", label: t("admin.labs.testLabs.col.exercise"), sort: "exercise", width: 240, cell: (lab) => <a href={`${exercisesOrigin}/detail?id=${encodeURIComponent(lab.ExerciseID)}`} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1.5 hover:text-primary hover:underline"><span className="ib-table__name truncate">{lab.ExerciseName}</span><ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /></a> },
+    { key: IDENTITY, label: t("admin.labs.testLabs.col.author"), sort: "author", width: 170, cell: (lab) => <Link href={`/users/detail?id=${encodeURIComponent(lab.AuthorID)}`} className="ib-table__name block min-w-0 whitespace-normal break-words text-primary hover:underline">{testLabAuthor(lab)}</Link> },
+    { key: "exercise", label: t("admin.labs.testLabs.col.exercise"), sort: "exercise", width: 220, phone: "sub", cell: (lab) => <a href={`${exercisesOrigin}/detail?id=${encodeURIComponent(lab.ExerciseID)}`} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1.5 hover:text-primary hover:underline"><span className="ib-table__name whitespace-normal break-words">{lab.ExerciseName}</span><ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /></a> },
     { key: "variant", label: t("admin.labs.testLabs.col.variant"), sort: "variant", dim: true, width: 120, cell: (lab) => lab.VariantNumber > 0 ? t("admin.labs.testLabs.variant", { number: lab.VariantNumber }) : t("admin.labs.testLabs.noVariant") },
-    { key: "cpu", label: t("admin.labs.resources.cpu"), width: 150, cell: (lab) => <ResourceCell resources={lab.Resources} kind="cpu" /> },
-    { key: "memory", label: t("admin.labs.resources.memory"), width: 150, cell: (lab) => <ResourceCell resources={lab.Resources} kind="memory" /> },
-    { key: "created", label: t("admin.labs.testLabs.col.created"), sort: "createdAt", firstDesc: true, dim: true, width: 170, cell: (lab) => <TimeText iso={lab.CreatedAt}>{formatListDateTime(lab.CreatedAt)}</TimeText> },
-    { key: "until", label: t("admin.labs.testLabs.col.until"), sort: "expiresAt", dim: true, width: 170, cell: (lab) => <TimeText iso={lab.ExpiresAt}>{formatListDateTime(lab.ExpiresAt)}</TimeText> },
-    { key: "status", label: t("admin.labs.testLabs.col.status"), sort: "status", width: 200, cell: (lab) => <span className="inline-flex flex-wrap items-center gap-1.5"><TestLabStatusBadge status={lab.Status} /><LabQueueIndicator queue={lab.Queue} />{lab.ImageWarning && <ImageWarningIcon />}{lab.Expired && <Badge size="sm">{t("admin.labs.testLabs.expired")}</Badge>}</span> },
+    { key: "cpu", label: t("admin.labs.resources.cpu"), width: 140, phone: "sub", short: (lab) => resourcesLine(lab.Resources), cell: (lab) => <ResourceCell resources={lab.Resources} kind="cpu" /> },
+    { key: "memory", label: t("admin.labs.resources.memory"), width: 110, phone: "hide", cell: (lab) => <ResourceCell resources={lab.Resources} kind="memory" /> },
+    { key: "created", label: t("admin.labs.testLabs.col.created"), sort: "createdAt", firstDesc: true, dim: true, width: 120, phone: "hide", cell: (lab) => <TimeText iso={lab.CreatedAt}>{formatListDateTime(lab.CreatedAt)}</TimeText> },
+    { key: "until", label: t("admin.labs.testLabs.col.until"), sort: "expiresAt", dim: true, width: 120, cell: (lab) => <TimeText iso={lab.ExpiresAt}>{formatListDateTime(lab.ExpiresAt)}</TimeText> },
+    { key: "status", label: t("admin.labs.testLabs.col.status"), sort: "status", width: 140, phone: "sub", cell: (lab) => <span className="inline-flex flex-wrap items-center gap-1.5"><TestLabStatusBadge status={lab.Status} /><LabQueueIndicator queue={lab.Queue} />{lab.ImageWarning && <ImageWarningIcon />}{lab.Expired && <Badge size="sm">{t("admin.labs.testLabs.expired")}</Badge>}</span> },
   ], [t])
   const defs = useMemo<FilterDef[]>(() => [
     { key: "status", label: t("admin.labs.testLabs.col.status"), type: "choice", ops: ["in"], options: STATUSES.map((value) => ({ value, label: t(`admin.labs.testLabs.statusFilter.${value}`) })) },
   ], [t])
   const list = useIndexList<TestLab>({
-    table: "admin.labs.test-labs", columns, identity: IDENTITY, defs, defaultSort: { key: "createdAt", dir: "desc" },
+    table: "admin.labs.test-labs", columns, identity: IDENTITY, hidden: HIDDEN, defs, defaultSort: { key: "createdAt", dir: "desc" },
     fetch: listTestLabsIndex, rowId: (lab) => lab.ID, selectLimit: BULK_LIMIT,
   })
   usePolling(async () => { list.reload() }, true)

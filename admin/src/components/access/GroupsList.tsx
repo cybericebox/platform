@@ -56,7 +56,7 @@ function Groups() {
     <div className="ib-index">
       <IndexTable list={list} columns={columns} identity="name" title={t("admin.nav.groups")} rowId={(group) => group.ID} rowLabel={(group) => group.Name} defs={defs}
         facets={async (def, others) => localFacets(await read(others), def, others, spec)}
-        searchLabel={t("admin.access.groups.search")} emptyLabel={t("ui.table.nothingFound")} emptyInitialLabel={t("admin.access.groups.empty")} errorLabel={t("admin.access.groups.loadError")}
+        searchLabel={t("admin.access.groups.search")} emptyLabel={t("admin.access.groups.notFoundList")} emptyInitialLabel={t("admin.access.groups.empty")} errorLabel={t("admin.access.groups.loadError")}
         actionsLabel={t("admin.users.col.actions")} exportName="groups"
         actions={<Button className="shrink-0" onClick={() => act("groups.manage", () => setCreating(true))}>{t("admin.access.groups.create")}</Button>}
         emptyAction={<Button type="button" onClick={() => act("groups.manage", () => setCreating(true))}>{t("admin.access.groups.create")}</Button>} />

@@ -26,6 +26,6 @@ export function NeedsReservationTab({ events, error, onRetry, canRead, onEdit }:
     { key: "status", header: t("admin.resources.col.state"), filterValues: (event) => [statusOf(event)], sortValue: (event) => statusOf(event).label, cell: (event) => statusOf(event).label },
     { key: "actions", header: t("admin.resources.col.actions"), cell: (event) => canRead && <Button type="button" variant="outline" onClick={() => onEdit({ eventID: event.ID, name: event.Name })}><CalendarClock className="h-4 w-4" aria-hidden />{t("admin.resources.editor.open")}</Button> },
   ]
-  return <DataTable fill columns={columns} rows={events ?? undefined} rowKey={(event) => event.ID} loading={events === null && !error} error={events === null ? error : undefined} onRetry={onRetry} ariaLabel={t("admin.resources.tabs.needs")}
+  return <DataTable cards fill columns={columns} rows={events ?? undefined} rowKey={(event) => event.ID} loading={events === null && !error} error={events === null ? error : undefined} onRetry={onRetry} ariaLabel={t("admin.resources.tabs.needs")}
     search={{ label: t("admin.resources.requests.search"), text: (event) => `${event.Name} ${event.Tag}` }} defaultSort={{ field: "start", direction: "asc" }} emptyMessage={t("admin.resources.needs.empty")} errorMessage={t("admin.resources.needs.loadError")} />
 }

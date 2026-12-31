@@ -1,10 +1,10 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import { useState } from "react"
+import { useId, useState } from "react"
 import * as Popover from "@radix-ui/react-popover"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+import { Switch } from "@/components/ui/switch"
 import { Input } from "@/components/ui/input"
 import { CONTROL_SHAPE } from "@/components/ui/control"
 import { customRange, PERIOD_PRESETS } from "./period"
@@ -18,9 +18,10 @@ export function PeriodFilter({ period }: { period: Pick<PlatformPeriod, "preset"
   const [open, setOpen] = useState(false)
   const valid = customRange(from, to) !== null
   const custom = period.preset === "custom"
+  const compareID = useId()
   // A phone: one line each, scrolled sideways when they do not fit.
   const segment = (active: boolean) => `h-full shrink-0 whitespace-nowrap px-2 sm:px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${active ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`
-  return <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+  return <>
     <div role="group" aria-label={t("admin.platformAnalytics.period.label")} className={`inline-flex max-w-full overflow-x-auto [scrollbar-width:none] ${CONTROL_SHAPE}`}>
       {PERIOD_PRESETS.map((value) => <button key={value} type="button" data-in-field aria-pressed={value === period.preset} onClick={() => period.setPreset(value)} className={segment(value === period.preset)}>{t(`admin.platformAnalytics.period.${value}`)}</button>)}
       <Popover.Root open={open} onOpenChange={setOpen}>
@@ -35,6 +36,9 @@ export function PeriodFilter({ period }: { period: Pick<PlatformPeriod, "preset"
         </Popover.Portal>
       </Popover.Root>
     </div>
-    <Checkbox checked={period.compare} onChange={(event) => period.setCompare(event.target.checked)} label={t("admin.platformAnalytics.period.compare")} />
-  </div>
+    <label htmlFor={compareID} className="inline-flex items-center gap-2 text-sm text-foreground">
+      <Switch id={compareID} checked={period.compare} onCheckedChange={period.setCompare} />
+      {t("admin.platformAnalytics.period.compare")}
+    </label>
+  </>
 }

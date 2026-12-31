@@ -31,8 +31,6 @@ const report = {
   Failures: [{ Code: "image_pull", Labs: 3, Stands: 1, Events: 1, LastAt: "2026-09-29T10:00:00Z" }, { Code: "brand_new_code", Labs: 1, Stands: 0, Events: 1, LastAt: "2026-09-28T10:00:00Z" }],
   FailedLabs: 4,
   FailedStands: 1,
-  Capacity: [{ At: "2026-09-29T10:00:00Z", AllocatableCPUMillicores: 8000, RequestedCPUMillicores: 2000, AllocatableMemoryBytes: 8589934592, RequestedMemoryBytes: 1073741824, Agents: 2 }],
-  CapacityStepSeconds: 300,
 }
 const empty = { ...report, Stands: { Active: 0, Creating: 0, Ready: 0, Failed: 0, Removed: 0 }, TestLabs: { Active: 0, Expired: 0 }, StandHours: { TotalHours: 0, TotalEvents: 0, AllHours: 0, Kinds: [{ Kind: "event", Hours: 0, Labs: 0 }, { Kind: "moderators", Hours: 0, Labs: 0 }, { Kind: "test", Hours: 0, Labs: 0 }], Events: [] }, Peaks: [], TestLabPeaks: [], AllPeaks: [], PeakMax: 0, AllPeakMax: 0, Failures: [], FailedLabs: 0, FailedStands: 0, Capacity: [] }
 
@@ -59,7 +57,7 @@ describe("infrastructure analytics page", () => {
     expect(await screen.findByText("Стенди не працювали за цей період")).toBeInTheDocument()
     expect(screen.getByText("Збоїв за цей період не було")).toBeInTheDocument()
     expect(screen.getByText("Активних лабораторій за цей період не було")).toBeInTheDocument()
-    expect(container.querySelectorAll("[data-empty-state]").length).toBeGreaterThanOrEqual(5)
+    expect(container.querySelectorAll("[data-empty-state]").length).toBeGreaterThanOrEqual(3)
     expect(screen.queryByTestId("echart")).not.toBeInTheDocument()
   })
 
@@ -79,8 +77,8 @@ describe("infrastructure analytics page", () => {
     expect(await screen.findByText("Осінній CTF")).toBeInTheDocument()
     expect(mocks.apiGet.mock.calls[0][0]).toMatch(/^\/api\/analytics\/infrastructure\?from=.+&to=.+$/)
     expect(screen.getByRole("link", { name: "Осінній CTF" })).toHaveAttribute("href", "/events/detail?id=e1")
-    expect(screen.getByRole("link", { name: "Активні лабораторії зараз" })).toHaveAttribute("href", "/labs")
-    expect(screen.getByRole("link", { name: "Стенди зі збоєм зараз" })).toHaveAttribute("href", "/labs?status=failed")
+    expect(screen.getByRole("link", { name: "Активні лабораторії зараз" })).toHaveAttribute("href", "/laboratory/stands")
+    expect(screen.getByRole("link", { name: "Стенди зі збоєм зараз" })).toHaveAttribute("href", "/laboratory/stands?status=failed")
     const failures = screen.getByRole("table", { name: "Збої за причинами" })
     expect(within(failures).getByText("Не вдалося завантажити образ")).toBeInTheDocument()
     expect(within(failures).getByText("Інша причина")).toBeInTheDocument()
@@ -90,14 +88,14 @@ describe("infrastructure analytics page", () => {
     expect(screen.getByText("Стенди заходів: 6, організаторів: 1, тестові: 3")).toBeInTheDocument()
     expect(screen.getByText("Заходи: 40 год · організатори: 2,5 год · тестові: 2,5 год")).toBeInTheDocument()
     const charts = await screen.findAllByTestId("echart")
-    expect(charts.map((c) => c.textContent)).toEqual(["Усього|Стенди команд|Тестові лабораторії", "Доступно|Зарезервовано", "Доступно|Зарезервовано"])
+    expect(charts.map((c) => c.textContent)).toEqual(["Усього|Робочі стенди|Тестові стенди"])
   })
 
   it("lists the hours of every lab kind in its own table", async () => {
     mocks.apiGet.mockResolvedValue(report)
     render(<Page />)
     const kinds = await screen.findByRole("table", { name: "Години за типом лабораторії" })
-    for (const name of ["Команди заходів", "Команда організаторів", "Тестові лабораторії завдань"]) expect(within(kinds).getByText(name)).toBeInTheDocument()
+    for (const name of ["Команди заходів", "Команда організаторів", "Тестові стенди"]) expect(within(kinds).getByText(name)).toBeInTheDocument()
     expect(within(kinds).getAllByText("2,5 год", { selector: "td" })).toHaveLength(2)
   })
 
@@ -108,7 +106,7 @@ describe("infrastructure analytics page", () => {
     const rows = table.querySelectorAll("tbody tr")
     expect(rows[0]).toHaveTextContent("3,5 vCPU")
     expect(rows[0]).toHaveTextContent("8 ГіБ")
-    expect(rows[1]).toHaveTextContent(/250 мілі-ядер\s*запрошено/)
+    expect(rows[1]).toHaveTextContent(/0,25 vCPU\s*запрошено/)
     expect(rows[2].textContent).not.toMatch(/CPU/)
   })
 
@@ -116,20 +114,20 @@ describe("infrastructure analytics page", () => {
     mocks.apiGet.mockResolvedValue({ ...report, TestLabPeaks: [{ At: "2026-09-29T10:00:00Z", Peak: 0 }], Moderators: undefined, TestLabs: undefined, StandHours: { ...report.StandHours, Kinds: undefined, AllHours: undefined }, AllPeaks: undefined, AllPeakMax: undefined })
     render(<Page />)
     await screen.findByText("Осінній CTF")
-    expect((await screen.findAllByTestId("echart"))[0].textContent).toBe("Стенди команд")
+    expect((await screen.findAllByTestId("echart"))[0].textContent).toBe("Робочі стенди")
     expect(screen.getByText("42,5")).toBeInTheDocument()
   })
 
-  it("offers auto refresh, off by default, and exports each table with the period", async () => {
+  it("updates itself with no switch, and exports each table with the period", async () => {
     mocks.apiGet.mockResolvedValue(report)
     mocks.apiGetBlob.mockResolvedValue({ blob: new Blob(["x"]), filename: "x.csv" })
     URL.createObjectURL = vi.fn(() => "blob:x")
     URL.revokeObjectURL = vi.fn()
     render(<Page />)
     await screen.findByText("Осінній CTF")
-    expect(screen.getByRole("switch", { name: /Автооновлення/ })).toHaveAttribute("aria-checked", "false")
+    expect(screen.queryByRole("switch", { name: /Автооновлення/ })).not.toBeInTheDocument()
     const buttons = exportMenus()
-    expect(buttons).toHaveLength(5)
+    expect(buttons).toHaveLength(4)
     await exportFrom(buttons[2])
     await waitFor(() => expect(mocks.apiGetBlob).toHaveBeenCalled())
     expect(mocks.apiGetBlob.mock.calls[0][0]).toMatch(/^\/api\/analytics\/infrastructure\/export\.csv\?from=.+&to=.+&table=stand_hours$/)

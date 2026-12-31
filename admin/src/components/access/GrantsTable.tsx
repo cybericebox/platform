@@ -93,7 +93,7 @@ export function GrantsTable({ subject, own, adding, onAdding, onChanged }: {
   return <>
     <IndexTable bare list={list} columns={columns} identity="role" title={t("admin.access.tab.rights")} rowId={(row) => row.ID} rowLabel={nameOf} defs={defs}
       facets={async (def, others) => localFacets(await read(), def, others, spec)}
-      searchLabel={t("admin.access.roles.search")} emptyLabel={t("ui.table.nothingFound")} emptyInitialLabel={t("admin.access.grants.empty")} errorLabel={t("admin.access.grants.loadError")} actionsLabel={t("admin.users.col.actions")}
+      searchLabel={t("admin.access.roles.search")} emptyLabel={t("admin.access.roles.notFoundList")} emptyInitialLabel={t("admin.access.grants.empty")} errorLabel={t("admin.access.grants.loadError")} actionsLabel={t("admin.users.col.actions")}
       rowActions={canGrant ? (row) => !(person && row.GroupID) && takeable(row) && <Button variant="outline" className={dangerIconClass} onClick={() => act("roles.grant", () => { setTakeError(null); setTaking(row) })}>{t("admin.access.grants.take")}</Button> : undefined} />
     {adding && <GrantRoleDialog subject={subject} roles={roles.filter((r) => givenOnEverything(r) && mayGive(r, held, rights))} onClose={() => onAdding(false)} onGiven={() => { onAdding(false); changed() }} />}
     <ConfirmDialog open={taking !== null} tone="danger" busy={busy} busyLabel={t("busy.removing")} error={takeError}
