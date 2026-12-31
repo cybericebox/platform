@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -23,10 +25,14 @@ import (
 )
 
 // connect runs a stub and enrolls at it exactly as the platform does.
-func connect(t *testing.T) (*stub.Stub, *labagent.Client) {
+func connect(t *testing.T, more ...func(*stub.Options)) (*stub.Stub, *labagent.Client) {
 	t.Helper()
 	dir := t.TempDir()
-	s, err := stub.New(stub.Options{Dir: dir, Delay: 200 * time.Millisecond, Tick: 20 * time.Millisecond})
+	options := stub.Options{Dir: dir, Delay: 200 * time.Millisecond, Tick: 20 * time.Millisecond}
+	for _, set := range more {
+		set(&options)
+	}
+	s, err := stub.New(options)
 	require.NoError(t, err)
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
@@ -129,6 +135,21 @@ func TestDeployVPNAndScenarios(t *testing.T) {
 		require.NoError(t, existsErr)
 		return !exists
 	})
+}
+
+// A stub with a test network of its own hands its configuration out, as it is at that moment.
+func TestVPNConfigOfATestNetwork(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "lab.conf")
+	_, client := connect(t, func(o *stub.Options) { o.VPNConfigFile = file })
+	ctx := context.Background()
+	require.NoError(t, client.DeployLab(ctx, "g1", "lab", infraModel.LabMeta{}, topology()))
+	_, err := client.EnsureLabClient(ctx, "g1", "p-1")
+	require.Error(t, err, "the network is not there yet")
+	given := "[Interface]\nPrivateKey = test\n"
+	require.NoError(t, os.WriteFile(file, []byte(given), 0o600))
+	config, err := client.EnsureLabClient(ctx, "g1", "p-1")
+	require.NoError(t, err)
+	require.Equal(t, given, config)
 }
 
 // The managed lifecycle of an event: the birth receipt, a fenced and released stop, a restart and the retirement.

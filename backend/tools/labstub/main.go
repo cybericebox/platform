@@ -46,6 +46,7 @@ func run() error {
 		web      = flag.String("web", "127.0.0.1:18444", "address of the page behind the web and console links")
 		hosts    = flag.String("hosts", "localhost,127.0.0.1,::1,host.docker.internal", "names of the serving certificate")
 		delay    = flag.Duration("delay", 5*time.Second, "how long a lab takes to start")
+		vpn      = flag.String("vpn-config", "", "file with a WireGuard configuration of a test network, given to every VPN client; empty: a made-up one that leads nowhere")
 		scenario = flag.String("scenario", stub.ScenarioOK, "scenario at start: "+strings.Join(stub.Scenarios(), ", "))
 	)
 	flag.Parse()
@@ -57,7 +58,7 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("--web: %w", err)
 	}
-	s, err := stub.New(stub.Options{Dir: *dir, Hosts: strings.Split(*hosts, ","), Delay: *delay, Scenario: *scenario, LabsDomain: "labs.localhost:" + webPort})
+	s, err := stub.New(stub.Options{Dir: *dir, Hosts: strings.Split(*hosts, ","), Delay: *delay, Scenario: *scenario, LabsDomain: "labs.localhost:" + webPort, VPNConfigFile: *vpn})
 	if err != nil {
 		return err
 	}

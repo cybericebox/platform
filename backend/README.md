@@ -90,7 +90,8 @@ case of the admin panel.
 `tools/labstub` is a stand-in of the laboratory for tests only (never part of the image): the platform enrolls at it like at
 a real agent and sees labs, machines, VPN clients and checks that run nowhere. `go run ./tools/labstub` starts it and prints
 where its CA and one-time token are; `go run ./tools/labstub scenario slow` (`ok`, `device-fail`, `no-resources`, `lost`),
-`vpn on|off`, `checks pass|fail`, `token` and `status` drive the running one.
+`vpn on|off`, `checks pass|fail`, `token` and `status` drive the running one. `--vpn-config <file>` gives every VPN client the
+WireGuard configuration of a test network of yours instead of a made-up one.
 
 ## Configuration
 

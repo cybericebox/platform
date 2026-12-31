@@ -56,6 +56,9 @@ type Options struct {
 	LabsDomain string
 	WebScheme  string
 	Scenario   string
+	// VPNConfigFile is a WireGuard configuration of a real test network that every VPN client is given instead of the made-up one,
+	// so whoever joins with it reaches something. It is read for every client: the network may start after the stub.
+	VPNConfigFile string
 	// Tick is how often the monitoring stream looks for changes (default 500ms).
 	Tick time.Duration
 }
