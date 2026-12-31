@@ -6,6 +6,7 @@ import {useRouter} from "next/navigation";
 import {useQueryClient} from "@tanstack/react-query";
 import {EventButton} from "@/components/ui/EventButton";
 import {ServerDownPicture} from "@ui/state-pictures/StatePicture";
+import {PageOutline} from "@ui/page-outline/PageOutline";
 import {
     getServiceStatus,
     installServiceStatusTracking,
@@ -141,6 +142,7 @@ function OutageOverlay({onCheck}: {onCheck: () => Promise<void>}) {
     return <div className="ib-service-down" style={area ?? undefined} onKeyDown={onKeyDown}>
         <div ref={cardRef} className="ib-service-down__card" role="alertdialog" aria-modal={area ? undefined : true} aria-labelledby={titleId} aria-describedby={textId} tabIndex={-1}>
             <ServerDownPicture />
+            <PageOutline kind="network" />
             <h2 className="ib-service-down__title" id={titleId}>{t("shell.unavailable.title")}</h2>
             <p className="ib-service-down__text" id={textId}>{t("shell.unavailable.body")}</p>
             <p className="ib-service-down__status" role="status" aria-live="polite">{checking ? t("shell.unavailable.checking") : t("shell.unavailable.nextTry", {seconds})}</p>

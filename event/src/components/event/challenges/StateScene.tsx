@@ -5,6 +5,7 @@ import Link from "next/link";
 import {useT} from "@/i18n/useT";
 import {tPlural} from "@/i18n/t";
 import {EventStatePicture, type EventState} from "@ui/state-pictures/EventStatePicture";
+import {PageOutline, type OutlineKind} from "@ui/page-outline/PageOutline";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {useLiveResults} from "../live/useLiveResults";
 import {useParticipationStats} from "../participation/useParticipationStats";
@@ -15,12 +16,16 @@ import {momentWords, startPreposition} from "./challengeBoardModel";
 import {countdownText} from "./BreakLine";
 import "./stateScene.css";
 
+// The corner outline follows the meaning of the state, and is never the thing its own picture shows.
+const OUTLINE: Record<EventState, OutlineKind> = {before: "servers", break: "servers", hidden: "servers", pending: "laptop", noTeam: "laptop", finished: "shield", closed: "shield", unsolved: "network"};
+
 // A state that is alone in its area: its picture, its name and what stands under it, in the exact centre.
 export function StateScene({kind, title, share, clock, reached, children}: {kind: EventState; title: string; share?: number | null; clock?: ReactNode; reached?: boolean; children?: ReactNode}) {
-    return <section className="event-scene ib-page-racks" data-kind={kind} aria-label={title}>
+    return <section className="event-scene" data-kind={kind} aria-label={title}>
         <EventStatePicture state={kind} share={share} clock={clock} reached={reached} />
         <h2>{title}</h2>
         {children}
+        <PageOutline kind={OUTLINE[kind]} />
     </section>;
 }
 

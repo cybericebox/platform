@@ -10,21 +10,3 @@ body { background: transparent; }
 /* The design system's own shell and error page paint a ground of their own; its copies are not edited by hand. */
 html .ib-admin-shell__main, html .ib-error--page { background: transparent; }
 
-/* The outline of server racks in the corner of a quiet page: one message or one action and nothing else. Never with a
-   table, never where it would run under the words. */
-body:has(.state-pic--notfound, .state-pic--noaccess, .ib-page-racks):not(:has(table))::before {
-  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: var(--ib-action); opacity: .17;
-  -webkit-mask: url("assets/racks.svg") right -90px bottom -110px / 600px auto no-repeat, linear-gradient(315deg, #000 25%, transparent 62%);
-  -webkit-mask-composite: source-in;
-  mask: url("assets/racks.svg") right -90px bottom -110px / 600px auto no-repeat, linear-gradient(315deg, #000 25%, transparent 62%);
-  mask-composite: intersect;
-}
-@media (max-width: 767px) {
-  body:has(.state-pic--notfound, .state-pic--noaccess, .ib-page-racks):not(:has(table))::before {
-    -webkit-mask-size: 340px auto, auto; mask-size: 340px auto, auto;
-    -webkit-mask-position: right -50px bottom -40px, 0 0; mask-position: right -50px bottom -40px, 0 0;
-  }
-}
-@media (max-height: 640px) { body:has(.state-pic--notfound, .state-pic--noaccess, .ib-page-racks)::before { display: none !important; } }
-@media print { body:has(.state-pic--notfound, .state-pic--noaccess, .ib-page-racks)::before { display: none !important; } }

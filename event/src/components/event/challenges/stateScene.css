@@ -10,9 +10,8 @@
 .event-scene>.event-pp-one{width:min(100%,440px);margin-top:var(--ib-3);text-align:left}
 /* A phone gives the form the whole width: its two-way switch does not fit beside the state's own margins. */
 @media(max-width:600px){.event-scene:has(>.event-pp-one){padding-inline:0}}
-/* A state over its tiles is not a quiet page; with a form under the words the racks need a wide screen. */
-body:has(.event-scene.ib-page-racks~*)::before{display:none!important}
-@media(max-width:1399px),(max-height:780px){body:has(.event-scene>.event-pp-one)::before{display:none!important}}
+/* A state over its tiles, or beside the list of a task, is not a quiet page. */
+.event-scene:has(~*) .page-outline,.event-task .event-scene .page-outline{display:none}
 .event-scene__numbers{display:flex;justify-content:center;gap:var(--ib-8)}
 .event-scene__numbers>div{display:flex;flex-direction:column}
 .event-scene__numbers dd{order:-1;margin:0;color:var(--ib-ink);font-size:var(--ib-fs-32);font-weight:var(--ib-w-bold);line-height:1.15}

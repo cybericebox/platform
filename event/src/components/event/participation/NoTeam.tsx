@@ -123,7 +123,7 @@ export function NoTeam({event, rosterOpen, closedReason, linkCode, preview, crea
     };
     return <>
         {linkCode && <div className="event-participation__banners ib-banner-stack"><EventBanner tone="info" title={t("participation.noTeam.linkTitle")} /></div>}
-        <NoTeamScene title={t("participation.noTeam.invite")} note={t("participation.noTeam.note").replace(/([^.])$/, "$1.")} facts={facts}>
+        <NoTeamScene title={t("participation.noTeam.invite")} note={t("participation.noTeam.note").replace(/([^.])$/, "$1.")} facts={facts} form={fieldsQuery.data?.Enabled ? "long" : "short"}>
         <section className="event-pp-card event-pp-one" aria-label={t("participation.noTeam.ways")}>
             <header className="event-pp-card__head">
                 <div className="ib-seg ib-seg--block event-pp-one__switch" role="group" aria-label={t("participation.noTeam.ways")}>{(["create", "join"] as const).map(way =>

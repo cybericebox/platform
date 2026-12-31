@@ -3,6 +3,7 @@ import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import Link from "next/link"
 import { NoAccessPicture } from "@ui/state-pictures/StatePicture"
+import { PageOutline } from "@ui/page-outline/PageOutline"
 import { Button } from "@/components/ui/button"
 import { apiPost } from "@/api/client"
 import { useRole } from "@/lib/useRole"
@@ -43,6 +44,7 @@ export function NoAccessScreen({ title = t("auth.noAccess.title"), mode = "page"
   if (mode === "block") return (
     <div role="status" data-no-access className="flex h-full min-h-64 flex-col items-center justify-center gap-3 px-4 py-8 text-center">
       <NoAccessPicture />
+      <PageOutline kind="shield" />
       <h2 className="text-base font-semibold text-foreground">{title}</h2>
       <p className="max-w-md text-sm text-muted-foreground">{t("auth.noAccess.block")}</p>
       {back && <Button variant="outline" asChild className="mt-2"><Link href={back.href}>{back.label}</Link></Button>}
@@ -53,6 +55,7 @@ export function NoAccessScreen({ title = t("auth.noAccess.title"), mode = "page"
       <div className="flex w-full max-w-md flex-col">
         <div role="alert" className="flex flex-col items-center gap-3 rounded-lg border border-border bg-card p-8 text-center">
           <NoAccessPicture />
+          <PageOutline kind="shield" />
           <h1 className="text-lg font-semibold">{title}</h1>
           <p className="text-sm text-muted-foreground">{t("auth.noAccess.body", { email: me.Email })}</p>
           {failed && <p role="alert" className="text-sm text-destructive">{t("auth.noAccess.failed")}</p>}
