@@ -115,6 +115,17 @@ func newStateFixture(t *testing.T) *stateFixture {
 	return f
 }
 
+// withVariant is a store that gives the variant as the test has changed it.
+func (f *stateFixture) withVariant(t *testing.T) *postgresMocks.MockQuerier {
+	t.Helper()
+	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	variants, err := json.Marshal([]exerciseModel.Variant{f.variant})
+	require.NoError(t, err)
+	q.EXPECT().GetExerciseVersionByID(gomock.Any(), gomock.Any()).Return(postgres.ExerciseVersion{ID: f.deploy.VersionID, Variants: variants}, nil).AnyTimes()
+	q.EXPECT().GetOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(f.deploy, nil).AnyTimes()
+	return q
+}
+
 func passed(id string, first, changed time.Time) labCheckModel.Result {
 	return labCheckModel.Result{Group: "tu-group", Lab: "l-1", CheckID: id, State: labCheckModel.StatePassed, FirstPassedAt: &first, ChangedAt: changed, Detail: "device said " + id}
 }
@@ -189,6 +200,33 @@ func TestRunTestDeployChecks_AsksForTheChecksOfOneTask(t *testing.T) {
 	// The laboratory refusing (checks off) passes through.
 	infra.err = exerciseModel.ErrLabOptionUnavailable.WithPublicContext("options", "checks").Err()
 	require.ErrorIs(t, uc.RunTestDeployChecks(ctx, f.userID, f.deployID, f.continuousID), exerciseModel.ErrLabOptionUnavailable.Err())
+}
+
+// The check of a module may take "not passed" for an answer only when the lab looks again soon after it.
+func TestSolveStateCheck_SaysWhetherTheLabLooksSoon(t *testing.T) {
+	for name, c := range map[string]struct {
+		interval, timeout string
+		want              bool
+	}{"no schedule": {}, "often": {"10s", "", true}, "rare": {"10m", "", false}, "a long look": {"10s", "1m", false}} {
+		f := newStateFixture(t)
+		f.variant.Tasks[2].Check.State.Interval, f.variant.Tasks[2].Check.State.Conditions[0].Timeout = c.interval, c.timeout
+		infra := &checksInfra{fakeInfra: &fakeInfra{}}
+		uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: f.withVariant(t), Infra: infra})
+		uc.SetLabChecks(&memoryLabChecks{})
+		soon, err := uc.SolveStateCheck(context.Background(), f.userID, f.deployID, f.quietID)
+		require.NoError(t, err)
+		require.Equal(t, c.want, soon, name)
+		require.Empty(t, infra.asked, "the author allows no run on demand")
+
+		soon, err = uc.SolveStateCheck(context.Background(), f.userID, f.deployID, f.onceID)
+		require.NoError(t, err)
+		require.True(t, soon, "asked for now")
+		require.Len(t, infra.asked, 1)
+		infra.err = exerciseModel.ErrLabOptionUnavailable.Err()
+		soon, err = uc.SolveStateCheck(context.Background(), f.userID, f.deployID, f.onceID)
+		require.NoError(t, err)
+		require.False(t, soon, "refused, and there is no schedule")
+	}
 }
 
 func TestRunTestDeployChecks_IsRateLimitedPerTask(t *testing.T) {

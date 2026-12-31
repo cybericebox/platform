@@ -536,10 +536,17 @@ func (d *runDriver) judgeSolve(ctx context.Context, run assistantModel.Run, task
 func (d *runDriver) worth(ctx context.Context, run assistantModel.Run, t *assistantModel.SolveCheckTask, value string) (cbrun.Judgement, error) {
 	u := d.u
 	if t.ByState {
-		// Any answer means "look now". The laboratory needs a moment to check.
-		seen := false
-		for n := 0; ; n++ {
-			passed, known, err := u.solve.SolveStatePassed(ctx, run.Actor, run.DeployID, t.TaskID, n == 0)
+		// Any answer means "look now". The laboratory needs a moment to check; when it does not check soon, what it found before
+		// says nothing about this answer: only a passed state counts then.
+		soon, seen := false, false
+		for n, looked := 0, 0; ; n++ {
+			if !soon {
+				var err error
+				if soon, err = u.solve.SolveStateCheck(ctx, run.Actor, run.DeployID, t.TaskID); err != nil {
+					log.Warn().Err(err).Msg("Asking a lab to check a state failed")
+				}
+			}
+			passed, known, err := u.solve.SolveStatePassed(ctx, run.Actor, run.DeployID, t.TaskID)
 			if err != nil {
 				log.Warn().Err(err).Msg("Reading the state of a lab for a check failed")
 			}
@@ -547,10 +554,13 @@ func (d *runDriver) worth(ctx context.Context, run assistantModel.Run, t *assist
 			switch {
 			case passed:
 				return cbrun.Accepted, nil
-			case n >= statePolls && seen:
+			case soon && seen && looked >= statePolls:
 				return cbrun.Rejected, nil
-			case n >= statePolls:
+			case n >= 2*statePolls:
 				return cbrun.Unknown, nil
+			}
+			if soon {
+				looked++
 			}
 			if !sleep(ctx, u.runPoll) {
 				return "", ctx.Err()
@@ -578,7 +588,7 @@ func (d *runDriver) result(ctx context.Context, run assistantModel.Run, t *assis
 	t.Steps, t.Tokens, t.ExpectedMinutes = max(t.Steps, result.Steps), max(t.Tokens, t.TokensBefore+int64(result.Tokens)), max(result.ExpectedMinutes, 0)
 	solved := hasAccepted(t)
 	if !solved && t.ByState {
-		solved, _, _ = u.solve.SolveStatePassed(ctx, run.Actor, run.DeployID, t.TaskID, false)
+		solved, _, _ = u.solve.SolveStatePassed(ctx, run.Actor, run.DeployID, t.TaskID)
 	}
 	variant := 0
 	if plan, err := u.solve.SolvePlanOf(ctx, run.VersionID, run.VariantID); err == nil {

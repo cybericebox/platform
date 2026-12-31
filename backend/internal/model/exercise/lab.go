@@ -285,6 +285,20 @@ func (v Variant) BuildLabChecks(topology Topology, resolved []ResolvedConditions
 	return out, nil
 }
 
+// Every is how often the laboratory looks at the state by its schedule: never more often than one look may take. 0 is no schedule.
+func (s *StateCheck) Every() time.Duration {
+	every, err := parseInterval(s.Interval)
+	if err != nil || every <= 0 {
+		return 0
+	}
+	for _, c := range s.Conditions {
+		if limit, parseErr := time.ParseDuration(c.Timeout); parseErr == nil {
+			every = max(every, limit)
+		}
+	}
+	return every
+}
+
 // parseInterval reads the interval of a state check; empty or "0" is no schedule.
 func parseInterval(s string) (time.Duration, error) {
 	if s == "" || s == "0" {

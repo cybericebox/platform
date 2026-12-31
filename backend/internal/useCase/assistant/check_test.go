@@ -133,6 +133,8 @@ type fakeSolve struct {
 	// hold stops the building of a text until it is closed.
 	hold  chan struct{}
 	joins bool
+	// rare: the laboratory does not look at a state soon after an answer.
+	rare bool
 }
 
 const (
@@ -183,7 +185,10 @@ func (f *fakeSolve) JudgeSolveAnswer(_ context.Context, _, _, task uuid.UUID, va
 	}
 	return exerciseUseCase.SolveRejected, nil
 }
-func (f *fakeSolve) SolveStatePassed(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, bool) (bool, bool, error) {
+func (f *fakeSolve) SolveStateCheck(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (bool, error) {
+	return !f.rare, nil
+}
+func (f *fakeSolve) SolveStatePassed(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (bool, bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.passed, true, nil
@@ -510,6 +515,22 @@ func TestATaskJudgedByTheLabAndANetworkThatDoesNotAnswer(t *testing.T) {
 	r.ended(t, run.ID, assistantModel.RunFinished)
 	if a, b := r.task(run.ID, 0), r.task(run.ID, 1); a.Outcome != assistantModel.SolveSolved || b.Outcome != assistantModel.SolveUnchecked || b.Reason != assistantModel.SolveReasonNetwork || !b.SolverRemoved {
 		t.Fatalf("%+v %+v", a, b)
+	}
+}
+
+// A lab that looks at the state seldom has said "not passed" before the answer: that does not make the answer wrong.
+func TestAStateThatIsNotLookedAtInTimeIsNotAWrongAnswer(t *testing.T) {
+	r := newCheckRig(t)
+	r.solve.plan.Tasks, r.solve.rare = r.solve.plan.Tasks[:1], true
+	r.solve.plan.Tasks[0].State = true
+	run := r.begin(t)
+	lead(t, r.uc)
+	one := r.solver(t, run.ID, 0)
+	r.answer(t, one.ID, "done", cbrun.Unknown)
+	r.finish(t, one.ID, cbrun.Result{Verdict: "unsolved", CleanEnd: true})
+	r.ended(t, run.ID, assistantModel.RunFinished)
+	if a := r.task(run.ID, 0); a.Outcome != assistantModel.SolveUnchecked || a.Reason != assistantModel.SolveReasonJudge {
+		t.Fatalf("%+v", a)
 	}
 }
 

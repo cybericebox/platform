@@ -45,7 +45,8 @@ type (
 		SolveContentHash(ctx context.Context, exerciseID uuid.UUID) (string, error)
 		SolveBriefOf(ctx context.Context, owner, deployID, taskID uuid.UUID) (exerciseUseCase.SolveBrief, error)
 		JudgeSolveAnswer(ctx context.Context, owner, deployID, taskID uuid.UUID, value string) (exerciseUseCase.SolveJudgement, error)
-		SolveStatePassed(ctx context.Context, owner, deployID, taskID uuid.UUID, ask bool) (passed, known bool, err error)
+		SolveStateCheck(ctx context.Context, owner, deployID, taskID uuid.UUID) (soon bool, err error)
+		SolveStatePassed(ctx context.Context, owner, deployID, taskID uuid.UUID) (passed, known bool, err error)
 	}
 
 	// CheckInput is a check to start. Session is the chat it is told to ("" without one); Tasks names the tasks to check, all of

@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gofrs/uuid"
 
@@ -354,9 +355,41 @@ func parseChoice(shown eventChallengeModel.SnapshotAnswer, value string) (eventC
 	return out, len(out.Options) > 0
 }
 
-// SolveStatePassed says whether the check of a state task of the owner's test lab has passed. With ask the laboratory is asked
-// to check now, when the task allows it; otherwise it checks by its own clock. known is false while there is no result.
-func (u *ExerciseUseCase) SolveStatePassed(ctx context.Context, owner, deployID, taskID uuid.UUID, ask bool) (passed, known bool, err error) {
+// solveStateSoon is the longest schedule of a state check that is waited for after an answer.
+const solveStateSoon = 45 * time.Second
+
+// SolveStateCheck has the laboratory look at a state task now. soon is false when it does not look soon after this: the author
+// allows no run on demand (the laboratory refuses it too), or it was refused this time, and the schedule is rare or there is none.
+// What is known then may be from before the answer.
+func (u *ExerciseUseCase) SolveStateCheck(ctx context.Context, owner, deployID, taskID uuid.UUID) (soon bool, err error) {
+	deploy, err := u.testDeploys.GetOwned(ctx, deployID, owner)
+	if err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) {
+			return false, nil
+		}
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to load test deploy").Err()
+	}
+	if deploy.IsStatic() || u.labChecks == nil {
+		return false, nil
+	}
+	_, variant, _, err := u.loadVersionVariant(ctx, deploy.VersionID, deploy.VariantID)
+	if err != nil {
+		return false, err
+	}
+	at := slices.IndexFunc(variant.Tasks, func(t exerciseModel.Task) bool { return t.ID == taskID })
+	if at < 0 || variant.Tasks[at].Check.State == nil {
+		return false, nil
+	}
+	if u.RunTestDeployChecks(ctx, owner, deployID, taskID) == nil {
+		return true, nil
+	}
+	every := variant.Tasks[at].Check.State.Every()
+	return every > 0 && every <= solveStateSoon, nil
+}
+
+// SolveStatePassed says whether the check of a state task of the owner's test lab has passed. known is false while there is no
+// result.
+func (u *ExerciseUseCase) SolveStatePassed(ctx context.Context, owner, deployID, taskID uuid.UUID) (passed, known bool, err error) {
 	deploy, err := u.testDeploys.GetOwned(ctx, deployID, owner)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
@@ -366,9 +399,6 @@ func (u *ExerciseUseCase) SolveStatePassed(ctx context.Context, owner, deployID,
 	}
 	if deploy.IsStatic() || u.labChecks == nil {
 		return false, false, nil
-	}
-	if ask {
-		_ = u.RunTestDeployChecks(ctx, owner, deployID, taskID) // refused when it is not allowed: the clock checks it then
 	}
 	_, variant, _, err := u.loadVersionVariant(ctx, deploy.VersionID, deploy.VariantID)
 	if err != nil {
