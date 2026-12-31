@@ -132,8 +132,7 @@ func (u *ImageRegistryUseCase) checkPlatform(ctx context.Context, s imageRegistr
 	if token := u.open(s.PushTokenCiphertext, PushContext); token == "" {
 		pushT = next.PushCheck.Apply(imageRegistryModel.Inconclusive(imageRegistryModel.ReasonNotConfigured), now)
 	} else {
-		client := u.newClient(s.Provider, s.Repository, s.Account, token)
-		pushT = next.PushCheck.Apply(u.ping(ctx, client.Ping), now)
+		pushT = next.PushCheck.Apply(u.ping(ctx, u.pingWith(s, token, (*ociregistry.Client).Ping)), now)
 	}
 	// without a pull token the push token pulls: there is nothing separate to check
 	next.PullCheck = imageRegistryModel.Check{}
@@ -142,8 +141,7 @@ func (u *ImageRegistryUseCase) checkPlatform(ctx context.Context, s imageRegistr
 		if token := u.open(s.PullTokenCiphertext, PullContext); token == "" {
 			pullT = next.PullCheck.Apply(imageRegistryModel.Inconclusive(imageRegistryModel.ReasonNotConfigured), now)
 		} else {
-			client := u.newClient(s.Provider, s.Repository, s.Account, token)
-			pullT = next.PullCheck.Apply(u.ping(ctx, client.PingPull), now)
+			pullT = next.PullCheck.Apply(u.ping(ctx, u.pingWith(s, token, (*ociregistry.Client).PingPull)), now)
 		}
 	}
 

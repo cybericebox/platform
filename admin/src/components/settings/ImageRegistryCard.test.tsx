@@ -250,6 +250,66 @@ describe("ImageRegistryCard", () => {
     })
   })
 
+  describe("Amazon ECR", () => {
+    const amazon: ImageRegistrySettings = {
+      ...saved, Provider: "amazon", Account: "AWS", Repository: "123456789012.dkr.ecr.eu-west-1.amazonaws.com/modules/platform", PullTokenSet: true,
+    }
+    const id = "AKIAEXAMPLEWRITER000", secret = "secret/of/the+writer"
+    const field = (name: string) => screen.getByLabelText(starred(name))
+    const pushID = () => field("Ключ для запису: Access key ID")
+    const pushSecret = () => field("Ключ для запису: Secret access key")
+    const saveButton = () => screen.getByRole("button", { name: "Зберегти" })
+
+    it("joins the two halves of each key and the typed address", async () => {
+      renderCard(empty)
+      fireEvent.keyDown(screen.getByRole("button", { name: "Постачальник" }), { key: "ArrowDown" })
+      fireEvent.click(await screen.findByRole("menuitemradio", { name: "Amazon ECR" }))
+      expect(screen.queryByLabelText(starred("Обліковий запис"))).toBeNull()
+      expect(screen.getByText(/Пароль реєстру Amazon діє 12 годин/)).toBeTruthy()
+      fireEvent.change(field("Адреса реєстру"), { target: { value: "123456789012.dkr.ecr.eu-west-1.amazonaws.com" } })
+      fireEvent.change(field("Репозиторій"), { target: { value: "modules/platform" } })
+      fireEvent.change(pushID(), { target: { value: ` ${id}` } })
+      expect(saveButton()).toBeDisabled()
+      fireEvent.change(pushSecret(), { target: { value: `${secret} ` } })
+      expect(saveButton()).toBeEnabled()
+      fireEvent.change(field("Ключ лише для читання: Access key ID"), { target: { value: "AKIAEXAMPLEREADER000" } })
+      expect(saveButton()).toBeDisabled()
+      fireEvent.change(field("Ключ лише для читання: Secret access key"), { target: { value: secret } })
+      save.mockResolvedValue(amazon)
+      fireEvent.click(saveButton())
+      await waitFor(() => expect(save).toHaveBeenCalledWith({
+        Provider: "amazon", Account: "AWS", Repository: amazon.Repository, PushToken: `${id}:${secret}`, PullToken: `AKIAEXAMPLEREADER000:${secret}`, ClearPullToken: false,
+      }))
+      await waitFor(() => expect((pushID() as HTMLInputElement).value).toBe(""))
+      expect((pushSecret() as HTMLInputElement).value).toBe("")
+    })
+
+    it.each([
+      ["a host of China", "Адреса реєстру", "123456789012.dkr.ecr.cn-north-1.amazonaws.com.cn", /Введіть адресу на зразок/],
+      ["a host that only starts right", "Адреса реєстру", "123456789012.dkr.ecr.eu-west-1.amazonaws.com.example.com", /Введіть адресу на зразок/],
+      ["a repository in capitals", "Репозиторій", "Modules", /Введіть назву репозиторію/],
+      ["a temporary key", "Ключ для запису: Access key ID", "ASIAEXAMPLEWRITER000", /починається з AKIA/],
+      ["a secret that is not one", "Ключ для запису: Secret access key", "short", /Введіть секретний ключ доступу/],
+    ])("names %s beside its field once it is left", (_, name, value, message) => {
+      renderCard(amazon)
+      fireEvent.change(field(name), { target: { value } })
+      expect(screen.queryByText(message)).toBeNull()
+      expect(saveButton()).toBeDisabled()
+      fireEvent.blur(field(name))
+      expect(field(name)).toHaveAccessibleDescription(message)
+    })
+
+    it("puts the server's refusal of a key beside its ID", async () => {
+      renderCard(amazon)
+      fireEvent.change(pushID(), { target: { value: id } })
+      fireEvent.change(pushSecret(), { target: { value: secret } })
+      save.mockRejectedValue(new ApiError(400, { Status: { Code: 22835, Context: { token: "push" } } }, "x", undefined, 22835))
+      fireEvent.click(saveButton())
+      await waitFor(() => expect(pushID()).toHaveAccessibleDescription(/починається з AKIA/))
+      expect(pushSecret()).not.toHaveAttribute("aria-invalid")
+    })
+  })
+
   describe("credential check", () => {
     const ok: RegistryCheck = { State: "ok", CheckedAt: "2026-10-18T09:00:00Z", Reason: "", AttemptedAt: "2026-10-18T09:00:00Z", Failure: "" }
     const broken: RegistryCheck = { State: "broken", CheckedAt: "2026-10-18T09:00:00Z", Reason: "unauthorized", AttemptedAt: "2026-10-18T09:00:00Z", Failure: "" }

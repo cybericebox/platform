@@ -269,9 +269,9 @@ func (u *ImageRegistryUseCase) EventImagesAvailability(ctx context.Context, even
 }
 
 // agentRefuses is true for a credential the laboratory agent rejects (it would
-// refuse the whole deploy): an empty password or a username with ':'.
+// refuse the whole deploy): an empty or too long password or a username with ':'.
 func agentRefuses(username, password string) bool {
-	return password == "" || strings.Contains(username, ":")
+	return password == "" || len(password) > imageRegistryModel.MaxPullPasswordBytes || strings.Contains(username, ":")
 }
 
 // checkImages checks the distinct non-empty images, at most parallelChecks at
@@ -301,6 +301,12 @@ func (u *ImageRegistryUseCase) checkImages(parent context.Context, images []stri
 			return nil, contextErr(parent, err)
 		}
 		c.platform, c.platformToken = s, token
+		if token != "" {
+			// once for all images of the call: the same password travels with each
+			if c.client, c.login, c.loginErr = u.client(ctx, s, token, false); c.loginErr != nil {
+				log.Warn().Err(c.loginErr).Msg("image registry: signing in failed")
+			}
+		}
 	}
 	results := make([]checkResult, len(distinct))
 	sem := make(chan struct{}, parallelChecks)
@@ -339,6 +345,9 @@ type imageChecker struct {
 
 	platform      imageRegistryModel.Settings
 	platformToken string
+	client        *ociregistry.Client
+	login         registryLogin
+	loginErr      error
 }
 
 type checkResult struct {
@@ -379,14 +388,17 @@ func (c *imageChecker) checkPlatform(ctx context.Context, image string, ref imag
 		return unavailableResult(image, imageRegistryModel.ReasonNotConfigured)
 	}
 	s := c.platform
-	if agentRefuses(s.Account, c.platformToken) {
+	if c.loginErr != nil {
+		return unavailableResult(image, ReasonOf(c.loginErr))
+	}
+	if agentRefuses(c.login.username, c.login.password) {
 		return unavailableResult(image, imageRegistryModel.ReasonUnauthorized)
 	}
 	host, path := s.Provider.Address(s.Repository)
 	identity := "platform:" + string(s.Provider) + "/" + s.Account + "/" + s.Repository + "@" + strconv.FormatInt(s.UpdatedAt.UnixNano(), 10)
-	r := c.manifest(ctx, image, identity, ref.Digest, c.u.newClient(s.Provider, s.Repository, s.Account, c.platformToken), false)
+	r := c.manifest(ctx, image, identity, ref.Digest, c.client, false)
 	r.rewritten = host + "/" + path + "@" + ref.Digest
-	r.credential = &infraModel.RegistryCredential{Registry: host, Username: s.Account, Password: c.platformToken}
+	r.credential = &infraModel.RegistryCredential{Registry: host, Username: c.login.username, Password: c.login.password}
 	return r
 }
 

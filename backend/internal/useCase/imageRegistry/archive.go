@@ -90,9 +90,13 @@ func (u *ImageRegistryUseCase) inspectManifest(ctx context.Context, ref imageReg
 	var cause error
 	var used string
 	for _, a := range attempts {
-		have, found, headErr := u.newClient(s.Provider, s.Repository, s.Account, a.token).ManifestDigest(ctx, tag)
+		client, _, headErr := u.client(ctx, s, a.token, false)
 		if headErr == nil {
-			return have, found, nil
+			var have string
+			var found bool
+			if have, found, headErr = client.ManifestDigest(ctx, tag); headErr == nil {
+				return have, found, nil
+			}
 		}
 		cause, used = headErr, a.name
 		log.Warn().Err(headErr).Str("tag", tag).Str("token", a.name).Msg("image archive: manifest check failed")

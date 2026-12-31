@@ -2,12 +2,15 @@ package imageRegistryUseCase
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
 	"github.com/cybericebox/platform/backend/internal/model"
 	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
 	inboxUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/inbox"
+	appErr "github.com/cybericebox/platform/backend/pkg/err"
+	"github.com/cybericebox/platform/backend/pkg/ociregistry"
 )
 
 type (
@@ -31,7 +34,8 @@ type (
 
 	// SaveSettingsInput: an empty token keeps the stored one (when the provider
 	// and account stay the same); ClearPullToken removes the pull token. For Google the repository opens with the
-	// registry host, the account is always _json_key and a token is the JSON key of a service account.
+	// registry host, the account is always _json_key and a token is the JSON key of a service account. Amazon is the
+	// same with the account AWS and "<access key id>:<secret access key>".
 	SaveSettingsInput struct {
 		Provider, Account, Repository string
 		PushToken, PullToken          string
@@ -107,7 +111,7 @@ func (u *ImageRegistryUseCase) SaveImageRegistrySettings(ctx context.Context, in
 	if err != nil {
 		return SettingsView{}, err
 	}
-	if err := u.newClient(next.Provider, next.Repository, next.Account, push).Ping(ctx); err != nil {
+	if err := u.pingWith(next, push, (*ociregistry.Client).Ping)(ctx); err != nil {
 		return SettingsView{}, Unavailable(err, "push")
 	}
 	// The pull token to verify: the new one, else the kept one (it must still
@@ -118,9 +122,19 @@ func (u *ImageRegistryUseCase) SaveImageRegistrySettings(ctx context.Context, in
 		dropKeptPull = pull == ""
 	}
 	if pull != "" {
-		if err := u.newClient(next.Provider, next.Repository, next.Account, pull).PingPull(ctx); err != nil {
+		if err := u.pingWith(next, pull, (*ociregistry.Client).PingPull)(ctx); err != nil {
 			return SettingsView{}, Unavailable(err, "pull")
 		}
+	}
+	// what a lab will pull with (made by the pings just now) must be something the laboratory takes
+	pulling := pull
+	if pulling == "" {
+		pulling = push
+	}
+	if l, err := u.login(ctx, next.Provider, next.Repository, next.Account, pulling, false); err != nil {
+		return SettingsView{}, Unavailable(err, "")
+	} else if next.Provider == imageRegistryModel.ProviderAmazon && len(l.password) > imageRegistryModel.MaxPullPasswordBytes {
+		return SettingsView{}, imageRegistryModel.ErrPullPasswordTooLong.Err()
 	}
 
 	if sameAccount {
@@ -219,10 +233,11 @@ func newToken(p imageRegistryModel.Provider, token, name string) (string, error)
 		return "", nil
 	}
 	token, err := p.NormalizeToken(token)
-	if err != nil {
-		return "", imageRegistryModel.ErrInvalidServiceAccountKey.WithPublicContext(imageRegistryModel.ContextToken, name).Err()
+	var refused appErr.ErrorCreator
+	if errors.As(err, &refused) {
+		return "", refused.WithPublicContext(imageRegistryModel.ContextToken, name).Err()
 	}
-	return token, nil
+	return token, err
 }
 
 // pushToken is the token to use: the given one, else the stored push token of
