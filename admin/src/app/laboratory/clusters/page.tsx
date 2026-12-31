@@ -1,6 +1,5 @@
 "use client"
 
-import Link from "next/link"
 import { Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import { useT } from "@/i18n/useT"
@@ -9,7 +8,7 @@ import { NoAccess } from "@/components/rbac/NoAccess"
 import { NodeProfilesCard } from "@/components/settings/NodeProfilesCard"
 import { PageHeader } from "@/components/ui/page-header"
 import { LoadingArea } from "@/components/ui/spinner"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { LinkTabs } from "@/components/ui/link-tabs"
 import { useAccess } from "@/lib/access"
 import { verdict } from "@/lib/pageGates"
 import { useRole } from "@/lib/useRole"
@@ -28,12 +27,7 @@ function Clusters() {
   if (!clusters && !profiles) return <NoAccess message={t("admin.labs.noAccess")} />
   const views: View[] = [...(clusters ? ["clusters"] as const : []), ...(profiles ? ["profiles"] as const : [])]
   const shown = views.find((view) => view === tab) ?? views[0]
-  // The shared tabs, each one an address of its own.
-  const slices = views.length > 1 ? <Tabs value={shown} className="min-w-0 max-w-full">
-    <TabsList aria-label={t("admin.clusters.slices")}>
-      {views.map((view) => <TabsTrigger key={view} value={view} asChild><Link href={view === "clusters" ? "/laboratory/clusters" : `/laboratory/clusters?tab=${view}`}>{t(TITLE[view])}</Link></TabsTrigger>)}
-    </TabsList>
-  </Tabs> : null
+  const slices = views.length > 1 ? <LinkTabs label={t("admin.clusters.slices")} value={shown} tabs={views.map((view) => ({ value: view, href: view === "clusters" ? "/laboratory/clusters" : `/laboratory/clusters?tab=${view}`, label: t(TITLE[view]) }))} /> : null
   if (shown === "clusters") return <AgentsPage slices={slices} />
   return <div className="ib-index">
     <PageHeader title={t("admin.nav.clusters")} onTitleLine="always" />

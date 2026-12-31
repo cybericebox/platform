@@ -1,7 +1,7 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import Link from "next/link"
+import { LinkTabs } from "@/components/ui/link-tabs"
 import { usePathname } from "next/navigation"
 
 const TABS = [
@@ -13,7 +13,5 @@ const TABS = [
 export function TemplateChannelTabs() {
   const t = useT()
   const pathname = (usePathname() ?? "").replace(/\/$/, "")
-  return <nav aria-label={t("admin.notif.templates.channels")} className="ib-tabs ib-tabs--page min-w-0 max-w-full">
-    {TABS.map((tab) => <Link key={tab.href} href={tab.href} aria-current={pathname === tab.href ? "page" : undefined}>{t(tab.labelKey)}</Link>)}
-  </nav>
+  return <LinkTabs label={t("admin.notif.templates.channels")} value={pathname} tabs={TABS.map((tab) => ({ value: tab.href, href: tab.href, label: t(tab.labelKey) }))} />
 }

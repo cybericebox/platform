@@ -1,12 +1,12 @@
 "use client"
 
-import Link from "next/link"
 import { Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import { useT } from "@/i18n/useT"
 import { AuditLogPage } from "@/components/audit/AuditLogPage"
 import { Journal } from "@/components/access/Journal"
 import { NoAccess } from "@/components/rbac/NoAccess"
+import { LinkTabs } from "@/components/ui/link-tabs"
 import { LoadingArea } from "@/components/ui/spinner"
 import { useAccess } from "@/lib/access"
 import { useRole } from "@/lib/useRole"
@@ -20,10 +20,10 @@ function Audit() {
   const access = has("audit.view")
   if (!all && !access) return status === "loading" ? <LoadingArea className="h-full" label={t("admin.loading")} /> : <NoAccess message={t("admin.audit.noAccess")} />
   const shown = access && (tab === "access" || !all) ? "access" : "all"
-  const slices = all && access ? <nav aria-label={t("admin.audit.slices")} className="ib-tabs ib-tabs--page min-w-0 max-w-full">
-    <Link href="/logs/audit" aria-current={shown === "all" ? "page" : undefined}>{t("admin.audit.slice.all")}</Link>
-    <Link href="/logs/audit?tab=access" aria-current={shown === "access" ? "page" : undefined}>{t("admin.audit.slice.access")}</Link>
-  </nav> : null
+  const slices = all && access ? <LinkTabs label={t("admin.audit.slices")} value={shown} tabs={[
+    { value: "all", href: "/logs/audit", label: t("admin.audit.slice.all") },
+    { value: "access", href: "/logs/audit?tab=access", label: t("admin.audit.slice.access") },
+  ]} /> : null
   return shown === "access" ? <Journal slices={slices} /> : <AuditLogPage slices={slices} />
 }
 
