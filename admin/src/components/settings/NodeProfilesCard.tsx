@@ -80,7 +80,7 @@ export function NodeProfilesCard() {
   return (
     <FormCard title={t("admin.nodeProfiles.title")}>
       {/* The height of the three rows, so the loader does not shift the page. */}
-      <div className="flex min-h-[7rem] flex-col gap-3">
+      <div className="flex min-h-[11rem] flex-col gap-3">
         {loadError ? (
           <LoadError className="flex-1" message={t("admin.limits.loadError")} error={loadError.cause} onRetry={() => void load()} />
         ) : !settings || !ticks ? (
@@ -94,8 +94,11 @@ export function NodeProfilesCard() {
                 <div key={profile} data-profile={profile} className="space-y-1">
                   <div className="flex items-center gap-3">
                     <Switch id={id} checked={ticks[profile]} disabled={!canWrite} onCheckedChange={(on) => toggle(profile, on)}
-                      aria-invalid={refused === profile || undefined} aria-describedby={[warning && `${id}-state`, refused === profile && `${id}-note`].filter(Boolean).join(" ") || undefined} />
-                    <label htmlFor={id} className="min-w-0 flex-1 text-sm font-medium">{t(`admin.nodeProfiles.${profile}`)}</label>
+                      aria-invalid={refused === profile || undefined} aria-describedby={[`${id}-hint`, warning && `${id}-state`, refused === profile && `${id}-note`].filter(Boolean).join(" ")} />
+                    <span className="min-w-0 flex-1">
+                      <label htmlFor={id} className="block text-sm font-medium">{t(`admin.nodeProfiles.${profile}`)}</label>
+                      <span id={`${id}-hint`} className="block text-xs text-muted-foreground">{t(`admin.nodeProfiles.${profile}Hint`)}</span>
+                    </span>
                     {warning && (
                       <HoverTooltip text={t("admin.nodeProfiles.notRunnable")} describe tap>
                         <span id={`${id}-state`} tabIndex={0} className="flex shrink-0 items-center gap-1 text-xs font-medium text-[var(--ib-warn)]">
