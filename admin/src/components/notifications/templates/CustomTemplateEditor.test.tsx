@@ -4,6 +4,8 @@ import { ApiError } from "@/api/client"
 import { CustomTemplateEditor } from "./CustomTemplateEditor"
 import { templateInput, templateMessage } from "@/components/notifications/broadcast/broadcastMessage"
 
+const may = vi.hoisted(() => ({ open: true }))
+vi.mock("@/components/shell/useMayOpen", () => ({ useMayOpen: () => () => may.open }))
 const api = vi.hoisted(() => ({ get: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), replace: vi.fn(), push: vi.fn() }))
 vi.mock("@/api/notifications/broadcastTemplates", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/notifications/broadcastTemplates")>()),
@@ -30,9 +32,15 @@ function template(id: string, patch: Record<string, unknown> = {}) {
   }
 }
 
-beforeEach(() => { Object.values(api).forEach((fn) => fn.mockReset()) })
+beforeEach(() => { may.open = true; Object.values(api).forEach((fn) => fn.mockReset()) })
 
 describe("custom template editor", () => {
+  it("leads back to the broadcasts for a person without the templates page", () => {
+    may.open = false
+    render(<CustomTemplateEditor id="" channel="email" />)
+    expect(screen.getAllByRole("link", { name: "Розсилки" })[0]).toHaveAttribute("href", "/notifications/broadcasts")
+  })
+
   it("starts on the page's channel and creates the template from the broadcast fields", async () => {
     api.create.mockResolvedValue(template("new1", { Name: "Старт" }))
     render(<CustomTemplateEditor id="" channel="email" />)

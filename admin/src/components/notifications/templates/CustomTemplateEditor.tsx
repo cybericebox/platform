@@ -17,6 +17,7 @@ import { toast } from "@/components/ui/toast"
 import { BroadcastMessageFields, BroadcastMessagePreview } from "@/components/notifications/broadcast/BroadcastMessageFields"
 import { TemplateNameField, templateSaveError } from "@/components/notifications/broadcast/SaveTemplateDialog"
 import { emptyMessage, messageComplete, templateInput, templateMessage, templateNameError, type BroadcastMessage } from "@/components/notifications/broadcast/broadcastMessage"
+import { useMayOpen } from "@/components/shell/useMayOpen"
 import { customTemplateHref, type TemplateChannel } from "./customTemplates"
 
 // The templates page a custom template is opened from.
@@ -24,6 +25,9 @@ const pages: Record<TemplateChannel, { href: string; title: string }> = {
   email: { href: "/notifications/templates/email", title: "admin.notif.list.title" },
   in_app: { href: "/notifications/templates/in-app", title: "admin.notif.inapp.list.title" },
 }
+
+// Where someone without the templates page goes back to: they came from the broadcasts.
+const broadcasts = { href: "/notifications/broadcasts", title: "ui.notif.broadcast.title" }
 
 // A template just created here: its editor address opens with it at once, without a loader.
 const justSaved = new Map<string, BroadcastTemplate>()
@@ -58,7 +62,8 @@ export function CustomTemplateEditor({ id, channel }: { id: string; channel: Tem
 function TemplateForm({ channel, initial }: { channel: TemplateChannel; initial: BroadcastTemplate | null }) {
   const t = useT()
   const router = useRouter()
-  const page = pages[channel]
+  const mayOpen = useMayOpen()
+  const page = mayOpen(pages[channel].href) ? pages[channel] : broadcasts
   const [saved, setSaved] = useState(initial)
   const fresh = (): BroadcastMessage => ({ ...emptyMessage(), email: channel === "email", inApp: channel === "in_app" })
   const [name, setName] = useState(initial?.Name ?? "")
