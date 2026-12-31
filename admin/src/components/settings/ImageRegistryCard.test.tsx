@@ -265,7 +265,7 @@ describe("ImageRegistryCard", () => {
       fireEvent.keyDown(screen.getByRole("button", { name: "Постачальник" }), { key: "ArrowDown" })
       fireEvent.click(await screen.findByRole("menuitemradio", { name: "Amazon ECR" }))
       expect(screen.queryByLabelText(starred("Обліковий запис"))).toBeNull()
-      expect(screen.getByText(/Пароль реєстру Amazon діє 12 годин/)).toBeTruthy()
+      expect(screen.getByText("Стенди, що працюють довше 12 годин, не зможуть перезапустити пристрій.")).toBeTruthy()
       fireEvent.change(field("Адреса реєстру"), { target: { value: "123456789012.dkr.ecr.eu-west-1.amazonaws.com" } })
       fireEvent.change(field("Репозиторій"), { target: { value: "modules/platform" } })
       fireEvent.change(pushID(), { target: { value: ` ${id}` } })

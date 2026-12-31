@@ -2232,7 +2232,7 @@
   "admin.imageRegistry.google.check.pull": "Ключ для читання",
   "admin.imageRegistry.provider.amazon": "Amazon ECR",
   "admin.imageRegistry.amazon.note": "Використовуйте користувачів IAM лише для цього реєстру: один із правом запису й видалення в цьому репозиторії, другий лише для читання.",
-  "admin.imageRegistry.amazon.lifetimeWarning": "Пароль реєстру Amazon діє 12 годин, і стенд зберігає той, з яким його запущено. У стенді, старшому за 12 годин, скинутий або перезапущений пристрій більше не запуститься; запущені пристрої працюють далі.",
+  "admin.imageRegistry.amazon.lifetimeWarning": "Стенди, що працюють довше 12 годин, не зможуть перезапустити пристрій.",
   "admin.imageRegistry.amazon.host": "Адреса реєстру",
   "admin.imageRegistry.amazon.hostHelp": "Адреса приватного реєстру: номер облікового запису й регіон. Приймаються лише адреси Amazon ECR.",
   "admin.imageRegistry.amazon.hostPlaceholder": "123456789012.dkr.ecr.eu-west-1.amazonaws.com",

@@ -2232,7 +2232,7 @@
   "admin.imageRegistry.google.check.pull": "Read-only key",
   "admin.imageRegistry.provider.amazon": "Amazon ECR",
   "admin.imageRegistry.amazon.note": "Use IAM users made for this registry only: one that may write and delete in this repository, one that may only read it.",
-  "admin.imageRegistry.amazon.lifetimeWarning": "A registry password of Amazon lives 12 hours, and a stand keeps the one it was started with. In a stand older than 12 hours a device that is reset or restarted does not start again; running devices go on working.",
+  "admin.imageRegistry.amazon.lifetimeWarning": "A stand older than 12 hours cannot restart its devices.",
   "admin.imageRegistry.amazon.host": "Registry address",
   "admin.imageRegistry.amazon.hostHelp": "The address of the private registry: the account number and the region. Only addresses of Amazon ECR are accepted.",
   "admin.imageRegistry.amazon.hostPlaceholder": "123456789012.dkr.ecr.eu-west-1.amazonaws.com",
