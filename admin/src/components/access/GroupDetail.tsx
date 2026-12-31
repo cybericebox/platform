@@ -168,7 +168,7 @@ function AddMembersDialog({ taken, busy, error, onClose, onAdd }: { taken: Reado
     <Dialog open onOpenChange={(next) => { if (!next && !busy) onClose() }}>
       <DialogContent aria-describedby={undefined}>
         <DialogHeader><DialogTitle>{t("admin.access.groups.addMember")}</DialogTitle></DialogHeader>
-        <UserPicker value={picked} onChange={setPicked} />
+        <UserPicker side="top" value={picked} onChange={setPicked} />
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <DialogFooter>
           <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t("confirm.cancel")}</Button>

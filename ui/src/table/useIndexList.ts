@@ -1,7 +1,7 @@
 "use client"
 // The state of an index page (docs/specs/UI-TABLES.md): search, filters (the address, f.<key>), sort, page and size
 // (the address, saved with the view), the saved view (columns, widths), the rows of the current request and the selection.
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { hasCached, useCachedState } from "@host/lib/pageCache"
 import { onServiceRestored } from "@host/lib/serviceStatus"
 import { useUrlState } from "@host/lib/useUrlState"
@@ -48,8 +48,16 @@ export type ColumnDef<Row> = {
 export type ListQuery = { search: string; bag: FilterBag; page: number; pageSize: number; sortBy: string; sortDir: "asc" | "desc"; cursor?: string | null }
 export type ListPage<Row> = { Items?: Row[] | null; Total?: number | null; NextCursor?: string | null }
 
-export function useIndexList<Row>({ table, scope = "", hidden, columns, identity, defs, defaultSort, fetch, rowId, selectable = () => true, selectLimit = 200, defaultBag, cursor }: {
+/** The address names of one table: a second table of a page reads and writes its own. */
+function prefixed<V>(prefix: string, values: Record<string, V>): Record<string, V> {
+  return Object.fromEntries(Object.entries(values).map(([key, value]) => [prefix + key, value]))
+}
+
+export function useIndexList<Row>({ table, scope = "", urlPrefix = "", hidden, columns, identity, defs, defaultSort, fetch, rowId, selectable = () => true, selectLimit = 200, defaultBag, cursor }: {
   table: string
+  /** A table that shares its page with another one names its search, filters, sort and page in the address with this
+   *  in front («signals.q»). The first table of a page has none, so kept addresses still work. */
+  urlPrefix?: string
   /** The object the rows belong to, for a table on an object's page. */
   scope?: string
   columns: readonly { key: string; width: number }[]
@@ -74,17 +82,19 @@ export function useIndexList<Row>({ table, scope = "", hidden, columns, identity
   const defaultCols = useMemo(() => hidden ? allKeys.filter((key) => !hidden.includes(key)) : allKeys, [allKeys, hidden])
   const { view, cols, update, reset, changed, serverView } = useTableView({ table, allKeys, identity, defaultCols })
   const filterDefaults = Object.fromEntries(defs.map((def) => [urlKey(def.key), ""]))
-  const [query, setQuery] = useUrlState({ q: "", page: "1", at: "", size: view.size ?? "50", sort: view.sort ?? defaultSort.key, dir: view.dir ?? defaultSort.dir, ...filterDefaults })
+  const [address, setAddress] = useUrlState(prefixed(urlPrefix, { q: "", page: "1", at: "", size: view.size ?? "50", sort: view.sort ?? defaultSort.key, dir: view.dir ?? defaultSort.dir, ...filterDefaults }))
+  const query = Object.fromEntries(Object.entries(address).map(([key, value]) => [key.slice(urlPrefix.length), value])) as Record<string, string>
+  const setQuery = useCallback((patch: Record<string, string>) => setAddress(prefixed(urlPrefix, patch)), [setAddress, urlPrefix])
 
   // The saved view arrives after the address was read: its sort and page size apply unless the address names its own.
   useEffect(() => {
     if (!serverView) return
     const own = new URLSearchParams(window.location.search)
     const patch: Record<string, string> = {}
-    if (serverView.sort && !own.has("sort") && !own.has("dir")) { patch.sort = serverView.sort; patch.dir = serverView.dir ?? "asc" }
-    if (serverView.size && !own.has("size")) patch.size = serverView.size
+    if (serverView.sort && !own.has(`${urlPrefix}sort`) && !own.has(`${urlPrefix}dir`)) { patch.sort = serverView.sort; patch.dir = serverView.dir ?? "asc" }
+    if (serverView.size && !own.has(`${urlPrefix}size`)) patch.size = serverView.size
     if (Object.keys(patch).length > 0) setQuery(patch)
-  }, [serverView, setQuery])
+  }, [serverView, setQuery, urlPrefix])
 
   const bag = bagFromUrl(query, defs)
   const page = Math.max(1, Number(query.page) || 1)

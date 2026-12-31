@@ -142,7 +142,7 @@ export function EnrollDialog({ onClose, onDone }: { onClose: () => void; onDone:
 
   // The errors of a step show only after its own button, not on a step just opened.
   return <Wizard title={t("admin.agents.add.title")} submitLabel={t("admin.agents.add.submit")} busy={busy} busyLabel={t("busy.adding")} error={error} dirty={!!(name || endpoint || token || ca) || priority !== "100"} onSubmit={submit} onClose={onClose} steps={[
-    { key: "agent", title: t("admin.agents.add.stepAgent"), check: () => { const ok = valid(["name", "endpoint", "priority"]); if (ok) setValidated(false); return ok }, content: <div className="grid gap-4">
+    { key: "agent", title: t("admin.agents.add.stepAgent"), check: () => { const ok = valid(["name", "endpoint", "priority"]); if (ok) setValidated(false); return ok }, content: <div data-wizard-fit className="grid gap-4">
       <Field error={fields.name || serverFields.name} id="agent-name" label={t("admin.agents.form.name")} required>
         <Input id="agent-name" value={name} maxLength={AGENT_NAME_MAX} autoComplete="off" onChange={(event) => { setServerFields((current) => ({ ...current, name: "" })); setName(event.target.value) }} />
       </Field>
@@ -153,7 +153,7 @@ export function EnrollDialog({ onClose, onDone }: { onClose: () => void; onDone:
         <NumberField id="agent-priority" value={priority} onValue={(value) => { setServerFields((current) => ({ ...current, priority: "" })); setPriority(value) }} />
       </Field>
     </div> },
-    { key: "access", title: t("admin.agents.add.stepAccess"), check: () => valid(["token", "ca"]), content: <div className="grid gap-4">
+    { key: "access", title: t("admin.agents.add.stepAccess"), check: () => valid(["token", "ca"]), content: <div data-wizard-fit className="grid gap-4">
       <Field error={fields.token || serverFields.token} id="agent-token" label={t("admin.agents.form.token")} help={t("admin.agents.form.tokenHelp")} required>
         <PasswordInput id="agent-token" value={token} autoComplete="off" spellCheck={false} onChange={(event) => { setServerFields((current) => ({ ...current, token: "" })); setToken(event.target.value) }} />
       </Field>

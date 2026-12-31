@@ -104,6 +104,7 @@
 .ib-table--fixed :is(th, td):not(.ib-table__actions) { overflow: hidden; text-overflow: ellipsis; }
 /* A table sized by its content: every value is whole on one line, a flexible column takes the free room and is cut. */
 .ib-table--content :is(th, td) { white-space: nowrap; }
+.ib-table--content > tbody.ib-table__state td { white-space: normal; }
 @container (min-width: 768px) { .ib-table--content td .flex-wrap { flex-wrap: nowrap !important; } }
 .ib-table--content td.ib-table__grow { max-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ib-table__least { display: block; height: 0; }

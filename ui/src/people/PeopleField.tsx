@@ -18,7 +18,7 @@ export type PickedPerson = { id: string; name: string; email: string }
  * Several people in one standard field (page standard 16.8): the list under the field has a checkbox for each;
  * the chosen ones stand above the field and are taken back there.
  */
-export function PeopleField({ value, onChange, search, keyOf = (person) => person.id, maxSelected, showSelected = true }: {
+export function PeopleField({ value, onChange, search, keyOf = (person) => person.id, maxSelected, showSelected = true, side = "bottom" }: {
   value: PickedPerson[]
   onChange: (people: PickedPerson[]) => void
   /** The people who fit the typed text; the first ones for an empty text. */
@@ -27,6 +27,8 @@ export function PeopleField({ value, onChange, search, keyOf = (person) => perso
   keyOf?: (person: PickedPerson) => string
   maxSelected?: number
   showSelected?: boolean
+  /** "top" in a dialog whose buttons stand right under the field, so the list does not cover them. */
+  side?: "top" | "bottom"
 }) {
   const t = useT()
   const [text, setText] = useState("")
@@ -66,9 +68,9 @@ export function PeopleField({ value, onChange, search, keyOf = (person) => perso
     </ul>}
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Anchor asChild><div><Input type="text" autoComplete="off" value={text} aria-label={t("ui.notif.broadcast.users.search")} placeholder={t("ui.person.search")}
-        onChange={(event) => { setText(event.target.value); setOpen(true) }} onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={(event) => { fromField(event); if (event.key === "Enter") event.preventDefault() }} /></div></Popover.Anchor>
+        onChange={(event) => { setText(event.target.value); setOpen(true) }} onClick={() => setOpen(true)} onKeyDown={(event) => { fromField(event); if (event.key === "Enter") event.preventDefault(); if (event.key === "ArrowDown") setOpen(true) }} /></div></Popover.Anchor>
       <Popover.Portal container={container}>
-      <Popover.Content {...list} role="presentation" align="start" sideOffset={FIELD_GAP} collisionPadding={8} onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}
+      <Popover.Content {...list} role="presentation" side={side} align="start" sideOffset={FIELD_GAP} collisionPadding={8} onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}
         onInteractOutside={(event) => { if (inside(event.target as Node)) event.preventDefault() }}
         className={`z-(--ib-z-popover,80) max-h-[min(20rem,var(--radix-popover-content-available-height))] w-[var(--radix-popover-trigger-width)] overflow-y-auto p-1 ${FIELD_POPUP}`}>
         {failed ? <LoadError compact message={t("ui.notif.broadcast.users.loadError")} error={failed.cause} onRetry={() => { setFailed(null); setReload((n) => n + 1) }} />

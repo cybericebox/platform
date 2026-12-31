@@ -64,7 +64,7 @@ export default function Page() {
               {mayOpen(ATTENTION_HREF[item.Kind])
                 ? <Link href={ATTENTION_HREF[item.Kind]} className="inline-flex min-w-0 items-center gap-2 text-sm font-medium text-foreground hover:underline">{said(item)}<ArrowUpRight aria-hidden="true" className="h-4 w-4 opacity-60" /></Link>
                 : <span className="min-w-0 text-sm font-medium text-foreground">{said(item)}</span>}
-              {item.Items && item.Items.length > 0 && <span className="flex flex-wrap gap-x-3 gap-y-1 text-sm">{item.Items.map((entry) => {
+              {item.Items && item.Items.length > 0 && <span className="flex min-w-0 max-w-full flex-wrap gap-x-3 gap-y-1 text-sm [&>*]:min-w-0 [&>*]:break-words">{item.Items.map((entry) => {
                 const label = [item.Kind === "open_errors" ? errorTitle(entry.Label) : entry.Label, entry.Same > 1 && `× ${entry.Same}`].filter(Boolean).join(" ")
                 return mayOpen(entry.Href) ? <Link key={entry.Href + entry.Label} href={entry.Href} className="text-primary hover:underline">{label}</Link>
                   : <span key={entry.Href + entry.Label} className="text-muted-foreground">{label}</span>
