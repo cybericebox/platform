@@ -11,7 +11,7 @@ import { BRAND_HEAD, BRAND_ICE, BRAND_TAIL } from "@/i18n/brand"
 export function ShellFrame() {
   const t = useT()
   return (
-    <div className="flex h-dvh overflow-hidden bg-background">
+    <div className="flex h-dvh overflow-hidden">
       <div aria-hidden="true" data-frame-side className="ib-admin-side h-full w-[var(--ib-admin-side-w)] shrink-0 bg-[var(--ib-brand)] text-[var(--ib-on-brand)] max-md:hidden!">
         <div className="ib-admin-side__head">
           <Logo size={32} className="shrink-0" />
@@ -27,7 +27,7 @@ export function ShellFrame() {
           <span className="ib-admin-side__user"><span className="ib-admin-side__avatar"><UserIcon size={16} /></span></span>
         </div>
       </div>
-      <div className="flex min-w-0 flex-1 flex-col bg-[var(--ib-surface)]">
+      <div className="flex min-w-0 flex-1 flex-col">
         <header data-frame-bar className="ib-topbar sticky top-0 z-40 justify-between md:hidden! max-md:px-4!">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <span aria-hidden="true" className="shrink-0 rounded-md p-1.5 text-muted-foreground md:hidden"><Menu className="h-5 w-5" /></span>
@@ -38,7 +38,7 @@ export function ShellFrame() {
             <span data-placeholder className="inline-flex h-9 w-9 items-center justify-center"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--ib-brand)] text-[var(--ib-on-brand)]"><UserIcon size={16} /></span></span>
           </div>
         </header>
-        <main id="main" tabIndex={-1} className="relative flex min-h-0 flex-1 flex-col overflow-auto bg-background p-4 md:px-6 md:py-4"><LoadingArea className="h-full flex-1" label={t("admin.loading")} /></main>
+        <main id="main" tabIndex={-1} className="relative flex min-h-0 flex-1 flex-col overflow-auto p-4 md:px-6 md:py-4"><LoadingArea className="h-full flex-1" label={t("admin.loading")} /></main>
       </div>
     </div>
   )

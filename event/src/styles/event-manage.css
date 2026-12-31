@@ -963,7 +963,7 @@ p.event-in-place__ghost{margin:0}
 :is(.event-manage-shell,.event-participant-shell) .ib-admin-side[data-folded] .event-manage-brand__tip{flex:none}
 /* The next page is on the way: the plain loader in the middle of the content area, no frame around it. */
 /* The page behind the frames and blocks is the light grey of the platform panel; tables and fields stay white. */
-.event-manage-shell .ib-admin-shell__main{position:relative;background:var(--ib-paper)}
+.event-manage-shell .ib-admin-shell__main{position:relative}
 .event-manage-wait{position:absolute;inset:var(--ib-topbar-h) 0 0;z-index:20;display:flex;background:var(--ib-surface)}
 /* A page that is only its loader fills the content area, so the loader stands in its middle. */
 /* A page that is not there stands in the middle of the whole free area. */

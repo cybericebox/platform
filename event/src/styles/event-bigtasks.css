@@ -25,12 +25,10 @@
 .event-sheet__act{padding:var(--ib-4) var(--ib-8);border-top:1px solid var(--ib-line)}
 .event-sheet__act:empty{display:none}
 .event-sheet .event-confirm.event-confirm{flex-wrap:wrap;gap:var(--ib-2);padding:0}
-.event-participant-shell .ib-admin-shell__main:has(.event-sheet){background:var(--ib-paper)}
 /* The editor's canvas draws the same ground: it otherwise paints a previewed page as a plain surface. */
 .event-page-editor .event-manage-content__preview .event-manage-content__preview-window:has(.event-sheet),
 .event-page-editor .event-manage-content__preview .event-manage-content__preview-window>div:has(.event-sheet){--ib-paper:inherit;background:var(--ib-paper)}
 /* Outside the event the ground is grey too, under the bar. */
-.event-guest-shell:has(.event-sheet){background:var(--ib-paper)}
 /* Outside the event no menu pads the page: it brings its own air, and is as wide inside it as anywhere. */
 .event-organiser-page.is-sheet.is-outside{box-sizing:border-box;width:100%;max-width:calc(760px + 2 * var(--ib-4));margin-inline:auto;padding:var(--ib-8) var(--ib-4)}
 @media(max-width:767px){.event-organiser-page.is-sheet.is-outside>h1{position:static;width:auto;height:auto;overflow:visible;clip-path:none}

@@ -2,7 +2,7 @@
    It stays while the page scrolls and spans the scroll area's own padding. */
 /* The shell centres its pages with a margin of its own: the line is as wide as the scroll area. */
 .event-manage-shell .ib-admin-shell__scroll>.event-page-line{max-width:none;margin:calc(-1 * var(--ib-6)) calc(-1 * var(--ib-6)) var(--ib-6)}
-.event-page-line{position:sticky;top:calc(-1 * var(--ib-6));z-index:5;display:flex;flex:none;flex-wrap:wrap;align-items:center;column-gap:var(--ib-3);min-height:64px;padding:0 var(--ib-6);background:var(--ib-paper)}
+.event-page-line{position:sticky;top:calc(-1 * var(--ib-6));z-index:5;display:flex;flex:none;flex-wrap:wrap;align-items:center;column-gap:var(--ib-3);min-height:64px;padding:0 var(--ib-6);background:var(--ib-ground)}
 .event-manage-shell .ib-admin-shell__scroll>.event-page-line:not(:has(>.event-page-line__tabs,>.event-page-line__own:not(:empty))){margin-bottom:0}
 .event-page-line[hidden]{display:none}
 .event-page-line__tabs{display:flex;gap:var(--ib-6);min-width:0;overflow-x:auto;scrollbar-width:none}
