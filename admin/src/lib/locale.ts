@@ -24,5 +24,6 @@ export function formatListDateTime(iso: string | null | undefined): string {
 }
 
 export function formatListDate(iso: string | null | undefined): string {
-  return formatDateTime(iso, LIST_DATE)
+  // Dots in every language, as the other dates of the panel.
+  return formatDateTime(iso, LIST_DATE).replaceAll("/", ".")
 }

@@ -517,7 +517,7 @@
   "admin.events.edit.title": "Редагувати захід",
   "admin.events.edit.description": "Змініть тег, назву або період доступності.",
   "admin.events.field.tag": "Тег (піддомен)",
-  "admin.events.field.tagPlaceholder": "назва-заходу",
+  "admin.events.field.tagPlaceholder": "тег",
   "admin.events.field.name": "Назва",
   "admin.events.field.nameHelp": "Внутрішня назва для адміністраторів платформи. Публічна назва спочатку збігається з нею, але організатори можуть змінити її окремо.",
   "admin.events.field.tagHelp": "Частина адреси заходу перед основним доменом: 3–63 символи, малі латинські літери, цифри та дефіс (не на початку чи в кінці, не два поспіль), наприклад prep-khctf.\nТой самий тег можна повторно використати лише для періодів, що не перетинаються.",
@@ -3231,5 +3231,7 @@
   "admin.notif.settings.notFound": "Сповіщень не знайдено",
   "admin.notif.list.notFound": "Шаблонів не знайдено",
   "ui.tpl.editor.factLabelPlaceholder": "Назва…",
-  "ui.notif.banners.title": "Банери"
+  "ui.notif.banners.title": "Банери",
+  "ui.notif.banners.targets.site.exercises": "Каталог завдань",
+  "ui.notif.menu.journal": "Журнал сповіщень"
 }

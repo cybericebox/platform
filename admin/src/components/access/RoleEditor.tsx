@@ -69,13 +69,15 @@ function RoleForm({ source, onSaved }: { source: AccessRole; onSaved: () => void
   const { rights: catalogue, held, has, mine, act } = useAccess()
   const [tab, setTab] = usePageTab(TABS, KEEP)
   // What the form started from, moved forward by a save: the button works only for a change.
-  const [base, setBase] = useState(() => ({
-    name: roleName(source.Key, source.Name),
+  const [kept, setBase] = useState(() => ({
     stored: source.Name,
     // Full access stores no rights: it is every right.
     rights: new Set(source.Builtin ? catalogue.map((r) => r.Right) : source.Rights) as ReadonlySet<string>,
   }))
-  const [name, setName] = useState(base.name)
+  // A ready-made role is named in the language of the moment: only what the person typed is held.
+  const base = { ...kept, name: roleName(source.Key, kept.stored) }
+  const [edited, setName] = useState<string | null>(null)
+  const name = edited ?? base.name
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(base.rights))
   const [busy, setBusy] = useState(false)
   const [nameError, setNameError] = useState("")
@@ -99,7 +101,8 @@ function RoleForm({ source, onSaved }: { source: AccessRole; onSaved: () => void
     try {
       await updateRole(source.Key, { Name: stored, Description: source.Description, Kind: source.Kind, Rights: catalogue.filter((r) => chosen.has(r.Right) && fitsKind(r, source.Kind)).map((r) => r.Right) })
       toast.success(t("admin.access.roles.saved"))
-      setBase({ name, stored, rights: new Set(chosen) })
+      setBase({ stored, rights: new Set(chosen) })
+      setName(null)
       onSaved()
     } catch (err) {
       // A taken name belongs to its field; everything else is about the whole form.

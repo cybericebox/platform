@@ -2,8 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
-// The words of the product: here the content is a «завдання» (in English an «exercise»; a «task» is only a part of
-// it), the answer is a «прапор». «Модуль» / "module" is a word of the catalog site only.
+// The words of the product: here the content is a «завдання» (in English a «task»), the answer is a «прапор». «Модуль» / "module" is a word of the catalog site only.
 // «прапорець» is a checkbox only, so a key that means one goes into CHECKBOX_KEYS.
 const OLD_UK = /підзавдан|прапорец|прапорц/i
 const OLD_EN = /sub-?task/i
@@ -29,10 +28,10 @@ describe("the words of tasks", () => {
     expect(offenders(["messages/en.json", ...files("messages/editor", ".en.json")], OLD_EN)).toEqual([])
   })
 
-  // Texts that name the whole: an exercise, never a task.
-  it("calls the whole an exercise", () => {
+  // Texts that name the whole: a task in English too, as «завдання» in Ukrainian.
+  it("calls the whole a task", () => {
     const en = new Map(messages("messages/en.json"))
-    for (const key of ["admin.access.kind.module","admin.access.scope.module","admin.access.right.module_edit","admin.audit.subject.module","admin.events.field.infrastructure"]) expect(en.get(key), key).toMatch(/exercise/i)
+    for (const key of ["admin.access.kind.module","admin.access.scope.module","admin.access.right.module_edit","admin.audit.subject.module","admin.events.field.infrastructure"]) expect(en.get(key), key).toMatch(/task/i)
   })
 
   it("keeps «модуль» out of the messages", () => {
