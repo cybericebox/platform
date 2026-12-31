@@ -322,6 +322,6 @@ function RouteRow({ path, index, disabled, gateways, onRemove }: { path: string;
       </div>
     </div>
     {!disabled && <HoverTooltip text={t("admin.exTopo.removeRoute")}><Button type="button" variant="ghost" size="icon" aria-label={t("admin.exTopo.removeRoute")} onClick={onRemove}
-      className="ib-btn--danger-icon mt-6 h-8 w-8 text-destructive opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"><Trash2 aria-hidden="true" className="h-4 w-4" /></Button></HoverTooltip>}
+      className="row-reveal ib-btn--danger-icon mt-6 h-8 w-8 text-muted-foreground"><Trash2 aria-hidden="true" className="h-4 w-4" /></Button></HoverTooltip>}
   </div>
 }

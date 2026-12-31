@@ -24,7 +24,7 @@ import { opponentsNamingTask } from "@/lib/editor/opponentRefs"
 export function TasksView() {
   const t = useT()
   const { variantIndex, disabled, baseIndex } = useEditor()
-  const { fields, rows, add, moveTo, removeAt, dependentsOf } = useTaskList(variantIndex)
+  const { fields, rows, add, moveTo, removeAt, joinAt, dependentsOf } = useTaskList(variantIndex)
   const [selected, setSelected] = useEditorPosition("task")
   const [removing, setRemoving] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
@@ -47,7 +47,7 @@ export function TasksView() {
   const opponents = removingTask?.Key ? getValues("Variants").filter((variant) => !variant.LinkedTo).reduce((sum, variant) => sum + opponentsNamingTask(variant, removingTask.Key), 0) : 0
   return <section className="subtasks">
     <TaskRail rows={rows} selected={active} onSelect={setSelected} editable={editable} phone={phone}
-      onAdd={(kind) => setSelected(add(kind))} onMove={(from, to) => { moveTo(from, to); setSelected(to) }} onRemove={setRemoving} />
+      onAdd={(kind) => setSelected(add(kind))} onMove={(from, to) => { moveTo(from, to); setSelected(to) }} onJoin={joinAt} onRemove={setRemoving} />
     <div key={fields[active].id} className="subtasks-pane">
       <TaskFormView variantIndex={variantIndex} taskIndex={active} />
     </div>

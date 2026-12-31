@@ -159,3 +159,18 @@
 .g-code__state{height:min(560px,70vh)}
 
 .g-prose .g-sublead{margin-top:var(--ib-2)}
+
+/* A narrow column: the rows of a wide table stand as blocks, each value under the name of its column. */
+.g-body{container-type:inline-size}
+@container (max-width:660px){
+  .g-tablewrap[data-stack] table,.g-tablewrap[data-stack] tbody,.g-tablewrap[data-stack] tr{display:block;min-width:0}
+  .g-tablewrap[data-stack] thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .g-tablewrap[data-stack] tr{padding:var(--ib-2) 0;border-bottom:1px solid var(--ib-line)}
+  .g-tablewrap[data-stack] tr:last-child{border-bottom:0}
+  .g-tablewrap[data-stack][data-stack] table tbody td{display:block;min-width:0;padding:2px var(--ib-3);border:0;white-space:normal;overflow-wrap:anywhere}
+  .g-tablewrap[data-stack][data-stack] table tbody td code{white-space:normal}
+  .g-tablewrap[data-stack] td:first-child{font-weight:var(--ib-w-medium);color:var(--ib-ink)}
+  .g-tablewrap[data-stack] td[data-label]::before{content:attr(data-label);display:block;font-size:var(--ib-fs-12);color:var(--ib-dim)}
+}
+/* A drawing shrinks its letters to fit the column; it is never re-wrapped. 0.61: the width of one mono character. */
+.g-tree.g-drawing{font-size:clamp(9px,calc((100cqw - 2 * var(--ib-4) - 2px) / (var(--cols) * .61)),var(--ib-fs-13))}

@@ -54,7 +54,7 @@ export type ImportReport = {
   Publishable: boolean
   Warnings: ImportWarning[]
   /** Present for an update (empty for a new exercise). */
-  Usage?: { Events: ImportUsageEvent[]; TestDeploys: number }
+  Usage?: { Events: ImportUsageEvent[]; OtherEvents?: number; TestDeploys: number }
 }
 export type ArchivePreviewItem = {
   ItemKey: string; SourceExerciseID: string | null; Name: string

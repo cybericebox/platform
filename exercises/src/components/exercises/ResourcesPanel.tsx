@@ -16,6 +16,7 @@ import { elevationPresets, formatCPU, formatMemory, type Preset, resourcesFor } 
 import { blockHint, presetOptionLabel } from "@/lib/presetLabels"
 import { exerciseErrorMessage } from "@/lib/exerciseErrors"
 import { formatExerciseDateTime } from "@/lib/exerciseStatus"
+import { toast } from "@/components/ui/toast"
 
 /** Backend limit of the elevation reason. */
 export const ELEVATION_REASON_LIMIT = 1000
@@ -166,6 +167,7 @@ function ElevationDialog({ exerciseId, issues, config, onPickBlock, isVm, flush,
     try {
       if (!(await flush())) { setError(t("admin.exPage.toast.saveFailed")); return }
       onSent(await requestElevation(exerciseId, trimmed))
+      toast.success(t("exercises.answers.requestSent"))
     } catch (cause) {
       setError(exerciseErrorMessage(cause))
     } finally {

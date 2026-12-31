@@ -14,7 +14,7 @@ function DetailRoute() {
   const version = params.get("version") || null
   if (!id) return <ErrorPage mode="block" status={404} title={t("admin.exDetail.notFound")} />
   // A new id/version is a new page state: remount instead of syncing every hook.
-  return <ExercisePage key={`${id}:${version ?? ""}`} exerciseId={id} versionId={version} />
+  return <ExercisePage key={`${id}:${version ?? ""}`} exerciseId={id} versionId={version} testVariant={params.get("test")} />
 }
 
 export default function Page() {

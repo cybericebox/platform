@@ -23,6 +23,7 @@ export function warningText(warning: ImportWarning): string {
     case "no_exercise_id": return t("ed.a.import.warn.noExerciseId")
     case "task_key_conflict": return t("ed.a.import.warn.keyConflict", { task: String(context.task ?? ""), key: String(context.key ?? "") })
     case "used_by_events": return t(pluralKey("ed.a.import.warn.usedByEvents", Number(context.events ?? 0)), { count: Number(context.events ?? 0) })
+    case "removed_task_has_attempts_elsewhere": return t(pluralKey("ed.a.import.warn.removedElsewhere", Number(context.events ?? 0)), { task: String(context.task ?? ""), count: Number(context.events ?? 0) })
     case "removed_task_has_attempts": return t("ed.a.import.warn.removedHasAttempts", { event: String(context.event ?? ""), task: String(context.task ?? ""), attempts: Number(context.attempts ?? 0), solves: Number(context.solves ?? 0) })
     case "running_labs": return t(pluralKey("ed.a.import.warn.runningLabs", Number(context.labs ?? 0)), { count: Number(context.labs ?? 0) })
     case "attachments_in_some_variants": return publishWarningText({ Code: warning.Code, Task: warning.Task ?? "", WithFiles: warning.WithFiles ?? [], WithoutFiles: warning.WithoutFiles ?? [] })
@@ -104,6 +105,7 @@ export function ReportVerdict({ report }: { report: ImportReport }) {
 export function ImportReportView({ report, showVerdict = true }: { report: ImportReport; showVerdict?: boolean }) {
   const t = useT()
   const events = report.Usage?.Events ?? []
+  const otherEvents = report.Usage?.OtherEvents ?? 0
   return <div className="flex flex-col gap-3" data-import-report>
     <div className="flex flex-wrap items-center gap-3">{showVerdict && <ReportVerdict report={report} />}
       {(report.Usage?.TestDeploys ?? 0) > 0 && <span className="text-xs text-muted-foreground">{t(pluralKey("ed.a.import.testDeploys", report.Usage?.TestDeploys ?? 0), { count: report.Usage?.TestDeploys ?? 0 })}</span>}</div>
@@ -121,7 +123,7 @@ export function ImportReportView({ report, showVerdict = true }: { report: Impor
         <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ib-warn)]" /><span>{warningText(warning)}</span>
       </li>)}
     </ul>}
-    {events.length > 0 && <div>
+    {events.length + otherEvents > 0 && <div>
       <h4 className="mb-1 text-sm font-medium text-foreground">{t("ed.a.import.events")}</h4>
       <ul className="flex flex-col gap-2">
         {events.map((event) => <li key={event.EventID} data-usage-event className="rounded-md border border-border px-3 py-2 text-sm">
@@ -135,6 +137,7 @@ export function ImportReportView({ report, showVerdict = true }: { report: Impor
           {event.Added.length > 0 && <ul className="mt-1 flex flex-col gap-0.5">{event.Added.map((task, index) => <li key={index} className="text-xs"><span className="text-[var(--ib-ok)]">{t("ed.a.import.added")}</span> {task.Name}</li>)}</ul>}
         </li>)}
       </ul>
+      {otherEvents > 0 && <p className="mt-1 text-xs text-muted-foreground">{t(pluralKey("exercises.stats.others", otherEvents), { count: otherEvents })}</p>}
     </div>}
     <div className="flex flex-col gap-2"><h4 className="text-sm font-medium text-foreground">{t("ed.a.import.diff")}</h4>
       {report.Diff.Variants.map((variant, index) => <VariantDiff key={`${variant.Status}-${variant.Position}-${variant.StoredPosition}-${index}`} variant={variant} />)}

@@ -2,7 +2,7 @@
 
 import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useId, useRef, useState } from "react"
-import { ExternalLink, Maximize2, Minimize2, RotateCw, X } from "lucide-react"
+import { ExternalLink, Globe, Maximize2, Minimize2, Monitor, RotateCw, Terminal, X, type LucideIcon } from "lucide-react"
 
 import { ApiError } from "@/api/client"
 import { openDeployLink } from "@/api/exercises/deploy"
@@ -13,11 +13,11 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { isConsoleFrameUrl } from "@/lib/consoleFrame"
 import { labDomainsOfPage } from "@/lib/labDomains"
 import { newGrantTabName, submitGrant } from "@/lib/submitGrant"
-import { KIND_ICON } from "./AccessBar"
 import type { WindowKind } from "./windows"
 
 /** The console page of a lab device did not show within this long: the frame is treated as blocked. */
 export const CONSOLE_FRAME_TIMEOUT_MS = 15000
+const KIND_ICON: Record<WindowKind, LucideIcon> = { terminal: Terminal, vnc: Monitor, http: Globe }
 /** The device has no console in this lab: the lab has no web address to name its base domain (33518) or no such device. */
 const NO_CONSOLE_CODE = 33518
 
@@ -93,7 +93,7 @@ export function useOpenConsoleTab(deployId: string, access: WindowKind = "termin
  * when it cannot (blocked, no console in the lab, the link refused) the panel says so with a way to the new tab, never a
  * blank frame.
  */
-export function ConsolePanel({ deployId, device, port = 0, access = "terminal", allowed, reason, full = false, onFull, onClose, className }: {
+export function ConsolePanel({ deployId, device, port = 0, access = "terminal", allowed, reason, full = false, onFull, onClose, className, tools }: {
   deployId: string
   device: string
   /** The web port of the device. */
@@ -109,6 +109,8 @@ export function ConsolePanel({ deployId, device, port = 0, access = "terminal", 
   onFull?: () => void
   onClose: () => void
   className?: string
+  /** Extra controls in the head, before the window's own. */
+  tools?: React.ReactNode
 }) {
   const t = useT()
   const [attempt, setAttempt] = useState(0)
@@ -170,6 +172,7 @@ export function ConsolePanel({ deployId, device, port = 0, access = "terminal", 
     <header className="flex h-10 shrink-0 items-center gap-1 border-b border-border pl-3 pr-1">
       <Icon aria-hidden="true" size={16} className="shrink-0 text-muted-foreground" />
       <h3 className="ml-1 min-w-0 flex-1 truncate font-mono text-sm font-semibold text-foreground">{device}</h3>
+      {tools}
       <HoverTooltip text={text("reload")}>
         <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={text("reload")} disabled={!allowed} onClick={retry}><RotateCw aria-hidden="true" size={16} /></Button>
       </HoverTooltip>

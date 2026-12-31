@@ -90,7 +90,7 @@ export function DeviceDialog({ variantIndex, deviceIndex, section, onSection, on
           {current.id === "ports" && <PortsSection {...props} />}
           {current.id === "init" && <InitSection {...props} requestVariable={newVariable.request} onOpenVariables={onOpenVariables} />}
           {current.id === "service" && <ServiceSection {...props} onOpenVariables={onOpenVariables} requestVariable={newVariable.request} />}
-          {current.id === "access" && <AccessSection {...props} />}
+          {current.id === "access" && <AccessSection {...props} requestVariable={newVariable.request} />}
         </div>
       </div>
       <footer className="flex justify-end pr-1.5">

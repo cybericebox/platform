@@ -12,7 +12,7 @@ import { useEditorPosition } from "../EditorPosition"
 import { ExerciseIdContext } from "../ExerciseIdContext"
 import { useLinkedVariantSync } from "../useLinkedVariantSync"
 import { IssuesDialog } from "./IssuesDialog"
-import { VariantSwitch } from "./VariantMenu"
+import { VariantMenu } from "./VariantMenu"
 import { useEditor } from "./context"
 import { AddVariantWizard, AllVariantsView, DocumentDialog, GeneralView, InfraView, TasksView } from "./slots"
 
@@ -113,8 +113,8 @@ export function EditorShell() {
         {tabButton("tasks", t("ed.shell.tab.tasks"))}
         {tabButton("infrastructure", t("ed.shell.tab.infrastructure"))}
       </div>
-      {/* The variant belongs to the tasks and the laboratory: it stands beside their tabs, only while one of them is open. */}
-      {tab !== "general" && <VariantSwitch />}
+      {/* One place on every tab: what the tabs and the lists of «General» show is the chosen variant. */}
+      <VariantMenu />
     </div>
     {(tab === "tasks" || tab === "infrastructure") && <LinkedBar />}
     {/* “General” stays mounted: its fields keep their state while another view is open. */}

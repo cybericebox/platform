@@ -9,7 +9,7 @@ import { identitySchema } from "@/lib/exerciseSchemas"
 import { useRouter } from "next/navigation"
 import { getExerciseCapabilities, type ExerciseCapabilities } from "@/api/exercises/capabilities"
 import type { Exercise } from "@/api/exercises/catalog"
-import { listDeploys, type DeployListItem } from "@/api/exercises/deploy"
+import { getTestRunLengths, listDeploys, type DeployListItem } from "@/api/exercises/deploy"
 import { getVersion, type DeviceOutside, type Version } from "@/api/exercises/versions"
 import { ErrorPage } from "@/components/ErrorPage"
 import { Button } from "@/components/ui/button"
@@ -28,7 +28,8 @@ import { EditorProvider, type EditorApi } from "@/components/exercises/editor/co
 import { EditorHeader } from "@/components/exercises/editor/EditorHeader"
 import { EditorShell } from "@/components/exercises/editor/EditorShell"
 import { TestStartDialog } from "@/components/exercises/editor/slots"
-import { cancelBooking, type Booking } from "@/api/exercises/testLabs"
+import { cancelBooking, getRoom, type Booking } from "@/api/exercises/testLabs"
+import { runMinutes } from "@/components/exercises/editor/test/TestStartDialog"
 import type { NormalizedVariant } from "@/api/exercises/versions"
 import { useTestBookings } from "./useTestBookings"
 import { variantBookingSize } from "@/lib/noTestLabRoom"
@@ -73,16 +74,16 @@ import { useReturnContext } from "@/components/shell/ReturnContext"
 import { canDuplicate, defaultOwner, editorPermissions, infrastructureAllowed, isReadOnlyCatalogView, ownerOptions } from "@/lib/exerciseRights"
 import { SelectMenu } from "@ui/controls/select-menu"
 import { ModuleAccessDialog } from "./ModuleAccessDialog"
+import { AccessCard, EventAccessCard } from "./AccessCard"
 import { EventReturnCallout, InfrastructureBlockedNote, ReadOnlyBanner } from "./EventBanners"
 import { DuplicateDialog } from "./DuplicateDialog"
-import { ProposeDialog } from "./ProposeDialog"
-import { SuitabilityBadge } from "./catalog/CatalogCells"
+import { OpenToCell, openToMarks, SuitabilityBadge } from "./catalog/CatalogCells"
 import { NoAccessScreen } from "@/components/shell/NoAccessScreen"
 import { functionalAllowed } from "@/lib/consent"
 
 // eventId: owner event of a new exercise (from /new?event=…), used from Phase 2 on.
-type Props = { exerciseId: string | null; versionId: string | null; eventId?: string | null }
-type DialogName = "history" | "snapshot" | "revert" | "restore" | "archive" | "delete" | "export" | "access" | "propose" | "duplicate" | "import" | "test" | "reload"
+type Props = { exerciseId: string | null; versionId: string | null; eventId?: string | null; /** The variant a refused test start came back with: the start dialog opens on it. */ testVariant?: string | null }
+type DialogName = "history" | "snapshot" | "revert" | "restore" | "archive" | "delete" | "export" | "access" | "duplicate" | "import" | "test" | "reload"
 
 /** A backend that does not say who reads the working copy leaves it to who edits it. */
 const mayViewDraft = ({ Permissions }: { Permissions?: ExercisePermissions | null }) => Permissions?.CanViewDraft ?? Permissions?.CanEdit ?? false
@@ -94,7 +95,7 @@ export function ExercisePage(props: Props) {
   return <ExerciseScreen {...props} />
 }
 
-function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
+function ExerciseScreen({ exerciseId, versionId, eventId = null, testVariant = null }: Props) {
   const t = useT()
   const { can, me } = useRole()
   const { access } = useExerciseAccess()
@@ -117,6 +118,8 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   const userId = me?.ID ?? null
   const [mode, setMode] = useState<"view" | "edit">(() => exerciseId && new URLSearchParams(window.location.search).get("edit") !== "1" ? "view" : "edit")
   const [dialog, setDialog] = useState<DialogName | null>(null)
+  // Bumped when the access dialog closes: the card reads the list again.
+  const [accessVersion, setAccessVersion] = useState(0)
   const router = useRouter()
   // The user's running test labs, offered instead of a start once the limit of running labs is reached.
   const [limitReached, setLimitReached] = useState<{ items: DeployListItem[]; at: number } | null>(null)
@@ -228,11 +231,20 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     let stored: EditorPosition | null = null
     try { stored = parseEditorPosition(window.localStorage.getItem(positionKey)) } catch { /* storage unavailable */ }
     // Syncing from external storage once the key is known (the exercise loads async).
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // The address may name the variant (?variant=2): it wins over where the editor was left.
+    const asked = Number(new URLSearchParams(window.location.search).get("variant"))
+    if (asked > 0) stored = { ...(stored ?? DEFAULT_EDITOR_POSITION), variant: asked - 1 }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- external storage, read once the key is known
     if (stored) setPosition(stored)
   }, [positionKey])
 
   function updatePosition<K extends keyof EditorPosition>(key: K, value: EditorPosition[K]) {
+    if (key === "variant") {
+      const address = new URL(window.location.href)
+      if (value) address.searchParams.set("variant", String(Number(value) + 1))
+      else address.searchParams.delete("variant")
+      window.history.replaceState(window.history.state, "", address)
+    }
     setPosition((current) => {
       const next = { ...current, [key]: value }
       if (positionKey) {
@@ -311,8 +323,8 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   }, [editor.draftForm])
   // A static variant is testable without laboratories; only lab variants depend on the platform.
   const getTestVariants = useCallback((): TestVariantOption[] =>
-    testVariantOptions(editor.draftForm.getValues("Variants"), { laboratories, infraAllowed }, (n) => t("admin.exDraft.variantN", { n })),
-  [editor.draftForm, laboratories, infraAllowed, t])
+    testVariantOptions(editor.draftForm.getValues("Variants"), { laboratories, infraAllowed, profiles: labCapabilities?.Profiles }, (n) => t("admin.exDraft.variantN", { n })),
+  [editor.draftForm, laboratories, infraAllowed, labCapabilities, t])
 
   // The testing page: an active lab is reopened, otherwise the page starts one for the chosen variant.
   const openTest = (deployId: string | undefined = activeDeploy?.DeployID, forExercise: string | null = exerciseId) => {
@@ -333,6 +345,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     try {
       await cancelBooking(dropping.ID)
       setDropping(null)
+      toast.success(t("exercises.answers.bookingCancelled"))
       await testBookings.reload()
     } catch (cause) {
       setDropError(exerciseErrorMessage(cause))
@@ -347,9 +360,41 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     return variant?.Topology.Devices.length ? (config: ResourcesConfig) => variantBookingSize(variant, versionResources, config) : null
   }, [editor.draftForm, versionResources])
 
+  // A module without a laboratory asks nothing; an answer that cannot be read leaves the decision to the start.
+  const hasRoom = async (index: number): Promise<boolean> => {
+    const count = testSize(index)
+    if (!count) return true
+    try {
+      const [caps, lengths] = await Promise.all([getExerciseCapabilities(), getTestRunLengths().catch(() => null)])
+      const target = count(caps.Resources)
+      return (await getRoom(target.size, target.largestDevice, runMinutes(editor.draftForm.getValues("ExpectedMinutes") ?? 0, lengths))).Available
+    } catch {
+      return true
+    }
+  }
+  /** The variant the start dialog opens on, when a refused start brought it up. */
+  const [testFor, setTestFor] = useState<number | null>(null)
+
+  // The testing page sends a refused start back here: the dialog opens on that variant and tells what can be done.
+  const [refused, setRefused] = useState(testVariant ?? null)
+  if (refused && editor.loadState === "ready" && capabilitiesDone && rights.test) {
+    setRefused(null)
+    setTestFor(Math.max(0, editor.draftForm.getValues("Variants").findIndex((variant) => variant.ID === refused)))
+    setDialog("test")
+  }
+  useEffect(() => {
+    if (!testVariant) return
+    const address = new URL(window.location.href)
+    address.searchParams.delete("test")
+    window.history.replaceState(window.history.state, "", address)
+  }, [testVariant])
+
   // The test lab: the draft is saved and checked first, then the page starts the lab for the chosen variant.
-  const startTest = (index: number, leaseMinutes?: number) => {
+  const [starting, setStarting] = useState(false)
+  const startTest = (index: number) => {
     setDialog(null)
+    setTestFor(null)
+    setStarting(true)
     void actions.test(index).then(async (target) => {
       if (!target) return
       // A user runs a limited number of test labs across all exercises: open the running
@@ -358,9 +403,17 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
       const here = running.find((item) => item.ExerciseID === target.exerciseId)
       if (here) { openTest(here.DeployID); return }
       if (running.filter((item) => !item.Expired).length >= maxTests) { setLimitReached({ items: running, at: Date.now() }); return }
+      // No room is told here, with the way to book it: the testing page is not opened to fail.
+      if (!await hasRoom(index)) { setTestFor(index); setDialog("test"); return }
       leave.allowNavigation()
-      router.push(testLabStartHref(target.exerciseId, target.versionId, target.variantId, leaseMinutes))
-    })
+      router.push(testLabStartHref(target.exerciseId, target.versionId, target.variantId))
+    }).finally(() => setStarting(false))
+  }
+  // One variant leaves nothing to ask; the dialog is for several, and for one that cannot start (it says why).
+  const onTest = () => {
+    const variants = getTestVariants()
+    if (variants.length === 1 && !variants[0].disabled) startTest(variants[0].index)
+    else setDialog("test")
   }
 
   const owners = access ? ownerOptions(access, t("exercises.owner.catalog")) : []
@@ -380,8 +433,11 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
   const waits = (name: string) => exercise?.Permissions?.Inactive?.includes(name) ?? false
   const deleteWaits = waits("CanDelete")
   const accessWaits = waits("CanManageAccess")
-  const canManageAccess = Boolean(exercise && exercise.Scope === "catalog" && (rights.manageAccess || accessWaits) && !archived && !isVersion)
-  const canPropose = Boolean(exercise && exercise.Scope === "event" && rights.propose && exercise.PublishedVersionID && !archived && !isVersion)
+  // What the server lets this person do with the access of the module; nothing is worked out here.
+  const granted = exercise?.Permissions
+  const catalogAccess = Boolean(exercise && exercise.Scope === "catalog" && !isVersion)
+  const viewsAccess = catalogAccess && Boolean(granted?.CanViewAccess || accessWaits)
+  const manages = catalogAccess && Boolean(granted?.CanManageAccess)
   const version = editor.version
   // One selected-version context; published-only readers never see working-copy state.
   const unpublishedWork = Boolean(exercise?.HasChanges || (editing && (saveStatus === "pending" || saveStatus === "saving" || saveStatus === "error")))
@@ -394,20 +450,30 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     flush={() => editor.autosave.flush()} onRequested={editor.setElevation} onPickBlock={pickDeviceBlock}
     isVm={(issue) => editor.draftForm.getValues("Variants").some((variant) => variant.Topology.Devices.some((device) => device.ID === issue.DeviceID && device.Profile === "vm"))} /> : undefined
   // Where a new module will live: a choice only when there is one; it stands with the facts, not above the page.
-  const ownerField = !exercise && owners.length > 1 ? <section className="general-section" aria-labelledby="owner-label">
-    <h2 id="owner-label" className="general-section-title">{t("exercises.owner.label")}</h2>
-    <SelectMenu value={owner ?? "__none"} onChange={(value) => { setOwnerTouched(true); setOwner(value === "__none" ? null : value) }} ariaLabel={t("exercises.owner.label")}
+  // Where it is stored follows from the rights and the event the person came from; asked only when neither tells.
+  const ownerField = !exercise && access && defaultOwner(access, eventId) === null ? <section className="general-section" aria-labelledby="owner-label">
+    <h2 id="owner-label" className="general-section-title">{t("exercises.create.owner")}</h2>
+    <SelectMenu value={owner ?? "__none"} onChange={(value) => { setOwnerTouched(true); setOwner(value === "__none" ? null : value) }} ariaLabel={t("exercises.create.owner")}
       options={[...(owner === null ? [{ value: "__none", label: t("exercises.owner.pick") }] : []), ...owners.map((option) => ({ value: option.value, label: option.label }))]}
       className="w-full min-w-0 text-sm" />
     {owner === null && <p className="text-xs text-muted-foreground">{t("exercises.owner.required")}</p>}
   </section> : null
   const saveBlockedReason = exercise ? undefined : owner === null ? t("exercises.owner.required") : identitySchema.shape.Name.safeParse(selectedName).success ? undefined : t("admin.exPage.save.needName")
+  // «Доступ» on «General»: for who may give it (a catalog module); a new one only says when it is set.
+  const accessCard = exercise
+    ? exercise.Scope === "event" && !isVersion ? <EventAccessCard />
+      : viewsAccess && <AccessCard moduleId={exercise.ID} author={exercise.AuthorName} version={accessVersion} locked={accessWaits}
+        manage={manages || accessWaits} nameAuthor={Boolean(granted?.CanNameAuthor)} sharing={Boolean(granted?.CanShareAccess || accessWaits)} openToAll={Boolean(exercise.OpenTo?.includes("events"))} onClosed={() => void refreshExercise(exercise.ID)} onManage={accessWaits ? needSecondFactor : () => setDialog("access")} />
+    : permissions.write && <AccessCard moduleId={null} version={0} onManage={() => {}} />
   const pageData = {
+    accessCard,
+    authorNamed: exercise ? viewsAccess : Boolean(permissions.write),
     ownerField,
     identityForm: editor.identityForm, exercise, publishedVersion, publishedAt,
     status: exercise ? headerStatus({ ...exercise, HasChanges: (!readOnly || showsDraft) && unpublishedWork }) : "none",
     resources: editor.version?.Resources ?? null,
-    usageEvents: actions.usageEvents.map((event) => event.Name),
+    usageEvents: [...actions.usageEvents.map((event) => event.Name), ...(actions.otherEvents ? [t("admin.exPage.action.otherEvents", { count: actions.otherEvents })] : [])],
+    statisticsFor: exercise && rights.viewUsage && !isVersion ? exercise.ID : null,
     autoFocusName: !exerciseId,
     cover: editor.version?.Cover ?? exercise?.Cover,
     viewing: !editing && Boolean(exercise),
@@ -422,19 +488,21 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         mode={headerMode}
         title={exercise ? selectedName : t("admin.ex.create.title")}
         badge={badge}
-        meta={!isVersion && (exercise?.Suitability === "mixed"
-          ? <span className="text-xs text-muted-foreground">{t("exercises.suitability.why.mixed")}</span>
-          : <SuitabilityBadge suitability={exercise?.Suitability} stateTask={exercise?.StateTask} />)}
+        meta={!isVersion && <>
+          {openToMarks(exercise?.OpenTo, t).length > 0 && <OpenToCell marks={openToMarks(exercise?.OpenTo, t)} />}
+          <SuitabilityBadge suitability={exercise?.Suitability} stateTask={exercise?.StateTask} />
+        </>}
         saveStatus={saveStatus}
         permissions={{ ...permissions, delete: permissions.delete || deleteWaits }}
         archived={archived}
         publishable={exercise ? canPublishExercise({ ...exercise, HasChanges: unpublishedWork }) : false}
         publishBlockedReason={resourceBlocked ? t("exercises.res.publishBlockedShort") : undefined}
-        revertable={Boolean(exercise?.PublishedVersionID && exercise.HasChanges)}
+        revertable={Boolean(exercise?.PublishedVersionID && unpublishedWork)}
         busy={actions.busy || editor.replacementActive}
         running={actions.running}
         testAvailable={rights.test && !archived}
         usageEvents={actions.usageEvents.map((event) => event.Name)}
+        otherEvents={actions.otherEvents}
         onRetrySave={() => void editor.autosave.flush()}
         onCancelNew={(event) => {
           // A draft with content is erased only after a confirmation.
@@ -444,7 +512,8 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         }}
         activeTestUntil={activeDeploy?.ExpiresAt ?? null}
         onOpenTest={activeDeploy ? () => openTest() : undefined}
-        onTest={() => setDialog("test")}
+        onTest={onTest}
+        testing={starting}
         booking={testBookings.bookings[0]}
         onCancelBooking={() => { setDropError(""); setDropping(testBookings.bookings[0] ?? null) }}
         onHistory={() => setDialog("history")}
@@ -455,14 +524,11 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         onSnapshot={() => setDialog("snapshot")}
         onRevert={() => { actions.clearConfirmError(); setDialog("revert") }}
         onImportUpdate={exercise && permissions.write && !archived && !isVersion && !readOnly && !editor.replacementActive ? () => setDialog("import") : undefined}
-        onAssistant={brain && exercise && sourceVersion && permissions.write && !archived && !isVersion && !readOnly ? () => router.push(`/assistant/?from=${encodeURIComponent(exercise.ID)}&version=${encodeURIComponent(sourceVersion)}`) : undefined}
+        onAssistant={brain && exercise && sourceVersion && permissions.write && !archived && !isVersion && !readOnly ? () => router.push(`/cyber-brain/?from=${encodeURIComponent(exercise.ID)}&version=${encodeURIComponent(sourceVersion)}`) : undefined}
         onExport={() => setDialog("export")}
         onArchive={() => { actions.clearConfirmError(); setDialog("archive") }}
         onUnarchive={() => void actions.unarchive()}
         onDelete={deleteWaits ? needSecondFactor : () => { actions.clearConfirmError(); setDialog("delete") }}
-        onAccess={canManageAccess ? accessWaits ? needSecondFactor : () => setDialog("access") : undefined}
-        onPropose={canPropose ? () => setDialog("propose") : undefined}
-        proposalPending={Boolean(exercise?.PendingProposalID)}
         onPreview={permissions.write && !archived && !isVersion && !readOnly && exercise ? () => void actions.test(position.variant).then((target) => {
           if (!target) return
           leave.allowNavigation()
@@ -493,7 +559,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
       </Form>
     </div>
 
-    {dialog === "test" && <TestStartDialog variants={getTestVariants()} current={position.variant} busy={actions.busy} onStart={startTest} onClose={() => setDialog(null)} sizeOf={testSize} bookings={testBookings.bookings} onBooked={() => void testBookings.reload()} />}
+    {dialog === "test" && <TestStartDialog variants={getTestVariants()} current={testFor ?? position.variant} expected={editor.draftForm.getValues("ExpectedMinutes")} busy={actions.busy} onStart={startTest} onClose={() => { setDialog(null); setTestFor(null) }} sizeOf={testSize} bookings={testBookings.bookings} onBooked={() => void testBookings.reload()} />}
     <ConfirmDialog open={dropping !== null} tone="danger" busy={dropBusy} error={dropError} title={t("exercises.book.cancelTitle")} description={t("exercises.book.cancelDescription")}
       confirmLabel={t("exercises.book.cancel")} busyLabel={t("exercises.book.cancelling")} cancelLabel={t("exercises.book.keep")} onCancel={() => setDropping(null)} onConfirm={() => void dropBooking()} />
     {dialog === "history" && exercise && <HistoryDialog exerciseId={exercise.ID} viewingVersionId={versionId}
@@ -518,11 +584,9 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
       onClose={() => setDialog(null)} prepareReplacement={editor.prepareImportReplacement} cancelReplacement={editor.cancelImportReplacement}
       recordDispatch={editor.recordImportDispatch} onReconcile={editor.reconcileImportReplacement} />}
     {dialog === "export" && exercise && <ExportDialog exerciseIds={[exercise.ID]} hasSources={Boolean(exercise.Sources)} onClose={() => setDialog(null)} />}
-    {dialog === "access" && exercise && <ModuleAccessDialog moduleId={exercise.ID} onClose={() => setDialog(null)} onAuthorChanged={() => void refreshExercise(exercise.ID)}
+    {dialog === "access" && exercise && <ModuleAccessDialog moduleId={exercise.ID} abilities={{ add: manages, share: Boolean(granted?.CanShareAccess), handOver: Boolean(granted?.CanHandOver), nameAuthor: Boolean(granted?.CanNameAuthor), until: granted?.AccessUntil ?? null }} onClose={() => { setDialog(null); setAccessVersion((n) => n + 1) }} onAuthorChanged={() => void refreshExercise(exercise.ID)}
       onHandedOver={() => void refreshExercise(exercise.ID)} />}
     {dialog === "duplicate" && exercise && <DuplicateDialog module={{ ID: exercise.ID, Name: exercise.Name }} onClose={() => setDialog(null)} />}
-    {dialog === "propose" && exercise && <ProposeDialog exerciseId={exercise.ID} onClose={() => setDialog(null)}
-      onProposed={(proposal) => { editor.setExercise({ ...exercise, PendingProposalID: proposal.ID }); setDialog(null) }} />}
     <RunningLabsDialog open={limitReached !== null && limitReached.items.length > 0} items={limitReached?.items ?? []} onExpired={() => void activeDeploys.refresh()}
       description={t("admin.exTest.limitDescription", { n: limitReached?.items.filter((item) => !item.Expired).length ?? 0, max: maxTests })}
       onClose={() => setLimitReached(null)}

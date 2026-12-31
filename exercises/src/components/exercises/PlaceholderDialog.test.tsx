@@ -151,7 +151,7 @@ describe('PlaceholderDialog', () => {
     const existing: PlaceholderFormValues = { Key: 'ph_link', Kind: 'ip', IPReference: 'gateway', Gateway: 'attack', Octets1to3: '', LastOctet: 5, ShowMask: false, DeviceName: '', AsLink: true, Scheme: 'http', PortText: '81', Path: '' }
     render(<PlaceholderDialog open onOpenChange={vi.fn()} value={existing}
       topology={{ ...unavailable, gateways: [attack] }} onSave={vi.fn()} />)
-    fireEvent.change(screen.getByRole('textbox', { name: /^Порт/ }), { target: { value: '00081' } })
+    fireEvent.change(screen.getByRole('spinbutton', { name: /^Порт/ }), { target: { value: '00081' } })
     expect(screen.getByRole('button', { name: 'Зберегти' })).toBeDisabled()
   })
 
@@ -177,7 +177,7 @@ describe('PlaceholderDialog', () => {
       expect(screen.queryByLabelText('Порт')).not.toBeInTheDocument()
       fireEvent.click(screen.getByRole('switch', { name: 'Як посилання' }))
       expect(screen.getByRole('button', { name: 'Схема' })).toHaveTextContent('http')
-      fireEvent.change(screen.getByRole('textbox', { name: /^Порт/ }), { target: { value: '8443' } })
+      fireEvent.change(screen.getByRole('spinbutton', { name: /^Порт/ }), { target: { value: '8443' } })
       fireEvent.change(screen.getByRole('textbox', { name: /^Шлях/ }), { target: { value: '/admin' } })
       fireEvent.change(screen.getByRole('spinbutton', { name: /^Останній октет/ }), { target: { value: '5' } })
       const link = document.querySelector<HTMLAnchorElement>('a[data-placeholder-preview]')!
@@ -192,7 +192,7 @@ describe('PlaceholderDialog', () => {
       fireEvent.click(screen.getByRole('switch', { name: 'Показувати маску' }))
       fireEvent.click(screen.getByRole('switch', { name: 'Як посилання' }))
       expect(screen.queryByRole('switch', { name: 'Показувати маску' })).not.toBeInTheDocument()
-      fireEvent.change(screen.getByRole('textbox', { name: /^Порт/ }), { target: { value: '81' } })
+      fireEvent.change(screen.getByRole('spinbutton', { name: /^Порт/ }), { target: { value: '81' } })
       fireEvent.click(screen.getByRole('button', { name: 'Вставити' }))
       expect(save).toHaveBeenCalledWith(expect.objectContaining({ Kind: 'ip', AsLink: true, Scheme: 'http', PortText: '81', Path: '', ShowMask: false }))
     })
@@ -200,10 +200,10 @@ describe('PlaceholderDialog', () => {
     it('blocks saving an invalid port or path with an inline message', () => {
       openIP()
       fireEvent.click(screen.getByRole('switch', { name: 'Як посилання' }))
-      fireEvent.change(screen.getByRole('textbox', { name: /^Порт/ }), { target: { value: '70000' } })
+      fireEvent.change(screen.getByRole('spinbutton', { name: /^Порт/ }), { target: { value: '70000' } })
       expect(screen.getByText('Порт — від 1 до 65535 або порожній')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Вставити' })).toBeDisabled()
-      fireEvent.change(screen.getByRole('textbox', { name: /^Порт/ }), { target: { value: '' } })
+      fireEvent.change(screen.getByRole('spinbutton', { name: /^Порт/ }), { target: { value: '' } })
       fireEvent.change(screen.getByRole('textbox', { name: /^Шлях/ }), { target: { value: 'admin' } })
       expect(screen.getByText(/Шлях починається з \//)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Вставити' })).toBeDisabled()

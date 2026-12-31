@@ -137,6 +137,8 @@ export type DeviceDTO = {
   WaitReadyFile?: boolean
   /** Nodes only: ids of the nodes this one is started after. */
   StartAfter?: string[]
+  /** Nodes only: what a learner needs to connect to the device. */
+  SignIn?: SignInDTO[]
   /** Gateways only (vpn_gateway, internet_gateway); any of these keys on another device is an error. */
   DHCP?: boolean
   DHCPRanges?: DHCPRangeDTO[]
@@ -192,6 +194,8 @@ export type TaskDTO = {
   Key?: string
   /** Keys of the tasks of the same variant that must be done first. */
   Requires?: string[]
+  /** On the same step of the module as the item above; absent = its own step. */
+  WithPrevious?: boolean
   /** Exactly one of Answer and State (a draft may have neither). */
   Check?: CheckDTO
   Attachments?: AttachmentDTO[]
@@ -271,6 +275,8 @@ export type SaveDraftInput = {
   Variants: VariantDTO[]
   /** Absent keeps what the working copy has; a null part removes it. */
   Narrative?: NarrativeDTO
+  /** The minutes the module takes (0 clears it); absent keeps what the working copy has. */
+  ExpectedMinutes?: number
 }
 
 export type VersionListItem = {
@@ -298,6 +304,7 @@ export type NormalizedTask = {
   Kind?: TaskKind
   Content?: ContentDTO[]
   Requires: string[]
+  WithPrevious?: boolean
   Check: CheckDTO
   Attachments: AttachmentDTO[]
   Placeholders: PlaceholderDTO[]
@@ -342,6 +349,7 @@ export type NormalizedDevice = {
   Persistence?: PersistenceDTO | null
   WaitReadyFile?: boolean
   StartAfter?: string[]
+  SignIn?: SignInDTO[]
   /** Gateways only; every device carries them filled (false / [] / ""), a non-gateway never sends them. */
   DHCP: boolean
   DHCPRanges: DHCPRangeDTO[]
@@ -413,6 +421,8 @@ export type Version = {
   Label: string // snapshot caption; "" when none
   Variants: NormalizedVariant[]
   Narrative?: NarrativeDTO
+  /** The author's estimate of the minutes the module takes (0: none). */
+  ExpectedMinutes?: number
   /** null while the server has not computed it (an empty working copy). */
   Resources: VersionResources | null
   /** The latest elevation request of the exercise, if any. */
@@ -457,6 +467,7 @@ function normalizeTask(raw: TaskDTO): NormalizedTask {
     Difficulty: raw.Difficulty || "",
     ...(raw.Kind === "theory" ? { Kind: "theory" as const, Content: raw.Content ?? [] } : {}),
     Requires: raw.Requires ?? [],
+    ...(raw.WithPrevious ? { WithPrevious: true } : {}),
     Check: normalizeCheck(raw.Check),
     Attachments: raw.Attachments ?? [],
     Placeholders: raw.Placeholders ?? [],
@@ -519,6 +530,7 @@ function normalizeDevice(raw: DeviceDTO): NormalizedDevice {
     Persistence: raw.Persistence?.Enabled ? { Enabled: true, Debounce: raw.Persistence.Debounce ?? "" } : null,
     WaitReadyFile: raw.WaitReadyFile ?? false,
     ...(raw.StartAfter?.length ? { StartAfter: raw.StartAfter } : {}),
+    ...(raw.SignIn?.length ? { SignIn: raw.SignIn } : {}),
     DHCP: raw.DHCP ?? false,
     DHCPRanges: (raw.DHCPRanges ?? []).map(({ Start, End }) => ({ Start, End })),
     DNS: raw.DNS ?? "",
@@ -577,6 +589,7 @@ function normalizeVersion(raw: RawVersion): Version {
   return {
     ...raw,
     Name: raw.Name, Description: raw.Description, Tags: raw.Tags === undefined ? undefined : [...(raw.Tags ?? [])],
+    ExpectedMinutes: raw.ExpectedMinutes ?? 0,
     Label: raw.Label ?? "", Variants: (raw.Variants ?? []).map(normalizeVariant),
     Narrative: { CoverFileID: raw.Narrative?.CoverFileID ?? null, Story: raw.Narrative?.Story ?? null, Placeholders: raw.Narrative?.Placeholders ?? [], Files: raw.Narrative?.Files ?? [] },
     Resources: normalizeResources(raw.Resources), Elevation: raw.Elevation ? normalizeElevation(raw.Elevation) : null,
@@ -645,3 +658,6 @@ export async function restoreVersion(exerciseId: string, versionId: string): Pro
   const raw = await apiPost<RawVersion>(`${BASE}/${exerciseId}/versions/${versionId}/restore`, {})
   return normalizeVersion(raw)
 }
+
+/** One sign-in entry of a device; Note is the author's own. Readers without the answers get the name and the port only. */
+export type SignInDTO = { Name: string; Port?: number; User?: string; Password?: string; Command?: string; Find?: boolean; Note?: string }

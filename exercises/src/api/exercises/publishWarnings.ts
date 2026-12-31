@@ -8,7 +8,7 @@
  *     Task is the subtask's name; WithFiles / WithoutFiles are the 1-based numbers of the variants.
  */
 export type PublishWarningCode = "attachments_in_some_variants"
-export type PublishWarning = { Code: PublishWarningCode | string; Task: string; WithFiles: number[]; WithoutFiles: number[] }
+export type PublishWarning = { Code: PublishWarningCode | string; Task: string; WithFiles: number[]; WithoutFiles: number[]; Device?: string; Entry?: string; Variant?: number }
 
 const numbers = (value: unknown): number[] => Array.isArray(value) ? value.filter((item): item is number => typeof item === "number") : []
 
@@ -19,6 +19,7 @@ export function readPublishWarnings(raw: unknown): PublishWarning[] {
     if (!item || typeof item !== "object") return []
     const entry = item as Record<string, unknown>
     if (typeof entry.Code !== "string" || entry.Code === "") return []
-    return [{ Code: entry.Code, Task: typeof entry.Task === "string" ? entry.Task : "", WithFiles: numbers(entry.WithFiles), WithoutFiles: numbers(entry.WithoutFiles) }]
+    return [{ Code: entry.Code, Task: typeof entry.Task === "string" ? entry.Task : "", WithFiles: numbers(entry.WithFiles), WithoutFiles: numbers(entry.WithoutFiles),
+      ...(typeof entry.Device === "string" ? { Device: entry.Device, Entry: typeof entry.Entry === "string" ? entry.Entry : "", Variant: typeof entry.Variant === "number" ? entry.Variant : 1 } : {}) }]
   })
 }

@@ -26,6 +26,7 @@ import { downloadBlob } from "@/lib/downloadBlob"
 import { cn } from "@/utils/cn"
 import { ChatPane } from "./ChatPane"
 import { WorkPane, type WorkView } from "./WorkPane"
+import { downloadedToast } from "@ui/feedback/saved"
 
 const SCENARIOS: DemoScenario[] = ["static", "auto", "live", "fail", "trivial"]
 
@@ -116,7 +117,7 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
     if (session) query.set("session", session)
     if (scenario) query.set("demo", scenario)
     const text = query.toString()
-    return `/assistant/${text ? `?${text}` : ""}`
+    return `/cyber-brain/${text ? `?${text}` : ""}`
   }, [scenario])
 
   const opening = useRef<Promise<string> | null>(null)
@@ -238,7 +239,7 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
       badge={sessionId && !blank && <><Badge tone={state.status === "failed" ? "warn" : state.status === "done" ? "ok" : "neutral"}>{t(`exercises.assistant.status.${state.status}`)}</Badge>{until && !closed && <span className="text-sm text-muted-foreground">{t("exercises.assistant.until", { time: until })}</span>}</>}
       actions={(scenario || (sessionId && !blank)) && <>
         {scenario && <Segmented value={scenario} ariaLabel={t("exercises.assistant.demo")}
-          onChange={(value) => router.replace(`/assistant/?demo=${value}`)}
+          onChange={(value) => router.replace(`/cyber-brain/?demo=${value}`)}
           options={SCENARIOS.map((value) => ({ value, label: t(`exercises.assistant.demo.${value}`) }))} />}
         {hasWork && views.map((item) => <HoverTooltip key={item.value} text={t(shown === item.value ? "exercises.assistant.pane.hide" : "exercises.assistant.pane.show", { name: item.label })}>
           <Button type="button" size="icon" variant={shown === item.value ? "secondary" : "ghost"} aria-label={item.label} aria-pressed={shown === item.value}
@@ -272,7 +273,7 @@ function Session({ source, sessionId, scenario, seed }: { source: AssistantSourc
               onStop={() => void run("stop", (id) => source.stop(id))}
               saveProblem={saveProblem}
               onSave={() => void save()}
-              onDownload={() => void run("download", async (id) => { const file = await source.download(id); downloadBlob(file.blob, file.filename) })} />}
+              onDownload={() => void run("download", async (id) => { const file = await source.download(id); downloadBlob(file.blob, file.filename); downloadedToast(t) })} />}
           </div>
         </>}
 

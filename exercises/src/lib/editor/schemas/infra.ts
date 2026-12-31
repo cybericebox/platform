@@ -119,7 +119,16 @@ export type BootstrapFileForm = {
 export type EnvFormValues = NormalizedEnvVar & { ClientKey?: string }
 export type BootstrapFormValues = { Timeout: string; Env: EnvFormValues[]; Files: BootstrapFileForm[]; Script: string; Interpreter: string }
 
-export type DeviceFormValues = Omit<NormalizedDevice, "Access" | "Bootstrap" | "Persistence" | "ConsolePorts" | "SerialPorts" | "VM"> & {
+/** One sign-in entry as typed; Port is text ("" = not set). */
+export type SignInFormValues = { Name: string; Port: string; User: string; Password: string; Command: string; Find: boolean; Note: string }
+
+export const SIGN_IN_LIMITS = { entries: 8, Name: 40, User: 64, Password: 128, Command: 200, Note: 500 } as const
+
+export const emptySignIn = (): SignInFormValues => ({ Name: "", Port: "", User: "", Password: "", Command: "", Find: false, Note: "" })
+
+export type DeviceFormValues = Omit<NormalizedDevice, "Access" | "Bootstrap" | "Persistence" | "ConsolePorts" | "SerialPorts" | "VM" | "SignIn"> & {
+  /** Nodes only: how a learner connects to the device. */
+  SignIn?: SignInFormValues[]
   /** The settings of a virtual machine as typed; kept (not sent) while the device has another profile. */
   VM?: { Firmware: "bios" | "uefi"; DiskSizeGiB: string; ClipboardAgent: boolean }
   /** Form-only: the stable identity of the device in this browser (lib/clientKeys); never sent. */
@@ -355,6 +364,16 @@ function refineDevicePorts(d: { Type: string; System: string; Interfaces: { Name
   })
 }
 
+const signInSchema = z
+  .object({ Name: z.string(), Port: z.string(), User: z.string(), Password: z.string(), Command: z.string(), Find: z.boolean(), Note: z.string() })
+  .superRefine((entry, ctx) => {
+    if (!entry.Name.trim()) ctx.addIssue({ code: "custom", path: ["Name"], message: t("ed.c.signIn.err.name_required") })
+    for (const key of ["Name", "User", "Password", "Command", "Note"] as const) {
+      if ([...entry[key]].length > SIGN_IN_LIMITS[key]) ctx.addIssue({ code: "custom", path: [key], message: t("ed.c.signIn.err.too_long", { max: SIGN_IN_LIMITS[key] }) })
+    }
+    if (entry.Port && !(/^\d+$/.test(entry.Port) && Number(entry.Port) >= 1 && Number(entry.Port) <= 65535)) ctx.addIssue({ code: "custom", path: ["Port"], message: t("ed.c.signIn.err.port") })
+  })
+
 const deviceSchema = z
   .object({
     ID: z.string(),
@@ -382,8 +401,15 @@ const deviceSchema = z
     ConsolePorts: z.array(consolePortSchema),
     SerialPorts: z.array(serialPortSchema),
     KernelLog: z.boolean().optional(),
+    SignIn: z.array(signInSchema).optional(),
   })
   .superRefine((d, ctx) => {
+    const signIn = d.SignIn ?? []
+    if (signIn.length > SIGN_IN_LIMITS.entries) ctx.addIssue({ code: "custom", path: ["SignIn"], message: t("ed.c.signIn.err.too_many", { max: SIGN_IN_LIMITS.entries }) })
+    signIn.forEach((entry, index) => {
+      const name = entry.Name.trim().toLowerCase()
+      if (name && signIn.findIndex((other) => other.Name.trim().toLowerCase() === name) < index) ctx.addIssue({ code: "custom", path: ["SignIn", index, "Name"], message: t("ed.c.signIn.err.name_taken") })
+    })
     // The kernel log: a microVM only, on a console port that runs a program. The flag is kept (and saved) whatever the profile
     // and the ports; its error sits beside the switch until the author fixes it.
     if (d.Type === "node" && d.KernelLog) {
@@ -663,6 +689,7 @@ export function deviceToForm(d: NormalizedDevice): DeviceFormValues {
     Persistence: { Enabled: d.Persistence?.Enabled ?? false, Debounce: d.Persistence?.Debounce ?? "" },
     WaitReadyFile: d.WaitReadyFile ?? false,
     ...(d.StartAfter?.length ? { StartAfter: d.StartAfter } : {}),
+    ...(d.SignIn?.length ? { SignIn: d.SignIn.map((entry) => ({ Name: entry.Name, Port: entry.Port ? String(entry.Port) : "", User: entry.User ?? "", Password: entry.Password ?? "", Command: entry.Command ?? "", Find: entry.Find ?? false, Note: entry.Note ?? "" })) } : { SignIn: undefined }),
     KernelLog: d.KernelLog ?? false,
     VM: { Firmware: d.VM?.Firmware ?? "bios", DiskSizeGiB: d.VM?.DiskSizeGiB ? String(d.VM.DiskSizeGiB) : "", ClipboardAgent: d.VM?.ClipboardAgent ?? false },
     ConsolePorts: (d.ConsolePorts ?? []).map(consolePortToForm),
@@ -793,6 +820,8 @@ function deviceToDTO(d: DeviceFormValues): DeviceDTO {
     ...(d.Profile === "container" && d.Persistence?.Enabled ? { Persistence: { Enabled: true, ...(d.Persistence.Debounce ? { Debounce: d.Persistence.Debounce } : {}) } satisfies PersistenceDTO } : {}),
     ...(d.WaitReadyFile ? { WaitReadyFile: true } : {}),
     ...(d.StartAfter?.length ? { StartAfter: d.StartAfter } : {}),
+    ...(d.SignIn?.length ? { SignIn: d.SignIn.map((entry) => ({ Name: entry.Name, ...(entry.Port ? { Port: Number(entry.Port) } : {}), ...(entry.User ? { User: entry.User } : {}),
+      ...(entry.Password ? { Password: entry.Password } : {}), ...(entry.Command ? { Command: entry.Command } : {}), ...(entry.Find ? { Find: true } : {}), ...(entry.Note ? { Note: entry.Note } : {}) })) } : {}),
     // Absent when the device has none.
     ...portsToDTO(d),
     // The author's flag goes out as it is (a node only): a flag no port can carry is saved too, and the form shows its error.

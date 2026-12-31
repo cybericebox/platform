@@ -16,8 +16,7 @@
 @media (max-width:640px) { .editor-vsel-kind { display:none; } }
 .editor-vsel b { font-weight:700; font-variant-numeric:tabular-nums; }
 /* The all-variants view marks the dropdown with the tab underline, on the divider of the strip. */
-.editor-vsel-on { border-radius:0; font-weight:600; }
-.editor-vsel-on::after { content:""; position:absolute; left:8px; right:8px; bottom:0; height:2px; border-radius:1px 1px 0 0; background:var(--ib-ink); }
+.editor-vsel-on { font-weight:600; }
 
 .editor-linked-bar { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; margin-top:12px; padding:8px 12px; border:1px solid var(--ib-line); border-radius:8px; background:var(--ib-paper); font-size:13px; line-height:1.45; color:var(--ib-dim); }
 
@@ -35,7 +34,11 @@
 :where(.exercise-general-screen, [role="dialog"], [role="menu"]) *::-webkit-scrollbar-corner { background: transparent; }
 .exercise-general-screen .editor-tablist::-webkit-scrollbar, .exercise-general-screen .editor-tab-group::-webkit-scrollbar { display: none; }
 @supports (-moz-appearance: none) { :where(.exercise-general-screen, [role="dialog"], [role="menu"]), :where(.exercise-general-screen, [role="dialog"], [role="menu"]) * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ib-faint) 60%, transparent) transparent; } }
-/* The variant at the right of the tab row, one control high; with one variant only the way to a second one. */
-.editor-tabs>button.editor-vsel { margin-left:auto; align-self:stretch; height:auto; }
-.editor-vadd { color:var(--ib-action); }
-@media (max-width:640px) { .editor-vadd-label { display:none; } .editor-vadd { width:var(--ctl); justify-content:center; padding:0; } .editor-tab { --tab-pad:8px; } .editor-tabs-divider { margin:0 4px; } }
+/* The variant switch: a drop-down of its own at the right of the tab row, one control high, the same on every tab. */
+.editor-tabs { height:calc(var(--ctl) + 6px); }
+.editor-tabs>button.editor-vsel { margin-left:auto; align-self:flex-start; height:var(--ctl); padding:0 10px; border:1px solid var(--ib-line); border-radius:6px; background:var(--ib-surface); }
+.editor-tabs>button.editor-vsel:hover { background:var(--ib-hover); }
+.editor-vsel-count { color:var(--ib-faint); font-size:12px; font-variant-numeric:tabular-nums; }
+.editor-vsel-icon { display:none; }
+/* On a phone the word and the number give way to the sign and «1 of 2», so the tabs and the switch fit one row. */
+@media (max-width:640px) { .editor-vsel-cap,.editor-tabs>button.editor-vsel>b { display:none; } .editor-vsel-icon { display:inline; } .editor-tab { --tab-pad:6px; } .editor-tabs-divider { margin:0 2px; } .editor-tabs>button.editor-vsel { padding:0 6px; gap:4px; } }

@@ -16,7 +16,7 @@
 
 import { stripTags } from "@/utils/stripTags"
 
-export type VariableDef = { name: string; description?: string; example?: string }
+export type VariableDef = { name: string; description?: string; example?: string; /** The kind of a substitution of a task, shown as its sign in the chip. */ icon?: string }
 
 // ── HTML escaping ─────────────────────────────────────────────────────────────
 

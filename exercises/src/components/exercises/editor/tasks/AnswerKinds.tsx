@@ -109,7 +109,7 @@ export function MatchPairs(props: Props) {
         {pairs.length > 0 && <div aria-hidden="true" className="grid gap-2 pr-10 text-xs text-muted-foreground max-sm:hidden sm:grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)]">
           <span>{t("ed.b.pairs.columnLeft")}</span><span /><span>{t("ed.b.pairs.columnRight")}</span>
         </div>}
-        {pairs.map((pair, index) => <div key={pair.LeftID} className="flex items-start gap-2">
+        {pairs.map((pair, index) => <div key={pair.LeftID} className="group flex items-start gap-2">
           <div className="grid min-w-0 flex-1 items-start gap-2 rounded-md max-sm:border max-sm:border-border max-sm:p-2 sm:grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)]">
             <div className="min-w-0 space-y-1"><TextControl path={`${path}.Pairs.${index}.Left`} ariaLabel={t("ed.b.pairs.left", { n: index + 1 })} disabled={disabled} maxLength={MAX_ITEM_TEXT} /><FieldError path={`${path}.Pairs.${index}.Left`} /></div>
             <ArrowRight aria-hidden="true" className="mt-2.5 h-4 w-4 text-muted-foreground max-sm:hidden" />
@@ -118,7 +118,7 @@ export function MatchPairs(props: Props) {
           {!disabled && <RemoveAction ariaLabel={t("ed.b.pairs.remove", { n: index + 1 })} onClick={() => set("Pairs", pairs.filter((_, i) => i !== index))} />}
         </div>)}
         {extra.length > 0 && <FieldLabel as="span" text={t("ed.b.pairs.extra")} />}
-        {extra.map((item, index) => <div key={item.ID} className="flex items-start gap-2">
+        {extra.map((item, index) => <div key={item.ID} className="group flex items-start gap-2">
           <div className="min-w-0 flex-1 space-y-1 sm:ml-[calc(50%+0.75rem)]"><TextControl path={`${path}.Distractors.${index}.Text`} ariaLabel={t("ed.b.pairs.extraN", { n: index + 1 })} disabled={disabled} maxLength={MAX_ITEM_TEXT} /><FieldError path={`${path}.Distractors.${index}.Text`} /></div>
           {!disabled && <RemoveAction ariaLabel={t("ed.b.pairs.removeExtra", { n: index + 1 })} onClick={() => set("Distractors", extra.filter((_, i) => i !== index))} />}
         </div>)}
@@ -148,7 +148,7 @@ export function AcceptedSpellings(props: Props) {
     <div className="space-y-2">
       <FieldLabel as="span" id={`${path}-accept`} text={t("ed.b.accept.title")} help={{ intro: t("ed.b.accept.help"), default: t("ed.b.accept.default") }} />
       <div role="group" aria-labelledby={`${path}-accept`} {...fieldProps(`${path}.Accept`, listError)} tabIndex={-1} className="space-y-1.5 focus-visible:outline-none">
-          {shown.map((_, index) => <div key={index} className="flex items-start gap-2">
+          {shown.map((_, index) => <div key={index} className="group flex items-start gap-2">
             <div className="min-w-0 flex-1 space-y-1"><TextControl path={`${path}.Accept.${index}`} ariaLabel={t("ed.b.accept.item", { n: index + 1 })} disabled={disabled} maxLength={MAX_ANSWER_VALUE_LEN} /><FieldError path={`${path}.Accept.${index}`} /></div>
             {!disabled && accept.length > 0 && <RemoveAction ariaLabel={t("ed.b.accept.remove", { n: index + 1 })} onClick={() => set("Accept", accept.filter((_, i) => i !== index))} />}
           </div>)}

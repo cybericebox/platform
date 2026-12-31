@@ -90,7 +90,8 @@ export function HistoryDialog({ exerciseId, viewingVersionId, onClose, onView }:
               </ul>}
       </div>
       <DialogFooter className="items-center gap-2 sm:justify-between">
-        <p className="text-xs text-muted-foreground">{t("admin.exHistory.legend")}</p>
+        {/* the footer stacks bottom-up on a phone: the note stays above the button there */}
+        <p className="order-last text-xs text-muted-foreground sm:order-first">{t("admin.exHistory.legend")}</p>
         <Button type="button" variant="outline" onClick={onClose}>{t("admin.exHistory.close")}</Button>
       </DialogFooter>
     </DialogContent>

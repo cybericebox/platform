@@ -357,6 +357,8 @@ export const taskSchema = z.object({
   Difficulty: z.enum(["", "elementary", "easy", "medium", "hard", "expert"]),
   Requires: z.array(z.string()).max(MAX_REQUIRES, { error: () => t("ed.b.val.requiresMax", { max: MAX_REQUIRES }) }),
   Kind: z.enum(["practice", "theory"]),
+  // On the same step as the item above (lib/editor/steps); absent = its own.
+  WithPrevious: z.boolean().optional(),
   Content: z.array(contentSchema).max(MAX_CONTENT_BLOCKS, { error: () => t("ed.b.val.blocksMax", { max: MAX_CONTENT_BLOCKS }) }),
   Check: checkSchema,
   Attachments: z.array(z.object({ FileID: z.string(), Name: z.string(), ContentHash: z.string().optional() })),
@@ -635,6 +637,7 @@ export function taskToDTO(task: TaskFormValues): TaskDTO {
     ...(task.Key ? { Key: task.Key } : {}),
     Name: task.Name,
     Kind: "theory",
+    ...(task.WithPrevious ? { WithPrevious: true } : {}),
     ...(task.Content.length ? { Content: task.Content.map(contentToDTO) } : {}),
     ...(task.Requires.length ? { Requires: task.Requires } : {}),
     Attachments: task.Attachments.map((file) => ({ FileID: file.FileID, Name: file.Name })),
@@ -647,6 +650,7 @@ export function taskToDTO(task: TaskFormValues): TaskDTO {
     Name: task.Name,
     ...(task.Description ? { Description: task.Description } : {}),
     ...(task.Difficulty ? { Difficulty: task.Difficulty } : {}),
+    ...(task.WithPrevious ? { WithPrevious: true } : {}),
     ...(task.Requires.length ? { Requires: task.Requires } : {}),
     ...(check ? { Check: check } : {}),
     // ContentHash is response-only: the request names a file by its id.

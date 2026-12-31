@@ -102,7 +102,7 @@ export function MainSection({ variantIndex, deviceIndex, disabled, linkedBaseInd
       help={{ intro: t("ed.c.h.profile"), items: PROFILES.map((value) => ({ term: t(`ed.c.profile.${value}`), text: t(`ed.c.h.profile${value === "microvm" ? "Microvm" : value === "vm" ? "Vm" : "Container"}`) })) }} />
     {vm && <>
       <SelectField name={`${dp}.System`} label={t("ed.c.vm.os")} disabled={disabled} options={(["linux", "windows"] as const).map((value) => ({ value, label: t(`ed.c.vm.os.${value}`) }))} help={{ intro: t("ed.c.vm.osHelp") }} />
-      <InputField name={`${dp}.VM.DiskSizeGiB`} label={t("ed.c.vm.disk")} type="number" inputMode="numeric" mono disabled={disabled} placeholder="20" help={{ intro: t("ed.c.vm.diskHelp") }} />
+      <InputField name={`${dp}.VM.DiskSizeGiB`} label={t("ed.c.vm.disk")} number mono disabled={disabled} placeholder="20" help={{ intro: t("ed.c.vm.diskHelp") }} />
       {system === "windows" && <p role="note" className="text-sm text-muted-foreground @md:col-span-2">{t("ed.c.vm.windowsNote")}</p>}
     </>}
     <div className="min-w-0 @md:col-span-2">

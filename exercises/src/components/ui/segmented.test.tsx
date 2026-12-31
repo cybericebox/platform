@@ -27,3 +27,8 @@ describe("Segmented", () => {
     expect(onChange).toHaveBeenLastCalledWith("a")
   })
 })
+
+it("takes the full width in equal parts when asked", () => {
+  render(<Segmented block ariaLabel="full" value="a" onChange={() => {}} options={[{ value: "a", label: "A" }, { value: "b", label: "B" }]} />)
+  expect(screen.getByRole("radiogroup", { name: "full" })).toHaveClass("grid", "w-full", "auto-cols-fr")
+})

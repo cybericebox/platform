@@ -150,19 +150,15 @@ describe("editor tab row on a narrow screen", () => {
     expect(shown(screen.getByRole("tab", { name: "ed.shell.tab.infrastructure" })).inside).toBe(true)
   })
 
-  it("offers the variant only beside the tasks and the laboratory: a choice with several, only a second one with one", () => {
+  it("shows the variant switch on every tab, outside the tab list, with its place in the count", () => {
     let api: EditorApi | undefined
-    const view = render(<Harness expose={(value) => { api = value }} />)
-    const add = () => screen.queryByRole("button", { name: "ed.shell.variant.add" })
-    expect(add()).toBeNull()
-    act(() => api?.goTo({ tab: "tasks", variant: 0 }))
-    expect(add()).not.toBeNull()
-    expect(trigger()).toBeNull()
-    view.unmount()
     render(<Harness variants={2} expose={(value) => { api = value }} />)
-    act(() => api?.goTo({ tab: "tasks", variant: 0 }))
-    expect(trigger()).not.toBeNull()
-    expect(trigger()!.closest('[role="tablist"]')).toBeNull()
+    for (const tab of ["general", "tasks", "infrastructure"] as const) {
+      act(() => api?.goTo(tab === "general" ? { tab } : { tab, variant: 0 }))
+      expect(trigger()).not.toBeNull()
+      expect(trigger()!.closest('[role="tablist"]')).toBeNull()
+      expect(trigger()).toHaveTextContent("ed.shell.variant.of")
+    }
   })
 
   it("fades the hidden edge in the stylesheet", () => {

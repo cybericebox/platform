@@ -565,3 +565,22 @@ describe('copy-block clipboard import', () => {
   expect(value.root.children[0].children).toMatchObject([{ text: 'safe ' }, { type: 'variable', varName: 'host' }])
  })
 })
+
+describe('markdown typed by hand', () => {
+  async function typed(text: string, block: () => import('lexical').ElementNode = $createParagraphNode) {
+    render(<RichTextEditor value={null} onChange={vi.fn()} />)
+    const editor = (document.querySelector('[contenteditable]') as unknown as { __lexicalEditor: import('lexical').LexicalEditor }).__lexicalEditor
+    editor.update(() => { const node = block(); $getRoot().clear().append(node); node.select() }, { discrete: true })
+    for (const character of text) editor.update(() => { const selection = $getSelection(); if ($isRangeSelection(selection)) selection.insertText(character) }, { discrete: true })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    return editor.read(() => { const node = $getRoot().getFirstChildOrThrow(); return { type: node.getType(), text: node.getTextContent(), formats: (node as import('lexical').ElementNode).getAllTextNodes().map((leaf) => leaf.getFormat()) } })
+  }
+
+  it('turns stars and backticks into bold and code', async () => {
+    expect(await typed('**bold**')).toEqual({ type: 'paragraph', text: 'bold', formats: [1] })
+  })
+
+  it('keeps a command in a copy block as it was typed', async () => {
+    expect((await typed('ls `id` **x**', $createCopyBlockNode)).text).toBe('ls `id` **x**')
+  })
+})

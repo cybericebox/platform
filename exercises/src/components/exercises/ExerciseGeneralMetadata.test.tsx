@@ -35,7 +35,7 @@ describe("General facts", () => {
     // The status is said once, by the page header.
     expect(screen.queryByText("admin.exGeneral.status")).toBeNull()
     expect(fact("admin.exGeneral.published")).toBeInTheDocument()
-    expect(fact("admin.exGeneral.counts")).toHaveTextContent('admin.exGeneral.countsValue {"subtasks":2,"variants":2}')
+    expect(fact("admin.exGeneral.variants")).toHaveTextContent("2")
     // (easy 2 + hard 4) / 2 = 3 → medium; variant 2 does not count.
     expect(fact("admin.exGeneral.difficulty")).toHaveTextContent("ui.difficulty.module.medium")
     expect(fact("admin.exGeneral.resources")).toHaveTextContent("admin.exGeneral.resourcesValue")

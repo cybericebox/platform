@@ -10,11 +10,12 @@ import { SwitchBlock, SwitchList } from "../../kit"
 import { useLabSupport } from "../../labCapabilities"
 import { InputField, SelectField, devicePath } from "../fields"
 import type { SectionProps } from "./MainSection"
+import { SignInBlock } from "./SignInBlock"
 
 const PROTOCOLS: SelectMenuOption[] = [{ value: "http", label: "http" }, { value: "https", label: "https" }]
 
 /** “Access”: one switch row per kind, at most one entry per kind in `Access`; a present entry is "on". */
-export function AccessSection({ variantIndex, deviceIndex, disabled }: SectionProps) {
+export function AccessSection({ variantIndex, deviceIndex, disabled, requestVariable = () => {} }: SectionProps & { requestVariable?: (insert: (name: string) => void) => void }) {
   const t = useT()
   const { control, setValue } = useFormContext<DraftFormValues>()
   const dp = devicePath(variantIndex, deviceIndex)
@@ -40,7 +41,7 @@ export function AccessSection({ variantIndex, deviceIndex, disabled }: SectionPr
   if (profile === "vm") {
     const screen = indexOf("vnc")
     const screenLab = support({ access: "vnc" })
-    return <SwitchList>
+    return <div className="space-y-5"><SwitchList>
       <SwitchBlock label={t("ed.c.vm.screen")} checked={screen >= 0} onCheckedChange={(on) => toggle("vnc", on)} disabled={disabled}
         unavailable={screen < 0 && screenLab.state === "disabled" ? screenLab.reason : undefined}
         help={{ intro: t("ed.c.vm.screenHelp"), default: [t("ed.c.access.off"), screenLab.state === "warn" ? screenLab.reason : ""].filter(Boolean).join(" ") }} />
@@ -48,15 +49,16 @@ export function AccessSection({ variantIndex, deviceIndex, disabled }: SectionPr
         onCheckedChange={(on) => setValue(`Variants.${variantIndex}.Topology.Devices.${deviceIndex}.VM.ClipboardAgent`, on, { shouldDirty: true })}
         help={{ intro: t("ed.c.vm.clipboardHelp"), default: t("ed.c.access.off") }} />
     </SwitchList>
+    <SignInBlock variantIndex={variantIndex} deviceIndex={deviceIndex} disabled={disabled} requestVariable={requestVariable} /></div>
   }
 
-  return <SwitchList>
+  return <div className="space-y-5"><SwitchList>
     <SwitchBlock label={t("ed.c.access.web")} checked={web >= 0} onCheckedChange={(on) => toggle("http", on)} disabled={disabled}
       unavailable={web < 0 && webLab.state === "disabled" ? webLab.reason : undefined}
       help={{ intro: t("ed.c.h.web"), default: [t("ed.c.access.off"), webLab.state === "warn" ? webLab.reason : ""].filter(Boolean).join(" ") }}>
       {web >= 0 && <>
         <div className="flex flex-wrap items-start gap-3">
-          <InputField name={`${dp}.Access.${web}.Port`} label={t("ed.c.access.port")} required type="number" inputMode="numeric" mono disabled={disabled} className="w-40"
+          <InputField name={`${dp}.Access.${web}.Port`} label={t("ed.c.access.port")} required number mono disabled={disabled} className="w-40"
             help={{ intro: [t("ed.c.h.port1"), t("ed.c.h.port2")] }} />
           <SelectField name={`${dp}.Access.${web}.Protocol`} label={t("ed.c.access.protocol")} required options={PROTOCOLS} disabled={disabled} className="w-40"
             help={{ intro: t("ed.c.h.protocol"), items: [{ term: "http", text: t("ed.c.h.protocolHttp") }, { term: "https", text: t("ed.c.h.protocolHttps") }] }} />
@@ -76,4 +78,5 @@ export function AccessSection({ variantIndex, deviceIndex, disabled }: SectionPr
       </>}
     </SwitchBlock>
   </SwitchList>
+  <SignInBlock variantIndex={variantIndex} deviceIndex={deviceIndex} disabled={disabled} requestVariable={requestVariable} /></div>
 }

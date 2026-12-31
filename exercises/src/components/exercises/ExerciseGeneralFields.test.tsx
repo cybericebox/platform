@@ -24,7 +24,7 @@ describe("ExerciseGeneralFields", () => {
     expect(screen.getByDisplayValue("Web 101")).toBeEnabled()
     expect(screen.getByLabelText("ed.a.general.description.label").tagName).toBe("TEXTAREA")
     expect(screen.getByRole("textbox", { name: "ed.a.general.note.label" })).toHaveValue("Day one")
-    expect(screen.getAllByRole("button", { name: "ui.help" })).toHaveLength(6)
+    expect(screen.getAllByRole("button", { name: "ui.help" })).toHaveLength(7)
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
   })
 

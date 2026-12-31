@@ -5,7 +5,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const h = vi.hoisted(() => ({ canWrite: true, canExport: true, brain: false, access: null as unknown }))
+const h = vi.hoisted(() => ({ canWrite: true, canExport: true, brain: false, access: null as unknown, labs: [] as unknown[] }))
 
 vi.mock('@/i18n/t', () => ({ t: (key: string, vars?: { name?: string }) => vars?.name ? `${key}: ${vars.name}` : key }))
 vi.mock('@/i18n/tRich', () => import('@/test/tRichMock'))
@@ -16,6 +16,7 @@ vi.mock('@/lib/useRole', () => ({
   }),
 }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/', useSearchParams: () => null }))
+vi.mock('@/components/shell/MyLabs', () => ({ useMyLabs: () => ({ may: true, items: h.labs, count: h.labs.length, open: () => {} }) }))
 vi.mock('@/lib/useBrainUse', () => ({ useBrainUse: () => h.brain }))
 vi.mock('@/components/exercises/ModuleWizard', () => ({
   ModuleWizard: ({ eventId, brain, canImport, onImport, onClose }: { eventId: string | null; brain: boolean; canImport: boolean; onImport: () => void; onClose: () => void }) =>
@@ -101,10 +102,25 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('catalog table', () => {
-  it('shows the default columns, with difficulty, tags and owner off until switched on', async () => {
+  it('asks the server for the modules by whom they are open to', async () => {
+    window.history.replaceState(null, '', '/?f.openTo=in:none')
     render(<Page />)
     await screen.findByText('SQLi basics')
-    expect(headers()).toEqual(['', 'admin.ex.col.name', 'admin.ex.col.status', 'admin.ex.col.subtasks', 'admin.ex.col.variants', 'admin.ex.col.author', 'admin.ex.col.updated', 'exercises.catalog.moreActions'])
+    expect(mockList).toHaveBeenLastCalledWith(expect.objectContaining({ openTo: ['none'] }))
+  })
+
+  it('marks only what is open widely, and leaves the cell of the rest empty', async () => {
+    mockList.mockResolvedValue(page([item, { ...item, ID: 'open', Name: 'Open one', OpenTo: ['events'], PendingProposalID: null }, { ...item, ID: 'waits', Name: 'Waits', PendingProposalID: 'p1' }]))
+    render(<Page />)
+    await screen.findByText('Open one')
+    expect(screen.getAllByText('exercises.sharing.allEvents')).toHaveLength(1)
+    expect(within(screen.getByText('Open one').closest('tr')!).getByText('exercises.sharing.allEvents')).toBeInTheDocument()
+  })
+
+  it('shows the default columns, with difficulty and tags off until switched on', async () => {
+    render(<Page />)
+    await screen.findByText('SQLi basics')
+    expect(headers()).toEqual(['', 'admin.ex.col.name', 'admin.ex.col.status', 'exercises.open.label', 'admin.ex.col.subtasks', 'admin.ex.col.variants', 'admin.ex.col.author', 'admin.ex.col.updated', 'exercises.catalog.moreActions'])
     fireEvent.click(screen.getByRole('button', { name: 'ui.table.columns' }))
     fireEvent.click(await screen.findByRole('checkbox', { name: 'admin.ex.col.tags' }))
     expect(headers()).toContain('admin.ex.col.tags')
@@ -117,6 +133,17 @@ describe('catalog table', () => {
     expect(screen.getByText('exercises.status.short.draft')).toBeInTheDocument()
     expect(document.querySelector('tbody time')).toHaveAttribute('datetime', item.UpdatedAt)
     expect(screen.getByRole('heading', { level: 1, name: 'exercises.nav.catalog' })).toBeInTheDocument()
+  })
+
+  it('marks a module once a lab of it appears, after the list is shown', async () => {
+    mockList.mockResolvedValue(page([item]))
+    const view = render(<Page />)
+    await screen.findByText('SQLi basics')
+    expect(view.container.querySelector('[data-stand-mark]')).toBeNull()
+    h.labs = [{ ExerciseID: item.ID, DeployID: 'lab-1' }]
+    view.rerender(<Page />)
+    expect(view.container.querySelector('[data-stand-mark]')).not.toBeNull()
+    h.labs = []
   })
 
   it('keeps the header while the first page loads', () => {
@@ -193,7 +220,7 @@ describe('catalog table', () => {
 })
 
 describe('catalog rights', () => {
-  it('offers the storage and the archived status only to whoever sees beyond their events', async () => {
+  it('asks for every module only for whoever sees beyond their events, and offers no storage filter', async () => {
     h.access = manager
     const first = render(<Page />)
     await screen.findByText('SQLi basics')
@@ -208,7 +235,8 @@ describe('catalog rights', () => {
     await screen.findByText('SQLi basics')
     expect(mockList).toHaveBeenLastCalledWith(expect.objectContaining({ scope: '' }))
     fireEvent.click(screen.getByRole('button', { name: 'ui.table.addFilter' }))
-    expect(await screen.findByRole('button', { name: /^exercises\.catalog\.storage/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^exercises\.filter\.events\.event/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^exercises\.catalog\.storage/ })).not.toBeInTheDocument()
   })
 
   it('creates and imports for the one writable event the filter names', async () => {

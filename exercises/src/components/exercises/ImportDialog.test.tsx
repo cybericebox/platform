@@ -226,7 +226,8 @@ it("retains the sole NEW owner destination separately from per-item target selec
  const event = { ID: "event", Name: "Winter CTF", Tag: "winter", CanWrite: true, InfrastructureAllowed: true }
  render(<ImportDialog onClose={vi.fn()} targets={[{ value: "event", label: "Winter CTF", event }]} />)
  await preview()
- expect(screen.getByText("Winter CTF")).toBeInTheDocument()
+ // one place: nothing to ask
+ expect(screen.queryByText("admin.exImport.update.destination")).toBeNull()
  fireEvent.click(screen.getByRole("button", { name: /^admin\.exImport\.update\.apply/ }))
  await waitFor(() => expect(commitArchiveImport).toHaveBeenCalledWith(expect.objectContaining({ OwnerEventID: "event", Targets: [newItem.Target] })))
 })
@@ -237,7 +238,7 @@ it("starts compact without password, uploads on selection and expands as soon as
  render(<ImportDialog onClose={vi.fn()} />)
  expect(screen.queryByLabelText("admin.exImport.password")).toBeNull()
  expect(screen.getByRole("button", { name: "admin.exImport.example" })).toBeInTheDocument()
- expect(screen.getByRole("link", { name: "admin.exImport.guideArchive" })).toHaveAttribute("href", expect.stringMatching(/^\/guide\/arkhiv\/?$/))
+ expect(screen.getByRole("link", { name: "admin.exImport.guideArchive" })).toHaveAttribute("href", expect.stringMatching(/^\/guide\/archive\/?$/))
  pick()
  expect(await screen.findByRole("progressbar")).toHaveAttribute("aria-valuenow", "42")
  expect(screen.queryByLabelText("admin.exImport.password")).toBeNull()

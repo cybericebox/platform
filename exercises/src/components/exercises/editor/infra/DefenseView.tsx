@@ -213,7 +213,7 @@ function CredentialRow({ variantIndex, index, readOnly, onRemove }: { variantInd
       </button>
     </HoverTooltip>} />
     {!readOnly
-      ? <ConfirmRemoveAction ariaLabel={t("ed.c.def.removeCredentialN", { n })} onClick={onRemove} className="h-8 w-8" wrapperClassName="justify-self-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100" />
+      ? <ConfirmRemoveAction ariaLabel={t("ed.c.def.removeCredentialN", { n })} onClick={onRemove} className="h-8 w-8" wrapperClassName="justify-self-center" />
       : <span />}
   </div>
 }

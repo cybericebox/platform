@@ -2,7 +2,7 @@
 
 import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
-import { useFormState, useWatch, type UseFormReturn } from "react-hook-form"
+import { Controller, useFormState, useWatch, type UseFormReturn } from "react-hook-form"
 import { listExerciseTags, type ExerciseTagSuggestion } from "@/api/exercises/catalog"
 import { t } from "@/i18n/t"
 import { FieldLabel } from "@/components/ui/field-label"
@@ -13,6 +13,9 @@ import { TagInput } from "@/components/exercises/TagInput"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@ui/controls/textarea"
 import type { DraftFormValues, IdentityFormValues } from "@/lib/exerciseSchemas"
+import { getTestRunLengths } from "@/api/exercises/deploy"
+import { MAX_EXPECTED_MINUTES, runLimit } from "@/lib/runLimit"
+import { NumberField } from "@ui/controls/number-field"
 
 type FieldKey = "name" | "description" | "tags" | "note"
 
@@ -25,6 +28,27 @@ function helpOf(key: FieldKey): HelpContent {
 function GeneralSectionHeading({ field }: { field: FieldKey }) {
   const t = useT()
   return <h3 className="general-read-label">{t(`ed.a.general.${field}.label`)}</h3>
+}
+
+/** The author's estimate of the time the module takes; the «?» tells the limit of a run it gives, as it is typed. */
+function ExpectedTimeField({ draftForm, disabled }: { draftForm: UseFormReturn<DraftFormValues>; disabled: boolean }) {
+  const t = useT()
+  const expected = useWatch({ control: draftForm.control, name: "ExpectedMinutes" }) ?? 0
+  const [run, setRun] = useState<{ longest: number; factor?: number }>({ longest: 0 })
+  useEffect(() => {
+    let cancelled = false
+    // Without the platform's numbers the limit is still told with the default ones; the server applies the real ones.
+    getTestRunLengths().then((lengths) => { if (!cancelled) setRun({ longest: lengths.MaxMinutes ?? 0, factor: lengths.LimitFactor }) }, () => {})
+    return () => { cancelled = true }
+  }, [])
+  const limit = runLimit(expected, run.longest, run.factor)
+  return <Controller control={draftForm.control} name="ExpectedMinutes" render={({ field, fieldState }) => <div className="general-field">
+    <FieldLabel text={t("ed.a.general.time.label")} htmlFor="exercise-expected-minutes"
+      help={{ intro: t("ed.a.general.time.helpIntro"), ...(limit ? { items: [{ term: t("ed.a.general.time.limit"), text: t("ed.a.general.time.minutes", { count: limit }) }] } : {}), default: t("ed.a.general.time.helpDefault") }} />
+    <NumberField id="exercise-expected-minutes" ref={field.ref} min={0} max={MAX_EXPECTED_MINUTES} disabled={disabled} value={field.value || ""} onBlur={field.onBlur}
+      aria-invalid={Boolean(fieldState.error)} aria-describedby={fieldState.error ? "fe-ExpectedMinutes-error" : undefined} onValue={(value) => field.onChange(Number(value))} />
+    <FieldError path="ExpectedMinutes" message={fieldState.error?.message} />
+  </div>} />
 }
 
 /**
@@ -97,6 +121,7 @@ export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoF
         <FieldError path="Tags" message={tagErrorMessage} />
       </>}
     </div>}
+    {!readOnly && <ExpectedTimeField draftForm={draftForm} disabled={disabled} />}
     {showNotes && (!readOnly || adminNote) && <div className="general-field">
       {readOnly ? <GeneralSectionHeading field="note" /> : <FieldLabel text={t("ed.a.general.note.label")} htmlFor="draft-admin-note" help={helpOf("note")} />}
       {readOnly ? <p className="general-read-value" data-read-field>{adminNote}</p> : <Textarea disabled={disabled} id="draft-admin-note" rows={3} className="general-editor general-editor-notes" {...draftForm.register("AdminNote")} />}

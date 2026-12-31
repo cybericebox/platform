@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, cleanup } from "@testing-library/react"
 
 vi.mock("@/i18n/t", () => ({
   t: (key: string, vars?: { events?: string; name?: string }) => key === "admin.exPage.action.deleteInUse" ? `In use: ${vars?.events}` : key === "admin.exPage.action.eventName" ? `«${vars?.name}»` : key,
@@ -66,7 +66,7 @@ describe("ExerciseHeader", () => {
     const props = makeProps({ mode: "edit" })
     render(<ExerciseHeader {...props} />)
     expect(screen.getByText("admin.exPage.save.saved")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: "admin.exPage.action.save" }))
+    fireEvent.click(screen.getByRole("button", { name: "admin.exPage.action.done" }))
     expect(props.onDone).toHaveBeenCalled()
     expect(screen.queryByRole("button", { name: "admin.exPage.action.edit" })).not.toBeInTheDocument()
   })
@@ -91,7 +91,7 @@ describe("ExerciseHeader", () => {
     expect(screen.getByText("Version of 12.09.2026")).toBeInTheDocument()
     const history = screen.getByRole("button", { name:"admin.exPage.action.history" })
     expect(history.textContent).toBe("")
-    expect(history.closest(".general-utilities")).toContainElement(screen.getByRole("link", { name:"admin.exGuide.zavdannia" }))
+    expect(history.closest(".general-utilities")).toContainElement(screen.getByRole("link", { name:"admin.exGuide.module" }))
     expect(container.querySelector(".general-primary-actions")).not.toBeInTheDocument()
     fireEvent.focus(history)
     expect(history).toHaveAccessibleDescription("admin.exPage.action.history")
@@ -142,8 +142,13 @@ describe("ExerciseHeader", () => {
   it("offers Discard changes with write permission even without publish", async () => {
     render(<ExerciseHeader {...makeProps({ permissions: { write: true, publish: false, delete: false, export: false, archive: true } })} />)
     expect(screen.queryByRole("button", { name: "admin.exPage.action.publish" })).not.toBeInTheDocument()
-    openMenu("admin.exPage.action.more")
-    expect(await screen.findByRole("menuitem", { name: "admin.exPage.action.revert" })).toBeInTheDocument()
+    // not while the module is only read
+    expect(screen.queryByRole("button", { name: "admin.exPage.action.revert" })).not.toBeInTheDocument()
+    cleanup()
+    const onRevert = vi.fn()
+    render(<ExerciseHeader {...makeProps({ mode: "edit", onRevert, permissions: { write: true, publish: false, delete: false, export: false, archive: true } })} />)
+    fireEvent.click(screen.getByRole("button", { name: "admin.exPage.action.revert" }))
+    expect(onRevert).toHaveBeenCalled()
   })
 
   it("omits Publish without changes and hides Revert then", async () => {
@@ -152,6 +157,13 @@ describe("ExerciseHeader", () => {
     openMenu("admin.exPage.action.more")
     await screen.findByRole("menuitem", { name: "admin.exPage.action.snapshot" })
     expect(screen.queryByRole("menuitem", { name: "admin.exPage.action.revert" })).not.toBeInTheDocument()
+  })
+
+  it("counts the events the reader does not see as use", async () => {
+    render(<ExerciseHeader {...makeProps({ otherEvents: 2 })} />)
+    openMenu("admin.exPage.action.more")
+    expect(await screen.findByRole("menuitem", { name: "admin.exPage.action.delete" })).toHaveAttribute("aria-disabled", "true")
+    expect(screen.getByText(/^In use: .*admin\.exPage\.action\.otherEvents/)).toBeInTheDocument()
   })
 
   it("disables Delete and names the events that use the exercise", async () => {
@@ -192,21 +204,19 @@ describe("ExerciseHeader", () => {
     expect(publish).toBeDisabled()
   })
 
-  it("groups History/Snapshot, Access, and the destructive actions last", async () => {
-    render(<ExerciseHeader {...makeProps({ onAccess: vi.fn() })} />)
+  it("groups History/Snapshot first and the destructive actions last", async () => {
+    render(<ExerciseHeader {...makeProps()} />)
     expect(screen.queryByRole("button", { name: "admin.exPage.action.history" })).not.toBeInTheDocument()
     openMenu("admin.exPage.action.more")
     const groups = await screen.findAllByRole("group")
     expect(groups.map((group) => group.getAttribute("aria-label"))).toEqual([
-      "admin.exGeneral.versions", "exercises.grants.title", "admin.exGeneral.transfer", "admin.exGeneral.lifecycle",
+      "admin.exGeneral.versions", "admin.exGeneral.transfer", "admin.exGeneral.lifecycle",
     ])
     expect(Array.from(groups[0].querySelectorAll('[role="menuitem"]')).map((item) => item.textContent)).toEqual([
       "admin.exPage.action.history", "admin.exPage.action.snapshot",
     ])
-    // Discarding the changes is destructive: it sits with archive and delete at the bottom.
-    expect(Array.from(groups[3].querySelectorAll('[role="menuitem"]')).map((item) => item.textContent)).toContain("admin.exPage.action.revert")
-    expect(screen.getByRole("menuitem", { name: "exercises.grants.menu" })).toBeInTheDocument()
-    expect(screen.queryByText("admin.exGeneral.importUpdate")).not.toBeInTheDocument()
+    // Discarding the changes is not here: it stands in the header of the editing mode.
+    expect(screen.queryByRole("menuitem", { name: "admin.exPage.action.revert" })).not.toBeInTheDocument()
   })
 
   it("retains History in More when no other permission exists", async () => {

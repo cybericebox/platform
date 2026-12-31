@@ -31,7 +31,18 @@ describe("suitability mark", () => {
       expect(container.querySelector(`[data-suitability='${value}']`)).toHaveTextContent(`exercises.suitability.${value}`)
       unmount()
     }
-    for (const value of ["mixed", ""] as const) expect(render(<SuitabilityBadge suitability={value} />).container).toBeEmptyDOMElement()
+    expect(render(<SuitabilityBadge suitability="" />).container).toBeEmptyDOMElement()
+    for (const value of ["competition", "not_for_events"] as const) {
+      const { container, unmount } = render(<SuitabilityBadge icon suitability={value} />)
+      const mark = container.querySelector(`[data-suitability='${value}']`)!
+      // The flag alone: the word is read out, and the two differ by shape, not by colour only.
+      expect(mark).toHaveTextContent("")
+      expect(mark).toHaveAccessibleName(`exercises.suitability.${value}`)
+      expect(mark.querySelector("svg")).toHaveClass(value === "competition" ? "lucide-flag" : "lucide-flag-off")
+      // the flag that fits has the colour of the infrastructure icon beside it; the crossed one stays amber
+      expect(mark).toHaveClass(value === "competition" ? "text-primary" : "text-(--ib-warn)")
+      unmount()
+    }
   })
 
   it("says why in its tooltip, naming the state-checked task when the server gives it", () => {
@@ -66,7 +77,7 @@ describe("compact cells", () => {
     render(<SubtaskCountCell count={3} names={["Recon", "Exploit", "Report"]} />)
     const trigger = screen.getByRole("button", { name: "exercises.subtasks.show" })
     expect(trigger).toHaveTextContent("3")
-    expect(trigger).toHaveClass("z-10")
+    expect(trigger.className).not.toMatch(/(^| )z-/)
     fireEvent.click(trigger)
     const items = await screen.findAllByRole("listitem")
     expect(items.map((item) => item.textContent)).toEqual(["Recon", "Exploit", "Report"])

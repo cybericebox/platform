@@ -21,7 +21,7 @@ export function FailureNote({ text }: { text: string }) {
   const { role } = useRole()
   // Only full access may say where the models come from: they get the way there.
   const fix = key === "exercises.assistant.failure.inferenceNotSet" && role === "super_admin"
-  return <Note><span className="block">{t(key)}</span>{fix && <a className="mt-1 block font-medium underline" href={`${adminOrigin}/brain`}>{t("exercises.assistant.failure.inferenceSettings")}</a>}{detail && <span className="mt-1 block break-words font-mono text-xs">{detail}</span>}</Note>
+  return <Note><span className="block">{t(key)}</span>{fix && <a className="mt-1 block font-medium underline" href={`${adminOrigin}/cyber-brain`}>{t("exercises.assistant.failure.inferenceSettings")}</a>}{detail && <span className="mt-1 block break-words font-mono text-xs">{detail}</span>}</Note>
 }
 
 /** The module could not be saved to the catalog. */

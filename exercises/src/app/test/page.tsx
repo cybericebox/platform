@@ -4,7 +4,7 @@ import { useT } from "@/i18n/useT"
 import { Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import { ErrorPage } from "@/components/ErrorPage"
-import { TestLabView } from "@/components/exercises/editor/test"
+import { ModulePlayer } from "@/components/exercises/player/ModulePlayer"
 import { LoadingArea } from "@/components/ui/spinner"
 
 function TestRoute() {
@@ -17,7 +17,7 @@ function TestRoute() {
   const minutes = Number(params.get("minutes"))
   if (!exercise || (!deploy && !(version && variant))) return <ErrorPage mode="page" status={404} title={t("ed.d.notFound")} />
   // The page swaps ?version&variant for ?deploy once the lab is created; it keeps what it opened with.
-  return <TestLabView key={exercise} exerciseId={exercise} initial={{ deploy, version, variant, minutes: Number.isInteger(minutes) && minutes > 0 ? minutes : null, noLab: params.get("nolab") === "1" }} />
+  return <ModulePlayer key={exercise} exerciseId={exercise} initial={{ deploy, version, variant, minutes: Number.isInteger(minutes) && minutes > 0 ? minutes : null, noLab: params.get("nolab") === "1" }} />
 }
 
 export default function Page() {

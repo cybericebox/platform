@@ -25,6 +25,7 @@ export function useAttachmentDownload(file: { FileID: string; Name: string }) {
     pending.current = true; setBusy(true); setError(null)
     try {
       const result = await apiGetBlob(`/api/exercises/files/${encodeURIComponent(file.FileID)}`)
+      // No answer of success: the browser shows the file it saves.
       downloadBlob(result.blob, file.Name)
     } catch (cause) { setError(exerciseErrorMessage(cause)) }
     finally { pending.current = false; setBusy(false) }
@@ -36,15 +37,17 @@ export function useAttachmentDownload(file: { FileID: string; Name: string }) {
 export function AttachmentDownload({ file, size, className }: { file: { FileID: string; Name: string }; size?: number; className?: string }) {
   const t = useT()
   const { download, busy, error } = useAttachmentDownload(file)
+  const bytes = size ?? (file as { Size?: number }).Size
   const allowed = useContext(FileDownloadsContext)
   if (!allowed) return <p className={cn("min-w-0 flex-1 truncate py-2 text-sm", className)}>{file.Name}</p>
   return <div className={cn("min-w-0 flex-1", className)}>
-    <HoverTooltip text={t("admin.exFiles.download")} className="flex"><button type="button" onClick={() => void download()} disabled={busy} aria-busy={busy || undefined}
+    <HoverTooltip text={t("admin.exFiles.download")} className="flex w-fit max-w-full"><button type="button" onClick={() => void download()} disabled={busy} aria-busy={busy || undefined}
       aria-label={t(busy ? "admin.exFiles.downloading" : "admin.exTest.downloadFile", { name: file.Name })}
-      className="flex min-h-8 w-full min-w-0 items-center justify-between gap-3 rounded-md border border-border dark:border-[var(--ib-control)] px-3 py-1 text-left text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait">
-      <span className="min-w-0 flex-1 truncate">{file.Name}</span>
-      {size !== undefined && !busy && <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(Math.max(size, 1024))}</span>}
-      {busy ? <span className="inline-flex shrink-0 items-center gap-2 text-xs text-muted-foreground">{t("admin.exFiles.downloadingShort")}<Spinner size="sm" /></span> : <Download aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />}
+      className="group flex min-h-8 min-w-0 max-w-full items-center gap-2 rounded-md border border-border dark:border-[var(--ib-control)] px-3 py-1 text-left text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait">
+      <span className="min-w-0 truncate">{file.Name}</span>
+      {/* right after the name, seen while the file is under the pointer */}
+      {busy ? <span className="inline-flex shrink-0 items-center gap-2 text-xs text-muted-foreground">{t("admin.exFiles.downloadingShort")}<Spinner size="sm" /></span> : <Download aria-hidden="true" className="row-reveal h-4 w-4 shrink-0 text-primary" />}
+      {bytes !== undefined && !busy && <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(Math.max(bytes, 1024))}</span>}
     </button></HoverTooltip>
     {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
   </div>

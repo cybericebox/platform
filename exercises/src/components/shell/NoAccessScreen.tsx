@@ -37,12 +37,21 @@ export function NoAccessScreen({ title = t("auth.noAccess.title"), mode = "page"
 
   // The session ended meanwhile: that is a 401 after all.
   if (!me) return <SignInRedirect />
+  // Inside the shell it is the one «no rights» block of every site: the picture, what it is and one line, no card, no
+  // account. The menu and the account menu are already the ways out.
+  if (mode === "block") return (
+    <div role="status" data-no-access className="flex h-full min-h-64 flex-col items-center justify-center gap-3 px-4 py-8 text-center">
+      <NoAccessPicture />
+      <h2 className="text-base font-semibold text-foreground">{title}</h2>
+      <p className="max-w-md text-sm text-muted-foreground">{t("auth.noAccess.block")}</p>
+    </div>
+  )
   return (
-    <div className={mode === "page" ? "flex flex-1 items-center justify-center" : "flex h-full min-h-[60dvh] items-center justify-center"}>
+    <div className="flex flex-1 items-center justify-center">
       <div className="flex w-full max-w-md flex-col">
         <div role="alert" className="flex flex-col items-center gap-3 rounded-lg border border-border bg-card p-8 text-center">
           <NoAccessPicture />
-          {mode === "page" ? <h1 className="text-lg font-semibold">{title}</h1> : <h2 className="text-lg font-semibold">{title}</h2>}
+          <h1 className="text-lg font-semibold">{title}</h1>
           <p className="text-sm text-muted-foreground">{t("auth.noAccess.body", { email: me.Email })}</p>
           {failed && <p role="alert" className="text-sm text-destructive">{t("auth.noAccess.failed")}</p>}
           <div className="mt-2 flex flex-wrap justify-center gap-2">

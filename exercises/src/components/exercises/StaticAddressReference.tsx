@@ -1,9 +1,9 @@
 "use client"
 
+import {NumberField} from "@ui/controls/number-field"
 import { useT } from "@/i18n/useT"
 import type { ReactNode } from "react"
 import type { NetworkIPRefDTO, NetworkSubnetRefDTO } from "@/api/exercises/versions"
-import { Input } from "@/components/ui/input"
 import { SelectMenu } from "@ui/controls/select-menu"
 
 /** A gateway of the lab as a source of addresses: its name, and the DHCP ranges its hosts are served from. */
@@ -66,7 +66,7 @@ export function StaticAddressReference(props: Props) {
       aria-invalid={props.invalid} aria-describedby={props.describedBy}
       ariaLabel={t(`admin.exTopo.ref.choice.${kind}`)} className="h-8 min-w-0 w-full" menuClassName="w-[22rem] max-w-[90vw]" />
     {hostReference && kind !== "destination" && <div className="flex shrink-0 items-center gap-1">
-      <Input type="number" min={kind === "address" ? 2 : 1} max={254} step={1}
+      <NumberField min={kind === "address" ? 2 : 1} max={254} step={1}
         value={hostReference.Host} disabled={disabled} aria-invalid={props.invalid} aria-describedby={props.describedBy} aria-label={t("admin.exTopo.ref.host")}
         onChange={(event) => props.onChange({ Gateway: hostReference.Gateway, Host: Number(event.target.value) })}
         className="h-8 w-20" />

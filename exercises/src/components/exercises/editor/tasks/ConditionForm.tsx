@@ -3,7 +3,7 @@
 import { useT } from "@/i18n/useT"
 import { getLocale } from "@/lib/language"
 import { useState } from "react"
-import { Plus, Trash2, TriangleAlert } from "lucide-react"
+import { Plus, TriangleAlert, X } from "lucide-react"
 import { useFormContext, useWatch } from "react-hook-form"
 import { t } from "@/i18n/t"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
@@ -76,14 +76,14 @@ function PlainFields({ spec, base, variantIndex, condition, disabled }: { spec: 
   </div>
 }
 
-/** The optional expectation of a file or a command: a labelled field with a cross. */
+/** An optional parameter of a file or a command: a labelled field with a cross inside its right end, seen on hover. */
 function Optional({ label, onRemove, disabled, children }: { label: string; onRemove: () => void; disabled: boolean; children: React.ReactNode }) {
   const t = useT()
-  return <div className="cond-cell relative">
+  return <div className="group cond-cell cond-cell--optional relative">
     {children}
-    {!disabled && <HoverTooltip text={t("ed.b.cond.dropExpectation")} className="cond-drop">
+    {!disabled && <HoverTooltip text={t("ed.b.cond.dropExpectation")} className="row-reveal cond-drop">
       <button type="button" aria-label={`${t("ed.b.cond.dropExpectation")}: ${label}`} onClick={onRemove}
-        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded ib-btn--danger-icon text-destructive focus-visible:outline-2 focus-visible:outline-primary"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" /></button>
+        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded ib-btn--danger-icon bg-card text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary"><X aria-hidden="true" className="h-3.5 w-3.5" /></button>
     </HoverTooltip>}
   </div>
 }

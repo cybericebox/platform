@@ -112,8 +112,8 @@ export function HintsEditor({ variantIndex, taskIndex, disabled, editor, textsOn
             const levelPath = `${base}.${hintIndex}.Level`
             const words = hintPlainText(hint.Text)
             const actions: RowAction[] = structureLocked ? [] : [
-              { key: "up", label: t("exercises.hints.up"), icon: <ArrowUp aria-hidden="true" className="h-4 w-4" />, onSelect: () => move(hintIndex, hintIndex - 1), disabled: hintIndex === 0 },
-              { key: "down", label: t("exercises.hints.down"), icon: <ArrowDown aria-hidden="true" className="h-4 w-4" />, onSelect: () => move(hintIndex, hintIndex + 1), disabled: hintIndex === hints.length - 1 },
+              ...(hints.length > 1 ? [{ key: "up", label: t("exercises.hints.up"), icon: <ArrowUp aria-hidden="true" className="h-4 w-4" />, onSelect: () => move(hintIndex, hintIndex - 1), disabled: hintIndex === 0 },
+              { key: "down", label: t("exercises.hints.down"), icon: <ArrowDown aria-hidden="true" className="h-4 w-4" />, onSelect: () => move(hintIndex, hintIndex + 1), disabled: hintIndex === hints.length - 1 }] : []),
               { key: "remove", label: t("exercises.hints.remove"), icon: <Trash2 aria-hidden="true" className="h-4 w-4" />, onSelect: () => setRemoving(hintIndex), danger: true },
             ]
             return (
@@ -124,7 +124,7 @@ export function HintsEditor({ variantIndex, taskIndex, disabled, editor, textsOn
                     <span className="hint-row-num shrink-0 tabular-nums">{hintIndex + 1}.</span>
                     <span className="hint-row-level shrink-0 text-muted-foreground">{t(`exercises.hints.level.${hint.Level}`)}</span>
                     {!rowOpen && <span className="hint-row-text min-w-0 truncate">{words || t("exercises.hints.rowEmpty")}</span>}
-                    {rowOpen && actions.length > 0 && <RowActions actions={actions} className="ml-auto opacity-100" />}
+                    {rowOpen && actions.length > 0 && <RowActions actions={actions} className="ml-auto" />}
                   </span>}>
                   <div className="space-y-3 pt-1">
                     <div className="max-w-64 space-y-1">

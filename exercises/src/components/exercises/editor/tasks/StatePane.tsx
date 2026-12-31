@@ -2,7 +2,8 @@
 
 import { useT } from "@/i18n/useT"
 import { useState } from "react"
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, Cog, FileText, Folder, Globe, Lock, Plug, Plus, SlidersHorizontal, Terminal, Trash2, type LucideIcon } from "lucide-react"
+import { kindOption } from "../kit/kindOption"
 import { get, useFormContext, useWatch } from "react-hook-form"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
@@ -10,7 +11,7 @@ import { FieldLabel } from "@/components/ui/field-label"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ExpandableRow } from "@/components/ui/expandable-row"
 import { RowActions } from "@/components/exercises/RowActions"
-import { OBSERVATION_KINDS, MAX_CONDITIONS } from "@/api/exercises/model"
+import { OBSERVATION_KINDS, type ObservationKind, MAX_CONDITIONS } from "@/api/exercises/model"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import { emptyCondition, type ConditionFormValues } from "@/lib/editor/schemas/task"
 import { useEditorPosition } from "../../EditorPosition"
@@ -27,6 +28,8 @@ import { lowerFirst } from "./taskShared"
  * “State” — the lab checks the devices itself, the participant types nothing. Mode, “Check interval” and the manual run
  * in one compact row; the conditions below, numbered, collapsed to one line each, open to edit (no pencil, H13).
  */
+const CONDITION_ICON: Record<ObservationKind, LucideIcon> = { file: FileText, directory: Folder, process: Cog, port: Plug, kernelParam: SlidersHorizontal, request: Globe, permission: Lock, custom: Terminal }
+
 export function StatePane({ variantIndex, taskIndex, disabled }: { variantIndex: number; taskIndex: number; disabled: boolean }) {
   const t = useT()
   const form = useFormContext<DraftFormValues>()
@@ -133,14 +136,14 @@ function ConditionRow({ variantIndex, taskIndex, index, count, condition, open, 
   const kindOptions = OBSERVATION_KINDS.map((kind) => {
     const { state, reason } = support({ observation: kind })
     const sub = t(`ed.b.cond.kind.${KIND_SPEC[kind].stem}.sub`)
-    return { value: kind, label: t(`ed.b.cond.kind.${KIND_SPEC[kind].stem}`), description: state === "ok" ? sub : `${sub}. ${reason}`, disabled: state === "disabled" && kind !== condition.Kind }
+    return kindOption({ icon: CONDITION_ICON[kind], value: kind, label: t(`ed.b.cond.kind.${KIND_SPEC[kind].stem}`), description: state === "ok" ? sub : `${sub}. ${reason}`, disabled: state === "disabled" && kind !== condition.Kind })
   })
   const actions = [
-    { key: "up", label: t("ed.b.state.conditionUp"), icon: <ArrowUp aria-hidden="true" className="h-4 w-4" />, onSelect: () => onMove(index, index - 1), disabled: index === 0 },
-    { key: "down", label: t("ed.b.state.conditionDown"), icon: <ArrowDown aria-hidden="true" className="h-4 w-4" />, onSelect: () => onMove(index, index + 1), disabled: index === count - 1 },
+    ...(count > 1 ? [{ key: "up", label: t("ed.b.state.conditionUp"), icon: <ArrowUp aria-hidden="true" className="h-4 w-4" />, onSelect: () => onMove(index, index - 1), disabled: index === 0 },
+    { key: "down", label: t("ed.b.state.conditionDown"), icon: <ArrowDown aria-hidden="true" className="h-4 w-4" />, onSelect: () => onMove(index, index + 1), disabled: index === count - 1 }] : []),
     { key: "remove", label: t("ed.b.state.conditionRemove"), icon: <Trash2 aria-hidden="true" className="h-4 w-4" />, onSelect: () => onRemove(index), danger: true },
   ]
-  return <div role="listitem" id={`condition-${variantIndex}-${taskIndex}-${index}`}>
+  return <div role="listitem" id={`condition-${variantIndex}-${taskIndex}-${index}`} className="group">
     <ExpandableRow open={isOpen} onOpenChange={onOpenChange} ariaLabel={t("ed.b.state.conditionN", { n })}
       actions={disabled ? undefined : actions}
       summary={isOpen
@@ -149,12 +152,12 @@ function ConditionRow({ variantIndex, taskIndex, index, count, condition, open, 
           <span className="order-2 min-w-32 flex-1 sm:min-w-40 sm:max-w-56"><ChoiceControl path={`${base}.DeviceID`} ariaLabel={t("ed.b.cond.deviceN", { n })} disabled={disabled} options={deviceOptions} /></span>
           <span className="order-4 min-w-40 flex-[1_1_calc(100%-2.5rem)] sm:order-3 sm:flex-1 sm:max-w-64"><ChoiceControl path={`${base}.Kind`} ariaLabel={t("ed.b.cond.kindN", { n })} disabled={disabled} options={kindOptions} menuClassName="w-80" value={condition.Kind} placeholder={t("ed.b.cond.kind.notChosen")}
             onChoose={(kind) => setValue(base as never, withKind(getValues(base as never) as unknown as ConditionFormValues, kind as ConditionFormValues["Kind"]) as never, { shouldDirty: true })} /></span>
-          <span className="order-5 sm:order-4"><FieldHelp help={{
+          <span className="order-5 inline-flex h-8 items-center sm:order-4 pointer-coarse:h-11"><FieldHelp help={{
             intro: [t("ed.b.cond.kind.help"), t("ed.b.cond.device.help"), t("ed.b.cond.kind.readOnly")],
             items: OBSERVATION_KINDS.filter((kind) => KIND_SPEC[kind].runsCode).map((kind) => ({ term: t(`ed.b.cond.kind.${KIND_SPEC[kind].stem}`), text: t("ed.b.cond.kind.runs") })),
             default: t("ed.b.cond.kind.default"),
           }} /></span>
-          {!disabled && <RowActions actions={actions} className="order-3 ml-auto opacity-100 sm:order-5" />}
+          {!disabled && <RowActions actions={actions} className="order-3 ml-auto sm:order-5" />}
         </span>
         : <span className="flex min-w-0 items-start gap-2 text-sm"><span className="subtasks-num shrink-0" aria-hidden="true">{n}</span>
           <span className="min-w-0 break-words [overflow-wrap:anywhere]"><b className="font-medium">{deviceName || t("ed.b.cond.noDevice")}</b> · {conditionSummary(condition)}</span></span>}>

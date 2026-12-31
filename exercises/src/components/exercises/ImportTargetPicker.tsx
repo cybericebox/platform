@@ -72,7 +72,7 @@ export function ImportTargetPicker({ itemKey, selected, onChange, disabled, ...c
         <p className="exercise-import-picker-label">{t("admin.exImport.update.editable")}</p>
         {error ? <LoadError compact error={error} message={t("admin.exImport.update.targetsError")} onRetry={() => void load()} />
           : busy && !items.length ? <LoadingArea compact label={t("admin.exImport.update.searching")} />
-          : !items.length ? <EmptyState compact message={t("admin.exImport.update.noTargets")} />
+          : !items.length ? <EmptyState kind="task" search={!!search} compact message={t("admin.exImport.update.noTargets")} />
           : items.map(target => <button key={target.ID} type="button" className="exercise-import-option" aria-pressed={selected?.ID === target.ID} onClick={() => choose(target)}>{target.Name}{" "}<small>{importTargetContext(target)}</small></button>)}
         {cursor && <Button type="button" variant="ghost" busy={busy} busyLabel={t("admin.exImport.update.searching")} onClick={() => void load(cursor)}>{t("admin.exImport.update.more")}</Button>}
       </div>

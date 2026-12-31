@@ -7,8 +7,8 @@ import Link from "next/link"
 /* eslint-disable @next/next/no-img-element -- The static crest has fixed dimensions and needs no image optimization. */
 
 // The CyberICEBox crest, the brand logo used across the apps. A static, cached file copied from
-// docs/design-system/assets (crest-128.png; crest-64.png sits next to it), not a data URI in the bundle.
-export const CREST_SRC = "/assets/crest-128.png"
+// docs/design-system/assets (crest.webp, 512x512), not a data URI in the bundle.
+export const CREST_SRC = "/assets/crest.webp"
 
 export interface LogoProps {
   /** Rendered height in px (width scales with the 375:368 aspect). */

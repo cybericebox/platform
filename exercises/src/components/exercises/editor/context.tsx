@@ -31,6 +31,8 @@ export type EditorPageData = {
   status: GeneralStatus
   resources: VersionResources | null
   usageEvents: string[]
+  /** The module whose figures «General» shows, for who may see where it is used. */
+  statisticsFor?: string | null
   autoFocusName: boolean
   /** The drawn cover of the saved module; it follows each save, nothing is guessed here. */
   cover?: ModuleCoverData | null
@@ -38,6 +40,10 @@ export type EditorPageData = {
   viewing: boolean
   /** A new module: where it will live, when there is a choice. */
   ownerField?: ReactNode
+  /** Who has access, for who may give it. */
+  accessCard?: ReactNode
+  /** The access card already names the author. */
+  authorNamed?: boolean
 }
 
 export type EditorApi = {

@@ -3,6 +3,7 @@ import { useT } from "@/i18n/useT"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { usePathname } from "next/navigation"
 import { TopBar } from "./TopBar"
+import { MyLabsProvider } from "./MyLabs"
 import { Sidebar } from "./Sidebar"
 import { MobileDrawer } from "./MobileDrawer"
 import { useMediaQuery } from "./useMediaQuery"
@@ -94,7 +95,7 @@ function CatalogLayout({ owner, bare, children }: { owner: string; bare?: boolea
     if (desktop) setMenuOpen(false)
   }, [desktop])
 
-  return <>
+  return <MyLabsProvider>
     <SkipLink />
     <div className="flex h-dvh overflow-hidden bg-background">
       {!bare && desktop && <Sidebar account />}
@@ -105,5 +106,5 @@ function CatalogLayout({ owner, bare, children }: { owner: string; bare?: boolea
         <main key={owner} id="main" tabIndex={-1} className="relative flex min-h-0 flex-1 flex-col overflow-auto bg-background p-4 md:px-6 md:py-4 [&>*]:shrink-0">{children}</main>
       </div>
     </div>
-  </>
+  </MyLabsProvider>
 }

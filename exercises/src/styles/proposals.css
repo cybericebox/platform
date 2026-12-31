@@ -1,0 +1,9 @@
+/* The page of one proposal: cards one under another, over the whole width. */
+.proposal-view { display:flex; flex-direction:column; gap:16px; min-width:0; }
+.proposal-cards { display:flex; flex-direction:column; gap:16px; font-size:13px; }
+/* The object's own name stays on a phone (the top bar names only the section, as on a module's page), and the three
+   decisions share the strip at the foot. */
+@media (max-width:767px) {
+  :root[data-ib-panel] .proposal-view .ib-page-header .ib-page-header__title { position:static; width:auto; height:auto; overflow:visible; clip-path:none; white-space:normal; }
+  :root[data-ib-panel] .proposal-view .ib-page-header .ib-page-header__actions>* { flex:1 1 auto; }
+}

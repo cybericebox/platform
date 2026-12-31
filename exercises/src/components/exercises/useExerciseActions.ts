@@ -48,14 +48,14 @@ export function useExerciseActions({
   // Which action keeps it busy, so that action's button can name it (“Publishing”).
   const [running, setRunning] = useState<string | null>(null)
   const [confirmError, setConfirmError] = useState("")
-  const [usage, setUsage] = useState<{ exerciseId: string; events: ExerciseUsageEvent[] } | null>(null)
+  const [usage, setUsage] = useState<{ exerciseId: string; events: ExerciseUsageEvent[]; others: number } | null>(null)
   const exerciseId = editor.exercise?.ID ?? null
 
   useEffect(() => {
     if (!exerciseId || !canDelete) return
     let cancelled = false
     getExerciseUsage(exerciseId)
-      .then((result) => { if (!cancelled) setUsage({ exerciseId, events: result.Events }) })
+      .then((result) => { if (!cancelled) setUsage({ exerciseId, events: result.Events, others: result.OtherEvents ?? 0 }) })
       .catch(() => undefined)
     return () => { cancelled = true }
   }, [exerciseId, canDelete])
@@ -234,7 +234,7 @@ export function useExerciseActions({
       // 409 without an event list: someone attached the exercise meanwhile — refresh the usage.
       if (exerciseErrorCode(cause) === ERR_EXERCISE_IN_USE) {
         const result = await getExerciseUsage(exerciseId).catch(() => null)
-        if (result) setUsage({ exerciseId, events: result.Events })
+        if (result) setUsage({ exerciseId, events: result.Events, others: result.OtherEvents ?? 0 })
       }
       return false
     } finally {
@@ -269,6 +269,7 @@ export function useExerciseActions({
     confirmError,
     clearConfirmError: () => setConfirmError(""),
     usageEvents: usage && usage.exerciseId === exerciseId ? usage.events : [],
+    otherEvents: usage && usage.exerciseId === exerciseId ? usage.others : 0,
     publish, snapshot, revert, restore, archive, unarchive, remove, test, done, openVersion,
   }
 }

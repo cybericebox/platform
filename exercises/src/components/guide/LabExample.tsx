@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { getImportExampleDocument, type ImportExampleDocument } from "@/api/exercises/archive"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
-import { useT } from "@/i18n/useT"
+import { useLang, useT } from "@/i18n/useT"
 import { exerciseErrorCode, exerciseErrorMessage } from "@/lib/exerciseErrors"
 import { CopyButton } from "./CopyButton"
 
@@ -14,6 +14,8 @@ export type ExamplesState = { kind: "loading" } | { kind: "error"; cause: unknow
 export function useLabExamples(wanted: boolean): { state: ExamplesState; retry: () => void } {
   const [state, setState] = useState<ExamplesState>({ kind: "loading" })
   const [attempt, setAttempt] = useState(0)
+  // the server writes the examples in the language of the reader, so a switch asks again
+  const lang = useLang()
   useEffect(() => {
     if (!wanted) return
     let active = true
@@ -21,7 +23,7 @@ export function useLabExamples(wanted: boolean): { state: ExamplesState; retry: 
       .then((document) => { if (active) setState({ kind: "ready", document }) })
       .catch((cause) => { if (active) setState({ kind: "error", cause }) })
     return () => { active = false }
-  }, [wanted, attempt])
+  }, [wanted, attempt, lang])
   return { state, retry: () => { setState({ kind: "loading" }); setAttempt((n) => n + 1) } }
 }
 

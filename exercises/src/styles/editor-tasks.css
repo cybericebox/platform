@@ -2,7 +2,7 @@
    and the hint rows live in exercise-general.css. */
 .subtasks-text { display:flex; min-width:0; flex:1; flex-direction:column; gap:1px; padding:5px 0; }
 .subtasks-meta { display:flex; align-items:center; gap:4px; font-size:12px; color:var(--ib-dim); }
-.subtasks-item>span.subtasks-tip:first-child { position:static; display:flex; flex:1; min-width:0; }
+.subtasks-item>span.subtasks-tip { position:static; display:flex; flex:1; min-width:0; }
 .subtasks-btn { display:flex; flex:1; min-width:0; align-items:center; gap:8px; padding:0 36px 0 8px; border-radius:6px; text-align:left; font-size:13px; color:var(--ib-body); }
 .subtasks-btn:hover { background:var(--ib-paper); }
 .subtasks-btn[aria-current=page] { background:var(--ib-soft); color:var(--ib-ink); font-weight:500; }
@@ -10,6 +10,11 @@
 .subtasks-btn[aria-current=page] .subtasks-num { background:var(--ib-action); color:var(--ib-on-action); }
 .subtasks-btn[aria-current=page] .subtasks-meta { color:var(--ib-body); }
 .subtasks-item>span.subtasks-remove:last-child { position:absolute; right:0; }
+.subtasks-item>span.subtasks-grip { position:absolute; }
+/* An item of the step above it: no number of its own, a line in the number column ties it to the step. */
+.subtasks-item[data-joined] { margin-top:-2px; }
+.subtasks-item[data-joined] .subtasks-num { position:relative; background:transparent; }
+.subtasks-item[data-joined] .subtasks-num::before { content:""; position:absolute; top:-10px; bottom:-2px; left:9px; width:2px; border-radius:1px; background:var(--ib-line); }
 .rail-add-group { display:flex; flex-direction:column; gap:4px; margin-top:4px; padding-top:8px; border-top:1px solid var(--ib-line); }
 .rail-add-title { padding:0 8px; font-size:12px; font-weight:500; color:var(--ib-dim); }
 .rail-add { display:flex; width:100%; align-items:center; gap:8px; min-height:var(--ctl); padding:4px 8px; border:1px solid var(--ib-line); border-radius:6px; text-align:left; font-size:13px; color:var(--ib-dim); }
@@ -36,8 +41,11 @@
 @container task-screen (max-width:560px) { .cond-grid { grid-template-columns:minmax(0,1fr); } }
 .cond-cell { min-width:0; }
 .cond-cell>.min-h-6 { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.cond-cell.relative>.cond-drop { position:absolute; top:0; right:0; }
-.cond-cell.relative>.cond-cell>.min-h-6 { padding-right:28px; }
+/* The cross stands inside the field, at its right end (before the arrow of a list). */
+.cond-cell.relative>.cond-drop { position:absolute; right:4px; bottom:4px; }
+.cond-cell--optional:has([role=combobox],[aria-haspopup=menu])>.cond-drop { right:30px; }
+@media (pointer:coarse) { .cond-cell.relative>.cond-drop { bottom:10px; } }
+.cond-cell--optional input { padding-right:32px; }
 
 /* The one field of a theory task: the text, with its inserts between the paragraphs. */
 .theory-editor .editor-scroll { height:auto; min-height:0; max-height:none; resize:none; overflow:visible; }

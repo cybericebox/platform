@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchInput } from "@ui/table/search-input";
 import { useT } from "@/i18n/useT"
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { X } from "lucide-react";
@@ -106,17 +107,9 @@ export function VariablePickerMenu({ variables, onSelect, onClose, values, initi
           <X className="h-3.5 w-3.5" aria-hidden />
         </button>
       </div>
-      <input
-        type="search"
-        value={query}
-        onChange={(event) => { setQuery(event.target.value); setActive(0); }}
-        placeholder={t("admin.notif.varPicker.search")}
-        aria-label={t("admin.notif.varPicker.search")}
-        autoFocus
-        className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-      />
+      <SearchInput className="w-full flex-none lg:max-w-none" clearLabel={t("ui.table.searchClear")} autoFocus value={query} onChange={(next) => { setQuery(next); setActive(0); }} label={t("admin.notif.varPicker.search")} />
       {filtered.length === 0 ? (
-        <EmptyState compact message={t("admin.notif.varPicker.empty")} />
+        <EmptyState kind="variable" search={!!query} compact message={t("admin.notif.varPicker.empty")} />
       ) : (
         <div ref={listRef} data-testid="variable-picker-list" className="max-h-60 overflow-y-auto">
           {filtered.map(({ variable, label, example }, index) => (

@@ -72,7 +72,7 @@ describe("AssistantScreen", () => {
     await waitFor(() => expect(service.source!.send).toHaveBeenCalled())
     expect(service.source!.open).toHaveBeenCalledWith()
     const id = (service.source!.send as ReturnType<typeof vi.fn>).mock.calls[0][0]
-    expect(nav.replace).toHaveBeenCalledWith(`/assistant/?session=${id}`)
+    expect(nav.replace).toHaveBeenCalledWith(`/cyber-brain/?session=${id}`)
   })
 
   it("shows the conversation of the session in the address and the work once it is described", async () => {
@@ -196,7 +196,7 @@ describe("AssistantScreen", () => {
     expect(service.source!.open).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole("button", { name: "exercises.assistant.seed.start" }))
     await waitFor(() => expect(service.source!.open).toHaveBeenCalledWith({ exerciseId: "ex-1", versionId: "v-2" }))
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith(expect.stringMatching(/^\/assistant\/\?session=/)))
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith(expect.stringMatching(/^\/cyber-brain\/\?session=/)))
   })
 
   it.each([404, 410])("leaves only the middle button when the session is not found (%i)", async (status) => {

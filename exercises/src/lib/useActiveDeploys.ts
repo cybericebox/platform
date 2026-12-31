@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 
 import { listDeploys, type DeployListItem } from "@/api/exercises/deploy"
+import { onLabsChanged } from "@/lib/labsChanged"
 
 export const ACTIVE_DEPLOYS_POLL_MS = 15000
 const RETURN_GAP_MS = 1000
@@ -18,6 +19,8 @@ export function useActiveDeploys(exerciseKey: string | null, all = false) {
   const items = state.exerciseId === exerciseId ? state.items : []
   const forgotten = useRef(new Set<string>())
   const sequence = useRef(0)
+  // The first read failed and nothing is shown yet.
+  const [failed, setFailed] = useState<unknown>(null)
 
   const refresh = useCallback(async () => {
     if (!exerciseId) return
@@ -27,7 +30,9 @@ export function useActiveDeploys(exerciseKey: string | null, all = false) {
       if (mine !== sequence.current) return
       forgotten.current = new Set([...forgotten.current].filter((id) => next.some((item) => item.DeployID === id)))
       setState({ exerciseId, items: next.filter((item) => !forgotten.current.has(item.DeployID)) })
-    } catch {
+      setFailed(null)
+    } catch (cause) {
+      if (mine === sequence.current) setFailed(cause)
       // Keep what is shown; the next tick or focus tries again.
     }
   }, [exerciseId, all])
@@ -41,9 +46,11 @@ export function useActiveDeploys(exerciseKey: string | null, all = false) {
       returnedAt = Date.now()
       void refresh()
     }
+    const unsubscribe = onLabsChanged(() => void refresh())
     window.addEventListener("focus", onReturn)
     document.addEventListener("visibilitychange", onReturn)
     return () => {
+      unsubscribe()
       window.removeEventListener("focus", onReturn)
       document.removeEventListener("visibilitychange", onReturn)
     }
@@ -63,5 +70,6 @@ export function useActiveDeploys(exerciseKey: string | null, all = false) {
     setState((current) => ({ ...current, items: current.items.filter((item) => item.DeployID !== id) }))
   }, [])
 
-  return { items, refresh, forget }
+  const loaded = state.exerciseId === exerciseId && exerciseId !== null
+  return { items, refresh, forget, loaded, error: loaded ? null : failed }
 }

@@ -16,7 +16,7 @@ function gridOf(layout: WindowLayout, count: number): React.CSSProperties {
  * The open windows of the lab, sharing the space evenly. One of them may cover the whole laboratory (`full`) and go back. A window
  * that is out of view stays loaded: its session goes on.
  */
-export function WindowGrid({ deployId, windows, layout, full, only, onFull, onClose, support }: {
+export function WindowGrid({ deployId, windows, layout, full, only, onFull, onClose, support, tools }: {
   deployId: string
   windows: LabAccess[]
   layout: WindowLayout
@@ -26,12 +26,14 @@ export function WindowGrid({ deployId, windows, layout, full, only, onFull, onCl
   only?: string | null
   onFull: (id: string | null) => void
   onClose: (id: string) => void
+  /** Extra controls for the head of the windows. */
+  tools?: React.ReactNode
   /** Whether the laboratories can open this kind at all, and why not. */
   support: (kind: WindowKind) => { allowed: boolean; reason: string }
 }) {
   const single = only !== undefined
   return <div data-testid="lab-windows" data-layout={layout} className="grid h-full min-h-0 min-w-0 gap-2 p-2" style={single ? undefined : gridOf(layout, windows.length)}>
-    {windows.map((item, index) => <ConsolePanel key={item.id} deployId={deployId} device={item.device} port={item.port} access={item.kind} {...support(item.kind)}
+    {windows.map((item, index) => <ConsolePanel key={item.id} deployId={deployId} device={item.device} port={item.port} access={item.kind} {...support(item.kind)} tools={tools}
       full={full === item.id} onFull={single ? undefined : () => onFull(full === item.id ? null : item.id)} onClose={() => onClose(item.id)}
       className={cn("flex min-h-0 min-w-0 flex-col overflow-hidden bg-card", full === item.id ? "absolute inset-0 z-20" : "rounded-lg border border-border",
         single && only !== item.id && "hidden", !single && layout === "main" && index === 0 && "col-span-2")} />)}

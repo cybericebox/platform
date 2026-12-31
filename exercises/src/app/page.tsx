@@ -1,6 +1,6 @@
 "use client"
 import { useT } from "@/i18n/useT"
-import { Suspense, useEffect, useMemo, useRef, useState } from "react"
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { Copy, Upload } from "lucide-react"
 import { useCachedState } from "@/lib/pageCache"
@@ -16,7 +16,7 @@ import { onImportsDone } from "@/lib/importJobs"
 import { formatExerciseDate } from "@/lib/exerciseStatus"
 import { BrowserDraftRow } from "@/components/exercises/catalog/BrowserDraftRow"
 import { useBulkActions } from "@/components/exercises/catalog/BulkActions"
-import { AuthorCell, DifficultyCell, StatusCell, SubtaskCountCell, SuitabilityBadge, UpdatedCell } from "@/components/exercises/catalog/CatalogCells"
+import { AuthorCell, DifficultyCell, StatusCell, OpenToCell, openToMarks, SubtaskCountCell, SuitabilityBadge, UpdatedCell } from "@/components/exercises/catalog/CatalogCells"
 import { ImportRows } from "@/components/exercises/catalog/ImportRows"
 import { ModuleWizard } from "@/components/exercises/ModuleWizard"
 import { useBrainUse } from "@/lib/useBrainUse"
@@ -24,6 +24,8 @@ import { DuplicateDialog } from "@/components/exercises/DuplicateDialog"
 import { ExportDialog } from "@/components/exercises/ExportDialog"
 import { ImportDialog } from "@/components/exercises/ImportDialog"
 import { InfrastructureIcon } from "@/components/exercises/OwnershipBadges"
+import { StandMark } from "@/components/exercises/catalog/StandMark"
+import { useMyLabs } from "@/components/shell/MyLabs"
 import { chosen, type FilterDef } from "@ui/table/filters"
 import { IndexTable } from "@ui/table/IndexTable"
 import { useIndexList, type ColumnDef } from "@ui/table/useIndexList"
@@ -36,9 +38,9 @@ import {moduleDifficultyKey} from "@ui/difficulty/difficulty"
 
 const IDENTITY = "name"
 // Off until the person switches them on.
-const HIDDEN = ["difficulty", "tags", "owner"]
+const HIDDEN = ["difficulty", "tags"]
 const OPTIONS_LIMIT = 200
-const SUITABILITY = [["competition", "exercises.suitability.competition"], ["mixed", "exercises.filter.suitability.mixed"], ["not_for_events", "exercises.suitability.not_for_events"]] as const
+const SUITABILITY = [["competition", "exercises.suitability.competition"], ["not_for_events", "exercises.suitability.not_for_events"]] as const
 
 function Catalog() {
   const t = useT()
@@ -51,53 +53,67 @@ function Catalog() {
   const canWrite = canCreateExercise(access)
   const canImport = access.CanImport
 
-  // What the filters are chosen from; a list that did not load only offers nothing.
+  // What the filters are chosen from; a list that did not load says so in its filter.
   const [authors, setAuthors] = useCachedState<{ value: string; label: string }[]>("catalog:authors", [])
   const [tags, setTags] = useCachedState<string[]>("catalog:tags", [])
   const [adminEvents, setAdminEvents] = useCachedState<EventOption[]>("catalog:events", [])
+  const [asked, setAsked] = useState(0)
+  const [answered, setAnswered] = useState<{ authors?: { cause: unknown } | null; tags?: { cause: unknown } | null }>({})
   useEffect(() => {
     if (!loadedAccess) return
     let active = true
-    listExerciseAuthors("", OPTIONS_LIMIT).then((list) => { if (active) setAuthors(list.map(({ ID, Name }) => ({ value: ID, label: Name || t("exercises.filter.author.noName") }))) }).catch(() => undefined)
-    listExerciseTags("", OPTIONS_LIMIT).then((list) => { if (active) setTags(list.map(({ Tag }) => Tag)) }).catch(() => undefined)
+    const answer = (key: "authors" | "tags", failed: { cause: unknown } | null) => { if (active) setAnswered((now) => ({ ...now, [key]: failed })) }
+    listExerciseAuthors("", OPTIONS_LIMIT).then((list) => { if (active) setAuthors(list.map(({ ID, Name }) => ({ value: ID, label: Name || t("exercises.filter.author.noName") }))); answer("authors", null) }).catch((cause) => answer("authors", { cause }))
+    listExerciseTags("", OPTIONS_LIMIT).then((list) => { if (active) setTags(list.map(({ Tag }) => Tag)); answer("tags", null) }).catch((cause) => answer("tags", { cause }))
     if (isAdmin) listEventOptions().then((events) => { if (active) setAdminEvents(events) }).catch(() => undefined)
     return () => { active = false }
-  }, [loadedAccess, isAdmin, setAuthors, setTags, setAdminEvents, t])
+  }, [loadedAccess, isAdmin, setAuthors, setTags, setAdminEvents, t, asked])
+  // What a filter shows while its values are not there: a kept list stays usable.
+  const stateOf = useCallback((key: "authors" | "tags", count: number) => {
+    const failed = answered[key]
+    if (count > 0) return undefined
+    if (failed) return { failed: { cause: failed.cause, retry: () => { setAnswered((now) => ({ ...now, [key]: undefined })); setAsked((n) => n + 1) } } }
+    return failed === undefined ? { loading: true } : undefined
+  }, [answered])
   const events = useMemo(() => {
     const own = access.Events.map(({ ID, Name, Tag }) => ({ ID, Name, Tag }))
     return isAdmin ? [...own, ...adminEvents.filter((event) => !own.some((one) => one.ID === event.ID))] : own
   }, [access.Events, adminEvents, isAdmin])
 
+  const { items: labs } = useMyLabs()
   const columns = useMemo<ColumnDef<ExerciseListItem>[]>(() => [
     { key: IDENTITY, label: t("admin.ex.col.name"), sort: "name", width: 360, text: (item) => item.Name, cell: (item) => <span className="flex min-w-0 items-center gap-2 max-sm:flex-wrap max-sm:gap-y-1">
       <Link className="ib-table__name block min-w-0 truncate hover:underline" data-overflow-tip={item.Name} href={`/detail?id=${encodeURIComponent(item.ID)}`}>{item.Name}</Link>
-      <InfrastructureIcon show={item.Infrastructure} /><SuitabilityBadge suitability={item.Suitability} stateTask={item.StateTask} />
+      <StandMark moduleId={item.ID} labs={labs} /><InfrastructureIcon show={item.Infrastructure} /><SuitabilityBadge icon suitability={item.Suitability} stateTask={item.StateTask} />
     </span> },
-    { key: "status", label: t("admin.ex.col.status"), sort: "status", width: 140, cell: (item) => <StatusCell item={item} compact /> },
-    { key: "subtasks", label: t("admin.ex.col.subtasks"), sort: "subtasks", firstDesc: true, width: 110, short: (item) => item.TaskCount === null || item.TaskCount === undefined ? null : t("ui.table.labelValue", { label: t("admin.ex.col.subtasks"), value: String(item.TaskCount) }), cell: (item) => <SubtaskCountCell count={item.TaskCount} names={item.TaskNames} /> },
+    // On a phone the status is always the second line.
+    { key: "status", label: t("admin.ex.col.status"), sort: "status", width: 140, floor: 140, phone: "sub", cell: (item) => <StatusCell item={item} compact /> },
+    // Only the wide audiences, a list: nothing open, an empty cell (and no line of a phone row).
+    { key: "openTo", label: t("exercises.open.label"), sort: "openTo", firstDesc: true, width: 160, phone: "sub", text: (item) => openToMarks(item.OpenTo, t).join(", "), cell: (item) => { const marks = openToMarks(item.OpenTo, t); return marks.length ? <OpenToCell marks={marks} /> : null } },
+    { key: "subtasks", label: t("admin.ex.col.subtasks"), sort: "subtasks", firstDesc: true, width: 110, floor: 110, short: (item) => item.TaskCount === null || item.TaskCount === undefined ? null : t("ui.table.labelValue", { label: t("admin.ex.col.subtasks"), value: String(item.TaskCount) }), cell: (item) => <SubtaskCountCell count={item.TaskCount} names={item.TaskNames} /> },
     { key: "variants", label: t("admin.ex.col.variants"), sort: "variants", firstDesc: true, width: 110, cell: (item) => item.VariantCount ?? "—" },
     { key: "author", label: t("admin.ex.col.author"), sort: "author", width: 170, cell: (item) => <AuthorCell name={item.AuthorName} /> },
     { key: "updated", label: t("admin.ex.col.updated"), sort: "updated", firstDesc: true, dim: true, width: 140, text: (item) => formatExerciseDate(item.UpdatedAt), cell: (item) => <UpdatedCell iso={item.UpdatedAt} /> },
     { key: "difficulty", label: t("admin.ex.col.difficulty"), sort: "difficulty", firstDesc: true, width: 180, text: (item) => item.AvgDifficulty === null ? "" : t(moduleDifficultyKey(difficultyName(item.AvgDifficulty))), cell: (item) => <DifficultyCell average={item.AvgDifficulty} /> },
     { key: "tags", label: t("admin.ex.col.tags"), sort: "tags", width: 220, cell: (item) => <span data-overflow-tip={item.Tags.join(", ")}>{item.Tags.join(", ") || "—"}</span> },
-    { key: "owner", label: t("admin.ex.col.owner"), width: 200, cell: (item) => { const name = item.Scope === "event" ? item.OwnerEventName || item.OwnerEvent?.Name || t("exercises.badge.event") : t("exercises.owner.catalog"); return <span data-overflow-tip={name}>{name}</span> } },
-  ], [t])
+  ], [t, labs])
 
   const defs = useMemo<FilterDef[]>(() => {
     const choice = (key: string, label: string, options: { value: string; label: string }[], ops: FilterDef["ops"] = ["in"]): FilterDef => ({ key, label, type: "choice", ops, options })
     const tagOptions = tags.map((tag) => ({ value: tag, label: tag }))
     return [
       choice("status", t("admin.ex.col.status"), STATUS_FILTERS.filter((status) => status !== "archived" || wide).map((value) => ({ value, label: t(`exercises.status.short.${value}`) }))),
-      choice("author", t("admin.ex.col.author"), authors),
-      choice("tag", t("admin.ex.col.tags"), tagOptions, ["in", "all"]),
-      choice("withoutTag", t("exercises.filter.withoutTags"), tagOptions),
+      { ...choice("author", t("admin.ex.col.author"), authors), state: stateOf("authors", authors.length), nothing: "person" as const, emptyLabel: t("exercises.filter.author.notFound") },
+      // One list takes tags in and out; the excluded ones keep a parameter of their own in the address.
+      { ...choice("tag", t("admin.ex.col.tags"), tagOptions, ["in", "all"]), without: "withoutTag", emptyLabel: t("exercises.filter.tags.notFound"), nothing: "tag" as const, state: stateOf("tags", tags.length) },
+      { ...choice("withoutTag", t("admin.ex.col.tags"), tagOptions), hidden: true },
       choice("difficulty", t("exercises.filter.difficulty.label"), DIFFICULTY_LEVELS.map((value) => ({ value, label: t(moduleDifficultyKey(value)) }))),
       { key: "infrastructure", label: t("exercises.filter.infra"), type: "boolean", ops: ["is"] },
-      choice("suitability", t("exercises.filter.suitability.label"), SUITABILITY.map(([value, label]) => ({ value, label: t(label), ...(value === "mixed" ? { hint: t("exercises.suitability.why.mixed") } : {}) }))),
-      ...(events.length > 0 ? [choice("event", t("exercises.filter.events.event"), events.map((event) => ({ value: event.ID, label: event.Name || event.Tag || event.ID })))] : []),
-      ...(wide ? [choice("scope", t("exercises.catalog.storage"), ["catalog", "event"].map((value) => ({ value, label: t(`exercises.scope.${value}`) })))] : []),
+      choice("openTo", t("exercises.open.label"), [{ value: "events", label: t("exercises.sharing.allEvents") }, { value: "none", label: t("exercises.open.none") }]),
+      choice("suitability", t("exercises.filter.suitability.label"), SUITABILITY.map(([value, label]) => ({ value, label: t(label) }))),
+      ...(events.length > 0 ? [{ ...choice("event", t("exercises.filter.events.event"), events.map((event) => ({ value: event.ID, label: event.Name || event.Tag || event.ID }))), nothing: "event" as const, emptyLabel: t("exercises.filter.events.notFound") }] : []),
     ]
-  }, [t, authors, tags, events, wide])
+  }, [t, authors, tags, events, wide, stateOf, labs])
 
   // A row is selectable for export or a bulk action (archive) the server allows on it.
   const selectable = (item: ExerciseListItem) => (item.Permissions ? item.Permissions.CanExport : access.CanExport) || Boolean(item.Permissions?.CanArchive)

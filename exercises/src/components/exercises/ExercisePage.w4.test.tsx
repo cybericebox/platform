@@ -33,7 +33,6 @@ vi.mock("@/api/exercises/deploy", () => ({ checkDeployFlag: vi.fn(), getTestRunL
   listDeploys: vi.fn().mockResolvedValue([]), deployVariant: vi.fn(), deployStatus: vi.fn().mockResolvedValue({ Phase: "Provisioning", Ready: false }),
   destroyDeploy: vi.fn().mockResolvedValue(undefined), openDeployLink: vi.fn(),
 }))
-vi.mock("@/api/exercises/proposals", () => ({ proposeExercise: vi.fn() }))
 vi.mock("@/api/exercises/grants", async (orig) => ({ ...(await orig<typeof import("@/api/exercises/grants")>()), listModuleGrants: vi.fn(), setModuleAuthor: vi.fn(), listGroupOptions: vi.fn().mockResolvedValue([]) }))
 vi.mock("@/api/events/list", () => ({ listEventOptions: vi.fn().mockResolvedValue([{ ID: "ev9", Name: "Spring Cup", Tag: "spring" }]), listNearestEvents: vi.fn().mockResolvedValue([{ ID: "ev9", Name: "Spring Cup", Tag: "spring" }]), getEventOption: vi.fn().mockRejectedValue(new Error("missing")) }))
 vi.mock("@/api/exercises/versions", () => ({
@@ -45,7 +44,6 @@ vi.mock("@/api/exercises/versions", () => ({
 
 import { createExercise, getExercise, getExerciseUsage } from "@/api/exercises/catalog"
 import { deployVariant, listDeploys } from "@/api/exercises/deploy"
-import { proposeExercise } from "@/api/exercises/proposals"
 import { listModuleGrants, setModuleAuthor } from "@/api/exercises/grants"
 import { ApiError } from "@/api/client"
 import { getDraft, getVersion, listVersions, saveDraft } from "@/api/exercises/versions"
@@ -53,7 +51,7 @@ import { OWNERSHIP } from "@/test/exerciseFixtures"
 import { MODULE_ROLE_PERMISSIONS } from "@/test/modulePermissions"
 import { ExercisePage } from "./ExercisePage"
 
-const all = { CanRead: true, CanViewFlags: true, CanCopy: true, CanArchive: true, CanTest: true, CanViewUsage: true, CanUse: true, CanRequestResources: true, CanDownloadFiles: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanPropose: false, CanExport: true }
+const all = { CanRead: true, CanViewFlags: true, CanCopy: true, CanArchive: true, CanTest: true, CanViewUsage: true, CanUse: true, CanRequestResources: true, CanDownloadFiles: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: true, CanViewAccess: true, CanShareAccess: true, CanHandOver: true, CanPropose: false, CanExport: true }
 const managerRights = { CanRead: true, CanViewFlags: true, CanCopy: true, CanArchive: true, CanTest: true, CanViewUsage: true, CanUse: true, CanRequestResources: true, CanDownloadFiles: true, CanEdit: true, CanPublish: true, CanDelete: true, CanManageAccess: false, CanPropose: true, CanExport: false }
 const base: Exercise = {
   ...OWNERSHIP,
@@ -78,11 +76,21 @@ beforeEach(() => {
   vi.clearAllMocks()
   h.access = managerAccess
   h.returnUrl = null
+  // A test that typed leaves its unsaved copy behind, which would open the next page in the editor.
+  window.localStorage.clear()
+  window.sessionStorage.clear()
   vi.mocked(getVersion).mockResolvedValue(version)
   vi.mocked(getDraft).mockResolvedValue({ ...version, ID: "draft-1", Status: "draft" })
 })
 
 describe("exercise editor — W4 rights", () => {
+  it.each([[["events"], 1], [[], 0]])("marks in the header whom the module is open to, also for a reader (%j)", async (openTo, marks) => {
+    vi.mocked(getExercise).mockResolvedValue({ ...base, OpenTo: openTo, Permissions: { ...managerRights, CanEdit: false, CanViewAccess: false, CanShareAccess: false, CanHandOver: false } })
+    const { container } = render(<ExercisePage exerciseId="ex-1" versionId={null} />)
+    await screen.findByRole("heading", { level: 1, name: "Web 101" })
+    expect(within(container.querySelector<HTMLElement>(".general-context")!).queryAllByText("exercises.sharing.allEvents")).toHaveLength(marks)
+  })
+
   it.each([null, "history-1"])("keeps H1 and General on the selected snapshot (%s)", async (versionId) => {
     h.access = adminAccess
     vi.mocked(getExercise).mockResolvedValue({ ...base, Description:"Public description", Tags:["public"], Permissions:all })
@@ -115,13 +123,6 @@ describe("exercise editor — W4 rights", () => {
     expect(screen.queryByText("admin.exPage.badge.changes")).not.toBeInTheDocument()
   })
 
-  it.each(["denied", "unpublished", "archived", "history"])("omits event Propose when %s", async (reason) => {
-    vi.mocked(getExercise).mockResolvedValue({ ...base, Scope:"event", OwnerEventID:"ev2", OwnerEventName:"Spring Cup", Permissions:{ ...managerRights, CanPropose:reason !== "denied" }, PublishedVersionID:reason === "unpublished" ? null : "pub-1", ArchivedAt:reason === "archived" ? "2026-10-21" : null })
-    render(<ExercisePage exerciseId="ex-1" versionId={reason === "history" ? "history-1" : null} />)
-    await screen.findByRole("heading", { level:1 })
-    if (reason !== "history") fireEvent.keyDown(screen.getByRole("button", { name:"admin.exPage.action.more" }), { key:"ArrowDown" })
-    expect(screen.queryByRole("menuitem", { name:"exercises.propose.button" })).not.toBeInTheDocument()
-  })
 
   it("shows a catalog exercise read-only to managers from its published version", async () => {
     h.returnUrl = "https://winter.cybericebox.local/manage/exercises"
@@ -136,25 +137,6 @@ describe("exercise editor — W4 rights", () => {
     expect(screen.queryByRole("button", { name: "admin.exPage.action.edit" })).not.toBeInTheDocument()
   })
 
-  it("lets a manager propose a published event exercise", async () => {
-    vi.mocked(getExercise).mockResolvedValue({ ...base, Scope: "event", OwnerEventID: "ev2", OwnerEventName: "Spring Cup", Permissions: managerRights })
-    vi.mocked(proposeExercise).mockResolvedValue({
-      ID: "p1", ExerciseID: "ex-1", ExerciseName: "Web 101", EventID: "ev2", EventName: "Spring Cup", Status: "pending", Note: "",
-      ProposedBy: null, ProposedByName: "", ProposedAt: "", DecidedAt: null, DecisionNote: "", CatalogExerciseID: null,
-    })
-    render(<ExercisePage exerciseId="ex-1" versionId={null} />)
-    await screen.findByRole("heading", { level: 1 })
-    fireEvent.keyDown(screen.getByRole("button", { name: "admin.exPage.action.more" }), { key: "ArrowDown" })
-    expect(getDraft).toHaveBeenCalled()
-    fireEvent.click(screen.getByRole("menuitem", { name: "exercises.propose.button" }))
-    fireEvent.change(screen.getByLabelText("exercises.propose.note"), { target: { value: "Good for juniors" } })
-    fireEvent.click(screen.getByRole("button", { name: "exercises.propose.submit" }))
-    await waitFor(() => expect(proposeExercise).toHaveBeenCalledWith("ex-1", "Good for juniors"))
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
-    fireEvent.keyDown(screen.getByRole("button", { name: "admin.exPage.action.more" }), { key: "ArrowDown" })
-    expect(await screen.findByRole("menuitem", { name: "exercises.propose.button" })).toHaveAttribute("aria-disabled", "true")
-    expect(screen.getByText("exercises.badge.pending")).toBeInTheDocument()
-  })
 
   it("replaces the topology when the owner event forbids infrastructure", async () => {
     vi.mocked(getExercise).mockResolvedValue({ ...base, Scope: "event", OwnerEventID: "ev1", OwnerEventName: "Winter CTF", Permissions: managerRights })
@@ -200,12 +182,11 @@ describe("exercise editor — W4 rights", () => {
   it("goes to the catalog after a hand-over that leaves the module closed to the former author", async () => {
     h.access = adminAccess
     vi.mocked(getExercise).mockResolvedValueOnce({ ...base, Permissions: all }).mockRejectedValue(new ApiError(403, null))
-    vi.mocked(listModuleGrants).mockResolvedValue([{ ID: "g0", SubjectType: "user", SubjectID: "user-1", SubjectName: "Me", SubjectEmail: "me@example.test", Role: "module_owner", ExpiresAt: null, AttachedEvents: 0 }])
+    vi.mocked(listModuleGrants).mockResolvedValue([{ ID: "g0", SubjectType: "user", SubjectID: "user-1", SubjectName: "Me", SubjectEmail: "me@example.test", Role: "module_owner", ExpiresAt: null, AttachedEvents: 0, GrantedByName: "", MayShare: false, CanChange: false, CanRemove: false, CanShare: false }])
     vi.mocked(setModuleAuthor).mockResolvedValue(undefined)
     render(<ExercisePage exerciseId="ex-1" versionId={null} />)
     await screen.findByRole("heading", { level: 1 })
-    fireEvent.keyDown(screen.getByRole("button", { name: "admin.exPage.action.more" }), { key: "ArrowDown" })
-    fireEvent.click(await screen.findByRole("menuitem", { name: "exercises.grants.menu" }))
+    fireEvent.click(await screen.findByRole("button", { name: "exercises.grants.manage" }))
     fireEvent.click(await screen.findByRole("button", { name: "exercises.grants.handOver" }))
     const dialog = await screen.findByRole("dialog", { name: "exercises.grants.handOverTitle" })
     fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "next@example.test" } })
@@ -246,31 +227,37 @@ describe("exercise editor — W4 rights", () => {
     await screen.findByRole("menu")
     expect(Boolean(screen.queryByRole("menuitem", { name: "admin.exPage.action.archive" }))).toBe(shown.archive)
     expect(Boolean(screen.queryByRole("menuitem", { name: "admin.exPage.action.export" }))).toBe(shown.export)
-    expect(Boolean(screen.queryByRole("menuitem", { name: "exercises.grants.menu" }))).toBe(shown.access)
+    // access stands in its own card on «General», not in the menu; who edits reads the list with no way to change it, and
+    // nobody else even asks for it
+    // by its text: the open menu hides the rest of the page from roles
+    expect(Boolean(screen.queryByText("exercises.grants.manage"))).toBe(shown.access)
+    await waitFor(() => expect(vi.mocked(listModuleGrants).mock.calls.length > 0).toBe(Boolean(MODULE_ROLE_PERMISSIONS[role] && "CanViewAccess" in MODULE_ROLE_PERMISSIONS[role] && MODULE_ROLE_PERMISSIONS[role].CanViewAccess)))
   })
 
-  it.each(["admin.exPage.action.delete", "exercises.grants.menu"])("keeps %s while it waits for a second factor, and says that one is needed", async (item) => {
+  it.each(["admin.exPage.action.delete", "exercises.grants.manage"])("keeps %s while it waits for a second factor, and says that one is needed", async (item) => {
     h.access = { ...adminAccess, IsAdmin: false, HasModuleGrants: true, Events: [] }
     vi.mocked(getExercise).mockResolvedValue({ ...base, Permissions: { ...MODULE_ROLE_PERMISSIONS.module_owner, CanDelete: false, CanManageAccess: false, Inactive: ["CanDelete", "CanManageAccess"] } })
     const asked = vi.fn()
     registerSecondFactorNeeded(asked)
     render(<ExercisePage exerciseId="ex-1" versionId={null} />)
-    fireEvent.keyDown(await screen.findByRole("button", { name: "admin.exPage.action.more" }), { key: "ArrowDown" })
-    fireEvent.click(await screen.findByRole("menuitem", { name: item }))
+    if (item === "exercises.grants.manage") fireEvent.click(await screen.findByRole("button", { name: item }))
+    else {
+      fireEvent.keyDown(await screen.findByRole("button", { name: "admin.exPage.action.more" }), { key: "ArrowDown" })
+      fireEvent.click(await screen.findByRole("menuitem", { name: item }))
+    }
     expect(asked).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
   })
 
   // Access is given by the author alone (the server refuses the list to everybody else, full access too).
-  it("does not offer the access list to full access for a catalog module it did not write", async () => {
+  it("shows full access the list of a catalog module it did not write, with nothing to change", async () => {
     h.access = adminAccess
-    vi.mocked(getExercise).mockResolvedValue({ ...base, Permissions: { ...all, CanManageAccess: false } })
+    vi.mocked(getExercise).mockResolvedValue({ ...base, Permissions: { ...all, CanManageAccess: false, CanShareAccess: false, CanHandOver: false } })
     render(<ExercisePage exerciseId="ex-1" versionId={null} />)
     await screen.findByRole("heading", { level: 1 })
-    fireEvent.keyDown(screen.getByRole("button", { name: "admin.exPage.action.more" }), { key: "ArrowDown" })
-    await screen.findByRole("menu")
-    expect(screen.queryByRole("menuitem", { name: "exercises.grants.menu" })).not.toBeInTheDocument()
+    await waitFor(() => expect(listModuleGrants).toHaveBeenCalled())
+    expect(screen.queryByRole("button", { name: /exercises\.grants\.(manage|nameAuthor)/ })).not.toBeInTheDocument()
   })
 })
 

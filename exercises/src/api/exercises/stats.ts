@@ -15,6 +15,8 @@ export type VariantStats = {
   Variants: {
     VariantID: string
     Number: number
+    /** False while fewer than 5 teams got it: its figures are zeros that must not be shown. */
+    Shown?: boolean
     Issued: number
     Solved: number
     Tasks: { TaskID: string; Name: string; Solved: number }[]

@@ -34,6 +34,7 @@
   "ed.shell.variant.group": "Variant {n} and its sections",
   "ed.shell.variant.main": "Main",
   "ed.shell.variant.menu": "Variants",
+  "ed.shell.variant.of": "{n} of {count}",
   "ed.shell.variant.option": "Variant {n} · {kind}",
   "ed.shell.variant.separate": "Separate",
   "ed.shell.variant.trigger": "Variant {n}, {kind}. Change the variant",

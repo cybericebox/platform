@@ -17,7 +17,7 @@ import { taskRefOptions } from "./taskRefs"
  * `{{var.<name>}}`) to put into the text. Only tasks with an answer are offered: a state check has no answer to insert.
  * The menu keeps the focus of the field it belongs to, so the caret is not lost.
  */
-export function TaskRefPicker({ variantIndex, onPick, disabled = false, className, excludeTaskKey, onNewVariable }: {
+export function TaskRefPicker({ variantIndex, onPick, disabled = false, className, excludeTaskKey, onNewVariable, variablesOnly = false }: {
   variantIndex: number
   onPick: (token: string) => void
   disabled?: boolean
@@ -26,6 +26,8 @@ export function TaskRefPicker({ variantIndex, onPick, disabled = false, classNam
   excludeTaskKey?: string
   /** Adds “New schema variable” to the menu: the owner opens its dialog and inserts the token of the new variable. */
   onNewVariable?: () => void
+  /** Offers the schema variables only: the field never takes an answer. */
+  variablesOnly?: boolean
 }) {
   const t = useT()
   const { control } = useFormContext<DraftFormValues>()
@@ -44,12 +46,14 @@ export function TaskRefPicker({ variantIndex, onPick, disabled = false, classNam
       </DropdownMenuTrigger>
     </HoverTooltip>
     <DropdownMenuContent align="end" className="max-h-72 w-72 overflow-y-auto" onCloseAutoFocus={(event) => event.preventDefault()}>
-      <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground">{t("ed.ui.ref.answers")}</DropdownMenuLabel>
-      {answers.length === 0 && <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("ed.ui.ref.noAnswers")}</p>}
-      {answers.map((option) => <DropdownMenuItem key={option.key} onSelect={() => onPick(option.ref)}>
-        <span className="min-w-0 truncate">{option.label}</span>
-      </DropdownMenuItem>)}
-      <DropdownMenuSeparator />
+      {!variablesOnly && <>
+        <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground">{t("ed.ui.ref.answers")}</DropdownMenuLabel>
+        {answers.length === 0 && <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("ed.ui.ref.noAnswers")}</p>}
+        {answers.map((option) => <DropdownMenuItem key={option.key} onSelect={() => onPick(option.ref)}>
+          <span className="min-w-0 truncate">{option.label}</span>
+        </DropdownMenuItem>)}
+        <DropdownMenuSeparator />
+      </>}
       <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground">{t("ed.ui.ref.variables")}</DropdownMenuLabel>
       {vars.length === 0 && <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("ed.ui.ref.noVariables")}</p>}
       {vars.map((variable) => <DropdownMenuItem key={variable.Name} onSelect={() => onPick(`{{var.${variable.Name}}}`)}>

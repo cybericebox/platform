@@ -62,7 +62,7 @@ function Ideas({ state, onRetry, onPick }: { state: IdeasState; onRetry: () => v
       {kinds.length > 1 && <Segmented value={kind} onChange={setKind} ariaLabel={t("exercises.assistant.ideas.kind")}
         options={[{ value: "all", label: t("exercises.assistant.ideas.all") }, ...kinds.map((value) => ({ value, label: categoryName(value) }))]} />}
     </div>
-    {shown.length === 0 ? <EmptyState compact message={t("exercises.assistant.ideas.empty")} /> : <ul className="grid gap-2 sm:grid-cols-2">
+    {shown.length === 0 ? <EmptyState kind="task" compact message={t("exercises.assistant.ideas.empty")} /> : <ul className="grid gap-2 sm:grid-cols-2">
       {shown.map((idea) => <li key={idea.id} className="min-w-0">
         <button type="button" onClick={() => onPick(idea)}
           className="flex h-full w-full flex-col gap-1 rounded-lg border border-border bg-card p-3 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

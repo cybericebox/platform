@@ -8,9 +8,8 @@ import { DIFFICULTY_LEVELS, MAX_AUTHORS, MAX_EVENTS, statusQuery, type StatusFil
 export function catalogQuery(query: ListQuery, wide: boolean): ExercisesPageFilter {
   const { bag } = query
   const events = chosen(bag, "event").slice(0, MAX_EVENTS)
-  const scopes = chosen(bag, "scope")
-  // Events own modules, so a chosen event asks for the storage of events; both storages are the same as none.
-  const scope: ScopeFilter = !wide || events.length > 0 ? "event" : scopes.length === 1 ? scopes[0] as ScopeFilter : ""
+  // Events own modules, so a chosen event asks for the modules of events.
+  const scope: ScopeFilter = !wide || events.length > 0 ? "event" : ""
   const levels = chosen(bag, "difficulty").map((name) => DIFFICULTY_LEVELS.findIndex((level) => level === name) + 1).filter((level) => level > 0)
   const tags = chosen(bag, "tag")
   const suitability = chosen(bag, "suitability") as Exclude<SuitabilityFilter, "">[]
@@ -21,7 +20,7 @@ export function catalogQuery(query: ListQuery, wide: boolean): ExercisesPageFilt
     withoutTags: chosen(bag, "withoutTag"),
     statuses: statusQuery(chosen(bag, "status") as StatusFilter[]),
     authors: chosen(bag, "author").slice(0, MAX_AUTHORS),
-    difficulties: levels, suitabilities: suitability, scope, events,
+    difficulties: levels, suitabilities: suitability, scope, events, openTo: chosen(bag, "openTo"),
     infrastructure: (infrastructure === "true" ? "yes" : infrastructure === "false" ? "no" : "") as InfrastructureFilter,
     page: query.page, pageSize: query.pageSize, sortBy: query.sortBy, sortDir: query.sortDir,
   }

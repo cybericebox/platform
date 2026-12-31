@@ -177,10 +177,10 @@ describe('archive, usage and working-copy status', () => {
 
   it('reads the events using the exercise', async () => {
     mockApiGet.mockResolvedValueOnce({ Events: [{ ID: 'ev1', Name: 'Cybershield', Archived: false }] })
-    expect(await getExerciseUsage(EX_ID)).toEqual({ Events: [{ ID: 'ev1', Name: 'Cybershield', Archived: false }] })
+    expect(await getExerciseUsage(EX_ID)).toEqual({ Events: [{ ID: 'ev1', Name: 'Cybershield', Archived: false }], OtherEvents: 0 })
     expect(mockApiGet.mock.calls[0][0]).toBe(`/api/exercises/${EX_ID}/usage`)
     mockApiGet.mockResolvedValueOnce({ Events: null })
-    expect(await getExerciseUsage(EX_ID)).toEqual({ Events: [] })
+    expect(await getExerciseUsage(EX_ID)).toEqual({ Events: [], OtherEvents: 0 })
   })
 
   it('sends identity edits with keepalive on page unload', () => {

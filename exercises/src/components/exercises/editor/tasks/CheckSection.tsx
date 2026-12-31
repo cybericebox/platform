@@ -17,6 +17,8 @@ import { AnswerValues } from "./AnswerValues"
 import { AcceptedSpellings, ChoiceOptions, MatchPairs } from "./AnswerKinds"
 import { DeliveryBlock } from "./DeliveryBlock"
 import { StatePane } from "./StatePane"
+import { KIND_ICON } from "./TaskRail"
+import { kindOption } from "../kit/kindOption"
 import { Field, TextControl } from "./fields"
 import { checkChoiceOf, setCheckChoice, variantsLinkedFirst, type CheckChoice } from "./taskShared"
 
@@ -38,7 +40,7 @@ export function CheckSection({ variantIndex, taskIndex }: { variantIndex: number
   const taskKey = useWatch({ control: form.control, name: `${base}.Key` as `Variants.${number}.Tasks.${number}.Key` })
   if (!check) return null
   const choice = checkChoiceOf({ Check: check })
-  const options = (["flag", "text", "one", "many", "match", "state"] as CheckChoice[]).map((value) => ({ value, label: t(`ed.b.kind.${value}`), ...(value === "state" ? { description: t("ed.b.kind.stateNote"), disabled: checksOff.state === "disabled" } : {}) }))
+  const options = (["flag", "text", "one", "many", "match", "state"] as CheckChoice[]).map((value) => kindOption({ icon: KIND_ICON[value], value, label: t(`ed.b.kind.${value}`), ...(value === "state" ? { description: t("ed.b.kind.stateNote"), disabled: checksOff.state === "disabled" } : {}) }))
   const kindPath = `${base}.Check.Kind`
   return <section className="subtask-section space-y-3" aria-labelledby={`${base}-check-title`} data-testid="check-section">
     <div className="space-y-1.5">

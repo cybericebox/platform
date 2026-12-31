@@ -214,6 +214,46 @@ describe("FieldHelp", () => {
   })
 })
 
+describe("HoverTooltip and a pointer at rest", () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  it("stays closed for content that appears under the pointer and opens at the first move over it", () => {
+    render(<HoverTooltip text="Explanation"><button type="button">Row</button></HoverTooltip>)
+    const row = screen.getByRole("button", { name: "Row" })
+    const at = (x: number) => ({ clientX: x, clientY: 50 })
+    // jsdom has no PointerEvent: a mouse event under the pointer's name keeps the coordinates.
+    const pointer = (target: Element, type: string, x: number) => fireEvent(target, new MouseEvent(type, { bubbles: true, ...at(x) }))
+    pointer(document.body, "pointerdown", 40)
+    fireEvent.mouseEnter(row.parentElement!, at(40))
+    act(() => { vi.advanceTimersByTime(300) })
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument()
+    pointer(row, "pointermove", 42)
+    act(() => { vi.advanceTimersByTime(300) })
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Explanation")
+  })
+})
+
+describe("HoverTooltip passive", () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  it("opens only at a move over the row, not when the row appears under the pointer", () => {
+    render(<HoverTooltip text="Explanation" passive><button type="button">Row</button></HoverTooltip>)
+    const row = screen.getByRole("button", { name: "Row" })
+    const pointer = (target: Element, type: string, x: number) => fireEvent(target, new MouseEvent(type, { bubbles: true, clientX: x, clientY: 50 }))
+    pointer(document.body, "pointermove", 40)
+    fireEvent.pointerEnter(row.parentElement!)
+    fireEvent.mouseEnter(row.parentElement!)
+    pointer(row, "pointermove", 40)
+    act(() => { vi.advanceTimersByTime(300) })
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument()
+    pointer(row, "pointermove", 42)
+    act(() => { vi.advanceTimersByTime(300) })
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Explanation")
+  })
+})
+
 describe("HoverTooltip placing", () => {
   it("is never drawn inside the container of its trigger, and goes into the dialog the trigger is in", () => {
     const { container, unmount } = render(<div style={{ overflow: "hidden" }}><HoverTooltip text="Explanation" describe><button type="button">Button</button></HoverTooltip></div>)

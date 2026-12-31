@@ -1,0 +1,9 @@
+/* One rule for the icons of a row or a card (a ".group"): at rest nothing; they appear while that row is under the
+   pointer or holds the focus. Of rows inside one another only the innermost hovered one shows its own. On touch they are
+   always there. A delete icon is grey and turns red only under the pointer (ib-btn--danger-icon). */
+.group{--row-icons:0}
+.group:is(:hover,:focus-within):not(:has(.group:hover)){--row-icons:1}
+@media (hover:none),(pointer:coarse){.group{--row-icons:1}}
+.row-reveal,.hint-row-actions,.subtask-file-actions{opacity:var(--row-icons,1);transition:opacity .15s}
+.row-reveal:focus-within,.row-reveal:has([aria-expanded="true"]),.hint-row-actions:focus-within,.hint-row-actions:has([aria-expanded="true"]),.subtask-file-actions:focus-within{opacity:1}
+@media (prefers-reduced-motion:reduce){.row-reveal,.hint-row-actions,.subtask-file-actions{transition:none}}

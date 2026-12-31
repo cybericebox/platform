@@ -413,7 +413,7 @@ export function InfraWorkspace() {
             <Button type="button" variant="outline" onClick={cancelConnect}>{t("admin.exTopo.canvasCancel")}</Button>
           </div>}
           <div className="relative min-h-0 flex-1 overflow-auto ![scrollbar-gutter:auto]">
-            {devices.length === 0 && <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center"><EmptyState picture="labs" message={t(readOnly ? "admin.exTopo.noDevices" : "ed.c.diagram.empty")} /></div>}
+            {devices.length === 0 && <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center"><EmptyState picture="labs" message={t(readOnly ? "admin.exTopo.noDevices" : "ed.c.diagram.empty")} action={!readOnly && <Button type="button" className="pointer-events-auto" onClick={() => addDevice("node")}>{t("ed.c.devices.add")}</Button>} /></div>}
             {diagramTopology && <TopologyDiagram topology={diagramTopology}
               onPositionChange={readOnly ? undefined : (key, position) => visualPatch("positions", key, position)}
               onLabelOffsetChange={readOnly ? undefined : (key, offset) => visualPatch("labelOffsets", key, offset)}
@@ -463,10 +463,13 @@ export function InfraWorkspace() {
       </div>}
 
       {activeView === "devices" && <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <DevicesTable variantIndex={variantIndex} readOnly={readOnly} selectedKey={selected}
+        <DevicesTable variantIndex={variantIndex} readOnly={readOnly} selectedKey={selected} onAdd={() => addDevice("node")}
           onShow={(key) => { setSelected(key); setView("diagram") }} onConfigure={(key) => { setView("diagram"); openEditor(key) }} onRemove={setPendingRemoval} />
       </div>}
-      {activeView === "connections" && <ConnectionsTable variantIndex={variantIndex} readOnly={readOnly} expandedIndex={expandedConnection} onExpand={setExpandedConnection}
+      {activeView === "connections" && <ConnectionsTable variantIndex={variantIndex} readOnly={readOnly}
+        emptyAction={devices.length < 2
+          ? <Button type="button" onClick={() => addDevice("node")}>{t("ed.c.devices.add")}</Button>
+          : <Button type="button" onClick={() => { setView("diagram"); startConnect() }}>{t("ed.c.devices.connect")}</Button>} expandedIndex={expandedConnection} onExpand={setExpandedConnection}
         selectedIndex={selectedEdge} onShow={(index) => { setSelectedEdge(index); setSelected(null); setView("diagram") }} />}
       {activeView === "vars" && <VariablesTable variantIndex={variantIndex} disabled={readOnly} onOpenUse={openUse} />}
       {activeView === "defense" && <DefenseView variantIndex={variantIndex} readOnly={readOnly} />}

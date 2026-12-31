@@ -5,9 +5,6 @@
 .exercise-import-head h2{flex:1;min-width:0;font-size:18px;font-weight:600;line-height:1.3}.exercise-import-head h2:focus{outline:none}
 .exercise-import-header-actions{display:flex;align-items:center;gap:2px;flex:none}
 .exercise-import-body{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 20px 16px}
-.exercise-import-dropzone{display:flex;flex-direction:column;align-items:center;gap:10px;padding:28px 16px;border:1px dashed var(--ib-control);border-radius:8px;background:var(--ib-surface);text-align:center;color:var(--ib-dim)}
-.exercise-import-dropzone>p:first-of-type{color:var(--ib-ink)}
-.exercise-import-file-empty{border:0;padding:0;background:transparent;min-height:0}.exercise-import-file-empty>span{display:none}
 .exercise-import-initial-field>label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 .exercise-import-example-line{font-size:13px;color:var(--ib-dim);display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .exercise-import-file-field>label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}

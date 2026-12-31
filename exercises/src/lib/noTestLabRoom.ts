@@ -1,36 +1,30 @@
 /**
  * noTestLabRoom.ts — 409 72509 «no free resources for a test lab now».
- * The error context may carry the nearest free window ("nearest_from", RFC3339); when the
- * response does not expose it, the caller asks GET /test-labs/room.
+ * The starts a booking may have come from GET /test-labs/room.
  */
 import { exerciseErrorCode } from "@/lib/exerciseErrors"
 import type { Amount } from "@/api/exercises/testLabs"
 import { deviceAmount } from "@/lib/deviceResources"
 import type { ResourcesConfig } from "@/api/exercises/capabilities"
 import type { NormalizedVariant, VersionResources } from "@/api/exercises/versions"
-import { ApiError } from "@/api/client"
-import { BOOKING_MAX_DAYS_AHEAD } from "@/lib/bookingLimits"
 
 export const ERR_NO_TEST_LAB_ROOM = 72509
+/** 409 72508 on a test start: what runs on the platform leaves no room that can be told; a booking does not help. */
+export const ERR_NOT_ENOUGH_RESERVED = 72508
+
+/** 409 72523: no cluster can ever run a lab of this size, so there is no window to book. */
+export const ERR_NEVER_FITS = 72523
+/** 409 73103: no connected cluster runs this kind of machine now. */
+const ERR_NO_MACHINE_KIND = 73103
+
+/** A start refused for want of a place for the lab: the start dialog says what can be done about it. */
+export const isStartWithoutRoom = (error: unknown) => [ERR_NO_TEST_LAB_ROOM, ERR_NEVER_FITS, ERR_NO_MACHINE_KIND].includes(exerciseErrorCode(error) ?? 0)
 
 /** What a test of one variant takes. */
 export type TestSize = { size: Amount; largestDevice: Amount }
 
-/** A window further than a booking may start is not offered. */
-export const withinHorizon = (from: string | null) => from && new Date(from).getTime() <= Date.now() + BOOKING_MAX_DAYS_AHEAD * 24 * 60 * 60 * 1000 ? from : null
-
 export function isNoTestLabRoom(error: unknown): boolean {
   return exerciseErrorCode(error) === ERR_NO_TEST_LAB_ROOM
-}
-
-type ContextBody = { Status?: { Context?: Record<string, unknown> }; Context?: Record<string, unknown> }
-
-/** The nearest free window carried by the error, or null. */
-export function nearestFromError(error: unknown): string | null {
-  if (!(error instanceof ApiError)) return null
-  const body = error.body as ContextBody | null | undefined
-  const value = body?.Status?.Context?.nearest_from ?? body?.Context?.nearest_from
-  return typeof value === "string" && !Number.isNaN(new Date(value).getTime()) ? value : null
 }
 
 /**

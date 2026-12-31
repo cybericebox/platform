@@ -1,12 +1,12 @@
 "use client"
 
+import { SearchInput } from "@ui/table/search-input"
 import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { ChevronDown } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
-import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { t } from "@/i18n/t"
 import { TOPOLOGY_ICON_GROUPS, type TopologyIconKey } from "@/lib/topologyIcons"
@@ -39,9 +39,9 @@ export function IconPicker({ value, onChange, disabled, ariaLabel, id }: {
       </Button>
     </PopoverTrigger>
     <PopoverContent aria-label={ariaLabel} className="flex max-h-[min(26rem,var(--radix-popover-content-available-height))] w-[min(30rem,calc(100vw-1.5rem))] flex-col gap-2 overflow-hidden">
-      <Input type="search" autoFocus value={query} aria-label={t("admin.exTopo.icon.search")} placeholder={t("admin.exTopo.icon.search")} onChange={(event) => setQuery(event.target.value)} />
+      <SearchInput className="w-full flex-none lg:max-w-none" clearLabel={t("ui.table.searchClear")} autoFocus value={query} onChange={setQuery} label={t("admin.exTopo.icon.search")} />
       <div role="radiogroup" aria-label={ariaLabel} className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain">
-        {groups.length === 0 && <EmptyState compact message={t("admin.exTopo.icon.none")} />}
+        {groups.length === 0 && <EmptyState kind="any" search compact message={t("admin.exTopo.icon.none")} />}
         {groups.map((group) => <div key={group.id} role="group" aria-label={t(`admin.exTopo.iconGroup.${group.id}`)}>
           <p aria-hidden="true" className="px-2 py-1 text-xs font-medium text-muted-foreground">{t(`admin.exTopo.iconGroup.${group.id}`)}</p>
           <div className="grid grid-cols-1 gap-0.5 sm:grid-cols-2">
