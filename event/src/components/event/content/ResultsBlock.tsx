@@ -81,6 +81,12 @@ export function ResultsBlock({eventID, page, blockID, preview, builtin, head}: {
         <div className={`ib-block-results${builtin ? " is-page" : ""}`} ref={boxRef}>{body()}</div>
     </>;
 
+    // The built-in page shows its own title first: the logo stays where the page's loader stood.
+    function loading(): ReactNode {
+        if (builtin) return <EventLoading event={event} page label={t("live.loading")} />;
+        return <div className="ib-block-results--loading"><EventLoading event={event} compact label={t("live.loading")} /></div>;
+    }
+
     function body(): ReactNode {
         if (preview || !readable) return <EmptyState picture="table" message={t("content.results.preview")} />;
         // Before the organizer opens the results the server answers 404 (403 when they are hidden from this reader): a calm line, not an error.
@@ -91,7 +97,7 @@ export function ResultsBlock({eventID, page, blockID, preview, builtin, head}: {
                 ? <EmptyState picture="table" message={t("content.results.closed")} />
                 : <EventLoadError compact message={t("content.results.loadFailed")} error={screen.error} onRetry={() => void screen.refetch()} />;
         }
-        if (!screen.data || !event || !state) return <div className="ib-block-results--loading"><EventLoading event={event} compact label={t("live.loading")} /></div>;
+        if (!screen.data || !event || !state) return loading();
         if (results.isError && !results.data && closedFor(results.error)) return <EmptyState picture="table" message={t("content.results.closed")} />;
         if (results.isError && !results.data) return <EventLoadError compact message={t("content.results.loadFailed")} error={results.error} onRetry={() => void results.refetch()} />;
         // Nobody on the table yet: the whole page is one empty section, not a screen of empty blocks.
@@ -99,7 +105,7 @@ export function ResultsBlock({eventID, page, blockID, preview, builtin, head}: {
         if (standard) {
             const shown = liveResultsForScene(results.data, state);
             return shown ? <StandardResults event={event} results={shown} lines={standard.lines} theme={theme} />
-                : <div className="ib-block-results--loading"><EventLoading event={event} compact label={t("live.loading")} /></div>;
+                : loading();
         }
         if (!scene) return null;
         const layout = builtin ? {...scene, theme} : scene;

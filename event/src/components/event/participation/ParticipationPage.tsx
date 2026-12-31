@@ -45,11 +45,11 @@ export function ParticipationPage({section}: {section: ParticipationSection}) {
         {([["team", "/team", "participation.my.team"], ["profile", "/profile", "participation.my.me"]] as const).map(([key, href, label]) => <Link key={key} href={href} role="tab" aria-selected={section === key}>{t(label)}</Link>)}
     </nav>;
     const heading = <><PageHeader title={t("participation.my.title")} onTitleLine="always" />{tabs}</>;
-    if (!event || noTeamPage) return <EventLoading label={t("participation.loading")} />;
+    if (!event || noTeamPage) return <EventLoading page label={t("participation.loading")} />;
     // The demonstration has the very page of a participant; before its registration there is nothing of one's own.
     if (simulation.active && simulation.state!.status !== 2) return <div className="event-participation">{heading}<EmptyState picture="list" message={t("participation.unavailable")} action={<Link className="ib-btn ib-btn--primary" href="/join">{t("shell.join.action")}</Link>} /></div>;
     if (!access && !previewing) {
-        if (staff.pending) return <EventLoading label={t("participation.loading")} />;
+        if (staff.pending) return <EventLoading page label={t("participation.loading")} />;
         return <div className="event-participation">
             {heading}
             <NotParticipant eventID={event.EventID} message={linkCode ? t("participation.team.linkRegister") : t("participation.unavailable")} action={linkCode ? t("shell.join.action") : t("participation.noTeam.join")} />
@@ -57,7 +57,7 @@ export function ParticipationPage({section}: {section: ParticipationSection}) {
     }
     // Staff outside the moderators team have nothing of their own here: the page shows a sample, never a refusal.
     if (previewing && (previewStats.unavailable || previewStats.notMember)) return <div className="event-participation">{heading}<SampleParticipation event={event} section={section} /></div>;
-    if (access && !info) return <EventLoading label={t("participation.loading")} />;
+    if (access && !info) return <EventLoading page label={t("participation.loading")} />;
     const finished = !!event.FinishTime && Date.parse(event.FinishTime) <= now;
     return <div className="event-participation">
         {heading}

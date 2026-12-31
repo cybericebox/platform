@@ -16,12 +16,12 @@
 .event-participant-shell .ib-topbar .event-side-head__clock{font-size:var(--ib-fs-16);color:var(--ib-ink)}
 .event-side-vpn.is-connected svg{color:var(--ib-ok)}
 /* A working page takes the whole width, with one padding on every side. */
-.event-participant-frame .event-participant-shell .event-page-content{max-width:none;padding:var(--ib-6)}
+.event-participant-frame .event-participant-shell .event-page-content,.event-frame-pending .event-page-content{max-width:none;padding:var(--ib-6)}
 .event-participant-shell .event-challenges{max-width:none;margin:0;padding:0}
 .event-participant-shell .event-participation{max-width:none;margin:0;padding:0}
 .event-participant-shell .event-line{margin:calc(-1 * var(--ib-6)) calc(-1 * var(--ib-6)) var(--ib-6);padding-inline:var(--ib-6);background:var(--ib-surface)}
 @media(max-width:760px){
-  .event-participant-frame .event-participant-shell .event-page-content{padding:var(--ib-4)}
+  .event-participant-frame .event-participant-shell .event-page-content,.event-frame-pending .event-page-content{padding:var(--ib-4)}
   .event-participant-shell .event-line{margin:calc(-1 * var(--ib-4)) calc(-1 * var(--ib-4)) var(--ib-4);padding:var(--ib-2) var(--ib-4)}
 }
 .event-side-dot{width:8px;height:8px;margin-left:auto;flex:none;border-radius:50%;background:var(--ib-warn)}

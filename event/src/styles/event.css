@@ -177,7 +177,7 @@ html .ib-modal,html .ib-cmodal[open]{animation-fill-mode:backwards}
 .event-forms-page .event-forms-page__lock{flex:none;width:14px;height:14px}
 /* The participant frame before the person is known (ParticipantFramePending): a folded tower stays folded. */
 @container ib-admin-shell (min-width: 768px){
-  .event-frame-pending__bar{display:none}
+  .ib-topbar.event-frame-pending__bar{display:none}
   html[data-tower-collapsed] .event-frame-pending .ib-admin-side{width:56px}
   html[data-tower-collapsed] .event-frame-pending .ib-admin-side__title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
