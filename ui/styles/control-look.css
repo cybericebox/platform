@@ -1,3 +1,6 @@
 /* One look of every one-line field, list and date on every site: its corner and its text size; and one corner for
    every popup. The controls name these, never a size of their own. */
 :root { --ib-control-r: var(--ib-r); --ib-control-fs: var(--ib-fs-13); --ib-popup-r: var(--ib-r-lg); }
+/* Number fields (ui NumberField): the browser's own arrows, seen without hovering. */
+input.ib-number { appearance: auto; -moz-appearance: auto; }
+input.ib-number::-webkit-inner-spin-button { opacity: 1; cursor: pointer; }

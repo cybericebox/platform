@@ -2,17 +2,28 @@
 
 import { useEffect, useRef, useState } from "react"
 import * as Popover from "@radix-ui/react-popover"
-import { Mail, UserPlus, X } from "lucide-react"
+import { Mail, UserPlus, Users, X } from "lucide-react"
 import { Avatar } from "@host/components/ui/avatar"
 import { Button } from "@host/components/ui/button"
 import { Input } from "@host/components/ui/input"
 import { LoadingArea } from "@host/components/ui/spinner"
 import { useT } from "@host/i18n/useT"
 import { FIELD_GAP, FIELD_POPUP } from "../controls/popup"
-import { NobodyFound } from "./NobodyFound"
+import { EmptySign } from "@ui/controls/empty-sign"
+import { usePopupList } from "./popupList"
 import { FULL_EMAIL, lookupPeople, type PersonHint, type PersonPick } from "./lookup"
 
 const nameOf = (hit: PersonHint) => `${hit.FirstName ?? ""} ${hit.LastName ?? ""}`.trim()
+/** What else the field can search than people, with its own words; nothing is taken as an address then. */
+export type NamedSource = {
+  find: (query: string) => Promise<{ ID: string; Name: string }[]>
+  placeholder: string
+  found: string
+  nobody: string
+  failed: string
+  other: string
+}
+
 const row = "flex w-full min-w-0 items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-(--ib-hover) focus-visible:bg-(--ib-hover) focus-visible:outline-none"
 
 /**
@@ -20,8 +31,10 @@ const row = "flex w-full min-w-0 items-center gap-2 rounded px-2 py-1.5 text-lef
  * chosen person stands in the place of the field. With `invite` a full address nobody has gets one more row, the
  * invitation of a new person. A full address typed and not chosen counts as well. To empty the field, change its `key`.
  */
-export function PersonField({ id, invite = false, self, disabled = false, autoFocus = false, onChange, ...aria }: {
+export function PersonField({ id, invite = false, self, source, disabled = false, autoFocus = false, onChange, ...aria }: {
   id: string
+  /** Searches something named (groups) instead of people: the chosen one comes back as `{ UserID: its id }`. */
+  source?: NamedSource
   autoFocus?: boolean
   invite?: boolean
   /** The person who fills the form, where they may be chosen: offered first while the empty field has the focus. */
@@ -34,7 +47,10 @@ export function PersonField({ id, invite = false, self, disabled = false, autoFo
   const [text, setText] = useState("")
   const [found, setFound] = useState<{ query: string; items: PersonHint[]; failed: boolean } | null>(null)
   const [chosen, setChosen] = useState<{ hit: PersonHint | null; email: string } | null>(null)
-  const box = useRef<HTMLDivElement>(null)
+  const popup = usePopupList()
+  const box = popup.box
+  const finder = useRef(source?.find)
+  useEffect(() => { finder.current = source?.find })
   const query = text.trim()
   const open = !chosen && query.length >= 2
   // Esc or a press outside puts the list away until the field is used again.
@@ -46,7 +62,7 @@ export function PersonField({ id, invite = false, self, disabled = false, autoFo
     if (!open) return
     let active = true
     const timer = setTimeout(() => {
-      lookupPeople(query)
+      ;(finder.current ? finder.current(query).then((named) => named.map(({ ID, Name }): PersonHint => ({ ID, FirstName: Name, LastName: "", EmailHint: "" }))) : lookupPeople(query))
         .then((items) => { if (active) setFound({ query, items, failed: false }) })
         .catch(() => { if (active) setFound({ query, items: [], failed: true }) })
     }, 250)
@@ -70,7 +86,7 @@ export function PersonField({ id, invite = false, self, disabled = false, autoFo
     setText(value)
     setDismissed(false)
     const address = value.trim()
-    onChange(FULL_EMAIL.test(address) ? { Email: address } : null, address)
+    onChange(!source && FULL_EMAIL.test(address) ? { Email: address } : null, address)
   }
   function choose(hit: PersonHint) { setChosen({ hit, email: hit.EmailHint }); onChange({ UserID: hit.ID }, nameOf(hit) || hit.EmailHint) }
   function inviteNew() { setChosen({ hit: null, email: query }); onChange({ Email: query }, query) }
@@ -78,7 +94,7 @@ export function PersonField({ id, invite = false, self, disabled = false, autoFo
   function clear() { setChosen(null); setFound(null); setText(""); onChange(null, ""); setTimeout(() => box.current?.querySelector("input")?.focus(), 0) }
 
   const ready = found?.query === query
-  const full = FULL_EMAIL.test(query)
+  const full = !source && FULL_EMAIL.test(query)
   // The search also matches names and parts of them, so a lone hit may be somebody else (a display name can hold any
   // address). Only the account whose address is the typed one is it: the server shows that address in full to whoever
   // typed it, and a partly hidden one never counts.
@@ -87,29 +103,30 @@ export function PersonField({ id, invite = false, self, disabled = false, autoFo
 
   if (chosen) {
     const name = chosen.hit ? nameOf(chosen.hit) : ""
-    return <div ref={box}><div id={id} role="group" tabIndex={-1} aria-label={name || chosen.email}
+    return <div ref={popup.boxRef}><div id={id} role="group" tabIndex={-1} aria-label={name || chosen.email}
       onKeyDown={(event) => {
         if (event.key !== "Enter" || event.repeat || event.target !== event.currentTarget) return
         event.preventDefault()
         event.currentTarget.closest("form")?.requestSubmit()
       }}
       className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ib-action)] flex min-w-0 items-center gap-3 rounded-md border border-(--ib-line) bg-(--ib-surface) py-1.5 pl-2.5 pr-1.5">
-      {chosen.hit ? <Avatar picture={chosen.hit.Picture} firstName={chosen.hit.FirstName} lastName={chosen.hit.LastName} email={chosen.email} />
+      {source ? <span aria-hidden="true" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-(--ib-line) text-(--ib-dim)"><Users className="h-4 w-4" /></span>
+        : chosen.hit ? <Avatar picture={chosen.hit.Picture} firstName={chosen.hit.FirstName} lastName={chosen.hit.LastName} email={chosen.email} />
         : <span aria-hidden="true" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-(--ib-line) text-(--ib-dim)"><UserPlus className="h-4 w-4" /></span>}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-medium text-(--ib-ink)">{name || chosen.email}</span>
         <span className="text-xs text-(--ib-dim) [overflow-wrap:anywhere]">{chosen.hit ? name && chosen.email : t("ui.person.willInvite")}</span>
       </span>
-      <Button type="button" variant="ghost" size="icon" className="shrink-0" disabled={disabled} aria-label={t("ui.person.other")} onClick={clear}><X aria-hidden="true" className="h-4 w-4" /></Button>
+      <Button type="button" variant="ghost" size="icon" className="shrink-0" disabled={disabled} aria-label={source ? source.other : t("ui.person.other")} onClick={clear}><X aria-hidden="true" className="h-4 w-4" /></Button>
     </div></div>
   }
   const listed = !dismissed && (open || offerSelf)
-  return <div ref={box} onFocus={() => setFocused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}>
-    {/* The list lies over what is around the field and moves nothing; it stays in the DOM of the field, so Tab reaches
-        it and a native dialog shows it. */}
+  return <div ref={popup.boxRef} onFocus={() => setFocused(true)} onBlur={(event) => { if (!popup.inside(event.relatedTarget)) setFocused(false) }}>
+    {/* The list lies over what is around the field and moves nothing (see usePopupList). */}
     <Popover.Root open={listed} onOpenChange={(next) => { if (!next) setDismissed(true) }}>
-    <Popover.Anchor asChild><div><Input id={id} autoFocus={autoFocus} type="text" inputMode="email" autoComplete="off" disabled={disabled} value={text} onChange={(event) => type(event.target.value)} onFocus={() => setDismissed(false)} onKeyDown={takeTyped} placeholder={t("ui.person.search")} {...aria} /></div></Popover.Anchor>
-    <Popover.Content role="presentation" align="start" sideOffset={FIELD_GAP} collisionPadding={8} onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}
+    <Popover.Anchor asChild><div><Input id={id} autoFocus={autoFocus} type="text" inputMode="email" autoComplete="off" disabled={disabled} value={text} onChange={(event) => type(event.target.value)} onFocus={() => setDismissed(false)} onKeyDown={(event) => { popup.fromField(event); if (!event.defaultPrevented) takeTyped(event) }} placeholder={source ? source.placeholder : t("ui.person.search")} {...aria} /></div></Popover.Anchor>
+    <Popover.Portal container={popup.container}>
+    <Popover.Content {...popup.list} role="presentation" align="start" sideOffset={FIELD_GAP} collisionPadding={8} onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}
       onInteractOutside={(event) => { if (box.current?.contains(event.target as Node)) event.preventDefault() }}
       className={`z-(--ib-z-popover,80) max-h-[var(--radix-popover-content-available-height)] w-[var(--radix-popover-trigger-width)] overflow-y-auto ${FIELD_POPUP}`}>
     {offerSelf && <div className="p-1">
@@ -124,9 +141,9 @@ export function PersonField({ id, invite = false, self, disabled = false, autoFo
     </div>}
     {open && <div>
       {!ready ? <LoadingArea compact className="h-24" /> : <>
-        {found.items.length > 0 && <ul aria-label={t("ui.person.found")} className="max-h-56 overflow-y-auto p-1">
+        {found.items.length > 0 && <ul aria-label={source ? source.found : t("ui.person.found")} className="max-h-56 overflow-y-auto p-1">
           {found.items.map((hit) => <li key={hit.ID}><button type="button" onClick={() => choose(hit)} className={row}>
-            <Avatar picture={hit.Picture} firstName={hit.FirstName} lastName={hit.LastName} email={hit.EmailHint} />
+            {source ? <Users aria-hidden="true" className="h-4 w-4 shrink-0 text-(--ib-dim)" /> : <Avatar picture={hit.Picture} firstName={hit.FirstName} lastName={hit.LastName} email={hit.EmailHint} />}
             <span className="flex min-w-0 flex-col">
               <span className="truncate text-sm text-(--ib-ink)">{nameOf(hit) || hit.EmailHint}</span>
               {nameOf(hit) && <span className="truncate text-xs text-(--ib-dim)">{hit.EmailHint}</span>}
@@ -137,10 +154,11 @@ export function PersonField({ id, invite = false, self, disabled = false, autoFo
         {offer && <div className="p-1"><button type="button" onClick={inviteNew} className={`${row} bg-(--ib-hover)`}>
           <Mail aria-hidden="true" className="h-4 w-4 shrink-0 text-(--ib-dim)" /><span className="min-w-0 truncate text-sm font-medium text-(--ib-ink)">{t("ui.person.invite", { email: query })}</span>
         </button></div>}
-        {!offer && found.items.length === 0 && <NobodyFound title={t(found.failed ? "ui.person.failed" : full ? "ui.person.noAccount" : "ui.person.nobody")} hint={found.failed || full ? undefined : t("ui.person.hint")} />}
+        {!offer && found.items.length === 0 && <EmptySign search kind={source ? "group" : "person"} className="py-5" title={source ? (found.failed ? source.failed : source.nobody) : t(found.failed ? "ui.person.failed" : full ? "ui.person.noAccount" : "ui.person.nobody")} hint={found.failed || full || source ? undefined : t("ui.person.hint")} />}
       </>}
     </div>}
     </Popover.Content>
+    </Popover.Portal>
     </Popover.Root>
   </div>
 }

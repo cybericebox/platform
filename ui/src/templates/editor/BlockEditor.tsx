@@ -11,6 +11,7 @@
  * can be saved as a shared block (`onSavePreset`).
  */
 
+import {NumberField} from "@ui/controls/number-field"
 import { useT } from "@host/i18n/useT"
 import { useEffect, useId, useRef, useState } from "react"
 import { ArrowDown, ArrowUp, ChevronRight, Save, Trash2, Upload } from "lucide-react"
@@ -350,7 +351,7 @@ export function BlockEditor({ value, onChange, variables, presets, onUploadImage
                   (align) => updateBlock(i, { ...(block as LogoBlock), align }))}
                 <div>
                   <FieldLabel htmlFor={field("logo")} help={t("ui.tpl.editor.logoWidthHelp")}>{t("ui.tpl.editor.logoWidth")}</FieldLabel>
-                  <Input id={field("logo")} type="number" min={16} max={600} disabled={disabled} value={(block as LogoBlock).width_px ?? 64}
+                  <NumberField id={field("logo")} min={16} max={600} disabled={disabled} value={(block as LogoBlock).width_px ?? 64}
                     onChange={(e) => updateBlock(i, { ...(block as LogoBlock), width_px: parseInt(e.target.value, 10) || 64 })} />
                 </div>
               </div>

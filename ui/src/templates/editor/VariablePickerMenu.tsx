@@ -1,7 +1,7 @@
 "use client";
 
+import { SearchInput } from "@ui/table/search-input"
 import { useT } from "@host/i18n/useT"
-import { Input } from "@host/components/ui/input"
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { X } from "lucide-react";
 
@@ -91,7 +91,7 @@ export function VariablePickerMenu({ variables, onSelect, onClose, values, initi
   return (
     <div
       className={cn(
-        "z-50 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-xl border border-(--ib-control) bg-(--ib-raised) p-2 text-(--ib-ink)",
+        "z-(--ib-z-popover,50) flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-xl border border-(--ib-control) bg-(--ib-raised) p-2 text-(--ib-ink)",
         className,
       )}
       onKeyDown={handleKeyDown}
@@ -108,17 +108,9 @@ export function VariablePickerMenu({ variables, onSelect, onClose, values, initi
           <X className="h-3.5 w-3.5" aria-hidden />
         </button>
       </div>
-      <Input
-        type="search"
-        value={query}
-        onChange={(event) => { setQuery(event.target.value); setActive(0); }}
-        placeholder={t("ui.tpl.varPicker.search")}
-        aria-label={t("ui.tpl.varPicker.search")}
-        autoFocus
-        className="w-full"
-      />
+      <SearchInput className="w-full flex-none lg:max-w-none" clearLabel={t("ui.table.searchClear")} autoFocus value={query} onChange={(next) => { setQuery(next); setActive(0); }} label={t("ui.tpl.varPicker.search")} />
       {filtered.length === 0 ? (
-        <EmptyState message={t("ui.tpl.varPicker.empty")} compact />
+        <EmptyState kind="variable" search={!!query} message={t("ui.tpl.varPicker.empty")} compact />
       ) : (
         <div ref={listRef} data-testid="variable-picker-list" className="max-h-60 overflow-y-auto">
           {filtered.map(({ variable, label, example }, index) => (

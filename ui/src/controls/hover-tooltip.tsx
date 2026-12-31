@@ -5,7 +5,7 @@ import { createPortal } from "react-dom"
 import { tipCopy } from "./tip-copy"
 import { cn } from "@host/utils/cn"
 
-type Position = { left: number; top: number; below: boolean }
+type Position = { left: number; top: number; below: boolean; /** Beside the trigger, when the bubble asked for a side and one has room. */ beside?: "right" | "left"; /** `left` is the bubble's own left edge, not its middle. */ start?: boolean }
 
 const GAP = 7
 const MARGIN = 8
@@ -26,6 +26,22 @@ function hostFor(trigger: Element | null): Element {
   layer.setAttribute("data-tooltips", "")
   return document.body.appendChild(layer)
 }
+
+// Where the pointer was last seen. Content that appears under a pointer at rest (a list that has just opened) gets the
+// same "pointer entered" events as a real hover, but at the very same place: that is not a hover, so no bubble.
+let rest: { x: number; y: number } | null = null
+// Whether the last pointer event was at a new place: a press or a redraw in place is no movement.
+let moved = false
+if (typeof document !== "undefined") {
+  const remember = (event: PointerEvent) => {
+    moved = !event.clientX && !event.clientY || !rest || event.clientX !== rest.x || event.clientY !== rest.y
+    rest = { x: event.clientX, y: event.clientY }
+  }
+  document.addEventListener("pointermove", remember, true)
+  document.addEventListener("pointerdown", remember, true)
+}
+// An event without a place (0, 0: a synthetic one) says nothing about rest.
+const atRest = (event: { clientX?: number; clientY?: number }) => !!rest && !!(event.clientX || event.clientY) && event.clientX === rest.x && event.clientY === rest.y
 
 type Props = {
   text: string
@@ -55,11 +71,16 @@ type Props = {
   textForTarget?: (target: HTMLElement) => string
   // Keeps the bubble away (the header bell while its window is open).
   off?: boolean
+  // The bubble starts at the left edge of this part of the child (a row's text) instead of standing over its middle.
+  alignTo?: string
+  // Only to be read: the mouse passes through it and it goes at once when the pointer leaves, so a list of rows
+  // under it stays reachable.
+  passive?: boolean
 }
 
 // With describe (field help) the bubble stays in the DOM, hidden, so aria-describedby always points at a real node;
 // any other tooltip is mounted only while it is open.
-export function HoverTooltip({ text, id: ownID, content, wrap = false, children, className, side = "top", describe = false, truncated = false, help = false, focusHelp = false, tap = false, delegate, controls = false, textForTarget, off = false }: Props) {
+export function HoverTooltip({ text, id: ownID, content, wrap = false, children, className, side = "top", describe = false, truncated = false, help = false, focusHelp = false, tap = false, delegate, controls = false, textForTarget, off = false, alignTo, passive = false }: Props) {
   const generated = useId()
   const id = ownID ?? generated
   const delegated = useRef<HTMLElement | null>(null)
@@ -98,7 +119,7 @@ export function HoverTooltip({ text, id: ownID, content, wrap = false, children,
     const child = delegate ? delegated.current : trigger.current?.firstElementChild
     if (truncated && child && child.scrollWidth <= child.clientWidth) return false
     if (side === "right") {
-      setPosition({ left: rect.right + GAP, top: rect.top + rect.height / 2, below: false })
+      setPosition({ left: rect.right + GAP, top: rect.top + rect.height / 2, below: false, beside: "right" })
       return true
     }
     const targetLong = delegate && delegated.current ? (textForTarget?.(delegated.current)?.length ?? 0) > 180 : long
@@ -106,35 +127,60 @@ export function HoverTooltip({ text, id: ownID, content, wrap = false, children,
     const under = side === "bottom" || rect.top < 56
     // The dialog the trigger is in may have opened since the bubble was mounted.
     setHost(hostFor(trigger.current))
+    const from = alignTo ? trigger.current?.querySelector(alignTo)?.getBoundingClientRect() : undefined
+    if (from) {
+      setPosition({ left: from.left, top: under ? rect.bottom + GAP : rect.top - GAP, below: under, start: true })
+      return true
+    }
     setPosition({
       left: Math.max(halfWidth, Math.min(window.innerWidth - halfWidth, rect.left + rect.width / 2)),
       top: under ? rect.bottom + GAP : rect.top - GAP,
       below: under,
     })
     return true
-  }, [long, side, truncated, delegate, textForTarget])
+  }, [long, side, truncated, delegate, textForTarget, alignTo])
 
   const hide = useCallback(() => {
     window.clearTimeout(enterTimer.current)
+    enterTimer.current = undefined
     window.clearTimeout(leaveTimer.current)
     setHovered(false)
     setFocused(false)
     setPinned(false)
   }, [])
 
-  const enter = (event: { pointerType?: string }) => {
+  // Where the pointer rested when the trigger appeared under it.
+  const resting = useRef<{ x: number; y: number } | null>(null)
+  const enter = (event: { pointerType?: string; clientX?: number; clientY?: number }) => {
     window.clearTimeout(leaveTimer.current)
     // Hover never opens on touch: a tap toggles (help) or does nothing.
     if (event.pointerType === "touch" || hovered) return
+    // A passive bubble stands over a list that opens under the pointer: only a move over the row asks for it.
+    if (passive) return
+    resting.current = atRest(event) ? { x: event.clientX!, y: event.clientY! } : null
+    if (resting.current) return
+    arm()
+  }
+  const arm = () => {
     window.clearTimeout(enterTimer.current)
-    enterTimer.current = window.setTimeout(() => { if (place()) setHovered(true) }, HOVER_DELAY)
+    enterTimer.current = window.setTimeout(() => { enterTimer.current = undefined; if (place()) setHovered(true) }, HOVER_DELAY)
+  }
+  const move = (event: { pointerType?: string; clientX: number; clientY: number }) => {
+    if (passive) {
+      if (moved && event.pointerType !== "touch" && !hovered && enterTimer.current === undefined) arm()
+      return
+    }
+    const from = resting.current
+    if (from && (event.clientX !== from.x || event.clientY !== from.y)) { resting.current = null; arm() }
   }
   const leave = () => {
     // Esc holds it closed only while the pointer stays.
     setDismissed(false)
+    resting.current = null
     window.clearTimeout(enterTimer.current)
+    enterTimer.current = undefined
     window.clearTimeout(leaveTimer.current)
-    leaveTimer.current = window.setTimeout(() => setHovered(false), LEAVE_DELAY)
+    leaveTimer.current = window.setTimeout(() => setHovered(false), passive ? 0 : LEAVE_DELAY)
   }
   const keepOpen = () => window.clearTimeout(leaveTimer.current)
 
@@ -168,20 +214,28 @@ export function HoverTooltip({ text, id: ownID, content, wrap = false, children,
     const height = tooltip.current?.getBoundingClientRect().height ?? 0
     if (!anchor || !height || !position) return
     if (side === "right") {
-      const top = Math.max(MARGIN + height / 2, Math.min(window.innerHeight - MARGIN - height / 2, anchor.top + anchor.height / 2))
-      if (top !== position.top) setPosition({ ...position, top })
-      return
+      // To the right while there is room, else to the left, else above or below the row: never cut by the window.
+      const width = tooltip.current?.getBoundingClientRect().width ?? 0
+      const beside = anchor.right + GAP + width <= window.innerWidth - MARGIN ? "right" : anchor.left - GAP - width >= MARGIN ? "left" : null
+      if (beside) {
+        const left = beside === "right" ? anchor.right + GAP : anchor.left - GAP
+        const top = Math.max(MARGIN + height / 2, Math.min(window.innerHeight - MARGIN - height / 2, anchor.top + anchor.height / 2))
+        if (beside !== position.beside || Math.abs(left - position.left) > 0.5 || top !== position.top) setPosition({ left, top, below: false, beside })
+        return
+      }
     }
     const above = anchor.top - MARGIN
     const below = window.innerHeight - anchor.bottom - MARGIN
     const placeBelow = side === "bottom" ? below >= height || below > above : above < height && below > above
     // It never leaves the window sideways either, whatever its width turned out to be.
     const half = (tooltip.current?.getBoundingClientRect().width ?? 0) / 2
-    const left = half ? Math.max(MARGIN + half, Math.min(window.innerWidth - MARGIN - half, anchor.left + anchor.width / 2)) : position.left
-    if (placeBelow !== position.below || Math.abs(left - position.left) > 0.5) {
-      setPosition({ left, top: placeBelow ? anchor.bottom + GAP : anchor.top - GAP, below: placeBelow })
+    const from = position.start && alignTo ? trigger.current?.querySelector(alignTo)?.getBoundingClientRect() : undefined
+    const left = from ? Math.max(MARGIN, Math.min(window.innerWidth - MARGIN - half * 2, from.left))
+      : half ? Math.max(MARGIN + half, Math.min(window.innerWidth - MARGIN - half, anchor.left + anchor.width / 2)) : position.left
+    if (position.beside || placeBelow !== position.below || Math.abs(left - position.left) > 0.5) {
+      setPosition({ left, top: placeBelow ? anchor.bottom + GAP : anchor.top - GAP, below: placeBelow, start: position.start })
     }
-  }, [visible, position, side, host])
+  }, [visible, position, side, host, alignTo])
 
   // The trigger can move under an open bubble (a dialog still animating in): the bubble follows it.
   useEffect(() => {
@@ -271,8 +325,10 @@ export function HoverTooltip({ text, id: ownID, content, wrap = false, children,
       onPointerEnter={delegate ? undefined : enter}
       onPointerOver={delegate ? (event) => { if (selectTarget(event.target)) enter(event) } : undefined}
       onPointerOut={delegate ? (event) => { if (!delegated.current?.contains(event.relatedTarget as Node | null)) leave() } : undefined}
+      // The first real move over a trigger that appeared under the pointer is its hover.
+      onPointerMove={delegate ? undefined : move}
       onPointerLeave={leave}
-      onMouseEnter={delegate ? undefined : () => enter({})}
+      onMouseEnter={delegate ? undefined : enter}
       onMouseLeave={leave}
       onFocusCapture={(event) => { if (selectTarget(event.target)) focusIn(); else if (delegate) { pressed.current = false; hide() } }}
       onInputCapture={delegate ? hide : undefined}
@@ -304,9 +360,9 @@ export function HoverTooltip({ text, id: ownID, content, wrap = false, children,
           // A popover brings its own box: placed by left and top alone, as wide as its text.
           inset: "auto", margin: 0, overflow: "visible", width: "max-content",
           left: position?.left ?? 0, top: position?.top ?? 0,
-          visibility: visible ? "visible" : "hidden", opacity: visible ? 1 : 0, pointerEvents: visible ? "auto" : "none",
+          visibility: visible ? "visible" : "hidden", opacity: visible ? 1 : 0, pointerEvents: visible && !passive ? "auto" : "none",
           maxWidth: long ? "min(27.5rem, calc(100vw - 2rem))" : wraps ? "min(18rem, calc(100vw - 2rem))" : "calc(100vw - 1rem)",
-          transform: side === "right" ? "translateY(-50%)" : `translate(-50%, ${position?.below ? "0" : "-100%"})`,
+          transform: position?.beside ? `translate(${position.beside === "left" ? "-100%" : "0"}, -50%)` : `translate(${position?.start ? "0" : "-50%"}, ${position?.below ? "0" : "-100%"})`,
         }}
       >{typeof (content ?? text) === "string" ? tipCopy((content ?? text) as string) : content}</div>,
       host,

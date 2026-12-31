@@ -1,6 +1,7 @@
 "use client"
 
-import { useId, useRef, useState, type ReactNode } from "react"
+import type { SignKind } from "./empty-sign"
+import { useCallback, useId, useRef, useState, type ReactNode } from "react"
 import { ChevronDown } from "lucide-react"
 import { cn } from "@host/utils/cn"
 import { SearchInput } from "../table/search-input"
@@ -49,6 +50,8 @@ export interface SelectMenuProps {
   menuHeader?: ReactNode
   // Shown in the open menu when there is nothing to choose.
   emptyLabel?: string
+  // What the list holds, for the sign of its empty state.
+  kind?: SignKind
   // A name inside the trigger before the value, so a row of filters needs no labels.
   prefix?: string
   portalled?: boolean
@@ -67,19 +70,35 @@ export interface SelectMenuProps {
 export const SELECT_TRIGGER = "admin-tap inline-flex h-8 pointer-coarse:h-11 min-w-0 cursor-pointer items-center justify-between whitespace-nowrap rounded-(--ib-control-r) border border-(--ib-line) bg-(--ib-surface) px-3 py-1 text-[length:var(--ib-control-fs)] font-normal transition-colors hover:border-(--ib-dim) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--ib-action) focus-visible:ring-offset-2 aria-invalid:border-(--ib-danger) disabled:pointer-events-none disabled:opacity-65"
 
 // The one single-choice list: a radio group in a menu.
-export function SelectMenu({ value, onChange, options, disabled, placeholder, className, ariaLabel, compactChevron = false, triggerVariant = "outline", menuClassName, menuHeader, emptyLabel, prefix, portalled = true, modal = true, sideOffset = FIELD_GAP, id, search, "aria-labelledby": labelledBy, "aria-describedby": describedBy, "aria-invalid": invalid, "aria-required": required }: SelectMenuProps) {
+export function SelectMenu({ value, onChange, options, disabled, placeholder, className, ariaLabel, compactChevron = false, triggerVariant = "outline", menuClassName, menuHeader, emptyLabel, kind = "any", prefix, portalled = true, modal = true, sideOffset = FIELD_GAP, id, search, "aria-labelledby": labelledBy, "aria-describedby": describedBy, "aria-invalid": invalid, "aria-required": required }: SelectMenuProps) {
   const selected = options.find((o) => o.value === value)
   const valueId = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
   // Inside a native <dialog> (top layer) the menu must render in it, or it opens behind the dialog.
   const [container, setContainer] = useState<HTMLElement | null>(null)
   const [query, setQuery] = useState("")
+  // The open list starts on the chosen item (on the first when nothing is chosen) and shows it. A search field keeps
+  // the focus for itself. One function for the life of the list, so typing and new data never move the focus again.
+  const searching = !!search
+  const startOnChosen = useCallback((menu: HTMLDivElement | null) => {
+    if (!menu) return
+    // After the menu's own focusing of its first item.
+    setTimeout(() => {
+      const item = menu.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]')
+      if (!item) return
+      if (!searching) item.focus()
+      item.scrollIntoView?.({ block: "nearest" })
+    }, 0)
+  }, [searching])
   const wanted = query.trim().toLocaleLowerCase()
   const listed = search && wanted ? options.filter((o) => o.label.toLocaleLowerCase().includes(wanted)) : options
   // The name stays the field label; the chosen option is announced as the description (an aria-label alone would hide it).
   const described = [describedBy, selected ? valueId : undefined].filter(Boolean).join(" ") || undefined
   return (
-    <DropdownMenu modal={modal} onOpenChange={(open) => { if (open) setContainer(triggerRef.current?.closest("dialog") ?? null); else setQuery("") }}>
+    <DropdownMenu modal={modal} onOpenChange={(open) => { if (!open) return setQuery("")
+      // A screen shown full screen draws nothing outside itself, as a native <dialog> in the top layer.
+      const full = document.fullscreenElement as HTMLElement | null
+      setContainer(triggerRef.current?.closest("dialog") ?? (full?.contains(triggerRef.current) ? full : null)) }}>
       <DropdownMenuTrigger asChild>
         <button
           ref={triggerRef}
@@ -97,15 +116,15 @@ export function SelectMenu({ value, onChange, options, disabled, placeholder, cl
           <ChevronDown aria-hidden="true" className={cn(compactChevron ? "ml-1" : "ml-2", "h-4 w-4 shrink-0 opacity-60")} />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" portalled={portalled} container={container} sideOffset={sideOffset} className={cn("ib-field-popup min-w-[var(--radix-dropdown-menu-trigger-width)]", menuClassName)}>
+      <DropdownMenuContent ref={startOnChosen} align="start" portalled={portalled} container={container} sideOffset={sideOffset} className={cn("ib-field-popup min-w-[var(--radix-dropdown-menu-trigger-width)]", menuClassName)}>
         {menuHeader && <div className="mb-1 border-b border-(--ib-line) px-2.5 py-2 text-xs leading-snug text-(--ib-dim)">{menuHeader}</div>}
         {search && <div className="sticky top-0 z-10 bg-(--ib-surface) p-1">
           <SearchInput autoFocus className="block w-full lg:max-w-none" value={query} onChange={setQuery} label={search.label} clearLabel={search.clearLabel}
             // Letters belong to the field, not to the type-ahead of the menu.
             onKeyDown={(event) => { if (event.key !== "Escape" && event.key !== "ArrowDown" && event.key !== "Tab") event.stopPropagation() }} />
         </div>}
-        {search && options.length > 0 && listed.length === 0 && <EmptyState compact className="ib-select-nothing" message={search.emptyLabel} />}
-        {options.length === 0 && emptyLabel && <div role="note" className="px-3 py-2.5 text-center text-sm text-(--ib-dim)">{emptyLabel}</div>}
+        {search && options.length > 0 && listed.length === 0 && <EmptyState compact search kind={kind} className="ib-select-nothing" message={search.emptyLabel} />}
+        {options.length === 0 && emptyLabel && <EmptyState compact kind={kind} message={emptyLabel} />}
         <DropdownMenuRadioGroup value={value} onValueChange={onChange}>
           {listed.flatMap((o, index) => {
             const text = o.content ?? (o.description ? <span className="flex min-w-0 flex-col gap-0.5 py-0.5">

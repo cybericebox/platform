@@ -1,12 +1,12 @@
 "use client"
 
+import { SearchInput } from "./search-input"
 import { useT } from "@host/i18n/useT"
 import { HoverTooltip } from "@host/components/ui/hover-tooltip"
 import { useRef, useState } from "react"
 import * as Popover from "@radix-ui/react-popover"
 import { Columns3, GripVertical, Lock } from "lucide-react"
 import { Button } from "@host/components/ui/button"
-import { Input } from "@host/components/ui/input"
 import { CheckChoice } from "./dot-choice"
 import { columnsMenuList, insertionIndex, moveCol, moveColBy, toggleCol } from "./columns"
 
@@ -58,12 +58,12 @@ export function ColumnsMenu({ cols, allKeys, identity, label, onChange, onReset,
 
   return <Popover.Root onOpenChange={(open) => { if (!open) { setSearch(""); setDrag(null) } }}>
     <Popover.Trigger asChild>
-      <Button type="button" variant="outline" className="shrink-0"><Columns3 aria-hidden="true" className="h-4 w-4" />{t("ui.table.columns")}</Button>
+      <Button type="button" variant="outline" className="ib-columns shrink-0"><Columns3 aria-hidden="true" className="h-4 w-4" />{t("ui.table.columns")}</Button>
     </Popover.Trigger>
     <Popover.Portal>
       <Popover.Content align="end" sideOffset={6} collisionPadding={12} aria-label={t("ui.table.columns")}
-        className="z-50 flex max-h-[min(70dvh,32rem)] w-[min(20rem,calc(100vw-1.5rem))] flex-col gap-2 rounded-lg border border-(--ib-line) bg-(--ib-raised) p-3 text-(--ib-body) outline-none">
-        <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("ui.table.columnsSearch")} aria-label={t("ui.table.columnsSearch")} />
+        className="z-(--ib-z-popover,50) flex max-h-[min(70dvh,32rem)] w-[min(20rem,calc(100vw-1.5rem))] flex-col gap-2 rounded-lg border border-(--ib-line) bg-(--ib-raised) p-3 text-(--ib-body) outline-none">
+        <SearchInput className="w-full flex-none lg:max-w-none" value={search} onChange={setSearch} label={t("ui.table.columnsSearch")} clearLabel={t("ui.table.searchClear")} />
         <ul className="relative min-h-0 flex-1 overflow-y-auto">
           {shown.map((entry) => {
             const index = shownKeys.indexOf(entry.key)

@@ -309,7 +309,7 @@ export function BannersPage({ source }: { source: BannerSource }) {
       {source.lineAction ? source.lineAction(create) : bare && <h1 className="sr-only">{source.texts.title}</h1>}
       <IndexTable<Banner> bare={bare} list={list} columns={columns} identity="text" title={source.texts.title} rowId={rowKey} rowLabel={(banner) => banner.Text} defs={defs}
         facets={async (def, others) => localFacets(await source.list(), def, others, SPEC)}
-        searchLabel={t("ui.notif.banners.search")} emptyLabel={t("ui.table.nothingFound")} emptyInitialLabel={t(canWrite ? "ui.notif.banners.empty" : "ui.notif.banners.emptyReadonly")} errorLabel={t("ui.notif.banners.loadError")}
+        searchLabel={t("ui.notif.banners.search")} emptyLabel={t("ui.notif.banners.notFound")} emptyInitialLabel={t(canWrite ? "ui.notif.banners.empty" : "ui.notif.banners.emptyReadonly")} errorLabel={t("ui.notif.banners.loadError")}
         actionsLabel={t("ui.notif.banners.actions")} actionsWidth={150}
         actions={create}
         emptyAction={create}

@@ -1,12 +1,12 @@
 "use client"
 
+import { SearchInput } from "./search-input"
 import { useT } from "@host/i18n/useT"
 import { useEffect, useState } from "react"
 import { apiGet } from "@host/api/client"
 import type { OffsetPage } from "@host/api/pagination"
 import { CheckChoice } from "@ui/table/dot-choice"
 import { EmptyState } from "@host/components/ui/empty-state"
-import { Input } from "@host/components/ui/input"
 import { LoadError } from "@host/components/ui/load-error"
 import { LoadingArea } from "@host/components/ui/spinner"
 import { useUserNames } from "@host/lib/userNames"
@@ -44,11 +44,11 @@ export function PersonSearch({ values, onChange, label }: { values: string[]; on
   const hits = (found?.items ?? []).filter((hit) => !pinned.includes(hit.ID))
 
   return <div className="flex flex-col gap-1">
-    <Input type="search" autoFocus value={text} onChange={(event) => setText(event.target.value)} placeholder={t("ui.table.people.search")} aria-label={label} />
+    <SearchInput autoFocus className="w-full flex-none lg:max-w-none" value={text} onChange={setText} label={t("ui.table.people.search")} clearLabel={t("ui.table.searchClear")} />
     <div className="-mx-2 flex h-56 flex-col overflow-y-auto px-0.5 py-0.5">
       {failed ? <LoadError compact className="flex-1" message={t("ui.table.people.loadError")} error={failed.cause} onRetry={() => { setFailed(null); setReload((n) => n + 1) }} />
         : !found ? <LoadingArea compact className="flex-1" label={t("ui.loading")} />
-        : pinned.length + hits.length === 0 ? <EmptyState compact className="flex-1" message={t("ui.table.people.empty")} />
+        : pinned.length + hits.length === 0 ? <EmptyState kind="person" search={!!query} compact className="flex-1" message={t("ui.table.people.empty")} />
         : <ul role="group" aria-label={label}>
           {pinned.map((id) => row(id, names[id]?.name ?? id.slice(0, 8)))}
           {hits.map((hit) => row(hit.ID, `${hit.FirstName ?? ""} ${hit.LastName ?? ""}`.trim(), hit.Email))}

@@ -2,6 +2,7 @@
 
 /** The fields of an on-site message template, one form for every site: the site keeps the draft and checks it. */
 
+import {NumberField} from "@ui/controls/number-field"
 import { useId } from "react"
 import * as Tabs from "@radix-ui/react-tabs"
 import { Trash2 } from "lucide-react"
@@ -116,7 +117,7 @@ export function InAppFields({ value, onChange, textLang, onTextLang, variables, 
       {popInNote && <p className="text-xs text-(--ib-warn)">{popInNote}</p>}
       {popIn && <div>
         <FieldLabel htmlFor={`${id}-popin`} help={t("ui.tpl.inapp.popInHelp", { min: POP_IN_MIN_SECONDS, max: POP_IN_MAX_SECONDS })}>{t("ui.tpl.inapp.popIn")}</FieldLabel>
-        <div className="w-32"><Input id={`${id}-popin`} type="number" min={POP_IN_MIN_SECONDS} max={POP_IN_MAX_SECONDS} step={0.5} disabled={disabled} className="w-full"
+        <div className="w-32"><NumberField id={`${id}-popin`} min={POP_IN_MIN_SECONDS} max={POP_IN_MAX_SECONDS} step={0.5} disabled={disabled} className="w-full"
           aria-invalid={!!errors.popIn || undefined} aria-describedby={errors.popIn ? `${id}-popin-error` : undefined} placeholder={t("ui.tpl.inapp.popInDefault")}
           value={value.AutoDismissMs === null ? "" : value.AutoDismissMs / 1000}
           onChange={(event) => onChange({ AutoDismissMs: event.target.value === "" ? null : Math.round(Number(event.target.value) * 1000) })} /></div>

@@ -68,7 +68,7 @@
 .ib-mass .ib-btn:focus-visible,.ib-mass .ib-btn.is-focus{outline-color:var(--ib-on-brand)}
 
 /* busy: the label keeps its width (transparent, not removed) and the crest loader sits over it, so the button never resizes.
-   <button class="ib-btn" aria-busy="true" aria-disabled="true">Зберегти<img class="ib-crest ib-crest--sm ib-btn__crest" src="assets/crest-64.png" alt=""></button>
+   <button class="ib-btn" aria-busy="true" aria-disabled="true">Зберегти<img class="ib-crest ib-crest--sm ib-btn__crest" src="assets/crest.webp" alt=""></button>
    aria-disabled (not disabled) keeps keyboard focus. Event sites: src = the event logo. */
 .ib-btn[aria-busy="true"]:not(:has(>.ib-btn__faces)){--_fg:transparent;cursor:progress}
 .ib-btn[aria-busy="true"]:not(:has(>.ib-btn__faces)) svg{opacity:0}

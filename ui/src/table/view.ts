@@ -56,13 +56,18 @@ export function toPrefs(view: View, allKeys: readonly string[], identity: string
   }
 }
 
-/** The server prefs as a view; a column the prefs do not mention (a new one) shows at the end. */
-export function fromPrefs(prefs: TablePrefs, allKeys: readonly string[], identity: string): View {
+/** The server prefs as a view; a column the prefs do not mention (a new one) shows where the table has it by default:
+ *  after the nearest column before it that is shown. One that the table keeps off by default stays off. */
+export function fromPrefs(prefs: TablePrefs, allKeys: readonly string[], identity: string, defaultCols: readonly string[] = allKeys): View {
   const hidden = new Set(prefs.Hidden ?? [])
   const order = (prefs.ColumnOrder ?? []).filter((key) => allKeys.includes(key) && !hidden.has(key))
-  const rest = allKeys.filter((key) => !order.includes(key) && !hidden.has(key) && !(prefs.ColumnOrder ?? []).includes(key))
+  for (const [at, key] of allKeys.entries()) {
+    if (order.includes(key) || hidden.has(key) || (prefs.ColumnOrder ?? []).includes(key) || !defaultCols.includes(key)) continue
+    const before = allKeys.slice(0, at).findLast((other) => order.includes(other))
+    order.splice(before ? order.indexOf(before) + 1 : 0, 0, key)
+  }
   return {
-    cols: normalizeCols([...order, ...rest], allKeys, identity),
+    cols: normalizeCols(order, allKeys, identity),
     widths: prefs.ColumnWidths && Object.keys(prefs.ColumnWidths).length > 0 ? prefs.ColumnWidths : undefined,
     sort: prefs.Sort?.Key,
     dir: prefs.Sort?.Dir,
@@ -82,6 +87,7 @@ export function useTableView({ table, allKeys, identity, defaultCols, store = lo
   const asked = useRef<{ table: string; prefs: ReturnType<typeof getTablePrefs> } | null>(null)
   // A page may build its columns on every render: the server view is applied again only when the set of keys changes.
   const keys = allKeys.join("\n")
+  const defaults = defaultCols.join("\n")
   useEffect(() => {
     if (!remote) return
     let active = true
@@ -89,7 +95,7 @@ export function useTableView({ table, allKeys, identity, defaultCols, store = lo
     if (asked.current?.table !== table) asked.current = { table, prefs: getTablePrefs(table) }
     asked.current.prefs.then((prefs) => {
       if (!active || !prefs) return
-      const fromServer = fromPrefs(prefs, keys.split("\n"), identity)
+      const fromServer = fromPrefs(prefs, keys.split("\n"), identity, defaults.split("\n"))
       const next = { ...latest.current, ...fromServer }
       latest.current = next
       store.write(table, next)
@@ -97,7 +103,7 @@ export function useTableView({ table, allKeys, identity, defaultCols, store = lo
       setServerView(fromServer)
     }).catch(() => { /* the browser copy stays */ })
     return () => { active = false }
-  }, [table, remote, store, keys, identity])
+  }, [table, remote, store, keys, identity, defaults])
 
   // Saving is debounced: a drag or a resize is many changes.
   const saveRemote = useCallback(() => {

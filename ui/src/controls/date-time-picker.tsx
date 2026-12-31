@@ -25,6 +25,10 @@ type Props = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "value" | "onCh
   max?: Date
   /** Display the offset of a retained instant, without changing wall-clock selection semantics. */
   displayInstant?: string
+  /** A date alone: the value is "YYYY-MM-DD", there is no time row and a chosen day closes the calendar. */
+  dateOnly?: boolean
+  /** The earliest day that can be chosen. */
+  min?: Date
   /** Opt-in form-local localization and full, wrapping value with an accessible description. */
   locale?: string
   wrapValue?: boolean
@@ -40,8 +44,9 @@ const monthStart = (date: Date) => new Date(date.getFullYear(), date.getMonth(),
 const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 
 function selectedDate(value: string): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null
-  const date = new Date(value)
+  if (!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(value)) return null
+  // A date alone is a day of the viewer's clock, not a UTC midnight.
+  const date = new Date(value.includes("T") ? value : `${value}T00:00`)
   return Number.isNaN(date.getTime()) ? null : date
 }
 
@@ -86,7 +91,7 @@ export function monthTitle(month: Date, locale: string = getLocale()): string {
   return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1)
 }
 
-export const DateTimePicker = React.forwardRef<HTMLButtonElement, Props>(function DateTimePicker({ value, onChange, allowClear, max, displayInstant, locale = getLocale(), wrapValue, describeValue, placeholder, onBlur, disabled, id, name, "aria-label": ariaLabel, "aria-describedby": describedBy, "aria-invalid": invalid, ...rest }, ref) {
+export const DateTimePicker = React.forwardRef<HTMLButtonElement, Props>(function DateTimePicker({ value, onChange, allowClear, max, min, dateOnly, displayInstant, locale = getLocale(), wrapValue, describeValue, placeholder, onBlur, disabled, id, name, "aria-label": ariaLabel, "aria-describedby": describedBy, "aria-invalid": invalid, ...rest }, ref) {
   const t = useT()
   const chosen = selectedDate(value)
   const [open, setOpen] = React.useState(false)
@@ -123,6 +128,7 @@ export const DateTimePicker = React.forwardRef<HTMLButtonElement, Props>(functio
   }
 
   const afterMax = (day: Date) => !!max && day.getTime() > max.getTime()
+  const beforeMin = (day: Date) => !!min && day.getTime() < new Date(min.getFullYear(), min.getMonth(), min.getDate()).getTime()
 
   function emit(day: Date, parts: { hour: number; minute: number }) {
     const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), parts.hour, parts.minute)
@@ -133,14 +139,16 @@ export const DateTimePicker = React.forwardRef<HTMLButtonElement, Props>(functio
   function pick(day: Date) {
     setFocused(day)
     if (day.getMonth() !== month.getMonth()) setMonth(monthStart(day))
-    emit(day, time)
+    if (!dateOnly) { emit(day, time); return }
+    onChange(datePart(day))
+    setOpen(false)
   }
 
   function dayKey(event: React.KeyboardEvent<HTMLButtonElement>, day: Date) {
     const next = moveDay(day, event.key, event.shiftKey)
     if (!next) return
     event.preventDefault()
-    if (afterMax(next)) return
+    if (afterMax(next) || beforeMin(next)) return
     moved.current = true
     setFocused(next)
     if (next.getMonth() !== month.getMonth() || next.getFullYear() !== month.getFullYear()) setMonth(monthStart(next))
@@ -179,11 +187,11 @@ export const DateTimePicker = React.forwardRef<HTMLButtonElement, Props>(functio
   }
 
   return <Popover.Root open={open} onOpenChange={openChange}>
-    <Popover.Trigger {...rest} ref={ref} id={id} name={name} type="button" aria-label={ariaLabel} aria-describedby={[describedBy, describeValue ? valueId : "", chosen ? zoneId : ""].filter(Boolean).join(" ") || undefined} aria-haspopup="dialog" data-invalid={invalid} aria-invalid={invalid} disabled={disabled} onBlur={onBlur} className={`${wrapValue ? "h-auto min-h-8 py-2 leading-5 [&>span:first-child]:whitespace-normal [&>span:first-child]:break-words" : "h-8 pointer-coarse:h-11"} flex w-full items-center gap-2 rounded-(--ib-control-r) border border-border bg-card px-3 text-left text-[length:var(--ib-control-fs)] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-65`}>
+    <Popover.Trigger {...rest} ref={ref} id={id} name={name} type="button" aria-label={ariaLabel} aria-describedby={[describedBy, describeValue ? valueId : "", chosen && !dateOnly ? zoneId : ""].filter(Boolean).join(" ") || undefined} aria-haspopup="dialog" data-invalid={invalid} aria-invalid={invalid} disabled={disabled} onBlur={onBlur} className={`${wrapValue ? "h-auto min-h-8 py-2 leading-5 [&>span:first-child]:whitespace-normal [&>span:first-child]:break-words" : "h-8 pointer-coarse:h-11"} flex w-full items-center gap-2 rounded-(--ib-control-r) border border-border bg-card px-3 text-left text-[length:var(--ib-control-fs)] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-65`}>
       {/* The zone takes a second, unseen line when the field is too narrow for it: the date is never cut for it. */}
       <span className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-2 ${wrapValue ? "" : "h-5 overflow-hidden leading-5"}`}>
-        <span id={valueId} className={`min-w-0 max-w-full flex-auto ${wrapValue ? "" : "truncate"} tabular-nums ${chosen ? "" : "text-placeholder"}`}>{chosen ? t("ui.dateTime.value", { date: dateLabel(chosen, locale), time: `${pad(time.hour)}:${pad(time.minute)}` }) : placeholder ?? t("ui.dateTime.placeholder")}</span>
-        {chosen && <HoverTooltip text={t("ui.dateTime.zone", { zone, offset })} className="shrink-0"><span id={zoneId} className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">{offset}{describeValue && <span className="sr-only"> {zone}</span>}</span></HoverTooltip>}
+        <span id={valueId} className={`min-w-0 max-w-full flex-auto ${wrapValue ? "" : "truncate"} tabular-nums ${chosen ? "" : "text-placeholder"}`}>{chosen ? dateOnly ? dateLabel(chosen, locale) : t("ui.dateTime.value", { date: dateLabel(chosen, locale), time: `${pad(time.hour)}:${pad(time.minute)}` }) : placeholder ?? t("ui.dateTime.placeholder")}</span>
+        {chosen && !dateOnly && <HoverTooltip text={t("ui.dateTime.zone", { zone, offset })} className="shrink-0"><span id={zoneId} className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">{offset}{describeValue && <span className="sr-only"> {zone}</span>}</span></HoverTooltip>}
       </span>
       <CalendarDays aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
     </Popover.Trigger>
@@ -200,10 +208,10 @@ export const DateTimePicker = React.forwardRef<HTMLButtonElement, Props>(functio
           const key = datePart(day)
           const isSelected = !!chosen && key === datePart(chosen)
           return <button key={key} data-day={key} type="button" tabIndex={key === datePart(focused) ? 0 : -1} aria-label={dateLabel(day, locale)} aria-pressed={isSelected} aria-current={key === today ? "date" : undefined}
-            disabled={afterMax(day)} onClick={() => pick(day)} onKeyDown={(event) => dayKey(event, day)}
+            disabled={afterMax(day) || beforeMin(day)} onClick={() => pick(day)} onKeyDown={(event) => dayKey(event, day)}
             className={`h-8 rounded-md text-xs tabular-nums focus-visible:outline-2 focus-visible:outline-primary ${key === today ? "font-semibold underline underline-offset-[3px]" : ""} ${isSelected ? "bg-primary text-primary-foreground" : day.getMonth() === month.getMonth() ? "text-foreground hover:bg-accent" : "text-muted-foreground hover:bg-accent"} disabled:opacity-30 disabled:hover:bg-transparent`}>{day.getDate()}</button>
         })}</div>
-        <div className="grid gap-3 border-t border-border pt-3">
+        {!dateOnly && <div className="grid gap-3 border-t border-border pt-3">
           <div role="group" aria-label={t("ui.dateTime.time")} className="flex flex-wrap items-center gap-2 text-sm">
             <span>{t("ui.dateTime.time")}</span>
             {(["hour", "minute"] as const).map((part, index) => <span key={part} className="inline-flex items-center gap-1">
@@ -219,7 +227,7 @@ export const DateTimePicker = React.forwardRef<HTMLButtonElement, Props>(functio
             {allowClear && chosen && <Button type="button" variant="ghost" className="text-muted-foreground" onClick={() => { onChange(""); setOpen(false) }}>{t("ui.dateTime.clear")}</Button>}
             <Popover.Close asChild><Button type="button">{t("ui.dateTime.done")}</Button></Popover.Close>
           </div>
-        </div>
+        </div>}
       </Popover.Content>
     </Popover.Portal>
   </Popover.Root>

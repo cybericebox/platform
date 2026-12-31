@@ -21,7 +21,7 @@ export type WizardStep = {
  * Creating an object step by step: the steps stay on top, the buttons at the bottom, only the step scrolls. Nothing is
  * created before the last button. A click beside the dialog does not close it, so what is typed is not lost.
  */
-export function Wizard({ title, steps, submitLabel, busy, busyLabel, error, wide, broad, extra, dialogs, at: sent, dirty, onSubmit, onClose }: {
+export function Wizard({ title, steps, submitLabel, busy, busyLabel, error, wide, broad, narrow, onBack, extra, dialogs, at: sent, dirty, onSubmit, onClose }: {
   title: string
   steps: readonly WizardStep[]
   submitLabel: string
@@ -34,6 +34,10 @@ export function Wizard({ title, steps, submitLabel, busy, busyLabel, error, wide
   wide?: boolean
   /** The full width, no taller than an ordinary wizard: fields side by side. */
   broad?: boolean
+  /** A narrow window as tall as its step: one column of fields. */
+  narrow?: boolean
+  /** «Back» on the first step: where the person came from, outside the wizard. */
+  onBack?: () => void
   /** A rare action beside Cancel. */
   extra?: ReactNode
   /** Windows opened from the steps: inside the dialog, so they stack over it and keep its focus. */
@@ -97,7 +101,7 @@ export function Wizard({ title, steps, submitLabel, busy, busyLabel, error, wide
   </ol>
 
   // The dialog and its buttons are the site's own; the steps and the way through them are the same everywhere.
-  return <WizardFrame title={title} nav={nav} size={steps.length === 1 ? "single" : wide ? "wide" : broad ? "broad" : "normal"} busy={busy} onClose={close}>
+  return <WizardFrame title={title} nav={nav} size={narrow || steps.length === 1 ? "single" : wide ? "wide" : broad ? "broad" : "normal"} busy={busy} onClose={close}>
     <form ref={form} method="post" noValidate onSubmit={(event) => void submit(event)} onKeyDown={(event) => { if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type === "search") event.preventDefault() }} className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-5">{step.content}</div>
       {error && <p role="alert" className={cn("shrink-0 px-6 pb-3 text-sm", tone.error)}>{error}</p>}
@@ -105,7 +109,7 @@ export function Wizard({ title, steps, submitLabel, busy, busyLabel, error, wide
         <WizardButton variant="outline" disabled={busy} onClick={close}>{t("ui.wizard.cancel")}</WizardButton>
         {extra}
         <span className="ml-auto flex gap-2">
-          {at > 0 && <WizardButton variant="outline" disabled={busy} onClick={() => setAt(at - 1)}>{t("ui.wizard.back")}</WizardButton>}
+          {(at > 0 || onBack) && <WizardButton variant="outline" disabled={busy} onClick={() => { if (at > 0) setAt(at - 1); else onBack?.() }}>{t("ui.wizard.back")}</WizardButton>}
           <WizardButton submit busy={busy} busyLabel={busyLabel}>{last ? submitLabel : t("ui.wizard.next")}</WizardButton>
         </span>
       </div>
