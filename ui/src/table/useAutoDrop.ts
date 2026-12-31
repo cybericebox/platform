@@ -23,6 +23,7 @@ export function useAutoDrop(box: RefObject<HTMLElement | null>, table: RefObject
   useLayoutEffect(() => {
     const element = box.current, drawn = table.current
     if (!element || !drawn || count >= order.length || getComputedStyle(drawn).display !== "table") return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the width of the drawn table is known only after it is drawn
     if (drawn.offsetWidth > element.clientWidth + 1) setState({ key, rows, count: count + 1 })
   })
   return new Set(order.slice(0, count))

@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest"
-import { cleanup, within, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), denied: new Set<string>(), people: [] as object[] }))
 vi.mock("@/api/client", async (original) => ({ ...(await original<object>()), apiGet: mocks.get, apiPut: mocks.put, apiPost: mocks.post, apiPatch: mocks.patch }))
