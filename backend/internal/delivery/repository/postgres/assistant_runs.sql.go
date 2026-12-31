@@ -164,7 +164,7 @@ func (q *Queries) FinishAssistantRun(ctx context.Context, arg FinishAssistantRun
 }
 
 const getAssistantLabByRequest = `-- name: GetAssistantLabByRequest :one
-SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity, spec_id, tools_index
+SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity, spec_id, tools_index, session_id, tell_until, content_hash
 FROM assistant_runs
 WHERE request_id = $1
   AND role IN ('lab', 'tools')
@@ -201,12 +201,15 @@ func (q *Queries) GetAssistantLabByRequest(ctx context.Context, requestID string
 		&i.LabActivity,
 		&i.SpecID,
 		&i.ToolsIndex,
+		&i.SessionID,
+		&i.TellUntil,
+		&i.ContentHash,
 	)
 	return i, err
 }
 
 const getAssistantRun = `-- name: GetAssistantRun :one
-SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity, spec_id, tools_index
+SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity, spec_id, tools_index, session_id, tell_until, content_hash
 FROM assistant_runs
 WHERE id = $1
 `
@@ -241,6 +244,9 @@ func (q *Queries) GetAssistantRun(ctx context.Context, id uuid.UUID) (AssistantR
 		&i.LabActivity,
 		&i.SpecID,
 		&i.ToolsIndex,
+		&i.SessionID,
+		&i.TellUntil,
+		&i.ContentHash,
 	)
 	return i, err
 }
@@ -337,7 +343,7 @@ func (q *Queries) InsertAssistantRunEvent(ctx context.Context, arg InsertAssista
 }
 
 const listActiveAssistantRuns = `-- name: ListActiveAssistantRuns :many
-SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity, spec_id, tools_index
+SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity, spec_id, tools_index, session_id, tell_until, content_hash
 FROM assistant_runs
 WHERE state IN ('starting', 'running', 'closing')
 ORDER BY created_at
@@ -381,6 +387,9 @@ func (q *Queries) ListActiveAssistantRuns(ctx context.Context, maxRows int32) ([
 			&i.LabActivity,
 			&i.SpecID,
 			&i.ToolsIndex,
+			&i.SessionID,
+			&i.TellUntil,
+			&i.ContentHash,
 		); err != nil {
 			return nil, err
 		}
@@ -393,7 +402,7 @@ func (q *Queries) ListActiveAssistantRuns(ctx context.Context, maxRows int32) ([
 }
 
 const listAssistantOpponentRunsOfVariant = `-- name: ListAssistantOpponentRunsOfVariant :many
-SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity, spec_id, tools_index
+SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity, spec_id, tools_index, session_id, tell_until, content_hash
 FROM assistant_runs
 WHERE variant_id = $1
   AND opponent > 0
@@ -443,6 +452,9 @@ func (q *Queries) ListAssistantOpponentRunsOfVariant(ctx context.Context, arg Li
 			&i.LabActivity,
 			&i.SpecID,
 			&i.ToolsIndex,
+			&i.SessionID,
+			&i.TellUntil,
+			&i.ContentHash,
 		); err != nil {
 			return nil, err
 		}
@@ -543,7 +555,7 @@ func (q *Queries) ListAssistantRunEvents(ctx context.Context, arg ListAssistantR
 }
 
 const listAssistantRunsOfVariant = `-- name: ListAssistantRunsOfVariant :many
-SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity, spec_id, tools_index
+SELECT id, exercise_id, version_id, variant_id, deploy_id, actor_id, role, state, end_state, failure_reason, access_client, request_id, answered, last_seq, stream_down_since, measurement, created_at, updated_at, started_at, finished_at, expires_at, opponent, lab_ready_at, lab_activity, spec_id, tools_index, session_id, tell_until, content_hash
 FROM assistant_runs
 WHERE variant_id = $1
   AND role = 'grader'
@@ -593,6 +605,9 @@ func (q *Queries) ListAssistantRunsOfVariant(ctx context.Context, arg ListAssist
 			&i.LabActivity,
 			&i.SpecID,
 			&i.ToolsIndex,
+			&i.SessionID,
+			&i.TellUntil,
+			&i.ContentHash,
 		); err != nil {
 			return nil, err
 		}

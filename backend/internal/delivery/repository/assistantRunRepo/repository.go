@@ -48,6 +48,7 @@ type Queries interface {
 	ListUnsentAssistantRunAnswers(context.Context, uuid.UUID) ([]postgres.ListUnsentAssistantRunAnswersRow, error)
 	ListRecentAssistantRunAnswers(context.Context, postgres.ListRecentAssistantRunAnswersParams) ([]postgres.ListRecentAssistantRunAnswersRow, error)
 	GetAssistantSubjectUser(context.Context, uuid.UUID) (uuid.UUID, error)
+	checkQueries
 }
 
 type Repository struct {
@@ -84,6 +85,7 @@ func toRun(r postgres.AssistantRun) assistantModel.Run {
 		Role: r.Role, Opponent: int(r.Opponent), ToolsIndex: int(r.ToolsIndex), State: assistantModel.RunState(r.State), EndState: assistantModel.RunState(r.EndState), FailureReason: r.FailureReason,
 		AccessClient: r.AccessClient, RequestID: r.RequestID, Answered: r.Answered, SpecID: r.SpecID, LastSeq: r.LastSeq, StreamDownSince: timeOf(r.StreamDownSince), Measurement: r.Measurement,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, StartedAt: timeOf(r.StartedAt), FinishedAt: timeOf(r.FinishedAt), LabReadyAt: timeOf(r.LabReadyAt), LabActivity: r.LabActivity, ExpiresAt: r.ExpiresAt,
+		SessionID: r.SessionID, TellUntil: timeOf(r.TellUntil), ContentHash: r.ContentHash,
 	}
 }
 
@@ -106,6 +108,11 @@ func (r *Repository) Create(ctx context.Context, run assistantModel.Run, now tim
 // together (no driver sees one of them before the others exist). ErrActive when one of them loses the race for its variant or
 // opponent; then none is stored.
 func (r *Repository) CreateAll(ctx context.Context, runs []assistantModel.Run, maxActive int, now time.Time) error {
+	return r.createAll(ctx, runs, maxActive, now, nil)
+}
+
+// createAll is CreateAll with what else belongs to the same step.
+func (r *Repository) createAll(ctx context.Context, runs []assistantModel.Run, maxActive int, now time.Time, also func(context.Context, Queries) error) error {
 	if len(runs) == 0 {
 		return nil
 	}
@@ -138,6 +145,11 @@ func (r *Repository) CreateAll(ctx context.Context, runs []assistantModel.Run, m
 	}
 	for _, run := range runs {
 		if err := create(ctx, q, run, now); err != nil {
+			return err
+		}
+	}
+	if also != nil {
+		if err := also(ctx, q); err != nil {
 			return err
 		}
 	}

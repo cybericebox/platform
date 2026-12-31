@@ -3564,6 +3564,20 @@ func (mr *MockQuerierMockRecorder) CreateSiteBanner(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateSiteBanner", reflect.TypeOf((*MockQuerier)(nil).CreateSiteBanner), ctx, arg)
 }
 
+// CreateSolveCheckTask mocks base method.
+func (m *MockQuerier) CreateSolveCheckTask(ctx context.Context, arg postgres.CreateSolveCheckTaskParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateSolveCheckTask", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateSolveCheckTask indicates an expected call of CreateSolveCheckTask.
+func (mr *MockQuerierMockRecorder) CreateSolveCheckTask(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateSolveCheckTask", reflect.TypeOf((*MockQuerier)(nil).CreateSolveCheckTask), ctx, arg)
+}
+
 // CreateTeamChallenge mocks base method.
 func (m *MockQuerier) CreateTeamChallenge(ctx context.Context, arg postgres.CreateTeamChallengeParams) (postgres.TeamChallenge, error) {
 	m.ctrl.T.Helper()
@@ -5187,6 +5201,20 @@ func (m *MockQuerier) DeleteUserVPNConfig(ctx context.Context, arg postgres.Dele
 func (mr *MockQuerierMockRecorder) DeleteUserVPNConfig(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteUserVPNConfig", reflect.TypeOf((*MockQuerier)(nil).DeleteUserVPNConfig), ctx, arg)
+}
+
+// DescribeSolveCheck mocks base method.
+func (m *MockQuerier) DescribeSolveCheck(ctx context.Context, arg postgres.DescribeSolveCheckParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DescribeSolveCheck", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DescribeSolveCheck indicates an expected call of DescribeSolveCheck.
+func (mr *MockQuerierMockRecorder) DescribeSolveCheck(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DescribeSolveCheck", reflect.TypeOf((*MockQuerier)(nil).DescribeSolveCheck), ctx, arg)
 }
 
 // DetachEventExercise mocks base method.
@@ -8591,6 +8619,21 @@ func (mr *MockQuerierMockRecorder) GetLatestInboxCursor(ctx, arg any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetLatestInboxCursor", reflect.TypeOf((*MockQuerier)(nil).GetLatestInboxCursor), ctx, arg)
 }
 
+// GetLatestSolveCheck mocks base method.
+func (m *MockQuerier) GetLatestSolveCheck(ctx context.Context, exerciseID uuid.UUID) (postgres.AssistantRun, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetLatestSolveCheck", ctx, exerciseID)
+	ret0, _ := ret[0].(postgres.AssistantRun)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetLatestSolveCheck indicates an expected call of GetLatestSolveCheck.
+func (mr *MockQuerierMockRecorder) GetLatestSolveCheck(ctx, exerciseID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetLatestSolveCheck", reflect.TypeOf((*MockQuerier)(nil).GetLatestSolveCheck), ctx, exerciseID)
+}
+
 // GetLiveEventByTag mocks base method.
 func (m *MockQuerier) GetLiveEventByTag(ctx context.Context, arg postgres.GetLiveEventByTagParams) (postgres.Event, error) {
 	m.ctrl.T.Helper()
@@ -9354,6 +9397,21 @@ func (m *MockQuerier) GetSiteBanner(ctx context.Context, id uuid.UUID) (postgres
 func (mr *MockQuerierMockRecorder) GetSiteBanner(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSiteBanner", reflect.TypeOf((*MockQuerier)(nil).GetSiteBanner), ctx, id)
+}
+
+// GetSolveCheckStamp mocks base method.
+func (m *MockQuerier) GetSolveCheckStamp(ctx context.Context, arg postgres.GetSolveCheckStampParams) (time.Time, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetSolveCheckStamp", ctx, arg)
+	ret0, _ := ret[0].(time.Time)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetSolveCheckStamp indicates an expected call of GetSolveCheckStamp.
+func (mr *MockQuerierMockRecorder) GetSolveCheckStamp(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSolveCheckStamp", reflect.TypeOf((*MockQuerier)(nil).GetSolveCheckStamp), ctx, arg)
 }
 
 // GetStaffEvent mocks base method.
@@ -14498,6 +14556,21 @@ func (mr *MockQuerierMockRecorder) ListIdleOpponentLabs(ctx, arg any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListIdleOpponentLabs", reflect.TypeOf((*MockQuerier)(nil).ListIdleOpponentLabs), ctx, arg)
 }
 
+// ListIdleSolveCheckLabs mocks base method.
+func (m *MockQuerier) ListIdleSolveCheckLabs(ctx context.Context, arg postgres.ListIdleSolveCheckLabsParams) ([]postgres.ListIdleSolveCheckLabsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListIdleSolveCheckLabs", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListIdleSolveCheckLabsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListIdleSolveCheckLabs indicates an expected call of ListIdleSolveCheckLabs.
+func (mr *MockQuerierMockRecorder) ListIdleSolveCheckLabs(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListIdleSolveCheckLabs", reflect.TypeOf((*MockQuerier)(nil).ListIdleSolveCheckLabs), ctx, arg)
+}
+
 // ListInAppByUser mocks base method.
 func (m *MockQuerier) ListInAppByUser(ctx context.Context, arg postgres.ListInAppByUserParams) ([]postgres.ListInAppByUserRow, error) {
 	m.ctrl.T.Helper()
@@ -16281,6 +16354,51 @@ func (m *MockQuerier) ListSiteBanners(ctx context.Context, scopeFilter string) (
 func (mr *MockQuerierMockRecorder) ListSiteBanners(ctx, scopeFilter any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListSiteBanners", reflect.TypeOf((*MockQuerier)(nil).ListSiteBanners), ctx, scopeFilter)
+}
+
+// ListSolveCheckTasks mocks base method.
+func (m *MockQuerier) ListSolveCheckTasks(ctx context.Context, runID uuid.UUID) ([]postgres.AssistantRunTask, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListSolveCheckTasks", ctx, runID)
+	ret0, _ := ret[0].([]postgres.AssistantRunTask)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListSolveCheckTasks indicates an expected call of ListSolveCheckTasks.
+func (mr *MockQuerierMockRecorder) ListSolveCheckTasks(ctx, runID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListSolveCheckTasks", reflect.TypeOf((*MockQuerier)(nil).ListSolveCheckTasks), ctx, runID)
+}
+
+// ListSolveChecksToTell mocks base method.
+func (m *MockQuerier) ListSolveChecksToTell(ctx context.Context, maxRows int32) ([]postgres.AssistantRun, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListSolveChecksToTell", ctx, maxRows)
+	ret0, _ := ret[0].([]postgres.AssistantRun)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListSolveChecksToTell indicates an expected call of ListSolveChecksToTell.
+func (mr *MockQuerierMockRecorder) ListSolveChecksToTell(ctx, maxRows any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListSolveChecksToTell", reflect.TypeOf((*MockQuerier)(nil).ListSolveChecksToTell), ctx, maxRows)
+}
+
+// ListSolveChecksWithSolvers mocks base method.
+func (m *MockQuerier) ListSolveChecksWithSolvers(ctx context.Context, maxRows int32) ([]uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListSolveChecksWithSolvers", ctx, maxRows)
+	ret0, _ := ret[0].([]uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListSolveChecksWithSolvers indicates an expected call of ListSolveChecksWithSolvers.
+func (mr *MockQuerierMockRecorder) ListSolveChecksWithSolvers(ctx, maxRows any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListSolveChecksWithSolvers", reflect.TypeOf((*MockQuerier)(nil).ListSolveChecksWithSolvers), ctx, maxRows)
 }
 
 // ListStandEvents mocks base method.
@@ -20554,6 +20672,20 @@ func (mr *MockQuerierMockRecorder) SaveLateLabObservationArchive(ctx, arg any) *
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveLateLabObservationArchive", reflect.TypeOf((*MockQuerier)(nil).SaveLateLabObservationArchive), ctx, arg)
 }
 
+// SaveSolveCheckTask mocks base method.
+func (m *MockQuerier) SaveSolveCheckTask(ctx context.Context, arg postgres.SaveSolveCheckTaskParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SaveSolveCheckTask", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SaveSolveCheckTask indicates an expected call of SaveSolveCheckTask.
+func (mr *MockQuerierMockRecorder) SaveSolveCheckTask(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveSolveCheckTask", reflect.TypeOf((*MockQuerier)(nil).SaveSolveCheckTask), ctx, arg)
+}
+
 // ScheduleEventLabGroupRetry mocks base method.
 func (m *MockQuerier) ScheduleEventLabGroupRetry(ctx context.Context, arg postgres.ScheduleEventLabGroupRetryParams) error {
 	m.ctrl.T.Helper()
@@ -21523,6 +21655,64 @@ func (m *MockQuerier) SetSessionStepUp(ctx context.Context, arg postgres.SetSess
 func (mr *MockQuerierMockRecorder) SetSessionStepUp(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetSessionStepUp", reflect.TypeOf((*MockQuerier)(nil).SetSessionStepUp), ctx, arg)
+}
+
+// SetSolveCheckClient mocks base method.
+func (m *MockQuerier) SetSolveCheckClient(ctx context.Context, arg postgres.SetSolveCheckClientParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetSolveCheckClient", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetSolveCheckClient indicates an expected call of SetSolveCheckClient.
+func (mr *MockQuerierMockRecorder) SetSolveCheckClient(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetSolveCheckClient", reflect.TypeOf((*MockQuerier)(nil).SetSolveCheckClient), ctx, arg)
+}
+
+// SetSolveCheckSolver mocks base method.
+func (m *MockQuerier) SetSolveCheckSolver(ctx context.Context, arg postgres.SetSolveCheckSolverParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetSolveCheckSolver", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetSolveCheckSolver indicates an expected call of SetSolveCheckSolver.
+func (mr *MockQuerierMockRecorder) SetSolveCheckSolver(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetSolveCheckSolver", reflect.TypeOf((*MockQuerier)(nil).SetSolveCheckSolver), ctx, arg)
+}
+
+// SetSolveCheckSolverRemoved mocks base method.
+func (m *MockQuerier) SetSolveCheckSolverRemoved(ctx context.Context, arg postgres.SetSolveCheckSolverRemovedParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetSolveCheckSolverRemoved", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetSolveCheckSolverRemoved indicates an expected call of SetSolveCheckSolverRemoved.
+func (mr *MockQuerierMockRecorder) SetSolveCheckSolverRemoved(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetSolveCheckSolverRemoved", reflect.TypeOf((*MockQuerier)(nil).SetSolveCheckSolverRemoved), ctx, arg)
+}
+
+// SetSolveCheckTell mocks base method.
+func (m *MockQuerier) SetSolveCheckTell(ctx context.Context, arg postgres.SetSolveCheckTellParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetSolveCheckTell", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetSolveCheckTell indicates an expected call of SetSolveCheckTell.
+func (mr *MockQuerierMockRecorder) SetSolveCheckTell(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetSolveCheckTell", reflect.TypeOf((*MockQuerier)(nil).SetSolveCheckTell), ctx, arg)
 }
 
 // SetStaffInvitationHead mocks base method.
