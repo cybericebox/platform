@@ -2351,6 +2351,7 @@
   "exercises.solve.confirm.title": "Check the module by solving it?",
   "exercises.solve.confirm.text": "Cyber Brain will solve the tasks as a participant. The stand starts and is removed by itself.",
   "exercises.solve.confirm.tokens": "The check spends model tokens.",
+  "exercises.solve.confirm.action": "Check",
   "exercises.solve.asked": "Cyber Brain proposes to check the module by solving it.",
   "exercises.solve.askedUnsaved": "Cyber Brain proposes to check the module by solving it. Add it to the catalog first.",
   "exercises.solve.loadError": "Could not load the check",

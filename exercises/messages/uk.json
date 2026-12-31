@@ -2351,6 +2351,7 @@
   "exercises.solve.confirm.title": "Перевірити модуль розвʼязанням?",
   "exercises.solve.confirm.text": "Cyber Brain розвʼяже завдання як учасник. Стенд запуститься і видалиться сам.",
   "exercises.solve.confirm.tokens": "Перевірка витрачає токени моделі.",
+  "exercises.solve.confirm.action": "Перевірити",
   "exercises.solve.asked": "Cyber Brain пропонує перевірити модуль розвʼязанням.",
   "exercises.solve.askedUnsaved": "Cyber Brain пропонує перевірити модуль розвʼязанням. Спершу додайте його в каталог.",
   "exercises.solve.loadError": "Не вдалося завантажити перевірку",

@@ -67,7 +67,7 @@ describe("SolveStartDialog", () => {
     render(<SolveStartDialog open start={start} onClose={onClose} />)
     expect(screen.getByText(/Перевірка витрачає токени моделі\./)).toBeInTheDocument()
     expect(start).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole("button", { name: "Перевірити розвʼязанням" }))
+    fireEvent.click(screen.getByRole("button", { name: "Перевірити" }))
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
     expect(toast.success).toHaveBeenCalledWith("Перевірку запущено")
   })
@@ -75,7 +75,7 @@ describe("SolveStartDialog", () => {
   it("keeps the question open with the reason of a refusal", async () => {
     const onClose = vi.fn()
     render(<SolveStartDialog open start={vi.fn().mockRejectedValue(new Error("no"))} onClose={onClose} />)
-    fireEvent.click(screen.getByRole("button", { name: "Перевірити розвʼязанням" }))
+    fireEvent.click(screen.getByRole("button", { name: "Перевірити" }))
     expect(await screen.findByRole("alert")).toBeInTheDocument()
     expect(onClose).not.toHaveBeenCalled()
     expect(toast.success).not.toHaveBeenCalled()

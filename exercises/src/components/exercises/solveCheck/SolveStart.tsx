@@ -28,5 +28,5 @@ export function SolveStartDialog({ open, start, onClose }: { open: boolean; star
     }
   }
   return <ConfirmDialog open={open} title={t("exercises.solve.confirm.title")} description={`${t("exercises.solve.confirm.text")} ${t("exercises.solve.confirm.tokens")}`}
-    confirmLabel={t("exercises.solve.action")} busyLabel={t("exercises.solve.starting")} busy={busy} error={error} onCancel={close} onConfirm={() => void confirm()} />
+    confirmLabel={t("exercises.solve.confirm.action")} busyLabel={t("exercises.solve.starting")} busy={busy} error={error} onCancel={close} onConfirm={() => void confirm()} />
 }

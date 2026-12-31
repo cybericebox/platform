@@ -66,6 +66,7 @@
 /* Reading: the texts, what the module holds and its facts stand side by side. */
 .editor-general--view .exercise-general-fields:empty { display:none; }
 .general-contents { display:flex; flex-direction:column; gap:16px; min-width:0; }
+.general-contents:empty { display:none; }
 .general-contents-variant { margin-left:8px; font-weight:400; color:var(--ib-dim); }
 .general-rows { display:flex; flex-direction:column; }
 .general-rows>li+li { border-top:1px solid var(--ib-line); }
