@@ -125,7 +125,7 @@ func (u *ImageRegistryUseCase) CheckPlatformRegistry(ctx context.Context) (Setti
 // they were when the results could not be stored).
 func (u *ImageRegistryUseCase) checkPlatform(ctx context.Context, s imageRegistryModel.Settings) imageRegistryModel.Settings {
 	now := u.now()
-	label := s.Provider.RefHost() + "/" + s.Repository
+	label := s.Provider.Reference(s.Repository)
 	next := s
 	var pushT, pullT imageRegistryModel.Transition
 

@@ -1,6 +1,9 @@
 package imageRegistryModel
 
 import (
+	"bytes"
+	"encoding/json"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -13,13 +16,67 @@ type Provider string
 const (
 	ProviderDockerHub Provider = "dockerhub"
 	ProviderGHCR      Provider = "ghcr"
+	// ProviderGoogle is Google Artifact Registry. Its host depends on the location of the repository, so the
+	// repository of the settings opens with it: <location>-docker.pkg.dev/<project>/<repository>/<image>.
+	ProviderGoogle Provider = "google"
 )
 
+// GoogleAccount is the user name a service account key signs in to Artifact Registry with; the password is the key.
+const GoogleAccount = "_json_key"
+
+// maxGoogleKeyBytes is the longest password the laboratory agent takes with an image.
+const maxGoogleKeyBytes = 4096
+
+// googleRepositoryRe is the only form of a Google repository: a host of Artifact Registry, never another one (the
+// key is sent to it), then at least the project, the repository and the image.
+var googleRepositoryRe = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*-docker\.pkg\.dev(?:/[a-z0-9]+(?:[._-]+[a-z0-9]+)*){3,}$`)
+
 func (p Provider) Valid() bool {
+	return p == ProviderDockerHub || p == ProviderGHCR || p == ProviderGoogle
+}
+
+// ListsRepositories is false for a provider whose repository is typed, not picked from a list.
+func (p Provider) ListsRepositories() bool {
 	return p == ProviderDockerHub || p == ProviderGHCR
 }
 
-// RegistryHost is the host the registry API is spoken to.
+// Address splits the repository of the settings into the host the registry API is spoken to and the path under it.
+func (p Provider) Address(repository string) (host, path string) {
+	if p == ProviderGoogle {
+		host, path, _ = strings.Cut(repository, "/")
+		return host, path
+	}
+	return p.RegistryHost(), repository
+}
+
+// Reference is the repository as an image reference names it, with its host.
+func (p Provider) Reference(repository string) string {
+	if p == ProviderGoogle {
+		return repository
+	}
+	return p.RefHost() + "/" + repository
+}
+
+// NormalizeToken checks a new token of the provider and returns it as it is stored. Google: the JSON key of a service
+// account, on one line; anything else is ErrInvalidServiceAccountKey, which never carries a part of the key.
+func (p Provider) NormalizeToken(token string) (string, error) {
+	if p != ProviderGoogle {
+		return token, nil
+	}
+	var key struct {
+		Type        string `json:"type"`
+		PrivateKey  string `json:"private_key"`
+		ClientEmail string `json:"client_email"`
+	}
+	var line bytes.Buffer
+	if json.Unmarshal([]byte(token), &key) != nil || key.Type != "service_account" || key.PrivateKey == "" || key.ClientEmail == "" ||
+		json.Compact(&line, []byte(token)) != nil || line.Len() > maxGoogleKeyBytes {
+		return "", ErrInvalidServiceAccountKey.Err()
+	}
+	return line.String(), nil
+}
+
+// RegistryHost is the host the registry API is spoken to; "" for Google (Address).
 func (p Provider) RegistryHost() string {
 	switch p {
 	case ProviderDockerHub:
@@ -30,7 +87,7 @@ func (p Provider) RegistryHost() string {
 	return ""
 }
 
-// RefHost is the host used in image references.
+// RefHost is the host used in image references; "" for Google (Reference).
 func (p Provider) RefHost() string {
 	switch p {
 	case ProviderDockerHub:
@@ -58,6 +115,12 @@ func NewSettings(provider, account, repository string, now time.Time) (Settings,
 	p := Provider(strings.TrimSpace(provider))
 	repo := strings.TrimSpace(repository)
 	acct := strings.TrimSpace(account)
+	if p == ProviderGoogle {
+		if !googleRepositoryRe.MatchString(repo) {
+			return Settings{}, ErrInvalidSettings.Err()
+		}
+		acct = GoogleAccount
+	}
 	// an account with ':' cannot be sent as a pull credential (the laboratory agent refuses it)
 	if !p.Valid() || acct == "" || strings.Contains(acct, ":") || repo == "" || strings.ContainsAny(repo, " \t\r\n") || strings.Contains(repo, "://") {
 		return Settings{}, ErrInvalidSettings.Err()

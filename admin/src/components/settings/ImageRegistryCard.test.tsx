@@ -174,6 +174,82 @@ describe("ImageRegistryCard", () => {
     expect(screen.getByRole("button", { name: "Зберегти" })).toBeDisabled()
   })
 
+  describe("Google Artifact Registry", () => {
+    const key = (name: string) => JSON.stringify({ type: "service_account", client_email: `${name}@acme-project.example`, private_key: name })
+    const google: ImageRegistrySettings = {
+      ...saved, Provider: "google", Account: "_json_key", Repository: "europe-west1-docker.pkg.dev/acme-project/modules/platform", PullTokenSet: true,
+    }
+    const host = () => screen.getByLabelText(starred("Адреса реєстру"))
+    const path = () => screen.getByLabelText(starred("Репозиторій"))
+    const pushKey = () => screen.getByLabelText(starred("Ключ для запису"))
+    const saveButton = () => screen.getByRole("button", { name: "Зберегти" })
+    async function choose(provider: string) {
+      fireEvent.keyDown(screen.getByRole("button", { name: "Постачальник" }), { key: "ArrowDown" })
+      fireEvent.click(await screen.findByRole("menuitemradio", { name: provider }))
+    }
+
+    it("takes a typed address and repository and saves them as one, with the keys", async () => {
+      renderCard(empty)
+      fireEvent.change(pushToken(), { target: { value: "a docker hub token" } })
+      await choose("Google Artifact Registry")
+      expect(screen.queryByLabelText(starred("Обліковий запис"))).toBeNull()
+      expect(screen.queryByRole("button", { name: "Показати репозиторії" })).toBeNull()
+      expect((pushKey() as HTMLInputElement).value).toBe("")
+      fireEvent.change(host(), { target: { value: " europe-west1-docker.pkg.dev " } })
+      fireEvent.change(path(), { target: { value: "acme-project/modules/platform" } })
+      expect(saveButton()).toBeDisabled()
+      fireEvent.change(pushKey(), { target: { value: key("writer") } })
+      fireEvent.change(screen.getByLabelText("Ключ лише для читання"), { target: { value: key("reader") } })
+      save.mockResolvedValue(google)
+      fireEvent.click(saveButton())
+      await waitFor(() => expect(save).toHaveBeenCalledWith({
+        Provider: "google", Account: "_json_key", Repository: google.Repository, PushToken: key("writer"), PullToken: key("reader"), ClearPullToken: false,
+      }))
+      await waitFor(() => expect((pushKey() as HTMLInputElement).value).toBe(""))
+    })
+
+    it("shows the saved address and repository, never a key", () => {
+      renderCard(google)
+      expect((host() as HTMLInputElement).value).toBe("europe-west1-docker.pkg.dev")
+      expect((path() as HTMLInputElement).value).toBe("acme-project/modules/platform")
+      expect((pushKey() as HTMLInputElement).value).toBe("")
+      expect((pushKey() as HTMLInputElement).placeholder).toBe("збережено")
+      expect(saveButton()).toBeDisabled()
+    })
+
+    it.each([
+      ["another host", host, "registry.example.com", /Введіть адресу на зразок/],
+      ["a host that only starts right", host, "europe-west1-docker.pkg.dev.example.com", /Введіть адресу на зразок/],
+      ["a path without the image", path, "acme-project/modules", /Введіть проєкт, репозиторій і назву образу/],
+      ["a key that is not one", pushKey, "SECRET-VALUE", /Це не JSON-ключ/],
+    ])("names %s beside its field once it is left", (_, field, value, message) => {
+      renderCard(google)
+      fireEvent.change(field(), { target: { value } })
+      expect(screen.queryByText(message)).toBeNull()
+      expect(saveButton()).toBeDisabled()
+      fireEvent.blur(field())
+      expect(field()).toHaveAttribute("aria-invalid", "true")
+      expect(field()).toHaveAccessibleDescription(message)
+    })
+
+    it("puts the server's refusal of a key beside that key", async () => {
+      renderCard(google)
+      fireEvent.change(pushKey(), { target: { value: key("writer") } })
+      save.mockRejectedValue(new ApiError(400, { Status: { Code: 22834, Context: { token: "push" } } }, "x", undefined, 22834))
+      fireEvent.click(saveButton())
+      await waitFor(() => expect(pushKey()).toHaveAccessibleDescription(/Це не JSON-ключ/))
+      fireEvent.change(pushKey(), { target: { value: key("other") } })
+      expect(pushKey()).not.toHaveAttribute("aria-invalid")
+    })
+
+    it("puts the saved address back on cancel", () => {
+      renderCard(google)
+      fireEvent.change(host(), { target: { value: "us-docker.pkg.dev" } })
+      fireEvent.click(screen.getByRole("button", { name: "Скасувати" }))
+      expect((host() as HTMLInputElement).value).toBe("europe-west1-docker.pkg.dev")
+    })
+  })
+
   describe("credential check", () => {
     const ok: RegistryCheck = { State: "ok", CheckedAt: "2026-10-18T09:00:00Z", Reason: "", AttemptedAt: "2026-10-18T09:00:00Z", Failure: "" }
     const broken: RegistryCheck = { State: "broken", CheckedAt: "2026-10-18T09:00:00Z", Reason: "unauthorized", AttemptedAt: "2026-10-18T09:00:00Z", Failure: "" }

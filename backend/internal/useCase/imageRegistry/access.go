@@ -382,10 +382,10 @@ func (c *imageChecker) checkPlatform(ctx context.Context, image string, ref imag
 	if agentRefuses(s.Account, c.platformToken) {
 		return unavailableResult(image, imageRegistryModel.ReasonUnauthorized)
 	}
-	host := s.Provider.RegistryHost()
+	host, path := s.Provider.Address(s.Repository)
 	identity := "platform:" + string(s.Provider) + "/" + s.Account + "/" + s.Repository + "@" + strconv.FormatInt(s.UpdatedAt.UnixNano(), 10)
 	r := c.manifest(ctx, image, identity, ref.Digest, c.u.newClient(s.Provider, s.Repository, s.Account, c.platformToken), false)
-	r.rewritten = host + "/" + s.Repository + "@" + ref.Digest
+	r.rewritten = host + "/" + path + "@" + ref.Digest
 	r.credential = &infraModel.RegistryCredential{Registry: host, Username: s.Account, Password: c.platformToken}
 	return r
 }

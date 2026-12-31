@@ -30,13 +30,15 @@ type Adapter interface {
 	DeleteTags(ctx context.Context, account, token, repository string, tags []string) error
 }
 
-// Default returns the adapter for a provider ("dockerhub" or "ghcr") on its real API, or nil.
+// Default returns the adapter for a provider ("dockerhub", "ghcr" or "google") on its real API, or nil.
 func Default(provider string) Adapter {
 	switch provider {
 	case "dockerhub":
 		return NewDockerHub("https://hub.docker.com", nil)
 	case "ghcr":
 		return NewGitHub("https://api.github.com", nil)
+	case "google":
+		return NewGoogle(nil)
 	}
 	return nil
 }
