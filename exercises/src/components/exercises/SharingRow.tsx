@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useState, useRef } from "react"
 import { CalendarDays } from "lucide-react"
 import { getSharing, takeBackFromAllEvents, withdrawProposal, type Sharing } from "@/api/exercises/proposals"
 import { ApiError } from "@/api/client"
@@ -25,10 +25,13 @@ export function SharingRow({ moduleId, version, onClosed }: { moduleId: string; 
   const [error, setError] = useState("")
   const [failed, setFailed] = useState<unknown>(null)
 
+  // An answer that comes after the row is gone changes nothing.
+  const alive = useRef(true)
+  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const load = useCallback(() => Promise.resolve().then(() => getSharing(moduleId)).then(
-    (sharing) => { setFailed(null); if (sharing) setRead({ id: moduleId, sharing }) },
+    (sharing) => { if (!alive.current) return; setFailed(null); if (sharing) setRead({ id: moduleId, sharing }) },
     // Not theirs to read, or no such thing on this server: no row.
-    (cause) => { setFailed(cause instanceof ApiError && (cause.status === 403 || cause.status === 404) ? null : cause) }), [moduleId])
+    (cause) => { if (alive.current) setFailed(cause instanceof ApiError && (cause.status === 403 || cause.status === 404) ? null : cause) }), [moduleId])
   useEffect(() => { void load() }, [load, version])
 
   const sharing = read && read.id === moduleId ? read.sharing : null
