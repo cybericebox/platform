@@ -50,6 +50,11 @@ type v2Rig struct {
 // newV2Rig connects the platform to a fake brain of the new protocol.
 func newV2Rig(t *testing.T) *v2Rig {
 	t.Helper()
+	return newV2RigWith(t, nil)
+}
+
+func newV2RigWith(t *testing.T, mutate func(*assistant.Dependencies)) *v2Rig {
+	t.Helper()
 	fake := braintest.Start(t)
 	line := &timeline{}
 	imp := &fakeImporter{line: line, start: exerciseUseCase.ArchiveImportStart{Exercises: []exerciseUseCase.ExerciseView{{ID: taskID}}}}
@@ -65,13 +70,17 @@ func newV2Rig(t *testing.T) *v2Rig {
 	}
 	clockNow := &clock{t: time.Now()}
 	r := &rig{store: newMemStore(), clock: clockNow}
-	r.uc = assistant.New(assistant.Dependencies{
+	deps := assistant.Dependencies{
 		Store: r.store, Cipher: cipher(t, keyA), Subjects: out.subjects, Sessions: out.sessions, Tasks: out.tasks,
 		Saves: out.saves, Importer: imp, Files: files, Audit: out.audit.record,
 		Config:     assistant.Config{Endpoint: fake.ControllerAddress, GRPCEndpoint: fake.ControllerAddress, EnrollmentToken: fake.Token, CAFile: caFile},
 		Now:        clockNow.now,
 		ModelUsage: out.modelUsage,
-	})
+	}
+	if mutate != nil {
+		mutate(&deps)
+	}
+	r.uc = assistant.New(deps)
 	out.rig = r
 	if enrolled, err := r.uc.BootstrapBrain(context.Background()); err != nil || !enrolled {
 		t.Fatalf("enroll: %v %v", enrolled, err)

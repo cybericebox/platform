@@ -639,6 +639,8 @@ func NewUseCase(deps Dependencies) *UseCase {
 		Stats:      assistantUseCase.MultiSource{assistantUseCase.EventsSource{Store: statsRepo, Exclusion: assistantUseCase.NoExclusion{}, Activity: labActivityUC}},
 		StatsAdmin: statsRepo,
 		Importer:   exerciseUC, Files: mediaUC, Saves: assistantSaveRepo.New(deps.Repo), Usage: assistantSaveRepo.New(deps.Repo), ModelUsage: assistantUsageRepo.New(deps.Repo, postgres.NewUnitOfWorker[assistantUsageRepo.Queries](deps.Repo.UoWFactory())), Subjects: assistantSubjectRepo.New(deps.Repo), Sessions: assistantSessionRepo.New(deps.Repo), Audit: adminAuditUC.RecordAdminAction,
+		// The checks of modules by solving, on a test lab of the variant.
+		Checks: assistantRunRepo.New(deps.Repo).WithUnitOfWork(postgres.NewUnitOfWorker[assistantRunRepo.Queries](deps.Repo.UoWFactory())), Solve: exerciseUC,
 		// The grader runs: a test lab of the variant, a VPN client of its own, and the checker of the lab's flags.
 		Runs: assistantRunRepo.New(deps.Repo).WithUnitOfWork(postgres.NewUnitOfWorker[assistantRunRepo.Queries](deps.Repo.UoWFactory())), Users: userRepo.New(deps.Repo), Labs: exerciseUC, LabActivity: labActivityUC, Tasks: exerciseUC, RunGrace: deps.Brain.RunGrace, RunMaxDuration: deps.Brain.RunMaxDuration,
 		OpponentBudget: assistantModel.RunBudget{Actions: deps.Brain.OpponentActions, Tokens: deps.Brain.OpponentTokens, Time: deps.Brain.OpponentSeconds},

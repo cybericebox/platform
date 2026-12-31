@@ -107,6 +107,7 @@ func (u *UseCase) DriveRuns(ctx context.Context) {
 			defer wg.Done()
 			defer sweeping.Unlock()
 			u.sweepIdleLabs(ctx)
+			u.sweepChecks(ctx)
 		}()
 	}
 	scan()
@@ -179,7 +180,10 @@ type runDriver struct {
 	// credFails counts the verdicts the brain refused for the platform's credentials; credAlarmed: the alarm was raised.
 	credFails   int
 	credAlarmed bool
-	pause       time.Duration
+	// downSince is since when the brain does not answer a check, fails how often a step of it failed on the platform's side.
+	downSince time.Time
+	fails     int
+	pause     time.Duration
 }
 
 func sleep(ctx context.Context, d time.Duration) bool {
@@ -218,6 +222,12 @@ func (d *runDriver) run(ctx context.Context) {
 			return
 		}
 		var wait time.Duration
+		if run.Role == assistantModel.RoleCheck {
+			if !sleep(ctx, d.check(ctx, run)) {
+				return
+			}
+			continue
+		}
 		if assistantModel.IsLabRole(run.Role) {
 			wait = d.lab(ctx, run)
 			if !sleep(ctx, wait) {
