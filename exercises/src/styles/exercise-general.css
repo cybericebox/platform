@@ -16,11 +16,12 @@
 .general-utilities { display:flex; align-items:center; gap:8px; order:4; }
 .general-utility { width:var(--ctl); height:var(--ctl); min-height:var(--ctl); }
 .general-direct-test { display:inline-flex; }
-/* Between a phone and a wide screen the button is its icon, so the actions stay on one line. */
+/* Between a phone and a wide screen the button is its icon, so the actions stay on one line; a name that has no room beside them keeps its own. */
 @media(min-width:768px) and (max-width:1199px) {
   .general-direct-solve .general-test-label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
   .general-direct-solve .general-test-icon { margin-right:0; }
   .general-direct-solve button { width:var(--ctl); padding:0; }
+  .general-shared-header:has(.general-direct-solve) .general-identity { min-width:280px; }
 }
 .general-running-test { flex-basis:100%; order:5; display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--ib-dim); }
 .editor-form { display:flex; flex:1; flex-direction:column; min-width:0; min-height:0; }
