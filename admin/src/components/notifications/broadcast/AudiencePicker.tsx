@@ -78,7 +78,7 @@ export function AudiencePicker({ value, onChange }: { value: AudienceState; onCh
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <Segmented<AudienceState["kind"]> label={t("ui.notif.broadcast.audience.title")} value={value.kind} onChange={(kind) => onChange({ ...value, kind })} className="self-start"
+      <Segmented<AudienceState["kind"]> label={t("ui.notif.broadcast.audience.title")} value={value.kind} onChange={(kind) => onChange({ ...value, kind })} className="audience-kinds self-start"
         options={(["all", "filter", "users"] as const).map((kind) => ({ value: kind, label: t(`ui.notif.broadcast.audience.${kind}`) }))} />
       {value.kind === "filter" && <div className="rounded-lg border border-border bg-card p-3"><FilterBar defs={defs} bag={value.bag} onChange={(bag) => onChange({ ...value, bag: withEventPart(bag) })} pinned={pinned} onPinned={setPinned} /></div>}
       {value.kind === "users" && <UserPicker value={value.users} onChange={(users) => onChange({ ...value, users })} />}

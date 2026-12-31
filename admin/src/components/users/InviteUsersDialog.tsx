@@ -9,8 +9,8 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { FieldLabel } from "@/components/ui/field-label"
-import { FilePicker } from "@/components/ui/file-picker"
+import { FieldHelp } from "@/components/ui/field-help"
+import { UploadField } from "@ui/controls/upload-field"
 import { toast } from "@/components/ui/toast"
 import EmailTagInput, { addChips, type EmailChip } from "./EmailTagInput"
 import { SelectMenu } from "@ui/controls/select-menu"
@@ -174,11 +174,9 @@ export default function InviteUsersDialog({ open, onOpenChange, onClosed }: Invi
           </div>
 
           <div className="space-y-1">
-            <div className="flex items-center justify-between gap-3">
-              <FieldLabel htmlFor={`${id}-csv`} help={columnsHelp} inRow>{t("admin.users.invite.csv.label")}</FieldLabel>
-              <Button type="button" variant="link" className="h-auto px-0 pointer-coarse:h-auto" onClick={downloadTemplate}>{t("admin.users.invite.csv.template")}</Button>
-            </div>
-            <FilePicker id={`${id}-csv`} fileName={fileName} onFile={(file) => void onFile(file)} accept=".csv,text/csv" disabled={busy} describedBy={csvIssues.length ? `${id}-csv-issues` : undefined} />
+            <UploadField id={`${id}-csv`} shape="wide" title={t("admin.users.invite.csv.label")} prompt={t("admin.users.invite.csv.prompt")} chosen={fileName}
+              help={<FieldHelp text={columnsHelp} />} accept=".csv,text/csv" disabled={busy} onSelect={(file) => void onFile(file)}
+              aside={<Button type="button" variant="link" className="h-auto px-0 pointer-coarse:h-auto" onClick={downloadTemplate}>{t("admin.users.invite.csv.template")}</Button>} />
             {csvIssues.length > 0 && (
               <ul id={`${id}-csv-issues`} role="alert" className="max-h-40 space-y-0.5 overflow-auto text-xs text-destructive">
                 {csvIssues.slice(0, 50).map((issue, index) => <li key={index}>{csvIssueText(issue)}</li>)}

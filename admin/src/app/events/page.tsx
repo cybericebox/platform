@@ -90,7 +90,7 @@ function EventsList() {
   }, [])
 
   const columns = useMemo<ColumnDef<EventRow>[]>(() => [
-    { key: IDENTITY, label: t("admin.events.col.name"), sort: "name", width: 220, floor: 146, text: eventName, cell: (ev) => <span className="flex min-w-0 flex-wrap items-center gap-x-2 whitespace-normal"><Link className="ib-table__name min-w-0 break-words hover:underline" href={`/events/detail?id=${encodeURIComponent(ev.ID)}`}>{eventName(ev)}</Link><HeadMark event={ev} /></span> },
+    { key: IDENTITY, label: t("admin.events.col.name"), sort: "name", width: 220, floor: 146, text: eventName, cell: (ev) => <span className="flex min-w-0 items-center gap-x-2"><Link className="ib-table__name min-w-0 truncate hover:underline" data-overflow-tip={eventName(ev)} href={`/events/detail?id=${encodeURIComponent(ev.ID)}`}>{eventName(ev)}</Link><HeadMark event={ev} /></span> },
     { key: "tag", label: t("admin.events.col.tag"), sort: "tag", width: 140, text: (ev) => ev.Tag, phone: "sub", cell: (ev) => <EventSiteLink tag={ev.Tag} line /> },
     { key: "status", label: t("admin.events.col.status"), sort: "status", phone: "sub", width: 210, floor: 184, text: (ev) => t(`admin.events.lifecycle.${displayStatus(ev)}`), cell: (ev) => <EventStatusBadge event={ev} /> },
     { key: "when", label: t("admin.events.col.when"), help: <FieldHelp text={t("admin.events.col.whenHelp")} />, sort: "start", firstDesc: true, dim: true, width: 250, floor: 196, phone: "sub", text: (ev) => whenText(t, ev), short: (ev) => ev.StartAt || ev.FinishAt ? whenText(t, ev) : null, cell: (ev) => <EventWhen t={t} StartAt={ev.StartAt} FinishAt={ev.FinishAt} /> },

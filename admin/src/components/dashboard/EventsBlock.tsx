@@ -17,8 +17,8 @@ export function EventsBlock({ events, canCreate }: { events: DashboardEvent[]; c
   const mayOpen = useMayOpen()
   const columns = ["name", "status", "when", "participants", "stands"].map((key) => ({ key, label: t(`admin.events.col.${key}`) }))
   const cells = (event: DashboardEvent) => [
-    mayOpen("/events") ? <Link key="name" href={`/events/detail?id=${encodeURIComponent(event.ID)}`} className="font-medium text-foreground hover:underline">{event.Name || event.Tag}</Link>
-      : <span key="name" className="font-medium">{event.Name || event.Tag}</span>,
+    mayOpen("/events") ? <Link key="name" href={`/events/detail?id=${encodeURIComponent(event.ID)}`} className="block max-w-[min(24rem,100%)] truncate font-medium text-foreground hover:underline" data-overflow-tip={event.Name || event.Tag}>{event.Name || event.Tag}</Link>
+      : <span key="name" className="block max-w-[min(24rem,100%)] truncate font-medium" data-overflow-tip={event.Name || event.Tag}>{event.Name || event.Tag}</span>,
     event.Running ? <EventStatusBadge key="status" status="started" />
       : event.LifecycleStatus ? <EventStatusBadge key="status" status={event.LifecycleStatus} /> : null,
     event.StartAt || event.FinishAt ? <EventWhen key="when" t={t} StartAt={event.StartAt} FinishAt={event.FinishAt} /> : "—",

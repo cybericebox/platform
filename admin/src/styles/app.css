@@ -76,3 +76,6 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
   /* All tabs of a page are seen: they take a second row instead of hiding beyond the edge. */
   .ib-tabs.ib-tabs--page { flex-wrap: wrap; column-gap: var(--ib-4); overflow: visible; }
 }
+
+/* Who gets a broadcast: on a phone the choices stand under one another, none is cut off. */
+@media (max-width: 479px) { .ib-seg.audience-kinds { display: flex; flex-direction: column; align-items: stretch; height: auto; } }
