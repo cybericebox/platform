@@ -3,6 +3,7 @@ package errorJournalRepo
 import (
 	"context"
 	"errors"
+	"math"
 	"strings"
 
 	"github.com/cybericebox/platform/backend/internal/authz/rights"
@@ -47,6 +48,10 @@ func (r *Repository) RecipientCandidates(ctx context.Context, search string, lim
 	total, err := r.q.CountErrorRecipientCandidates(ctx, params)
 	if err != nil {
 		return nil, 0, err
+	}
+	// Such a page is past the end of any list, and it does not fit the query.
+	if limit < 0 || limit > math.MaxInt32 || offset < 0 || offset > math.MaxInt32 {
+		return []errorJournalUseCase.RecipientCandidate{}, total, nil
 	}
 	rows, err := r.q.ListErrorRecipientCandidates(ctx, postgres.ListErrorRecipientCandidatesParams{
 		RightKey: params.RightKey, Search: search, LimitVal: int32(limit), OffsetVal: int32(offset),

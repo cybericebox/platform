@@ -2,6 +2,7 @@ package errorJournalRepo_test
 
 import (
 	"context"
+	"math"
 	"testing"
 
 	"github.com/gofrs/uuid"
@@ -41,6 +42,11 @@ func TestRecipientCandidatesAndRightToSeeErrors(t *testing.T) {
 		emails = append(emails, person.Email)
 	}
 	require.ElementsMatch(t, []string{"full@example.test", "manage@example.test", "view@example.test"}, emails)
+
+	beyond, total, err := r.RecipientCandidates(ctx, "example.test", 2, math.MaxInt32+1)
+	require.NoError(t, err)
+	require.Equal(t, int64(3), total)
+	require.Empty(t, beyond, "a page past the end, not a wrapped offset")
 
 	users, err := r.RecipientUsers(ctx, []string{"full@example.test", "manage@example.test", "view@example.test", "none@example.test", "plain@example.test"})
 	require.NoError(t, err)
