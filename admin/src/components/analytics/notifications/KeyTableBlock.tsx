@@ -37,7 +37,7 @@ export function KeyTableBlock({ res, params, title, hint, table, keyHeader, labe
   ]
   return <AnalyticsBlock title={title} hint={hint}
     actions={<>{actions}<CsvExportButton section="mail" table={table} params={params} disabled={!rows || rows.length === 0} /></>}>
-    <DataTable cards even columnFilters={false} toolbar={toolbar} onReset={onReset} emptyPicture={onReset ? "search" : "table"} ariaLabel={title} search={searchLabel ? { label: searchLabel, text: (row) => label(row.Key) } : undefined} columns={columns} rows={rows} rowKey={(row) => row.Key} loading={res.loading} error={res.error} onRetry={res.reload}
+    <DataTable limit={10} cards even columnFilters={false} toolbar={toolbar} onReset={onReset} emptyPicture={onReset ? "search" : "table"} ariaLabel={title} search={searchLabel ? { label: searchLabel, text: (row) => label(row.Key) } : undefined} columns={columns} rows={rows} rowKey={(row) => row.Key} loading={res.loading} error={res.error} onRetry={res.reload}
       errorMessage={t(P + "table.error")} emptyMessage={t(P + "table.empty")} defaultSort={{ field: "sent", direction: "desc" }} minHeight={240} />
   </AnalyticsBlock>
 }

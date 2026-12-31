@@ -1013,6 +1013,7 @@
   "admin.platformAnalytics.chart.error": "Не вдалося завантажити графік",
   "admin.platformAnalytics.chart.empty": "Немає даних за цей період. Оберіть інший.",
   "admin.platformAnalytics.table.error": "Не вдалося завантажити таблицю",
+  "admin.platformAnalytics.table.showAll": "Показати всі",
   "admin.platformAnalytics.table.empty": "Немає даних за цей період",
   "admin.platformAnalytics.csv.export": "Експорт CSV",
   "admin.platformAnalytics.csv.failed": "Не вдалося завантажити CSV",

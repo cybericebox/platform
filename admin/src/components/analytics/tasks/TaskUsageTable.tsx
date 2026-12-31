@@ -60,7 +60,7 @@ function unsolvedColumns(): Column<TaskUsageRow>[] {
 export function TaskUsageTable({ variant, tags, levels }: { variant: "usage" | "unsolved"; tags: readonly string[]; levels: readonly string[] }) {
   const t = useT()
   const unsolved = variant === "unsolved"
-  return <PagedTable<TaskUsageRow> section="tasks" path={unsolved ? "unsolved" : "table"} columns={unsolved ? unsolvedColumns() : usageColumns()} rowKey={rowKey}
+  return <PagedTable<TaskUsageRow> short section="tasks" path={unsolved ? "unsolved" : "table"} columns={unsolved ? unsolvedColumns() : usageColumns()} rowKey={rowKey}
     title={t(`admin.platformAnalytics.tasks.${variant}.title`)} hint={t(`admin.platformAnalytics.tasks.${variant}.hint`)}
     filters={[
       { key: "category", label: t("admin.platformAnalytics.tasks.col.categories"), type: "choice", ops: ["in"], options: tags.map((value) => ({ value, label: value })) },

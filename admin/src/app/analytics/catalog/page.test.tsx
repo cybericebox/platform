@@ -117,7 +117,7 @@ describe("platform analytics: task catalog", () => {
     render(<Page />)
     const usage = await screen.findByRole("table", { name: "Використання й калібрування" })
     expect(screen.getAllByText("Усього: 2")[0]).toBeInTheDocument()
-    expect(tableCalls()[0]).toMatch(/page=1.*pageSize=25.*sortBy=eventsUsed.*sortDir=desc/)
+    expect(tableCalls()[0]).toMatch(/page=1.*pageSize=10.*sortBy=eventsUsed.*sortDir=desc/)
     fireEvent.click(within(usage).getByRole("button", { name: /Спроби/ }))
     await waitFor(() => expect(tableCalls().some((path) => path.includes("sortBy=attempts"))).toBe(true))
     fireEvent.change(screen.getAllByRole("searchbox", { name: "Пошук за завданням" })[0], { target: { value: "sql" } })

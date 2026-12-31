@@ -12,7 +12,7 @@ import { TaskUsageTable, levelLabel } from "./TaskUsageTable"
 
 
 /**
- * Body of the "Catalog" section: the state of the catalogue, then KPIs of its use in events, usage by category, solve rate by level, the usage and
+ * Body of the "Catalog" section: KPIs of its use in events, usage by category and solve rate by level, then the state of the catalogue, the usage and
  * calibration table and the never-solved table.
  */
 export function TasksAnalytics() {
@@ -24,7 +24,6 @@ export function TasksAnalytics() {
   const noRows = !loading && !failed && !!data && data.TasksTotal === 0
 
   return <div className="space-y-6">
-    <CatalogSummary />
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       <KpiTile label={t("admin.platformAnalytics.tasks.kpi.used")} hint={t("admin.platformAnalytics.tasks.kpi.usedHint")}
         value={formatCount(data?.Totals.TasksUsed)} delta={compareDelta(data?.Totals.TasksUsed, previous?.Totals.TasksUsed)} loading={loading} failed={failed} />
@@ -47,6 +46,7 @@ export function TasksAnalytics() {
           loading={loading} error={error} empty={byLevel.length === 0} onRetry={reload} ariaLabel={t("admin.platformAnalytics.tasks.byLevel.title")} />
       </AnalyticsBlock>
     </div>
+    <CatalogSummary />
     <TaskUsageTable variant="usage" tags={data?.Categories ?? []} levels={data?.Levels ?? []} />
     <TaskUsageTable variant="unsolved" tags={data?.Categories ?? []} levels={data?.Levels ?? []} />
   </div>

@@ -1013,6 +1013,7 @@
   "admin.platformAnalytics.chart.error": "Could not load the chart",
   "admin.platformAnalytics.chart.empty": "No data for this period. Choose another one.",
   "admin.platformAnalytics.table.error": "Could not load the table",
+  "admin.platformAnalytics.table.showAll": "Show all",
   "admin.platformAnalytics.table.empty": "No data for this period",
   "admin.platformAnalytics.csv.export": "Export CSV",
   "admin.platformAnalytics.csv.failed": "Could not download the CSV",

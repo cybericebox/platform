@@ -40,3 +40,19 @@ describe("DataTable", () => {
     expect((container.firstChild as HTMLElement).style.minHeight).toBe("280px")
   })
 })
+
+describe("a long table", () => {
+  const many: Row[] = Array.from({ length: 23 }, (_, i) => ({ id: String(i), name: `row${i}`, n: i }))
+  it("shows ten rows and then all of them in place", () => {
+    render(<DataTable limit={10} columns={columns} rows={many} rowKey={(r) => r.id} ariaLabel="t" />)
+    expect(names()).toHaveLength(10)
+    expect(screen.getByText("Усього: 23")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Показати всі" }))
+    expect(names()).toHaveLength(23)
+    expect(screen.queryByRole("button", { name: "Показати всі" })).not.toBeInTheDocument()
+  })
+  it("offers nothing for a short one", () => {
+    render(<DataTable limit={10} columns={columns} rows={rows} rowKey={(r) => r.id} ariaLabel="t" />)
+    expect(screen.queryByRole("button", { name: "Показати всі" })).not.toBeInTheDocument()
+  })
+})

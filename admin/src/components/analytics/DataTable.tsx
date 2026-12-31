@@ -12,6 +12,7 @@ import { ResetFilters } from "@ui/table/ResetFilters"
 import type { FilterBag, FilterDef } from "@ui/table/filters"
 import { matchChoice, matchNumber } from "@ui/table/localList"
 import { useTableView } from "@ui/table/view"
+import { ShowAllFoot } from "./ShowAllFoot"
 
 export type Column<Row> = {
   key: string
@@ -38,7 +39,7 @@ export type Column<Row> = {
  * A list that grows with the data is a full table: give it `search` (or its own toolbar and footer). Without them it is a
  * summary of a few fixed rows (a channel, a role): no tools, no count, no empty room, set into the card of its block.
  */
-export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loading = false, error, onRetry, emptyMessage, errorMessage, emptyPicture, onReset, emptyAction, minHeight = 320, ariaLabel, defaultSort, sort, onSort, renderDetail, search, toolbar, footer, fill, rowActions, actionsLabel, cards = true, even = false, columnFilters = true }: {
+export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loading = false, error, onRetry, emptyMessage, errorMessage, emptyPicture, onReset, emptyAction, minHeight = 320, ariaLabel, defaultSort, sort, onSort, renderDetail, search, toolbar, footer, limit, fill, rowActions, actionsLabel, cards = true, even = false, columnFilters = true }: {
   columns: Column<Row>[]
   rows: Row[] | undefined
   rowKey: (row: Row) => string
@@ -75,6 +76,8 @@ export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loa
   toolbar?: ReactNode
   /** The bottom row inside the frame. */
   footer?: ReactNode
+  /** A long list opens with this many rows; «Show all» adds the rest under them. */
+  limit?: number
   /** A full-width row under a row (an opened detail); null renders nothing. */
   renderDetail?: (row: Row) => ReactNode
 }) {
@@ -125,11 +128,15 @@ export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loa
     })
   }, [given, needle, bag, search, all, active.field, active.direction, onSort])
 
+  const [whole, setWhole] = useState(false)
+  const cut = !whole && limit !== undefined && sorted.length > limit
+  const shown = cut ? sorted.slice(0, limit) : sorted
+
   const span = columns.length + (rowActions ? 1 : 0)
   const state = loading ? "loading" : failed ? "error" : sorted.length === 0 ? "empty" : "ready"
   return <TableWrap label={ariaLabel} fill={fill} rows={fill ? 8 : undefined} minHeight={!fill && (full || state !== "ready") ? minHeight : undefined} className={fill ? "min-h-0" : full ? undefined : "ib-table-inset"}
     toolbar={full ? <>{search && <SearchInput value={find} onChange={setFind} label={search.label} />}{defs.length > 0 && <FilterBar defs={defs} bag={bag} onChange={setBag} pinned={pinned} onPinned={setPinned} />}<ResetFilters active={filtered} onReset={() => setBag({})} />{toolbar}{menu}</> : undefined}
-    footer={full ? footer ?? <span className="text-sm text-muted-foreground">{t("ui.table.totalCount", { total: sorted.length })}</span> : undefined}>
+    footer={cut ? <ShowAllFoot total={sorted.length} onShowAll={() => setWhole(true)} /> : full ? footer ?? <span className="text-sm text-muted-foreground">{t("ui.table.totalCount", { total: sorted.length })}</span> : undefined}>
     <table aria-label={ariaLabel} aria-busy={loading} className={`ib-table${cards ? " ib-table--cards analytics-cards" : ""}${even ? " table-fixed" : ""}`}>
       {even && <colgroup>{columns.map((column, index) => <col key={column.key} style={index ? { width: "16%" } : undefined} />)}</colgroup>}
       <thead>
@@ -141,7 +148,7 @@ export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loa
         message={state === "error" ? errorMessage ?? t("admin.platformAnalytics.table.error") : needle || filtered ? t("ui.table.nothingFound") : emptyMessage ?? t("admin.platformAnalytics.table.empty")}
         picture={needle || filtered ? "search" : emptyPicture} onReset={state !== "empty" ? undefined : needle || filtered ? () => { setFind(""); setBag({}) } : onReset} action={state === "empty" && !needle && !filtered ? emptyAction : undefined} error={error} onRetry={onRetry} />}
       {state === "ready" && <tbody>
-        {sorted.map((row) => {
+        {shown.map((row) => {
           const href = rowHref?.(row)
           const detail = renderDetail?.(row)
           return <Fragment key={rowKey(row)}>
