@@ -105,3 +105,6 @@ html { scroll-padding-top: calc(var(--ib-topbar-h) + var(--ib-2)); }
   .notif-flag { display: flex; align-items: center; justify-content: space-between; gap: var(--ib-3); min-height: var(--ib-control-h); }
   .notif-flag__name { display: inline; }
 }
+
+/* A phone has no room to keep for «Зберегти» and «Скасувати» of a form nothing is changed in. */
+@media (max-width: 639px) { span.invisible.contents > * { display: none; } }

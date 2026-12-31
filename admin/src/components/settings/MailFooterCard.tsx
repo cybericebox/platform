@@ -115,8 +115,8 @@ export function MailFooterCard({ footer, canWrite, onSaved }: { footer: MailFoot
 
   return (
     <FormCard title={t("admin.mail.footer.title")} help={t("admin.mail.footer.description")} actions={canWrite && <>
-      <Button variant="outline" onClick={() => change(footer.DefaultContent)} disabled={isDefault}>{t("admin.mail.footer.resetDefault")}</Button>
       <CardActions dirty={dirty} busy={busy} saveLabel={t("admin.mail.save")} onSave={() => void save()} onCancel={() => change(baseline)} />
+      <Button variant="outline" onClick={() => change(footer.DefaultContent)} disabled={isDefault}>{t("admin.mail.footer.resetDefault")}</Button>
     </>}>
         <div className="grid min-w-0 grid-cols-1 gap-4 2xl:grid-cols-2">
           <div className="min-w-0 space-y-2" data-testid="mail-footer-editor">

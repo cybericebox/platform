@@ -167,8 +167,8 @@ export function ImageRegistryCard({ settings, canWrite, onChange }: {
 
   return (
     <FormCard title={t("admin.imageRegistry.title")} help={t("admin.imageRegistry.note")} actions={canWrite && <>
-      {settings.Configured && <Button type="button" variant="outline" onClick={() => { setDisconnectError(""); setDisconnecting(true) }}>{t("admin.imageRegistry.disconnect")}</Button>}
       <CardActions dirty={dirty} canSave={canSave} busy={saveBusy} saveLabel={t("admin.imageRegistry.save")} onSave={() => void save()} onCancel={cancel} />
+      {settings.Configured && <Button type="button" variant="outline" onClick={() => { setDisconnectError(""); setDisconnecting(true) }}>{t("admin.imageRegistry.disconnect")}</Button>}
     </>}>
         {settings.SecretsKeyMissing && <Alert variant="warning">{t("admin.imageRegistry.secretsKeyMissing")}</Alert>}
         {settings.Configured && pullToken === "" && !(settings.PullTokenSet && sameAccount && !clearPull) && (
