@@ -6,6 +6,7 @@ import { useSearchParams, useRouter } from "next/navigation"
 import { apiGet, apiPatch, apiDelete } from "@/api/client"
 import { endUserSessions, resendInvitation } from "@/api/users"
 import { t } from "@/i18n/t"
+import { signInMethod } from "@/lib/signInMethod"
 import { errorOr, localizedError } from "@/i18n/apiError"
 import { useRole, type Role } from "@/lib/useRole"
 import { assignableRoles } from "@/lib/assignableRoles"
@@ -231,7 +232,7 @@ function Detail() {
         <Avatar picture={user.Picture} firstName={user.FirstName} lastName={user.LastName} email={user.Email} size="lg" />
         <dl className="grid min-w-0 flex-1 grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label={t("admin.userDetail.signInMethods")}>
-            {user.SignInMethods.length ? user.SignInMethods.map((m) => t(`admin.method.${m}`)).join(", ") : "—"}
+            {user.SignInMethods.length ? user.SignInMethods.map(signInMethod).join(", ") : "—"}
           </Field>
           <Field label={t("admin.userDetail.emailConfirmed")}>{user.EmailConfirmed ? t("admin.userDetail.yes") : t("admin.userDetail.no")}</Field>
           <Field label={t("admin.userDetail.lastSeen")}>

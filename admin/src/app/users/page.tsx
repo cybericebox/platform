@@ -5,6 +5,7 @@ import Link from "next/link"
 import { Send } from "lucide-react"
 import { bulkUsers, getUserFacets, listUsers, resendInvitation, type BulkAction, type UserQuery, type UserRow } from "@/api/users"
 import { tPlural } from "@/i18n/plural"
+import { signInMethod } from "@/lib/signInMethod"
 import { errorOr } from "@/i18n/apiError"
 import { RoleBadge, StatusBadge } from "@/components/users/RoleStatusBadge"
 import { Badge } from "@/components/ui/badge"
@@ -119,7 +120,7 @@ function UsersList() {
     { key: "role", label: roleHeader, type: "choice", ops: ["in"], options: roleOptions },
     { key: "status", label: t("admin.users.col.status"), type: "choice", ops: ["in"], options: STATUSES.map((value) => ({ value, label: t(`admin.status.${value}`) })) },
     { key: "confirmed", label: t("admin.users.filterConfirmed"), type: "boolean", ops: ["is"] },
-    { key: "signIn", label: t("admin.users.col.signIn"), type: "choice", ops: ["in"], options: SIGN_IN.map((value) => ({ value, label: t(`admin.method.${value === "password" ? "email" : value}`) })) },
+    { key: "signIn", label: t("admin.users.col.signIn"), type: "choice", ops: ["in"], options: SIGN_IN.map((value) => ({ value, label: signInMethod(value) })) },
     { key: "inactive", label: t("admin.users.filterInactive"), type: "number", ops: ["gte"] },
     ...people,
   ], [roleHeader, roleOptions, people, t])
@@ -297,7 +298,7 @@ function UsersList() {
         return held.length ? <span className="inline-flex flex-wrap gap-1 align-middle">{held.map((key) => <Badge key={key} size="sm">{roleName(key, access.roles.find((r) => r.Key === key)?.Name)}</Badge>)}</span> : "—"
       }
       case "status": return <StatusBadge status={u.Status} size="sm" />
-      case "signIn": return u.SignInMethods?.length ? u.SignInMethods.map((m) => t(`admin.method.${m}`)).join(", ") : "—"
+      case "signIn": return u.SignInMethods?.length ? u.SignInMethods.map(signInMethod).join(", ") : "—"
       case "lastSeen": return isUnsetDate(u.LastSeen) ? t("admin.users.never") : <HoverTooltip text={formatListDateTime(u.LastSeen)}><span><TimeText iso={u.LastSeen}>{relativeTime(u.LastSeen)}</TimeText></span></HoverTooltip>
       default: return <TimeText iso={u.CreatedAt}>{formatListDateTime(u.CreatedAt)}</TimeText>
     }
