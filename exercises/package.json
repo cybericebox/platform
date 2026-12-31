@@ -22,7 +22,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@hookform/resolvers": "7.0.29",
+    "@hookform/resolvers": "7.0.37",
     "@lexical/clipboard": "0.54.0",
     "@lexical/code": "0.54.0",
     "@lexical/html": "0.54.0",
