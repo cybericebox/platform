@@ -4,3 +4,7 @@
 /* Number fields (ui NumberField): the browser's own arrows, seen without hovering. */
 input.ib-number { appearance: auto; -moz-appearance: auto; }
 input.ib-number::-webkit-inner-spin-button { opacity: 1; cursor: pointer; }
+
+/* A row of tabs that scrolls draws its focus ring inside: the words keep their distance from it. */
+.ib-tabs.ib-tabs--scroll > [role="tab"] { padding-inline: var(--ib-1); }
+.ib-tabs.ib-tabs--page.ib-tabs--scroll { gap: calc(var(--ib-6) - 2 * var(--ib-1)); }

@@ -154,3 +154,21 @@
   .ib-index > .ib-table-frame--fill { flex: 1 0 auto; }
   .ib-index > .ib-table-frame--fill > .ib-table-wrap { flex: 1 0 auto; }
 }
+
+/* Rows shown as cards have no columns to choose. */
+.ib-table-frame:has(.ib-table--cards) { container: ib-frame / inline-size; }
+@container ib-frame (max-width: 767px) { .ib-columns { display: none; } }
+
+/* The selection bar on a phone holds two rows: the counter and "clear", the actions under them. While more rows
+   can be selected, "select all" takes the place beside the counter and "clear" ends the row of the actions. */
+@media (max-width: 767px) {
+  .ib-table-frame .ib-page-header__bulk { row-gap: 0; column-gap: var(--ib-2); padding: var(--ib-1); }
+  .ib-table-frame .ib-page-header__bulk > span:first-child { padding-left: var(--ib-1); }
+  .ib-table-frame .ib-page-header__bulk b { margin-right: 0; }
+  .ib-table-frame .ib-page-header__bulk button { padding-inline: var(--ib-2); }
+  .ib-table-frame .ib-page-header__bulk > .ib-page-header__end { order: 1; }
+  .ib-table-frame .ib-page-header__bulk > button { order: 1; }
+  .ib-table-frame .ib-page-header__bulk::after { content: ""; order: 2; flex-basis: 100%; }
+  .ib-table-frame .ib-page-header__bulk > span:not(:first-child, .ib-page-header__end) { order: 3; }
+  .ib-table-frame .ib-page-header__bulk:has(> button) > .ib-page-header__end { order: 4; }
+}
