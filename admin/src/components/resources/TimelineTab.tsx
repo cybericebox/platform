@@ -165,17 +165,17 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
             rowActions={rowActions} actionsLabel={t("admin.resources.col.actions")} />
         </AnalyticsBlock>
 
-        <Legend items={[
-          { label: t("admin.resources.timeline.kindEvent"), color: "var(--ib-s1)" },
-          { label: t("admin.resources.timeline.kindBooking"), color: "var(--ib-s3)" },
-          { label: t("admin.resources.uncovered"), color: "var(--ib-warn)", dashed: true, fill: 25 },
-          { label: t("admin.resources.timeline.pool"), color: "var(--ib-line)", fill: 60 },
-          { label: t("admin.resources.timeline.conflict"), color: "var(--ib-danger)", fill: 15 },
-          ...(tracks.length > 0 ? [{ label: t("admin.resources.timeline.maintenanceLegend"), color: "var(--ib-warn)", fill: 30 }] : []),
-        ]} />
         {shownModel && <AnalyticsBlock title={t("admin.resources.timeline.graph")}
           actions={<Segmented<Resource> label={t("admin.resources.timeline.graph")} value={shown} onChange={setShown} options={(["cpu", "memory"] as const).map((value) => ({ value, label: t(`admin.resources.${value}`) }))} />}>
           <div className="space-y-2">
+            <Legend items={[
+              { label: t("admin.resources.timeline.kindEvent"), color: "var(--ib-s1)" },
+              { label: t("admin.resources.timeline.kindBooking"), color: "var(--ib-s3)" },
+              { label: t("admin.resources.uncovered"), color: "var(--ib-warn)", dashed: true, fill: 25 },
+              { label: t("admin.resources.timeline.pool"), color: "var(--ib-line)", fill: 60 },
+              { label: t("admin.resources.timeline.conflict"), color: "var(--ib-danger)", fill: 15 },
+              ...(tracks.length > 0 ? [{ label: t("admin.resources.timeline.maintenanceLegend"), color: "var(--ib-warn)", fill: 30 }] : []),
+            ]} />
             <AnalyticsChart height={320} option={chartOption(shown, shownModel)} ariaLabel={t("admin.resources.timeline.chartLabel", { resource: t(`admin.resources.${shown}`) })}
               onEvents={{ click: (params: { data?: { bar?: Bar } }) => { if (params.data?.bar) openBar(params.data.bar) } }} />
             {shownModel.capacity === null && <p className="text-sm text-muted-foreground">{t("admin.resources.timeline.noCapacity")}</p>}

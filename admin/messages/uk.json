@@ -2145,7 +2145,7 @@
   "admin.errors.settings.recipientState.ready": "Готовий отримувати",
   "admin.errors.settings.recipientState.pending": "Очікує активації та підтвердження пошти",
   "admin.errors.settings.recipientState.blocked": "Обліковий запис заблоковано · надсилання призупинено",
-  "admin.errors.settings.recipientState.noRight": "без права",
+  "admin.errors.settings.recipientState.noRight": "Немає права бачити помилки",
   "admin.errors.settings.removeRecipientTitle": "Прибрати отримувача?",
   "admin.errors.settings.removeRecipientHelp": "Після збереження {email} перестане отримувати сповіщення про помилки. Обліковий запис і роль залишаться без змін.",
   "admin.errors.settings.removeRecipientConfirm": "Прибрати",

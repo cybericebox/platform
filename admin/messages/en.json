@@ -2145,7 +2145,7 @@
   "admin.errors.settings.recipientState.ready": "Ready to receive",
   "admin.errors.settings.recipientState.pending": "Pending account activation and email confirmation",
   "admin.errors.settings.recipientState.blocked": "Account blocked · delivery paused",
-  "admin.errors.settings.recipientState.noRight": "no right to view errors",
+  "admin.errors.settings.recipientState.noRight": "No right to view errors",
   "admin.errors.settings.removeRecipientTitle": "Remove this recipient?",
   "admin.errors.settings.removeRecipientHelp": "After saving, {email} will stop receiving error notifications. Their platform account and role remain unchanged.",
   "admin.errors.settings.removeRecipientConfirm": "Remove",
