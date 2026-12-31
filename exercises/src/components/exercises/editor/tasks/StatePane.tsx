@@ -15,9 +15,10 @@ import { OBSERVATION_KINDS, type ObservationKind, MAX_CONDITIONS } from "@/api/e
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import { emptyCondition, type ConditionFormValues } from "@/lib/editor/schemas/task"
 import { useEditorPosition } from "../../EditorPosition"
+import { useEditor } from "../context"
 import { FieldError, useErrorsAt } from "../fieldErrors"
 import { FieldHelp } from "@/components/ui/field-help"
-import { ChoiceControl, Field, TextControl } from "./fields"
+import { ChoiceControl, Field, TextControl, ReadOptions } from "./fields"
 import { ConditionFields, withKind } from "./ConditionForm"
 import { conditionSummary } from "./conditionSummary"
 import { KIND_SPEC } from "./conditionSpec"
@@ -34,6 +35,7 @@ export function StatePane({ variantIndex, taskIndex, disabled }: { variantIndex:
   const t = useT()
   const form = useFormContext<DraftFormValues>()
   const { control, getValues, setValue } = form
+  const { reading } = useEditor()
   const base = `Variants.${variantIndex}.Tasks.${taskIndex}.Check.State`
   const state = useWatch({ control, name: `${base}.Conditions` as `Variants.${number}.Tasks.${number}.Check.State.Conditions` }) ?? []
   const manual = useWatch({ control, name: `${base}.Manual` as `Variants.${number}.Tasks.${number}.Check.State.Manual` })
@@ -76,14 +78,14 @@ export function StatePane({ variantIndex, taskIndex, disabled }: { variantIndex:
       <Field className="min-w-48 flex-1" path={intervalPath} label={t("ed.b.state.interval")} help={{ intro: t("ed.b.state.interval.help"), default: t("ed.b.state.interval.default") }}>
         <TextControl path={intervalPath} ariaLabel={t("ed.b.state.interval")} disabled={disabled} mono placeholder={t("ed.b.state.interval.ph")} />
       </Field>
-      <div className="shrink-0 space-y-1">
+      {reading ? <div className="flex h-8 shrink-0 items-center"><ReadOptions options={[{ label: t("ed.b.state.manual"), on: Boolean(manual) }]} /></div> : <div className="shrink-0 space-y-1">
         <div className="flex h-8 items-center gap-2 whitespace-nowrap pointer-coarse:h-11">
           <Switch id={`state-manual-${variantIndex}-${taskIndex}`} checked={Boolean(manual)} disabled={disabled} aria-label={t("ed.b.state.manual")}
             onCheckedChange={(checked) => setValue(`${base}.Manual` as never, checked as never, { shouldDirty: true })} />
           <FieldLabel text={t("ed.b.state.manual")} htmlFor={`state-manual-${variantIndex}-${taskIndex}`} className="mb-0" labelClassName="font-normal"
             help={{ intro: t("ed.b.state.manual.help"), default: t("ed.b.state.manual.default") }} />
         </div>
-      </div>
+      </div>}
     </div>
     {!String(interval ?? "").trim().replace(/^0$/, "") && !manual && <p role="status" className="text-xs text-muted-foreground">{t("ed.b.state.neverRuns")}</p>}
     <div className="space-y-2">

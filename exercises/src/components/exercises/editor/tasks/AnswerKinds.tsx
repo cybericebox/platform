@@ -2,7 +2,7 @@
 
 import { useT } from "@/i18n/useT"
 import { useId, useState } from "react"
-import { ArrowRight } from "lucide-react"
+import { ArrowRight, Check } from "lucide-react"
 import { useFormContext, useWatch } from "react-hook-form"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -67,6 +67,7 @@ function Inherited({ base, readOnly, onSetOwn }: { base: number; readOnly: boole
 /** “One” and “several”: a row per option, the right ones marked in the left column (a dot for one, a box for several). */
 export function ChoiceOptions(props: Props) {
   const t = useT()
+  const { reading } = useEditor()
   const { path, answer, disabled, inherited, canReturn, takeBase, baseNumber, readOnly, set } = useAnswer(props)
   const listError = useFieldError(`${path}.Options`)
   const options = answer.Options
@@ -74,10 +75,13 @@ export function ChoiceOptions(props: Props) {
   const mark = (index: number, on: boolean) => set("Options", options.map((option, i) => (i === index ? { ...option, Correct: on } : one && on ? { ...option, Correct: false } : option)))
   return <div className="min-w-0 space-y-2">
     <FieldLabel as="span" id={`${path}-options`} text={t("ed.b.options.title")} help={{ intro: t(one ? "ed.b.options.helpOne" : "ed.b.options.helpMany"), default: t("ed.b.options.default") }} />
-    <p aria-hidden="true" className="text-xs text-muted-foreground">{t("ed.b.options.markColumn")}</p>
+    {!reading && <p aria-hidden="true" className="text-xs text-muted-foreground">{t("ed.b.options.markColumn")}</p>}
     <div role="group" aria-labelledby={`${path}-options`} {...fieldProps(`${path}.Options`, listError)} tabIndex={-1} className="space-y-1.5 focus-visible:outline-none">
         {options.map((option, index) => <div key={option.ID} className="group flex items-start gap-2">
-          {one
+          {reading
+            // Reading: the right option carries a mark, the others none.
+            ? <span className="mt-2 flex w-4 shrink-0 justify-center">{option.Correct && <><Check aria-hidden="true" className="h-4 w-4 text-foreground" /><span className="sr-only">{t("ed.b.options.right", { n: index + 1 })}</span></>}</span>
+            : one
             ? <input type="radio" className="mt-2.5 h-4 w-4 shrink-0 accent-primary" name={`${path}-right`} checked={option.Correct} disabled={disabled} aria-label={t("ed.b.options.right", { n: index + 1 })} onChange={() => mark(index, true)} />
             : <Checkbox className="mt-2.5" checked={option.Correct} disabled={disabled} aria-label={t("ed.b.options.right", { n: index + 1 })} onChange={(event) => mark(index, event.target.checked)} />}
           <div className="min-w-0 flex-1 space-y-1">

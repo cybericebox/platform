@@ -19,7 +19,7 @@ import { DeliveryBlock } from "./DeliveryBlock"
 import { StatePane } from "./StatePane"
 import { KIND_ICON } from "./TaskRail"
 import { kindOption } from "../kit/kindOption"
-import { Field, TextControl } from "./fields"
+import { Field, TextControl, ReadOptions } from "./fields"
 import { checkChoiceOf, setCheckChoice, variantsLinkedFirst, type CheckChoice } from "./taskShared"
 
 /**
@@ -73,7 +73,8 @@ function AnswerPane({ variantIndex, taskIndex, choice, answer, taskKey }: { vari
   const set = (key: string, value: unknown) => { for (const index of variantsLinkedFirst(form)) form.setValue(`Variants.${index}.Tasks.${taskIndex}.Check.Answer.${key}` as never, value as never, { shouldDirty: true }) }
   const byValue = choice === "flag" || answer.Mode === "values"
   return <div className="space-y-3">
-    {choice === "text" && <div className={lock ? "pointer-events-none opacity-60" : undefined} aria-disabled={lock || undefined}>
+    {choice === "text" && reading && <p className="text-sm text-foreground">{t(answer.Mode === "values" ? "ed.b.answer.mode.readValues" : "ed.b.answer.mode.readAccept")}</p>}
+    {choice === "text" && !reading && <div className={lock ? "pointer-events-none opacity-60" : undefined} aria-disabled={lock || undefined}>
       <Segmented value={answer.Mode} ariaLabel={t("ed.b.answer.mode")} options={[{ value: "accept", label: t("ed.b.answer.mode.accept") }, { value: "values", label: t("ed.b.answer.mode.values") }]} onChange={(mode) => { if (!lock) set("Mode", mode) }} />
     </div>}
     <div className="grid items-start gap-x-6 gap-y-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))]">
@@ -84,7 +85,8 @@ function AnswerPane({ variantIndex, taskIndex, choice, answer, taskKey }: { vari
           <TextControl path={hintPath} ariaLabel={t("ed.b.answer.inputHint")} disabled={lock} maxLength={MAX_INPUT_HINT}
             placeholder={choice === "flag" ? t("ed.b.answer.inputHint.phFlag") : t("ed.b.answer.inputHint.phText")} />
         </Field>}
-        {choice === "text" && <div className="space-y-2">
+        {choice === "text" && reading && <ReadOptions options={[{ label: t("ed.b.answer.ignoreCase"), on: answer.IgnoreCase }, { label: t("ed.b.answer.trim"), on: answer.Trim }]} />}
+        {choice === "text" && !reading && <div className="space-y-2">
           <ToggleRow id={`${base}-ic`} label={t("ed.b.answer.ignoreCase")} help={{ intro: t("ed.b.answer.ignoreCase.help"), default: t("ed.b.answer.ignoreCase.default") }}
             checked={answer.IgnoreCase} disabled={lock} onChange={(checked) => form.setValue(`${base}.Check.Answer.IgnoreCase` as never, checked as never, { shouldDirty: true })} />
           <ToggleRow id={`${base}-trim`} label={t("ed.b.answer.trim")} help={{ intro: t("ed.b.answer.trim.help"), default: t("ed.b.answer.trim.default") }}
