@@ -28,7 +28,7 @@ const STATUSES = ["active", "expired"]
 const HIDDEN = ["variant"]
 
 /** The "Test labs" tab: catalog test labs on the table standard, with "End" one by one and in bulk. */
-export function TestLabsTab({ canWrite, onDetails }: { canWrite: boolean; onDetails: (lab: TestLab) => void }) {
+export function TestLabsTab({ canWrite, onDetails, details = null }: { canWrite: boolean; onDetails: (lab: TestLab) => void ; details?: React.ReactNode }) {
   const t = useT()
   const columns = useMemo<ColumnDef<TestLab>[]>(() => [
     { key: IDENTITY, label: t("admin.labs.testLabs.col.author"), sort: "author", width: 170, cell: (lab) => <Link href={`/users/detail?id=${encodeURIComponent(lab.AuthorID)}`} className="ib-table__name block min-w-0 whitespace-normal break-words text-primary hover:underline">{testLabAuthor(lab)}</Link> },
@@ -38,7 +38,7 @@ export function TestLabsTab({ canWrite, onDetails }: { canWrite: boolean; onDeta
     { key: "memory", label: t("admin.labs.resources.memory"), width: 110, phone: "hide", cell: (lab) => <ResourceCell resources={lab.Resources} kind="memory" /> },
     { key: "created", label: t("admin.labs.testLabs.col.created"), sort: "createdAt", firstDesc: true, dim: true, width: 120, phone: "hide", cell: (lab) => <TimeText iso={lab.CreatedAt}>{formatListDateTime(lab.CreatedAt)}</TimeText> },
     { key: "until", label: t("admin.labs.testLabs.col.until"), sort: "expiresAt", dim: true, width: 120, cell: (lab) => <TimeText iso={lab.ExpiresAt}>{formatListDateTime(lab.ExpiresAt)}</TimeText> },
-    { key: "status", label: t("admin.labs.testLabs.col.status"), sort: "status", width: 220, floor: 215, phone: "sub", cell: (lab) => <span className="inline-flex whitespace-nowrap items-center gap-1.5"><TestLabStatusBadge status={lab.Status} /><LabQueueIndicator queue={lab.Queue} />{lab.ImageWarning && <ImageWarningIcon />}{lab.Expired && <Badge size="sm">{t("admin.labs.testLabs.expired")}</Badge>}</span> },
+    { key: "status", beside: true, label: t("admin.labs.testLabs.col.status"), sort: "status", width: 220, floor: 215, phone: "sub", cell: (lab) => <span className="inline-flex whitespace-nowrap items-center gap-1.5"><TestLabStatusBadge status={lab.Status} /><LabQueueIndicator queue={lab.Queue} />{lab.ImageWarning && <ImageWarningIcon />}{lab.Expired && <Badge size="sm">{t("admin.labs.testLabs.expired")}</Badge>}</span> },
   ], [t])
   const defs = useMemo<FilterDef[]>(() => [
     { key: "status", label: t("admin.labs.testLabs.col.status"), type: "choice", ops: ["in"], options: STATUSES.map((value) => ({ value, label: t(`admin.labs.testLabs.statusFilter.${value}`) })) },
@@ -69,7 +69,7 @@ export function TestLabsTab({ canWrite, onDetails }: { canWrite: boolean; onDeta
 
   return <div className="ib-index">
     <IndexTable<TestLab>
-      bare list={list} columns={columns} identity={IDENTITY} facets={(def) => getTestLabFacets(def.key, { search: list.request.search, bag: list.bag })} title={t("admin.labs.testLabs.title")} rowId={(lab) => lab.ID} rowLabel={(lab) => `${lab.ExerciseName} · ${testLabAuthor(lab)}`}
+      details={details} bare list={list} columns={columns} identity={IDENTITY} facets={(def) => getTestLabFacets(def.key, { search: list.request.search, bag: list.bag })} title={t("admin.labs.testLabs.title")} rowId={(lab) => lab.ID} rowLabel={(lab) => `${lab.ExerciseName} · ${testLabAuthor(lab)}`}
       defs={defs} searchLabel={t("admin.labs.testLabs.search")} emptyLabel={t("admin.labs.testLabs.emptyFiltered")} emptyInitialLabel={t("admin.labs.testLabs.empty")} errorLabel={t("admin.labs.error.testLabs")}
       actionsLabel={t("admin.labs.testLabs.col.actions")} actionsWidth={canWrite ? 104 : 64}
       bulk={canWrite ? <Button type="button" variant="outline" onClick={() => { setError(null); setBulk(true) }}><Power aria-hidden="true" className="h-3.5 w-3.5" />{t("admin.labs.testLabs.terminate")}</Button> : undefined}
