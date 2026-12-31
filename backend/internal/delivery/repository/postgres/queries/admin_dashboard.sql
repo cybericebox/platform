@@ -7,6 +7,7 @@ WITH failed AS (
     FROM event_team_stands s
     JOIN events e ON e.id = s.event_id
     WHERE s.status = 3
+      AND NOT (s.event_team_id = ANY (sqlc.arg(removed_ids)::uuid[]))
       AND (e.archive_at IS NULL OR e.archive_at > sqlc.arg(now)::timestamptz)
       AND (e.manual_finished_at IS NULL OR e.manual_finished_at > sqlc.arg(now)::timestamptz)
       AND (e.finish_at IS NULL OR e.finish_at > sqlc.arg(now)::timestamptz)

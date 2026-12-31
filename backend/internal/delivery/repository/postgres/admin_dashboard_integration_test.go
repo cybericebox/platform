@@ -11,6 +11,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/dashboardRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/platformStandRepo"
 	eventStandModel "github.com/cybericebox/platform/backend/internal/model/eventStand"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
 	"github.com/cybericebox/platform/backend/internal/testhelpers"
 )
 
@@ -40,6 +41,15 @@ func TestAdminDashboardQueries(t *testing.T) {
 	require.EqualValues(t, 1, failed.Total)
 	require.Len(t, failed.Items, 1)
 	require.Equal(t, f.event, failed.Items[0].ID)
+
+	// The same stand with all its labs gone is removed, not failed.
+	rtExec(t, db, `INSERT INTO lab_bindings (id, event_id, event_team_id, event_challenge_id, lab_group_name, lab_name, readiness, created_at)
+		VALUES (gen_random_uuid(), $1, $2, $3, 'g', 'lab-a', $4, $5)`, f.event, f.team, f.challenge, int16(labBindingModel.ReadinessDestroyed), anStart)
+	gone, err := repo.FailedStands(ctx, now, 5)
+	require.NoError(t, err)
+	require.Zero(t, gone.Total)
+	require.Empty(t, gone.Items)
+	rtExec(t, db, `DELETE FROM lab_bindings WHERE event_team_id = $1`, f.team)
 
 	missing, err := repo.EventsWithoutReservation(ctx, now, now.Add(14*24*time.Hour), 5)
 	require.NoError(t, err)

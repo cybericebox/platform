@@ -7,6 +7,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/platformStandRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
 )
 
@@ -15,6 +16,7 @@ type Queries interface {
 		ctx context.Context,
 		arg postgres.DashboardFailedStandsParams,
 	) ([]postgres.DashboardFailedStandsRow, error)
+	platformStandRepo.RemovedQueries
 	DashboardEventsWithoutReservation(
 		ctx context.Context,
 		arg postgres.DashboardEventsWithoutReservationParams,
@@ -57,9 +59,14 @@ func (r *Repository) FailedStands(
 	now time.Time,
 	limit int32,
 ) (ItemList, error) {
+	// A removed stand is not a failed one, whatever status is stored.
+	removed, _, err := platformStandRepo.Removed(ctx, r.q)
+	if err != nil {
+		return ItemList{}, err
+	}
 	rows, err := r.q.DashboardFailedStands(
 		ctx,
-		postgres.DashboardFailedStandsParams{Now: now, RowLimit: limit},
+		postgres.DashboardFailedStandsParams{Now: now, RemovedIds: removed, RowLimit: limit},
 	)
 	if err != nil {
 		return ItemList{}, err

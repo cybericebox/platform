@@ -160,9 +160,10 @@ WITH failed AS (
     FROM event_team_stands s
     JOIN events e ON e.id = s.event_id
     WHERE s.status = 3
-      AND (e.archive_at IS NULL OR e.archive_at > $2::timestamptz)
-      AND (e.manual_finished_at IS NULL OR e.manual_finished_at > $2::timestamptz)
-      AND (e.finish_at IS NULL OR e.finish_at > $2::timestamptz)
+      AND NOT (s.event_team_id = ANY ($2::uuid[]))
+      AND (e.archive_at IS NULL OR e.archive_at > $3::timestamptz)
+      AND (e.manual_finished_at IS NULL OR e.manual_finished_at > $3::timestamptz)
+      AND (e.finish_at IS NULL OR e.finish_at > $3::timestamptz)
     GROUP BY s.event_id
 )
 SELECT f.event_id, e.name::text AS event_name, f.stands,
@@ -175,8 +176,9 @@ LIMIT $1
 `
 
 type DashboardFailedStandsParams struct {
-	RowLimit int32     `json:"row_limit"`
-	Now      time.Time `json:"now"`
+	RowLimit   int32       `json:"row_limit"`
+	RemovedIds []uuid.UUID `json:"removed_ids"`
+	Now        time.Time   `json:"now"`
 }
 
 type DashboardFailedStandsRow struct {
@@ -190,7 +192,7 @@ type DashboardFailedStandsRow struct {
 // The platform admin dashboard (docs/specs/ADMIN.md §3): every block is a handful of statements, never one per row.
 // Events with failed stands (events not finished or archived), the worst first, with the totals over all of them.
 func (q *Queries) DashboardFailedStands(ctx context.Context, arg DashboardFailedStandsParams) ([]DashboardFailedStandsRow, error) {
-	rows, err := q.db.Query(ctx, dashboardFailedStands, arg.RowLimit, arg.Now)
+	rows, err := q.db.Query(ctx, dashboardFailedStands, arg.RowLimit, arg.RemovedIds, arg.Now)
 	if err != nil {
 		return nil, err
 	}
