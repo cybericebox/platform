@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # The retention policy (CONTRIBUTING.md, "Retention"), run by Promote right after a release and by hand (Retention workflow).
 #   retention.sh                    environment: DRY_RUN (true|false, default true), IMAGES, CHART_REPO (empty: no chart), PRUNE_FROM, PRUNE_KEEP,
-#                                   MAIN_REF (default origin/main); GH_TOKEN and the Docker Hub credentials when DRY_RUN is false;
+#                                   MAIN_REF (default origin/main); RELEASED (the version Promote has just published, else empty); GH_TOKEN and the Docker Hub credentials when DRY_RUN is false;
 #                                   STRICT (default true): when false, a deletion that failed or was refused (Docker Hub may refuse an
 #                                   immutable tag) is reported but the exit status stays 0, so a promote that has already published
 #                                   the release does not turn red; it is always listed (warnings and the step summary)
 # A final tag counts only when its commit is part of main (Promote merges every released line into main): a tag made by hand on
-# any other commit changes neither the newest line nor the window, so it can never make a real release look old.
+# any other commit changes neither the newest line nor the window, so it can never make a real release look old. The one exception is
+# RELEASED: Promote runs this before its pull request into main has merged, so it names the version it has just published.
 # The git tag and the release page of a version are deleted only when all its images and chart versions are gone, so a refused
 # deletion is found again by the next run.
 # 1. candidates (vX.Y.Z-rc.N) of every version that has been released: images, chart, pre-release page and git tag
@@ -30,7 +31,7 @@ only_ours() {
   while read -r t; do
     [[ -n "$t" ]] || continue
     [[ "$t" =~ $VERSION_SHAPE ]] || continue
-    if [[ "$t" != *-rc.* ]] && ! git merge-base --is-ancestor "refs/tags/$t^{commit}" "${MAIN_REF:-origin/main}" 2>/dev/null; then
+    if [[ "$t" != *-rc.* && "$t" != "${RELEASED:-}" ]] && ! git merge-base --is-ancestor "refs/tags/$t^{commit}" "${MAIN_REF:-origin/main}" 2>/dev/null; then
       echo "ignored: $t is a final tag whose commit is not part of main" >&2
       continue
     fi

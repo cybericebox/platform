@@ -66,6 +66,20 @@ check "a final tag outside main is ignored (v1.11.0 is not pruned)" 0 "$(grep -c
 check "the ignored tag is said" 1 "$(grep -c 'ignored: v1.99.0' <<<"$out")"
 command git tag -d v1.99.0 >/dev/null
 
+# --- Promote runs retention before main has the release: the version it names counts, and nothing else off main
+command git checkout -q --detach HEAD
+command git commit -q --allow-empty -m released
+command git tag v1.12.0
+command git checkout -q main
+DRY_RUN=true
+out=$(retention 2>&1)
+check "not yet on main and not named: its candidate stays" 0 "$(grep -c 'would delete img1:v1.12.0-rc.1' <<<"$out")"
+out=$(RELEASED=v1.12.0 retention 2>&1)
+check "named as released: its candidate goes" 1 "$(grep -c 'would delete img1:v1.12.0-rc.1' <<<"$out")"
+command git tag -d v1.12.0 >/dev/null
+out=$(RELEASED=v1.12.0 retention 2>&1)
+check "named but never tagged (a failed promote): its candidate stays" 0 "$(grep -c 'would delete img1:v1.12.0-rc.1' <<<"$out")"
+
 # --- a refused deletion: the rest goes on, the tag of that candidate stays, it is reported, the exit status follows STRICT
 # shellcheck disable=SC2329
 hub_delete() { if [[ "$1 $2" == "img1 v1.10.0-rc.1" ]]; then hub_failed+=("img1:v1.10.0-rc.1 (HTTP 403)"); return 1; fi; echo "del $1 $2"; }

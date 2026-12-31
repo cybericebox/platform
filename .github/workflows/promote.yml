@@ -202,4 +202,6 @@ jobs:
     with:
       dry_run: ${{ inputs.dry_run }}
       strict: false # the release is public by now; a refused deletion is reported and does not turn this run red
+      # main gets the commit later (by the pull request above): name the version, and only once it is published
+      released: ${{ needs.release.result == 'success' && needs.verify.outputs.version || '' }}
     secrets: inherit
