@@ -33,6 +33,7 @@ vi.mock("@/api/exercises/deploy", () => ({ checkDeployFlag: vi.fn(), getTestRunL
   listDeploys: vi.fn().mockResolvedValue([]), deployVariant: vi.fn(), deployStatus: vi.fn().mockResolvedValue({ Phase: "Provisioning", Ready: false }),
   destroyDeploy: vi.fn().mockResolvedValue(undefined), openDeployLink: vi.fn(),
 }))
+vi.mock("@/api/exercises/solveCheck", async (orig) => ({ ...(await orig<typeof import("@/api/exercises/solveCheck")>()), getSolveCheck: vi.fn().mockResolvedValue({ Available: false, Check: null, Tasks: [] }) }))
 vi.mock("@/api/exercises/grants", async (orig) => ({ ...(await orig<typeof import("@/api/exercises/grants")>()), listModuleGrants: vi.fn(), setModuleAuthor: vi.fn(), listGroupOptions: vi.fn().mockResolvedValue([]) }))
 vi.mock("@/api/events/list", () => ({ listEventOptions: vi.fn().mockResolvedValue([{ ID: "ev9", Name: "Spring Cup", Tag: "spring" }]), listNearestEvents: vi.fn().mockResolvedValue([{ ID: "ev9", Name: "Spring Cup", Tag: "spring" }]), getEventOption: vi.fn().mockRejectedValue(new Error("missing")) }))
 vi.mock("@/api/exercises/versions", () => ({
@@ -45,6 +46,7 @@ vi.mock("@/api/exercises/versions", () => ({
 import { createExercise, getExercise, getExerciseUsage } from "@/api/exercises/catalog"
 import { deployVariant, listDeploys } from "@/api/exercises/deploy"
 import { listModuleGrants, setModuleAuthor } from "@/api/exercises/grants"
+import { getSolveCheck, type SolveView } from "@/api/exercises/solveCheck"
 import { ApiError } from "@/api/client"
 import { getDraft, getVersion, listVersions, saveDraft } from "@/api/exercises/versions"
 import { OWNERSHIP } from "@/test/exerciseFixtures"
@@ -163,6 +165,18 @@ describe("exercise editor — W4 rights", () => {
     expect(items[0]).not.toHaveAttribute("data-disabled")
     expect(items[1]).toHaveAttribute("data-disabled")
     expect(within(items[1]).getByText("exercises.infra.blocked")).toBeInTheDocument()
+  })
+
+  it.each([true, false])("offers the test and the check by solving to whoever may test the module only (%s)", async (may) => {
+    h.access = adminAccess
+    vi.mocked(getExercise).mockResolvedValue({ ...base, Permissions: { ...all, CanTest: may } })
+    vi.mocked(getSolveCheck).mockResolvedValue({ Available: may, Check: null, Tasks: [] } as unknown as SolveView)
+    render(<ExercisePage exerciseId="ex-1" versionId={null} />)
+    await screen.findByRole("button", { name: "admin.exPage.action.edit" })
+    await waitFor(() => expect(getSolveCheck).toHaveBeenCalled())
+    await act(async () => {})
+    expect(screen.queryAllByRole("button", { name: "admin.exPage.action.test" })).toHaveLength(may ? 1 : 0)
+    expect(screen.queryAllByRole("button", { name: "exercises.solve.action" })).toHaveLength(may ? 1 : 0)
   })
 
   it("shows the author's running test lab and opens its page instead of starting a second", async () => {
