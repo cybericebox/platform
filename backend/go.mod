@@ -8,7 +8,7 @@ require (
 	cloud.google.com/go/recaptchaenterprise/v2 v2.30.0
 	github.com/caarlos0/env/v11 v11.4.2
 	github.com/cybericebox/cyber-brain-api v0.0.0-20261230220024-fe6b3d72a1b2
-	github.com/cybericebox/laboratory v1.11.0-rc.1.0.20261225130351-9aa8944cd725
+	github.com/cybericebox/laboratory v1.12.0-rc.1
 	github.com/gin-gonic/gin v1.12.0
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/gofrs/uuid v4.4.0+incompatible
