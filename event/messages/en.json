@@ -3746,6 +3746,7 @@
   "participation.noTeam.createFailed": "Could not create the team. Check the name and fields.",
   "participation.noTeam.fieldsFailed": "Could not load the team fields.",
   "participation.noTeam.frozen": "Team rosters are closed. Contact the organizers to get into a team.",
+  "participation.noTeam.invite": "Create a team or join one",
   "participation.noTeam.frozenAtStart": "After the start only the organisers add people to teams",
   "participation.noTeam.title": "You are not in a team yet",
   "participation.noTeam.full": "The team is already full. Ask for an invitation to another team or create your own.",

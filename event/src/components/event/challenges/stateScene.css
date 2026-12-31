@@ -6,6 +6,8 @@
 .event-scene:has(~*)>.event-state{display:none}
 .event-scene h2{font-size:var(--ib-fs-20)}
 .event-scene__note{min-height:1.5em;color:var(--ib-dim);font-size:var(--ib-fs-14);line-height:1.5}
+/* A form the state asks for stands under its words, in a narrow column. */
+.event-scene>.event-pp-one{width:min(100%,440px);margin-top:var(--ib-3);text-align:left}
 .event-scene__numbers{display:flex;justify-content:center;gap:var(--ib-8)}
 .event-scene__numbers>div{display:flex;flex-direction:column}
 .event-scene__numbers dd{order:-1;margin:0;color:var(--ib-ink);font-size:var(--ib-fs-32);font-weight:var(--ib-w-bold);line-height:1.15}

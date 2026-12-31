@@ -3746,6 +3746,7 @@
   "participation.noTeam.createFailed": "Не вдалося створити команду. Перевірте назву й поля.",
   "participation.noTeam.fieldsFailed": "Не вдалося завантажити поля команди.",
   "participation.noTeam.frozen": "Склад команд закрито. Щоб потрапити до команди, зверніться до організаторів.",
+  "participation.noTeam.invite": "Створіть команду або приєднайтеся",
   "participation.noTeam.frozenAtStart": "Після старту до команди додають лише організатори",
   "participation.noTeam.title": "Ви ще не в команді",
   "participation.noTeam.full": "Команда вже заповнена. Попросіть запрошення до іншої команди або створіть свою.",
