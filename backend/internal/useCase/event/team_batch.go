@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/rs/zerolog/log"
 
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventAnswerFileRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventConfigRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventFormRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
@@ -21,6 +22,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/model"
 	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
+	eventFormModel "github.com/cybericebox/platform/backend/internal/model/eventForm"
 	eventJournalModel "github.com/cybericebox/platform/backend/internal/model/eventJournal"
 	eventTeamModel "github.com/cybericebox/platform/backend/internal/model/eventTeam"
 	participantModel "github.com/cybericebox/platform/backend/internal/model/participant"
@@ -208,6 +210,7 @@ func (u *EventUseCase) CreateManagedTeams(ctx context.Context, eventID, by uuid.
 	}
 
 	existing := make([]*eventTeamModel.EventTeam, len(teams))
+	usedFiles := map[uuid.UUID]bool{}
 	newTeams := 0
 	for i, team := range teams {
 		found, lookupErr := teamRepo.GetByName(txCtx, eventID, team.name)
@@ -234,9 +237,14 @@ func (u *EventUseCase) CreateManagedTeams(ctx context.Context, eventID, by uuid.
 					return BatchTeamsResult{}, fieldErr
 				}
 				issues = append(issues, BatchTeamIssue{Team: i, Code: BatchIssueTeamFields, Field: refusedQuestion(fieldErr)})
-			} else if len(bound.files) > 0 {
-				return BatchTeamsResult{}, eventTeamModel.ErrEventTeamFieldsInvalid.WithMessage("Files cannot be attached to teams built in a batch").Err()
 			} else {
+				// An uploaded file is the answer of one team.
+				for _, file := range bound.files {
+					if usedFiles[file] {
+						return BatchTeamsResult{}, eventTeamModel.ErrEventTeamFieldsInvalid.WithMessage("One file cannot answer for two teams").Err()
+					}
+					usedFiles[file] = true
+				}
 				teams[i].bound = bound
 			}
 		}
@@ -339,6 +347,9 @@ func (u *EventUseCase) CreateManagedTeams(ctx context.Context, eventID, by uuid.
 			if len(team.fields) > 0 {
 				if fieldErr := saveTeamFields(txCtx, txRepo, eventID, created.ID, team.bound); fieldErr != nil {
 					return BatchTeamsResult{}, model.ErrPlatform.WithError(fieldErr).WithMessage("Failed to save team fields").Err()
+				}
+				if err = team.bound.attach(txCtx, eventAnswerFileRepo.New(txRepo), eventID, eventFormModel.AnswerScopeTeam, created.ID); err != nil {
+					return BatchTeamsResult{}, err
 				}
 			}
 			target = created
