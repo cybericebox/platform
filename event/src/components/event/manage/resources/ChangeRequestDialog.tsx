@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field";
 import { useT } from "@/i18n/useT"
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 
@@ -56,7 +57,7 @@ export function ChangeRequestDialog({eventID, allocated, to, open, onClose, onSe
         <div className="event-resources-form">
             <div className="event-manage-field">
                 <label htmlFor="resources-extra">{t("manage.resources.request.extra")}</label>
-                <input {...props("extraGB")} id="resources-extra" className="event-manage-input" type="text" inputMode="decimal" autoComplete="off" value={draft.extraGB} onChange={change => set({extraGB: change.target.value})} disabled={busy} />{fieldIssue("extraGB")}
+                <PlainNumberField {...props("extraGB")} id="resources-extra" decimal min={0} className="event-manage-input" value={draft.extraGB} onChange={change => set({extraGB: change.target.value})} disabled={busy} />{fieldIssue("extraGB")}
                 {previewable && <p className="event-resources-form__help">{t("manage.resources.request.preview", {from: formatGB(allocated.MemoryBytes), to: formatGB(enlarged(allocated, extra).MemoryBytes)})}</p>}
             </div>
             <div className="event-manage-field"><span>{t("manage.resources.request.extend")}</span><EventDateTimePicker {...props("extendTo")} ariaLabel={t("manage.resources.request.extend")} value={draft.extendTo} onChange={value => set({extendTo: value})} allowClear disabled={busy} />{fieldIssue("extendTo")}</div>

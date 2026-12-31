@@ -8,7 +8,7 @@ import { UsersAnalytics } from "@/components/analytics/users/UsersAnalytics"
 
 function UsersAnalyticsPage() {
   const t = useT()
-  return <SectionPage title={t("admin.platformAnalytics.users.title")} subtitle={t("admin.platformAnalytics.users.subtitle")} autoRefresh="off">
+  return <SectionPage title={t("admin.platformAnalytics.users.title")}>
     <UsersAnalytics />
   </SectionPage>
 }

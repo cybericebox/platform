@@ -7,7 +7,7 @@ import Link from "next/link"
 import {
   BrainCircuit,
   Archive, ArchiveRestore, ArrowLeft, BookOpen, Camera, Copy, Check, CircleAlert, Download, Ellipsis, Eye, FileCode, History, Pencil, Play,
-  RotateCcw, Send, ShieldCheck, Trash2, Upload } from "lucide-react"
+  RotateCcw, Trash2, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -50,10 +50,14 @@ export type ExerciseHeaderProps = {
   booking?: { From: string; To: string }
   onCancelBooking?: () => void
   usageEvents: string[]
+  /** Events that use the module and that the reader does not see: it is in use all the same. */
+  otherEvents?: number
   onRetrySave: () => void
   onCancelNew: (event: React.MouseEvent) => void
   /** Opens the start of a test lab (the page asks which variant). */
   onTest: () => void
+  /** A test is being started without the dialog: the button says so. */
+  testing?: boolean
   /** The caller already has a test lab running for this exercise: its lease end (ISO). */
   activeTestUntil?: string | null
   onOpenTest?: () => void
@@ -71,18 +75,13 @@ export type ExerciseHeaderProps = {
   onDelete: () => void
   /** “Document”: the document the editor builds from the current state. */
   onDocument?: () => void
-  /** Admins, catalog exercises: open the access level dialog. */
-  onAccess?: () => void
   /** Managers, published event exercises: propose to the catalog. */
-  onPropose?: () => void
   /** Goes on with the module in a conversation with Cyber Brain. */
   onAssistant?: () => void
   /** Whoever may create modules and reads this one in full: copy it. */
   onDuplicate?: () => void
   /** Whoever may test: walk through the module as a participant reads it, without its laboratory. */
   onPreview?: () => void
-  /** A proposal is already under review: the propose action is shown disabled. */
-  proposalPending?: boolean
   /** Render only when a working, separately approved reimport destination exists. */
   onImportUpdate?: () => void
 }
@@ -145,13 +144,12 @@ function SaveIndicator({ status, onRetry, stored }: { status: AutosaveStatus; on
 
 function MoreMenu(props: ExerciseHeaderProps) {
   const t = useT()
-  const { permissions, archived, revertable, usageEvents, busy } = props
+  const { permissions, archived, usageEvents, otherEvents = 0, busy } = props
   const snapshot = permissions.write && !archived
-  const revert = permissions.write && revertable && !archived
-  const access = Boolean(props.onAccess || props.onPropose)
   const transfer = Boolean(props.onDuplicate || props.onAssistant) || permissions.export || (permissions.write && !archived && props.onImportUpdate)
   const lifecycle = permissions.archive || permissions.write || permissions.delete
-  const inUse = usageEvents.length > 0
+  const inUse = usageEvents.length + otherEvents > 0
+  const usedBy = [...usageEvents.map((name) => t("admin.exPage.action.eventName", { name })), ...(otherEvents > 0 ? [t("admin.exPage.action.otherEvents", { count: otherEvents })] : [])].join(", ")
   return <DropdownMenu>
     <HoverTooltip text={t("admin.exPage.action.more")}>
       <DropdownMenuTrigger asChild>
@@ -172,16 +170,6 @@ function MoreMenu(props: ExerciseHeaderProps) {
         {props.onPreview && <DropdownMenuItem className="gap-2" disabled={busy} onSelect={props.onPreview}><Eye aria-hidden="true" className={ICON} />{t("exercises.preview.action")}</DropdownMenuItem>}
         {snapshot && <DropdownMenuItem className="gap-2" onSelect={props.onSnapshot}><Camera aria-hidden="true" className={ICON} />{t("admin.exPage.action.snapshot")}</DropdownMenuItem>}
       </DropdownMenuGroup>
-      {access && <>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup aria-label={t("exercises.grants.title")}>
-          {props.onAccess && <DropdownMenuItem className="gap-2" onSelect={props.onAccess}><ShieldCheck aria-hidden="true" className={ICON} />{t("exercises.grants.menu")}</DropdownMenuItem>}
-          {props.onPropose && <>
-            <DropdownMenuItem className="gap-2" disabled={busy || props.proposalPending} onSelect={props.onPropose}><Send aria-hidden="true" className={ICON} />{t("exercises.propose.button")}</DropdownMenuItem>
-            {props.proposalPending && <p className="px-2 pb-1.5 pl-8 text-xs text-muted-foreground">{t("exercises.badge.pending")}</p>}
-          </>}
-        </DropdownMenuGroup>
-      </>}
       {transfer && <>
         <DropdownMenuSeparator />
         <DropdownMenuGroup aria-label={t("admin.exGeneral.transfer")}>
@@ -197,13 +185,9 @@ function MoreMenu(props: ExerciseHeaderProps) {
           {permissions.archive && (archived
             ? <DropdownMenuItem className="gap-2" onSelect={props.onUnarchive}><ArchiveRestore aria-hidden="true" className={ICON} />{t("admin.exPage.action.unarchive")}</DropdownMenuItem>
             : <DropdownMenuItem className="gap-2" onSelect={props.onArchive}><Archive aria-hidden="true" className={ICON} />{t("admin.exPage.action.archive")}</DropdownMenuItem>)}
-          {revert && <>
-            <DropdownMenuItem className="gap-2 text-destructive focus:text-destructive" onSelect={props.onRevert}><RotateCcw aria-hidden="true" className={ICON} />{t("admin.exPage.action.revert")}</DropdownMenuItem>
-            <p className="px-2 pb-1.5 pl-8 text-xs text-muted-foreground">{t("admin.exPage.action.revertHint")}</p>
-          </>}
           {permissions.delete && <>
             <DropdownMenuItem className="gap-2 text-destructive focus:text-destructive" disabled={inUse} onSelect={props.onDelete}><Trash2 aria-hidden="true" className={ICON} />{t("admin.exPage.action.delete")}</DropdownMenuItem>
-            {inUse && <p className="px-2 pb-1.5 pl-8 text-xs text-muted-foreground">{t("admin.exPage.action.deleteInUse", { events: usageEvents.map((name) => t("admin.exPage.action.eventName", { name })).join(", ") })}</p>}
+            {inUse && <p className="px-2 pb-1.5 pl-8 text-xs text-muted-foreground">{t("admin.exPage.action.deleteInUse", { events: usedBy })}</p>}
           </>}
         </DropdownMenuGroup>
       </>}
@@ -226,7 +210,7 @@ export function ExerciseHeader(props: ExerciseHeaderProps) {
       </div>
     </div>
     <div className="general-utilities">
-      {!(created && mode !== "readonly" && mode !== "version") && <HoverTooltip text={t("admin.exGuide.zavdannia")} describe><Button asChild variant="outline" size="icon" className="general-utility"><Link href={guideHref("zavdannia")} aria-label={t("admin.exGuide.zavdannia")}><BookOpen aria-hidden="true" className={ICON} /></Link></Button></HoverTooltip>}
+      {!(created && mode !== "readonly" && mode !== "version") && <HoverTooltip text={t("admin.exGuide.module")} describe><Button asChild variant="outline" size="icon" className="general-utility"><Link href={guideHref("module")} aria-label={t("admin.exGuide.module")}><BookOpen aria-hidden="true" className={ICON} /></Link></Button></HoverTooltip>}
       {mode === "version" && <HoverTooltip text={t("admin.exPage.action.history")} describe>
         <Button type="button" variant="outline" size="icon" className="general-utility" aria-label={t("admin.exPage.action.history")} onClick={props.onHistory}><History aria-hidden="true" className={ICON} /></Button>
       </HoverTooltip>}
@@ -236,21 +220,29 @@ export function ExerciseHeader(props: ExerciseHeaderProps) {
     </div>
     {mode !== "readonly" && mode !== "version" && <div className="general-primary-actions">
       {created && testAvailable && <span className="general-direct-test">{(() => {
-        const button = <Button type="button" variant="outline" disabled={busy || Boolean(props.testBlocked)} onClick={props.onTest}>
+        const button = <Button type="button" variant="outline" busy={props.testing} busyLabel={t("ed.d.start.busy")} disabled={busy || Boolean(props.testBlocked)} onClick={props.onTest}>
           <Play aria-hidden="true" className={cn(ICON, "mr-1.5 general-test-icon")} /><span className="general-test-label">{t("admin.exPage.action.test")}</span>
         </Button>
         return props.testBlockedReason ? <HoverTooltip text={props.testBlockedReason} describe>{button}</HoverTooltip> : button
       })()}</span>}
       {mode === "new" && <Button asChild variant="outline"><Link href="/" data-allow-leave onClick={props.onCancelNew}>{t("admin.ex.create.cancel")}</Link></Button>}
       {mode === "view" && permissions.write && !archived && <Button type="button" disabled={busy} onClick={props.onEdit}><Pencil aria-hidden="true" className={cn(ICON, "mr-1.5")} />{t("admin.exPage.action.edit")}</Button>}
-      {(mode === "edit" || mode === "new") && (() => {
+      {/* Only while editing and only when the working copy differs from the published one. */}
+      {mode === "edit" && permissions.write && props.revertable && !archived && <span className="general-direct-test">
+        <HoverTooltip text={t("admin.exPage.action.revertHint")} describe>
+          <Button type="button" variant="outline" disabled={busy} onClick={props.onRevert}><RotateCcw aria-hidden="true" className={cn(ICON, "mr-1.5 general-test-icon")} /><span className="general-test-label">{t("admin.exPage.action.revert")}</span></Button>
+        </HoverTooltip>
+      </span>}
+      {/* A draft saves itself: «Done» only leaves editing. A new module is made by «Save». */}
+      {mode === "edit" && <Button type="button" variant="outline" disabled={busy} onClick={props.onDone}><Check aria-hidden="true" className={cn(ICON, "mr-1.5")} />{t("admin.exPage.action.done")}</Button>}
+      {mode === "new" && (() => {
         // «Save» stands there from the start; until there is something to save it says what is missing.
         const button = <Button type="button" disabled={busy || Boolean(props.saveBlockedReason)} onClick={props.onDone}><Check aria-hidden="true" className={cn(ICON, "mr-1.5")} />{t("admin.exPage.action.save")}</Button>
         return props.saveBlockedReason ? <HoverTooltip text={props.saveBlockedReason} describe="always">{button}</HoverTooltip> : button
       })()}
       {permissions.publish && mode !== "new" && (publishable || props.running === "publish") && (() => {
         const publishing = props.running === "publish"
-        const button = <Button type="button" variant="outline" className="general-publish" busy={publishing} busyLabel={t("admin.exPage.action.publishing")} disabled={!publishable || busy || Boolean(props.publishBlockedReason)} onClick={props.onPublish}>{t("admin.exPage.action.publish")}</Button>
+        const button = <Button type="button" variant={mode === "edit" ? "default" : "outline"} className="general-publish" busy={publishing} busyLabel={t("admin.exPage.action.publishing")} disabled={!publishable || busy || Boolean(props.publishBlockedReason)} onClick={props.onPublish}>{t("admin.exPage.action.publish")}</Button>
         return props.publishBlockedReason ? <HoverTooltip text={props.publishBlockedReason} describe>{button}</HoverTooltip> : button
       })()}
     </div>}

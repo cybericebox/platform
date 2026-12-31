@@ -20,10 +20,10 @@ const save = () => screen.getByRole("button", {name: "Зберегти"}) as HTM
 describe("when a module shows", () => {
     it("keeps each field in the line of its choice, filled and working only while the choice is ticked", () => {
         const onSave = open();
-        const field = screen.getByRole("textbox", {name: "Хвилин після старту"}) as HTMLInputElement;
+        const field = screen.getByRole("spinbutton", {name: "Хвилин після старту"}) as HTMLInputElement;
         expect(field.value).toBe("30");
         expect(field.disabled).toBe(true);
-        expect((screen.getByRole("textbox", {name: "Хвилин після показу"}) as HTMLInputElement).value).toBe("60");
+        expect((screen.getByRole("spinbutton", {name: "Хвилин після показу"}) as HTMLInputElement).value).toBe("60");
         fireEvent.click(screen.getByRole("radio", {name: "Через кілька хвилин після старту"}));
         expect(field.disabled).toBe(false);
         fireEvent.change(field, {target: {value: "0"}});
@@ -52,9 +52,9 @@ describe("when a module shows", () => {
         const onSave = vi.fn();
         render(<ShowingDialog initial={atStart} subject="Web" inPart={false} window={window} busy={false} onCancel={vi.fn()} onSave={onSave} />);
         fireEvent.click(screen.getByRole("radio", {name: "Через кілька хвилин після старту"}));
-        fireEvent.change(screen.getByRole("textbox", {name: "Хвилин після старту"}), {target: {value: "600"}});
+        fireEvent.change(screen.getByRole("spinbutton", {name: "Хвилин після старту"}), {target: {value: "600"}});
         expect(screen.getByRole("alert").textContent).toMatch(/^Поза часом заходу/);
-        fireEvent.change(screen.getByRole("textbox", {name: "Хвилин після старту"}), {target: {value: "30"}});
+        fireEvent.change(screen.getByRole("spinbutton", {name: "Хвилин після старту"}), {target: {value: "30"}});
         cleanup();
         render(<ShowingDialog initial={{...atStart, OpenMode: SHOWING.atTime, OpenAt: "2027-01-07T10:00:00Z", CloseAt: "2027-01-07T09:30:00Z"}} subject="Web" inPart={false} window={window} busy={false} onCancel={vi.fn()} onSave={onSave} />);
         expect(screen.getByRole("alert").textContent).toBe("Сховати можна лише після показу.");

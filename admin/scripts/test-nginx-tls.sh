@@ -286,7 +286,7 @@ check "J3 effective capabilities empty" 0000000000000000 "$(docker exec "$C" sh 
 stop "$C"
 
 echo "== M trailing slash (the export has trailingSlash: every page is <route>/index.html)"
-ROUTE=agents
+ROUTE=events
 C=$(start slash) || { bad "container did not start"; exit 1; }
 B=http://127.0.0.1:$(port "$C" 8080)
 loc() { curl -s -D - -o /dev/null --max-time 10 "$@" | tr -d '\r' | awk 'tolower($1)=="location:" {print $2}'; }

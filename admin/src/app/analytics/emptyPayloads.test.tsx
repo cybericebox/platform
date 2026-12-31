@@ -6,20 +6,19 @@ vi.mock("@/api/client", async (importOriginal) => ({ ...(await importOriginal<ty
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams("period=30d"),
   useRouter: () => ({ replace: vi.fn() }),
-  usePathname: () => "/analytics",
+  usePathname: () => "/analytics/users",
 }))
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children?: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }))
 vi.mock("echarts-for-react", () => ({ default: () => <div data-testid="echart" /> }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ can: () => true }) }))
 
-import Overview from "./page"
 import Users from "./users/page"
 import Events from "./events/page"
-import Tasks from "./tasks/page"
+import Tasks from "./catalog/page"
 import Infrastructure from "./infrastructure/page"
 import Notifications from "./notifications/page"
 
-const pages = { overview: Overview, users: Users, events: Events, tasks: Tasks, infrastructure: Infrastructure, notifications: Notifications }
+const pages = { users: Users, events: Events, tasks: Tasks, infrastructure: Infrastructure, notifications: Notifications }
 
 // The backend may answer with nothing for a part of a report (empty data, an older daemon): the page shows its
 // empty states, never an error screen.

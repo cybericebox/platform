@@ -22,7 +22,7 @@ export function RetentionSettings() {
   return (
     <>
         <LimitSettingsCard card="retention" title={t("admin.limits.card.retention.title")} description={t("admin.limits.card.retention.description")}
-          groups={GROUPS} units={UNITS} labelKey={labelKey} />
+          groups={GROUPS} units={UNITS} labelKey={labelKey} frames />
     </>
   )
 }

@@ -33,6 +33,15 @@ describe("FileInput", () => {
     expect(onFile).not.toHaveBeenCalled()
   })
 
+  it("makes the whole field the button when a zone is drawn", () => {
+    const onFile = vi.fn()
+    const { container } = render(<FileInput id="f" file={null} onFile={onFile} zone={<span>drop here</span>} />)
+    expect(screen.getByText("drop here").closest("label")).toHaveAttribute("for", "f")
+    expect(screen.queryByText("admin.exImport.chooseFile")).toBeNull()
+    fireEvent.drop(container.firstElementChild!, { dataTransfer: { files: [zip] } })
+    expect(onFile).toHaveBeenCalledWith(zip)
+  })
+
   it("labels the button with the input, so the picker opens from it", () => {
     render(<FileInput id="f" file={null} onFile={vi.fn()} />)
     expect(screen.getByText("admin.exImport.chooseFile")).toHaveAttribute("for", "f")

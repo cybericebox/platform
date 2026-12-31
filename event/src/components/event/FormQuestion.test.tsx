@@ -25,7 +25,7 @@ describe("FormQuestion", () => {
         expect(html).toContain("ib-field event-join-question is-invalid");
         expect(html).toContain('<p class="ib-field__error" id="q3-error" role="alert">Заповніть</p>');
         expect(html).toContain('aria-invalid="true"');
-        expect(html).toContain('aria-describedby="q3-error"');
-        expect(html).toContain('class="ib-select"');
+        expect(html).toContain('aria-describedby="q3-error ');
+        expect(html).toContain('aria-haspopup="menu"');
     });
 });

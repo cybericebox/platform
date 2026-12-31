@@ -183,7 +183,7 @@ export function StandDetails({eventID, teamID, canManage, facts, actions, onClos
         <div className="event-stands__detail">
             {detail.isError && !data ? <EventLoadError compact message={standErrorMessage(detail.error, t("manage.labs.detail.loadFailed"))} error={detail.error} onRetry={() => void detail.refetch()} />
                 : !data ? <EventLoading compact />
-                : data.Labs.length === 0 ? <EmptyState compact message={t("manage.labs.detail.empty")} />
+                : data.Labs.length === 0 ? <EmptyState kind="stand" compact message={t("manage.labs.detail.empty")} />
                 : <ul className="event-stands__challenges">{data.Labs.map(lab => <LabBlock key={lab.Lab?.ID ?? lab.ChallengeID} eventID={eventID} teamID={data.TeamID} lab={lab} canManage={canManage} />)}</ul>}
             {/* What the laboratory itself reports, for whoever looks for a fault: folded until asked for. */}
             {data && (data.Group || data.Labs.some(lab => lab.Lab)) && <PanelBlock id="stand-technical" icon={Wrench} title={t("manage.labs.detail.technical")} closed>

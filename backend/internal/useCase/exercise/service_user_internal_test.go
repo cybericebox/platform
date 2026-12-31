@@ -22,7 +22,35 @@ type serviceImages struct {
 func (s serviceImages) ResolveImageServices(_ context.Context, images []string) []imageRegistryUseCase.ImageServiceInfo {
 	out := make([]imageRegistryUseCase.ImageServiceInfo, 0, len(images))
 	for _, image := range images {
-		out = append(out, imageRegistryUseCase.ImageServiceInfo{Image: image, Known: s.known[image], Reason: s.reason[image]})
+		info := imageRegistryUseCase.ImageServiceInfo{Image: image, Known: s.known[image], Reason: s.reason[image]}
+		if info.Known {
+			info.Service.Cmd = []string{"/app"}
+		}
+		out = append(out, info)
+	}
+	return out
+}
+
+// An image that declares nothing to run is published only with the device's own command.
+func TestRequireServiceCommandKnown(t *testing.T) {
+	image := "docker.io/acme/bare:1"
+	device := exerciseModel.Device{ID: uuid.Must(uuid.NewV7()), Name: "web", Type: exerciseModel.DeviceTypeNode, Image: image, Bootstrap: exerciseModel.Bootstrap{Script: "true"}}
+	u := &ExerciseUseCase{images: bareImages{}}
+	variants := []exerciseModel.Variant{{Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{device}}}}
+	err := u.requireServiceUsersKnown(context.Background(), uuid.Must(uuid.NewV7()), variants)
+	require.ErrorIs(t, err, exerciseModel.ErrServiceCommandUnknown.Err())
+
+	variants[0].Topology.Devices[0].Command = []string{"/app"}
+	require.NoError(t, u.requireServiceUsersKnown(context.Background(), uuid.Must(uuid.NewV7()), variants))
+}
+
+// bareImages knows every image as one that declares no program.
+type bareImages struct{ IImageAccess }
+
+func (bareImages) ResolveImageServices(_ context.Context, images []string) []imageRegistryUseCase.ImageServiceInfo {
+	out := make([]imageRegistryUseCase.ImageServiceInfo, 0, len(images))
+	for _, image := range images {
+		out = append(out, imageRegistryUseCase.ImageServiceInfo{Image: image, Known: true})
 	}
 	return out
 }

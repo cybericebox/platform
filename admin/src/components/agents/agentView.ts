@@ -23,14 +23,6 @@ export function parsePriority(text: string): number | null {
   return number <= AGENT_PRIORITY_MAX ? number : null
 }
 
-/** "4 vCPU · 8 GiB"; a null limit of a seen agent means no limit, an unseen agent has no capacity yet. */
-export function capacityText(agent: Agent): string {
-  const { CPUMillicores, MemoryBytes, SeenAt } = agent.Capacity
-  if (!SeenAt) return "—"
-  const unlimited = t("admin.agents.capacity.unlimited")
-  return t("admin.agents.capacity.value", { cpu: CPUMillicores === null ? unlimited : formatCpu(CPUMillicores), memory: MemoryBytes === null ? unlimited : formatBytes(MemoryBytes) })
-}
-
 export function certDaysLeft(agent: Agent, now = Date.now()): number | null {
   if (!agent.CertExpiresAt) return null
   return Math.floor((new Date(agent.CertExpiresAt).getTime() - now) / 86_400_000)

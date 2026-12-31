@@ -36,6 +36,7 @@ POST /admin/errors/settings/test | errors.manage | all: super_admin,sysadmin
 GET /admin/errors/stream | errors.view | all: admin_viewer,super_admin,sysadmin
 GET /admin/fairplay/findings | audit.addresses | all: super_admin | 2fa
 GET /admin/fairplay/findings/:findingID/evidence | audit.addresses | all: super_admin | 2fa
+GET /analytics/catalog | analytics.view | all: admin,admin_viewer,super_admin
 GET /analytics/events | analytics.view | all: admin,admin_viewer,super_admin
 GET /analytics/events/export.csv | analytics.view | all: admin,admin_viewer,super_admin
 GET /analytics/events/table | analytics.view | all: admin,admin_viewer,super_admin
@@ -73,6 +74,11 @@ DELETE /brain/inference | brain.connection | all: super_admin | 2fa
 GET /brain/inference | brain.connection | all: super_admin | 2fa
 PUT /brain/inference | brain.connection | all: super_admin | 2fa
 POST /brain/inference/check | brain.connection | all: super_admin | 2fa
+DELETE /brain/inference/roles/:role | brain.connection | all: super_admin | 2fa
+PUT /brain/inference/roles/:role | brain.connection | all: super_admin | 2fa
+POST /brain/inference/roles/:role/check | brain.connection | all: super_admin | 2fa
+GET /brain/state | brain.connection | all: super_admin | 2fa
+GET /brain/usage | brain.connection | all: super_admin | 2fa
 GET /events | event.see | all: admin,admin_viewer,super_admin
 POST /events | event.create | all: admin,super_admin
 DELETE /events/:id | event.delete | all: admin,super_admin | 2fa
@@ -435,7 +441,7 @@ POST /events/bulk/archive | event.archive | all: admin,super_admin
 GET /events/facets | event.see | all: admin,admin_viewer,super_admin
 GET /events/organizers | event.see | all: admin,admin_viewer,super_admin
 POST /events/self/render-grant | event.open | all: admin,admin_viewer,super_admin | event: event_analyst,event_communications,event_content,event_jury,event_lab_operator,event_manager,event_moderator,event_observer,event_owner,event_task_author,event_teams
-GET /exercises | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_uses
+GET /exercises | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_share,module_uses
 POST /exercises | module.create | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
 DELETE /exercises/:id | module.delete | all: admin,catalog_manager,super_admin | module: module_owner | event-module: event_manager,event_moderator,event_owner | 2fa
 GET /exercises/:id | module.open.full or module.open.participant | all: admin,admin_viewer,catalog_manager,super_admin | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_uses | event-module: event_manager,event_moderator,event_owner,event_task_author
@@ -450,10 +456,10 @@ POST /exercises/:id/duplicate | module.copy | all: super_admin | module: module_
 GET /exercises/:id/elevation | module.open.full | all: admin,admin_viewer,catalog_manager,super_admin | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
 POST /exercises/:id/elevation | module.elevation.request | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner
 POST /exercises/:id/files/lookup | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
-GET /exercises/:id/grants | module.access.grant | all: super_admin | module: module_owner | 2fa
-POST /exercises/:id/grants | module.access.grant | all: super_admin | module: module_owner | 2fa
-DELETE /exercises/:id/grants/:grantID | module.access.grant | all: super_admin | module: module_owner | 2fa
-PATCH /exercises/:id/grants/:grantID | module.access.grant | all: super_admin | module: module_owner | 2fa
+GET /exercises/:id/grants | module.access.grant or module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner,module_share | event-module: event_manager,event_moderator,event_owner,event_task_author
+POST /exercises/:id/grants | module.access.grant | all: super_admin | module: module_owner,module_share | 2fa
+DELETE /exercises/:id/grants/:grantID | module.access.grant | all: super_admin | module: module_owner,module_share | 2fa
+PATCH /exercises/:id/grants/:grantID | module.access.grant | all: super_admin | module: module_owner,module_share | 2fa
 POST /exercises/:id/images | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
 POST /exercises/:id/images/blobs | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
 GET /exercises/:id/images/blobs/:digest | module.edit | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
@@ -463,7 +469,10 @@ POST /exercises/:id/images/service | module.edit | all: admin,catalog_manager,su
 PUT /exercises/:id/owner | module.owner.replace | all: super_admin | module: module_owner | 2fa
 POST /exercises/:id/proposals | module.propose | all: admin,catalog_manager,super_admin | module: module_owner | event-module: event_manager,event_moderator,event_owner
 POST /exercises/:id/publish | module.publish | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner
-GET /exercises/:id/roles | module.access.grant | all: super_admin | module: module_owner | 2fa
+GET /exercises/:id/roles | module.access.grant | all: super_admin | module: module_owner,module_share | 2fa
+GET /exercises/:id/sharing | module.open.full | all: admin,admin_viewer,catalog_manager,super_admin | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+DELETE /exercises/:id/sharing/all-events | module.open.full | all: admin,admin_viewer,catalog_manager,super_admin | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
+GET /exercises/:id/statistics | module.usage | all: admin,admin_viewer,catalog_manager,super_admin | module: module_owner | event-module: event_manager,event_moderator,event_owner
 POST /exercises/:id/unarchive | module.archive | all: admin,catalog_manager,super_admin | module: catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner
 GET /exercises/:id/usage | module.usage | all: admin,admin_viewer,catalog_manager,super_admin | module: module_owner | event-module: event_manager,event_moderator,event_owner
 GET /exercises/:id/variant-stats | module.usage | all: admin,admin_viewer,catalog_manager,super_admin | module: module_owner | event-module: event_manager,event_moderator,event_owner
@@ -485,7 +494,7 @@ GET /exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try/
 POST /exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try/:runID/stop | module.checks | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
 POST /exercises/:id/versions/:versionID/variants/:variantID/opponents/try | module.checks | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner | event-module: event_manager,event_moderator,event_owner,event_task_author
 POST /exercises/answer-check | module.edit | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
-GET /exercises/authors | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_uses
+GET /exercises/authors | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_share,module_uses
 POST /exercises/bulk/archive | module.archive | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: catalog_editor,module_owner
 POST /exercises/bulk/unarchive | module.archive | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: catalog_editor,module_owner
 GET /exercises/capabilities | module.create or module.edit | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
@@ -500,8 +509,8 @@ GET /exercises/files/:fileID | module.files | all: admin,catalog_manager,super_a
 GET /exercises/files/:fileID/chunks/:index | module.files | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner
 GET /exercises/files/:fileID/inline | module.files | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner
 GET /exercises/files/:fileID/meta | module.files | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner
-GET /exercises/flag-policy | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_uses
-GET /exercises/format-guide | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_uses
+GET /exercises/flag-policy | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_share,module_uses
+GET /exercises/format-guide | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_share,module_uses
 POST /exercises/import | module.import | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: module_owner
 GET /exercises/import/example | module.import | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: module_owner
 GET /exercises/import/example/document | module.import | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: module_owner
@@ -511,8 +520,11 @@ POST /exercises/import/upload | module.import | all: admin,catalog_manager,super
 POST /exercises/import/uploaded | module.import | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: module_owner
 GET /exercises/proposals | module.proposals.decide | all: admin,catalog_manager,super_admin
 POST /exercises/proposals/:proposalID/approve | module.proposals.decide | all: admin,catalog_manager,super_admin
+GET /exercises/proposals/:proposalID/changes | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_share,module_uses
 POST /exercises/proposals/:proposalID/reject | module.proposals.decide | all: admin,catalog_manager,super_admin
-GET /exercises/tags | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_uses
+POST /exercises/proposals/:proposalID/return | module.proposals.decide | all: admin,catalog_manager,super_admin
+POST /exercises/proposals/:proposalID/withdraw | module.propose | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: module_owner
+GET /exercises/tags | module.list | all: admin,admin_viewer,catalog_manager,super_admin,sysadmin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,catalog_reader,module_export,module_owner,module_share,module_uses
 GET /exercises/test-labs/bookings | module.checks | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
 POST /exercises/test-labs/bookings | module.checks | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
 DELETE /exercises/test-labs/bookings/:bookingID | module.checks | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
@@ -631,7 +643,9 @@ GET /notifications/templates/inapp/latest | templates.view or broadcast.send | a
 POST /notifications/test | templates.edit | all: super_admin
 GET /notifications/types | templates.view | all: admin_viewer,super_admin
 GET /notifications/types/:type | templates.view | all: admin_viewer,super_admin
-GET /people/lookup | roles.grant or groups.manage or event.staff.grant or event.owner.replace or event.create or module.access.grant or module.owner.replace | all: admin,super_admin | event: event_manager,event_owner | module: module_owner
+GET /people/lookup | roles.grant or groups.manage or event.staff.grant or event.owner.replace or event.create or module.access.grant or module.owner.replace | all: admin,super_admin | event: event_manager,event_owner | module: module_owner,module_share
+GET /resource-requests | infra.operate or module.elevation.decide | all: super_admin,sysadmin
+GET /resource-requests/:kind/:requestID | infra.operate or module.elevation.decide | all: super_admin,sysadmin
 GET /settings | settings.view | all: admin_viewer,super_admin,sysadmin
 GET /settings/:key | settings.view | all: admin_viewer,super_admin,sysadmin
 PUT /settings/:key | settings.edit | all: super_admin,sysadmin | 2fa

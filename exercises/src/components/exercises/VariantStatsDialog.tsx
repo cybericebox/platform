@@ -36,7 +36,8 @@ function VersionTable({ version }: { version: VariantStats }) {
       {label}
       <span className="rounded-sm bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{t(`admin.exHistory.kind.${version.Status}`)}</span>
     </h3>
-    <Table label={label} regionClassName="max-w-full">
+    {version.Variants.some((variant) => variant.Shown === false) && <p className="mb-2 text-xs text-muted-foreground">{t("exercises.stats.tooFew")}</p>}
+    <Table label={label} regionClassName="max-w-full variant-stats">
       <thead>
         <tr className={TABLE_HEAD_ROW}>
           <th scope="col" className={TABLE_HEAD_CELL}>{t("admin.exStats.variant")}</th>
@@ -48,9 +49,9 @@ function VersionTable({ version }: { version: VariantStats }) {
       <tbody>
         {version.Variants.map((variant) => <tr key={variant.VariantID} className={TABLE_ROW}>
           <td className={`${TABLE_CELL} whitespace-nowrap`}>{t("admin.exDraft.variantN", { n: variant.Number })}</td>
-          <td className={`${TABLE_CELL} text-right tabular-nums`}>{variant.Issued}</td>
-          <td className={`${TABLE_CELL} text-right tabular-nums`}>{variant.Solved}</td>
-          {columns.map((_, index) => <td key={index} className={`${TABLE_CELL} text-right tabular-nums`}>{variant.Tasks[index]?.Solved ?? ""}</td>)}
+          <td data-label={t("admin.exStats.issued")} className={`${TABLE_CELL} text-right tabular-nums`}>{variant.Shown === false ? "—" : variant.Issued}</td>
+          <td data-label={t("admin.exStats.solved")} className={`${TABLE_CELL} text-right tabular-nums`}>{variant.Shown === false ? "—" : variant.Solved}</td>
+          {columns.map((name, index) => <td key={index} data-label={name} className={`${TABLE_CELL} text-right tabular-nums`}>{variant.Shown === false ? "—" : variant.Tasks[index]?.Solved ?? ""}</td>)}
         </tr>)}
       </tbody>
     </Table>

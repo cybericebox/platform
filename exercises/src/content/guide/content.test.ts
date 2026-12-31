@@ -45,7 +45,7 @@ describe("guide content", () => {
 
 describe("answer and state pages", () => {
   it("name all eight condition kinds and that events do not take it", async () => {
-    const { html } = await GUIDE_LOADERS.uk.stan()
+    const { html } = await GUIDE_LOADERS.uk["state-check"]()
     for (const kind of ["Файл", "Каталог", "Процес", "Порт", "Параметр ядра", "Запит до сервісу", "Права доступу", "Команда"]) expect(html, kind).toContain(kind)
     expect(textOf(html)).toMatch(/[Нн]а заход\p{L}* /u)
     expect(html).toContain("nobody")
@@ -53,7 +53,7 @@ describe("answer and state pages", () => {
   })
 
   it("keeps the flag format and the delivery rule", async () => {
-    const { html } = await GUIDE_LOADERS.uk.prapory()
+    const { html } = await GUIDE_LOADERS.uk.answers()
     expect(html).toContain("ICE{...}")
     expect(html).toContain("Куди передається відповідь")
   })
@@ -64,17 +64,17 @@ const page = async (slug: keyof (typeof GUIDE_LOADERS)["uk"]) => (await GUIDE_LO
 
 describe("the 2.0 model", () => {
   it("names the module's levels, the cover and the story", async () => {
-    const html = await page("zavdannia")
+    const html = await page("module")
     for (const term of ["Обкладинка", "Легенда", "versions[].narrative.cover", "versions[].narrative.story", "cib-exercise/2.0"]) expect(html, term).toContain(term)
   })
 
   it("describes theory with every block and its limits", async () => {
-    const html = await page("pidzavdannia")
+    const html = await page("task")
     for (const term of ['id="theory"', "type: text", "type: image", "type: video", "type: embed", "type: file", "до 5 МБ", "до 50 МБ", "До 100 блоків", "type: video", "subtitles"]) expect(html, term).toContain(term)
   })
 
   it("describes every kind of answer", async () => {
-    const html = await page("prapory")
+    const html = await page("answers")
     for (const term of ["Прапор", "Короткий текст", "Одна відповідь", "Кілька відповідей", "Відповідність", "check.answer.accept", "check.answer.pattern", "check.answer.options", "check.answer.pairs", "check.answer.distractors"]) expect(html, term).toContain(term)
   })
 
@@ -88,13 +88,13 @@ describe("the 2.0 model", () => {
 
 describe("device and archive pages", () => {
   it("describe the five device sections", async () => {
-    const html = await page("prystroi")
+    const html = await page("device-setup")
     for (const section of ["Основне", "Мережа", "Ініціалізація", "Сервіс", "Доступ"]) expect(html, section).toContain(section)
     expect(html).toContain("/run/ready")
   })
 
   it("explains full replacement, password-less export and keeps the examples slot", async () => {
-    const html = await page("arkhiv")
+    const html = await page("archive")
     expect(html).toContain("повністю замінює робочий вміст")
     expect(html).toContain("не публікує")
     expect(html).toContain("Експорт без пароля")

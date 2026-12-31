@@ -15,7 +15,7 @@ describe("one look of the controls", () => {
         expect(read("ui/styles/control-look.css")).toContain("--ib-control-r: var(--ib-r); --ib-control-fs: var(--ib-fs-13); --ib-popup-r: var(--ib-r-lg);");
         for (const file of ["event/src/app/siteStyles.ts", "admin/src/app/globals.css", "exercises/src/app/globals.css", "id/src/app/globals.css"])
             expect(readFileSync(join(root, file), "utf8"), file).toContain("ui/styles/control-look.css");
-        for (const file of ["ui/src/controls/control.ts", "ui/src/controls/select-menu.tsx", "ui/src/controls/date-time-picker.tsx", "admin/src/components/ui/select.tsx", "id/src/components/ui/input.tsx", "event/src/host/components/ui/control.ts"]) {
+        for (const file of ["ui/src/controls/control.ts", "ui/src/controls/select-menu.tsx", "ui/src/controls/date-time-picker.tsx", "id/src/components/ui/input.tsx", "event/src/host/components/ui/control.ts"]) {
             expect(read(file), file).toContain("rounded-(--ib-control-r)");
             expect(read(file), file).toContain("text-[length:var(--ib-control-fs)]");
         }
@@ -34,7 +34,7 @@ describe("one look of the controls", () => {
     });
 
     it("has no page that gives a field or a list its own corner or text size", () => {
-        const control = /<(Input|NumberInput|PasswordInput|Select|SelectMenu|EventSelect|DateTimePicker|EventDateTimePicker|SearchInput)\b(?:[^<>]|=>)*?>/g;
+        const control = /<(Input|NumberField|PlainNumberField|PasswordInput|SelectMenu|EventSelect|DateTimePicker|EventDateTimePicker|SearchInput)\b(?:[^<>]|=>)*?>/g;
         const wrong = SITES.flatMap(dir => files(dir, ".tsx")).flatMap(file => [...read(file).matchAll(control)]
             .filter(([tag]) => /(?<![\w:-])(rounded(?!-none)(-[a-z0-9]+)?|text-(xs|sm|base|lg|xl))(?![\w-])/.test(tag.match(/className=(\{[^}]*\}|"[^"]*")/)?.[1] ?? ""))
             .map(([tag]) => `${file} | ${tag.slice(0, 140)}`));

@@ -131,7 +131,7 @@ func newPreviewFixtureWith(t *testing.T, dynamic bool, check exerciseModel.Check
 		return postgres.EventConfig{EventID: f.event, ShowTags: f.showTags}, nil
 	}).AnyTimes()
 	q.EXPECT().EventPinsExerciseVersion(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
-	q.EXPECT().IsExerciseUsableBy(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
+	q.EXPECT().GetModuleVersionForEvent(gomock.Any(), gomock.Any()).Return(postgres.GetModuleVersionForEventRow{Directly: true}, nil).AnyTimes()
 	q.EXPECT().GetEventByID(gomock.Any(), f.event).DoAndReturn(func(context.Context, uuid.UUID) (postgres.Event, error) {
 		return postgres.Event{ID: f.event, InfrastructureAllowed: f.infrastructureAllowed}, nil
 	}).AnyTimes()

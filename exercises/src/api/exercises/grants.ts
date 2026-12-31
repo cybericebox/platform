@@ -2,7 +2,7 @@
  * grants.ts — who may use a catalog module (its author gives the access).
  *
  * GET/POST /api/exercises/:id/grants, PATCH/DELETE /api/exercises/:id/grants/:grantID, PUT /api/exercises/:id/owner.
- * The routes ask module.access.grant: without it the list is refused; with it but not being the author only reads.
+ * The server says what the caller may do: the flags of each row and the permissions of the module.
  */
 import type { PersonPick } from "@/api/people"
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "@/api/client"
@@ -26,11 +26,19 @@ export type ModuleGrant = {
   ExpiresAt: string | null
   /** In how many events this person (or a member of this group) has the module connected. */
   AttachedEvents: number
+  GrantedByName: string
+  /** «May give access» stands beside this editor grant. */
+  MayShare: boolean
+  /** What the caller may do with the row: change the level, take it back, switch «May give access». */
+  CanChange: boolean
+  CanRemove: boolean
+  CanShare: boolean
 }
 
 export type ModuleGrantInput = ({ SubjectType: "user"; Email: string } | { SubjectType: "user"; SubjectID: string } | { SubjectType: "group"; SubjectID: string }) & {
   Role: ModuleRole
   ExpiresAt: string | null
+  MayShare?: boolean
 }
 
 export type GroupOption = { ID: string; Name: string }
@@ -48,6 +56,11 @@ export async function giveModuleAccess(moduleId: string, input: ModuleGrantInput
 /** Another role is another grant: the answer carries the id to use from now on. */
 export async function changeModuleRole(moduleId: string, grantId: string, role: ModuleRole): Promise<string> {
   return (await apiPatch<{ ID: string }>(`${base(moduleId)}/grants/${encodeURIComponent(grantId)}`, { Role: role })).ID
+}
+
+/** Switches «May give access» beside «Editor» (the author). */
+export async function changeModuleShare(moduleId: string, grantId: string, mayShare: boolean): Promise<string> {
+  return (await apiPatch<{ ID: string }>(`${base(moduleId)}/grants/${encodeURIComponent(grantId)}`, { MayShare: mayShare })).ID
 }
 
 export async function takeModuleAccess(moduleId: string, grantId: string): Promise<void> {

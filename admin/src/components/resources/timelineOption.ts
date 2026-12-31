@@ -1,6 +1,6 @@
 import type { ChartOption } from "@/components/analytics/chartOptions"
 import type { ChartTheme } from "@/components/analytics/chartTheme"
-import { MIB, type Resource, type TimelineModel } from "@/lib/resourceCalendar"
+import { GIB, MIB, type Resource, type TimelineModel } from "@/lib/resourceCalendar"
 
 type Labels = {
   capacity: string
@@ -12,6 +12,14 @@ type Labels = {
   tooltip: (bar: TimelineModel["bars"][number]) => string
 }
 
+const MIN_NAMED_BAR = 64
+
+/** 1, 2 or 5 times a power of ten, the first that is not below the value. */
+export function roundStep(value: number): number {
+  const power = 10 ** Math.floor(Math.log10(value))
+  return power * [1, 2, 5, 10].find((times) => times * power >= value)!
+}
+
 // Semantic colours come from the tokens at render time (both themes); the series palette is the fallback.
 const token = (name: string, fallback: string) =>
   typeof document === "undefined" ? fallback : getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
@@ -20,26 +28,30 @@ const token = (name: string, fallback: string) =>
 // resources is drawn dashed in the warning hue; a conflict range is a danger-tinted band.
 export function timelineOption(model: TimelineModel, resource: Resource, theme: ChartTheme, labels: Labels): ChartOption {
   const eventColor = theme.palette[0]
+  const inkColor = token("--ib-ink", theme.axisText)
   const bookingColor = theme.palette[2]
   const warnColor = token("--ib-warn", theme.palette[3])
   const dangerColor = token("--ib-danger", theme.palette[4])
-  const yMax = model.top > 0 ? model.top * 1.1 : resource === "cpu" ? 1000 : 1024 * MIB
+  const highest = model.top > 0 ? model.top * 1.1 : resource === "cpu" ? 1000 : 1024 * MIB
+  // Round steps in processors and in gibibytes: the chart counts in thousandths and bytes and cannot know.
+  const unit = resource === "memory" ? GIB : 1000
+  const step = roundStep(highest / unit / 4) * unit
+  const yMax = Math.ceil(highest / step) * step
   const capacityLine = model.capacity === null ? [] : [{ name: labels.capacity, yAxis: model.capacity }]
   return {
     color: theme.palette,
     animation: !theme.reducedMotion,
     textStyle: { color: theme.axisText, fontSize: theme.fsAxis, fontFamily: theme.font },
-    grid: { left: 64, right: 16, top: 16, bottom: 64 },
+    grid: { left: 64, right: 16, top: 16, bottom: 28 },
     tooltip: {
       trigger: "item", backgroundColor: theme.tooltipBg, borderColor: theme.tooltipBorder, borderWidth: 1, textStyle: { color: theme.tooltipText, fontSize: 13, fontFamily: theme.font }, extraCssText: "box-shadow:none;border-radius:6px;",
       formatter: (params: { data?: { bar?: TimelineModel["bars"][number] } }) => (params.data?.bar ? labels.tooltip(params.data.bar) : ""),
     },
     xAxis: { type: "time", min: model.from, max: model.to, axisLine: { lineStyle: { color: theme.axisLine } }, axisLabel: { color: theme.axisText, fontSize: theme.fsAxis, fontFamily: theme.font, hideOverlap: true }, splitLine: { show: false } },
     yAxis: {
-      type: "value", min: 0, max: yMax, axisLine: { lineStyle: { color: theme.axisLine } }, axisLabel: { color: theme.axisText, fontSize: theme.fsAxis, fontFamily: theme.font, formatter: (value: number) => labels.format(value) },
+      type: "value", min: 0, max: yMax, interval: step, axisLine: { lineStyle: { color: theme.axisLine } }, axisLabel: { color: theme.axisText, fontSize: theme.fsAxis, fontFamily: theme.font, formatter: (value: number) => labels.format(value) },
       splitLine: { lineStyle: { color: theme.splitLine } },
     },
-    dataZoom: [{ type: "inside", filterMode: "none", xAxisIndex: 0, zoomOnMouseWheel: "ctrl", moveOnMouseMove: true }, { type: "slider", height: 18, bottom: 8, filterMode: "none", xAxisIndex: 0, textStyle: { color: theme.axisText, fontSize: theme.fsAxis, fontFamily: theme.font } }],
     series: [
       {
         name: labels.pool, type: "custom", silent: true, z: 1,
@@ -64,12 +76,24 @@ export function timelineOption(model: TimelineModel, resource: Resource, theme: 
         renderItem: (_: unknown, api: { value: (dim: number) => number; coord: (point: number[]) => number[] }) => {
           const index = api.value(4)
           const bar = model.bars[index]
-          const [x0, top] = api.coord([bar.from, bar.y1])
-          const [x1, bottom] = api.coord([bar.to, bar.y0])
+          // A bar that began before the range or ends after it stops at the edge of the plot, over no axis.
+          const [x0, top] = api.coord([Math.max(bar.from, model.from), bar.y1])
+          const [x1, bottom] = api.coord([Math.min(bar.to, model.to), bar.y0])
           const color = !bar.covered ? warnColor : bar.kind === "event" ? eventColor : bookingColor
+          const width = Math.max(2, x1 - x0)
+          const height = Math.max(2, bottom - top)
+          // The name stands on the larger part of a bar the capacity line runs through, never under the line.
+          const line = model.capacity === null ? null : api.coord([bar.from, model.capacity])[1]
+          const [from, to] = line === null || line <= top || line >= bottom ? [top, bottom] : line - top > bottom - line ? [top, line] : [line, bottom]
+          const middle = `${Math.round((((from + to) / 2 - top) / height) * 100)}%`
           return {
-            type: "rect", shape: { x: x0, y: top, width: Math.max(2, x1 - x0), height: Math.max(2, bottom - top) },
+            type: "rect", shape: { x: x0, y: top, width, height },
             style: { fill: color, opacity: bar.covered ? 0.5 : 0.28, stroke: color, lineWidth: 1, lineDash: bar.covered ? undefined : [5, 3] },
+            // The name stands on the bar; a bar too short for it says it in the tooltip only.
+            ...(width >= MIN_NAMED_BAR && to - from >= theme.fsAxis + 4 ? {
+              textConfig: { position: ["50%", middle], inside: true },
+              textContent: { type: "text", style: { text: bar.label, align: "center", verticalAlign: "middle", width: width - 8, overflow: "truncate", fill: inkColor, fontSize: theme.fsAxis, fontFamily: theme.font } },
+            } : {}),
           }
         },
         encode: { x: [0, 1], y: [2, 3] },

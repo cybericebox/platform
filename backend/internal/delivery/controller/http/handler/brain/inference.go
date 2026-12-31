@@ -19,6 +19,9 @@ type (
 		SetInference(ctx context.Context, in assistantUseCase.InferenceInput, ifRevision string) (assistantUseCase.InferenceView, error)
 		ResetInference(ctx context.Context, ifRevision string) (assistantUseCase.InferenceView, error)
 		CheckInference(ctx context.Context, in assistantUseCase.InferenceInput) (assistantUseCase.InferenceCheck, error)
+		SetInferenceRole(ctx context.Context, role string, in assistantUseCase.RoleInput, ifRevision string) (assistantUseCase.InferenceView, error)
+		RemoveInferenceRole(ctx context.Context, role, ifRevision string) (assistantUseCase.InferenceView, error)
+		CheckInferenceRole(ctx context.Context, role string, in assistantUseCase.RoleInput) (assistantUseCase.InferenceCheck, error)
 	}
 
 	inferenceResponse struct {
@@ -33,8 +36,49 @@ type (
 		Preset     string            `json:"Preset"`
 		Revision   string            `json:"Revision"`
 		RoleModels map[string]string `json:"RoleModels"`
-		Roles      []string          `json:"Roles"`
-		UpdatedAt  *time.Time        `json:"UpdatedAt"`
+		// RoleServers are the roles with a server of their own.
+		RoleServers map[string]roleServerResponse `json:"RoleServers"`
+		Roles       []string                      `json:"Roles"`
+		// RoleList and RoleGroups describe the roles in the order to show them.
+		RoleList   []roleDescriptionResponse `json:"RoleList"`
+		RoleGroups []roleGroupResponse       `json:"RoleGroups"`
+		UpdatedAt  *time.Time                `json:"UpdatedAt"`
+	}
+
+	// roleDescriptionResponse: Title and About are by language code. StandIn is what does the work while the role has
+	// no model (StandInRole names the role when it is another one).
+	roleDescriptionResponse struct {
+		Key           string            `json:"Key"`
+		Group         string            `json:"Group"`
+		Title         map[string]string `json:"Title"`
+		About         map[string]string `json:"About"`
+		StandIn       string            `json:"StandIn" enums:"main_model,other_role,left_out"`
+		StandInRole   string            `json:"StandInRole"`
+		NeedsPictures bool              `json:"NeedsPictures"`
+		NotInUse      bool              `json:"NotInUse"`
+	}
+
+	roleGroupResponse struct {
+		Key   string            `json:"Key"`
+		Title map[string]string `json:"Title"`
+	}
+
+	roleServerResponse struct {
+		Protocol string `json:"Protocol" enums:"openai,anthropic"`
+		BaseURL  string `json:"BaseURL"`
+		Model    string `json:"Model"`
+		KeySet   bool   `json:"KeySet"`
+	}
+
+	// roleRequest is one role as it is to be. Without Protocol and BaseURL the model is asked of the server of the
+	// setting. AccessKey is write-only: absent keeps the key of the role, "" at the server of the setting uses its key.
+	roleRequest struct {
+		Protocol  string              `json:"Protocol"`
+		BaseURL   string              `json:"BaseURL"`
+		AccessKey *cbclient.AccessKey `json:"AccessKey" swaggertype:"string"`
+		Model     string              `json:"Model"`
+		// Revision is the one the change was made on.
+		Revision string `json:"Revision"`
 	}
 
 	// inferenceRequest changes only what is present. AccessKey is write-only: no answer carries it, and a new address or
@@ -53,8 +97,10 @@ type (
 	modelCheckResponse struct {
 		Model string `json:"Model"`
 		// Problem: "" (the model answered), unreachable, certificate, key_refused, model_unknown, limit, not_understood,
-		// server_failed or failed.
+		// server_failed, no_pictures (the role needs a model that takes pictures) or failed.
 		Problem string `json:"Problem"`
+		// Role names the role the model was tried for, "" for no single one.
+		Role string `json:"Role"`
 	}
 
 	inferenceCheckResponse struct {
@@ -82,7 +128,22 @@ func (h *Handler) inferenceAnswer(ctx *gin.Context, v assistantUseCase.Inference
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, inferenceResponse(v))
+	servers := make(map[string]roleServerResponse, len(v.RoleServers))
+	for role, server := range v.RoleServers {
+		servers[role] = roleServerResponse(server)
+	}
+	roles := make([]roleDescriptionResponse, 0, len(v.RoleList))
+	for _, role := range v.RoleList {
+		roles = append(roles, roleDescriptionResponse{Key: role.Key, Group: role.Group, Title: role.Title, About: role.About,
+			StandIn: role.StandIn, StandInRole: role.StandInRoleKey, NeedsPictures: role.NeedsPictures, NotInUse: role.NotInUse})
+	}
+	groups := make([]roleGroupResponse, 0, len(v.RoleGroups))
+	for _, group := range v.RoleGroups {
+		groups = append(groups, roleGroupResponse(group))
+	}
+	response.AbortWithData(ctx, inferenceResponse{Supported: v.Supported, Changeable: v.Changeable, KeySet: v.KeySet, Source: v.Source,
+		Protocol: v.Protocol, BaseURL: v.BaseURL, Model: v.Model, Preset: v.Preset, Revision: v.Revision, RoleModels: v.RoleModels,
+		RoleServers: servers, Roles: v.Roles, RoleList: roles, RoleGroups: groups, UpdatedAt: v.UpdatedAt})
 }
 
 // GetBrainInference godoc
@@ -152,6 +213,10 @@ func (h *Handler) checkInference(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	answerCheck(ctx, v)
+}
+
+func answerCheck(ctx *gin.Context, v assistantUseCase.InferenceCheck) {
 	out := inferenceCheckResponse{Checks: make([]modelCheckResponse, 0, len(v.Checks)), Offered: v.Offered}
 	for _, check := range v.Checks {
 		out.Checks = append(out.Checks, modelCheckResponse(check))

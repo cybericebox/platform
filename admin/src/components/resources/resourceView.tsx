@@ -4,6 +4,7 @@ import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import type { Amount } from "@/api/resourceCalendar"
+import type { Column } from "@/components/analytics/DataTable"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { formatBytes, formatCpu } from "@/lib/infrastructureMonitoring"
 import { formatDateTime } from "@/lib/locale"
@@ -25,6 +26,11 @@ export function Badge({ tone = "muted", children, ...rest }: { tone?: Tone; chil
 }
 
 export { Th } from "@ui/table/DsTable"
+
+/** An amount as a column: sorted by its CPU, then by its memory. */
+export function amountColumn<Row>(key: string, header: string, of: (row: Row) => Amount | null | undefined): Column<Row> {
+  return { key, header, cell: (row) => formatAmount(of(row)), sortValue: (row) => (of(row)?.CPUMillicores ?? 0) + (of(row)?.MemoryBytes ?? 0) / 2 ** 50 }
+}
 
 /**
  * One calendar read kept fresh by polling. The first load shows the loader; later refreshes

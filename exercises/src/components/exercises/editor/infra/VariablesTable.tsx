@@ -113,7 +113,7 @@ export function VariablesTable({ variantIndex, disabled, onOpenUse }: { variantI
     {report && <p role="status" className="text-xs text-muted-foreground">{report}</p>}
     <FieldError path={base} />
     {fields.length === 0
-      ? <div className="flex min-h-48 flex-1 items-center justify-center rounded-lg border border-border bg-card"><EmptyState picture="table" message={t(disabled ? "ed.c.vars.empty" : "ed.c.vars.emptyEditable")} /></div>
+      ? <div className="flex min-h-48 flex-1 items-center justify-center rounded-lg border border-border bg-card"><EmptyState picture="table" message={t(disabled ? "ed.c.vars.empty" : "ed.c.vars.emptyEditable")} action={!disabled && <Button type="button" onClick={add}>{t("ed.c.vars.add")}</Button>} /></div>
       : <Table label={t("ed.c.vars.title")} className="min-w-[44rem] table-fixed" regionClassName="flex-1 rounded-lg border border-border bg-card">
         <colgroup><col className="w-11" /><col className="w-[20%]" /><col className="w-[21%]" />{standContent && <col className="w-[26%]" />}<col /><col className="w-14" /></colgroup>
         <thead>

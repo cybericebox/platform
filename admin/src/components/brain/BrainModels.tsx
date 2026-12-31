@@ -1,195 +1,115 @@
 "use client"
 
-import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useState } from "react"
-import { ApiError } from "@/api/client"
-import { checkBrainInference, getBrainInference, resetBrainInference, setBrainInference, type BrainInference, type BrainInferenceCheck } from "@/api/brain"
+import { getBrainInference, removeBrainRole, resetBrainInference, type BrainInference, type BrainRoleInfo } from "@/api/brain"
 import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
-import { Field } from "@/components/agents/AgentDialogs"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { DotChoice } from "@ui/table/dot-choice"
-import { Input } from "@/components/ui/input"
 import { LoadError } from "@/components/ui/load-error"
-import { PasswordInput } from "@/components/ui/password-input"
 import { LoadingArea } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
-import { Wizard } from "@/components/ui/wizard"
 import { localizedError } from "@/i18n/apiError"
-import { ChevronRight, RotateCcw } from "lucide-react"
+import { useT } from "@/i18n/useT"
 import { useCachedState } from "@/lib/pageCache"
-import { changeOf, draftOf, draftProblems, keyAgain, KINDS, kindOf, type Draft, type KindID } from "./inferenceForm"
+import { ModelDialog } from "./ModelDialog"
+import { grouped, localized, roleName, unsetLine } from "./roles"
 
-/** The address as the line shows it: the host is what tells servers apart. */
+/** The address as a row shows it: the host is what tells servers apart. */
 function host(address: string) {
   try { return new URL(address).host } catch { return address }
 }
 
-/** Where the models of Cyber Brain come from: one line, and the dialog that changes it. Hidden when the brain has no such setting. */
+const PROTOCOLS = { openai: "OpenAI", anthropic: "Anthropic" } as const
+
+type Row = { role: string | null; name: string; help: string | null; server: string; key: boolean; model: string; unset: string; idle: boolean }
+
+/** The models of Cyber Brain: the main one and one row per role the server lists, however many. Hidden when the brain has no such setting. */
 export function BrainModels() {
   const t = useT()
   const [data, setData] = useCachedState<BrainInference | null>("brain-models", null)
   const [error, setError] = useState<{ cause: unknown } | null>(null)
-  const [editing, setEditing] = useState(false)
-  const [resetting, setResetting] = useState(false)
-  const [resetBusy, setResetBusy] = useState(false)
-  const [resetError, setResetError] = useState("")
-  // Somebody else saved while the dialog was open: it starts again from what is stored now.
-  const [taken, setTaken] = useState(0)
-  const stale = useCallback(async () => {
-    try { setData(await getBrainInference()); setTaken((n) => n + 1) } catch (cause) { setError({ cause }) }
-  }, [setData])
-
+  const [editing, setEditing] = useState<{ role: string | null; taken: number } | null>(null)
+  const [asking, setAsking] = useState<{ kind: "reset" } | { kind: "remove"; role: string } | null>(null)
+  const [askBusy, setAskBusy] = useState(false)
+  const [askError, setAskError] = useState("")
   const load = useCallback(async () => {
     try { setData(await getBrainInference()); setError(null) } catch (cause) { setError({ cause }) }
   }, [setData])
   useEffect(() => { queueMicrotask(() => void load()) }, [load])
 
-  async function reset() {
-    if (!data) return
-    setResetBusy(true)
-    setResetError("")
+  async function confirm() {
+    if (!data || !asking) return
+    setAskBusy(true)
+    setAskError("")
     try {
-      setData(await resetBrainInference(data.Revision))
-      setResetting(false)
-      setEditing(false)
-      toast.success(t("admin.brain.models.reset.done"))
-    } catch (err) { setResetError(localizedError(err)); void load() } finally { setResetBusy(false) }
+      setData(await (asking.kind === "reset" ? resetBrainInference(data.Revision) : removeBrainRole(asking.role, data.Revision)))
+      toast.success(asking.kind === "reset" ? t("admin.brain.models.reset.done") : t("admin.brain.models.removed", { name: nameOf(asking.role) }))
+      setAsking(null)
+      setEditing(null)
+    } catch (err) { setAskError(localizedError(err)); void load() } finally { setAskBusy(false) }
   }
 
   if (data && !data.Supported) return null
-  const line = !data ? "" : data.Source === "none" ? t("admin.brain.models.none")
-    : data.Source === "default" ? t("admin.brain.models.default", { model: data.Model })
-      : t("admin.brain.models.custom", { address: host(data.BaseURL), model: data.Model })
-
-  return <AnalyticsBlock title={t("admin.brain.models.title")} actions={data?.Changeable &&
-    <Button type="button" variant="outline" onClick={() => { setTaken(0); setEditing(true) }}>{t("admin.brain.models.change")}</Button>}>
-    {!data ? error ? <LoadError compact message={t("admin.brain.models.loadError")} error={error.cause} onRetry={() => void load()} /> : <LoadingArea compact label={t("admin.loading")} />
-      : <p className="break-words text-sm">{line}</p>}
-    {data && !data.Changeable && <p className="mt-1 text-xs text-muted-foreground">{t("admin.brain.models.locked")}</p>}
-    {editing && data && <ModelsDialog key={taken} now={data} taken={taken > 0} onStale={() => void stale()}
-      onReset={data.Source === "custom" ? () => { setResetError(""); setResetting(true) } : undefined} onClose={() => { setEditing(false); void load() }} onDone={(next) => { setData(next); setEditing(false); toast.success(t("admin.brain.models.saved")) }} />}
-    <ConfirmDialog open={resetting} onCancel={() => { if (!resetBusy) setResetting(false) }} tone="danger" title={t("admin.brain.models.reset.title")} description={t("admin.brain.models.reset.body")}
-      confirmLabel={t("admin.brain.models.reset.confirm")} busy={resetBusy} busyLabel={t("busy.saving")} error={resetError} onConfirm={() => void reset()} />
-  </AnalyticsBlock>
-}
-
-type Refused = Partial<Record<"Protocol" | "BaseURL" | "AccessKey" | "Model" | "RoleModels", string>>
-
-export function ModelsDialog({ now, taken, onClose, onDone, onStale, onReset }: {
-  now: BrainInference
-  /** The values shown were saved by somebody else while the form was open. */
-  taken?: boolean
-  onClose: () => void
-  onDone: (next: BrainInference) => void
-  onStale?: () => void
-  /** Back to the default models; absent when they are the default already. */
-  onReset?: () => void
-}) {
-  const t = useT()
-  const [draft, setDraft] = useState<Draft>(() => draftOf(now))
-  const [checked, setChecked] = useState(false)
-  const [refused, setRefused] = useState<Refused>({})
-  const [result, setResult] = useState<BrainInferenceCheck | null>(null)
-  const [checking, setChecking] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(taken ? t("admin.brain.models.taken") : "")
-  const [machinesOpen, setMachinesOpen] = useState(!!draft.machines)
-  // A kind with its own well-known address keeps it folded until it is another one.
-  const [addressOpen, setAddressOpen] = useState(false)
-
-  const problems = draftProblems(now, draft)
-  // A stored key never follows the models to another address or protocol: it has to be typed again.
-  const anew = now.KeySet && keyAgain(now, draft)
-  const shown = (field: "BaseURL" | "AccessKey" | "Model") => refused[field] || (checked && problems[field]
-    ? t(problems[field] === "https" ? "admin.brain.models.https" : field === "AccessKey" && anew ? "admin.brain.models.reason.KEY_REQUIRED" : "admin.brain.models.required") : "")
-  const known = kindOf(draft.kind).address
-  const addressShown = addressOpen || !known || draft.address !== known || !!shown("BaseURL")
-
-  function patch(next: Partial<Draft>) {
-    setDraft((old) => ({ ...old, ...next }))
-    setRefused({})
-    setResult(null)
-    setError("")
+  const list = data?.RoleList ?? []
+  const nameOf = (key: string) => roleName(list, key)
+  const own = data?.Source === "custom"
+  const main: Row | null = !data ? null : {
+    role: null, name: t("admin.brain.seat.main.name"), help: null, idle: false, unset: data.Source === "none" ? t("admin.brain.models.none") : "",
+    server: data.Source === "default" ? t("admin.brain.models.default") : own ? `${PROTOCOLS[data.Protocol || "openai"]} · ${host(data.BaseURL)}` : "",
+    key: own && data.KeySet, model: data.Source === "none" ? "" : data.Model,
   }
-  function pick(id: KindID) {
-    const before = kindOf(draft.kind), after = kindOf(id)
-    patch({ kind: id, ...(!draft.address || draft.address === before.address ? { address: after.address } : {}) })
-  }
-
-  /** A refusal that names a field stands at that field, any other one under the form. */
-  function refuse(err: unknown) {
-    const context = err instanceof ApiError ? (err.body as { Status?: { Context?: { field?: unknown; reason?: unknown } } } | null)?.Status?.Context : undefined
-    const field = typeof context?.field === "string" ? context.field : ""
-    if (!field) { setError(localizedError(err)); return }
-    const reason = typeof context?.reason === "string" ? context.reason : ""
-    const text = REASONS.includes(reason) ? t(`admin.brain.models.reason.${reason as (typeof REASONS)[number]}`) : localizedError(err)
-    if (field === "Protocol" || field === "RoleModels" || field === "Preset") setError(text)
-    else setRefused({ [field]: text })
-  }
-
-  async function check() {
-    setChecked(true)
-    if (Object.keys(problems).length) return
-    setChecking(true)
-    setError("")
-    setRefused({})
-    setResult(null)
-    try { setResult(await checkBrainInference(changeOf(now, draft))) } catch (err) { refuse(err) } finally { setChecking(false) }
-  }
-
-  async function submit() {
-    setBusy(true)
-    setError("")
-    setRefused({})
-    try {
-      onDone(await setBrainInference(changeOf(now, draft), now.Revision))
-    } catch (err) {
-      setBusy(false)
-      if (err instanceof ApiError && err.code === TAKEN && onStale) onStale()
-      else refuse(err)
+  const rowOf = (info: BrainRoleInfo): Row => {
+    const role = info.Key
+    const server = data?.RoleServers?.[role]
+    const model = server?.Model ?? data?.RoleModels?.[role] ?? ""
+    return {
+      role, name: localized(info.Title, role), help: localized(info.About, "") || null, idle: info.NotInUse, model,
+      server: server ? `${PROTOCOLS[server.Protocol || "openai"]} · ${host(server.BaseURL)}` : model ? t("admin.brain.models.atMain") : "",
+      key: !!server?.KeySet, unset: model ? "" : unsetLine(list, info),
     }
   }
+  // The main model stands alone; the roles by their group, however many the brain lists.
+  const sections = !data || !main ? [] : [{ group: null, rows: [main] }, ...grouped(list, data.RoleGroups ?? []).map(({ group, roles }) => ({ group, rows: roles.map(rowOf) }))]
+  const rows: Row[] = sections.flatMap((section) => section.rows)
+  const edited = editing && rows.find((row) => row.role === editing.role)
+  const line = (row: Row) => {
+    // A role is set up on top of an own main model: the brain takes no role without one.
+    const off = row.role !== null && !own
+    // The last column has one width, so every row puts its texts on the same edges.
+    return <li key={row.role ?? ""} data-role={row.role ?? "main"} className="grid grid-cols-1 gap-x-4 gap-y-1 py-3 text-sm md:grid-cols-[minmax(0,3fr)_minmax(0,3fr)_minmax(0,2fr)_10rem] md:items-center">
+      <div className="min-w-0">
+        <p className="break-words font-medium text-foreground">{row.name}</p>
+        {row.help && <p className="text-xs text-muted-foreground">{row.help}</p>}
+        {row.idle && <p className="text-xs text-[var(--ib-warn)]">{t("admin.brain.seat.notConnected")}</p>}
+      </div>
+      {row.unset ? <p className="min-w-0 text-muted-foreground md:col-span-2">{row.unset}</p> : <>
+        <div className="min-w-0"><p className="break-words">{row.server}</p>{row.key && <p className="text-xs text-muted-foreground">{t("admin.brain.models.keySet")}</p>}</div>
+        <p className="min-w-0 break-words">{row.model}</p>
+      </>}
+      {data?.Changeable && <Button type="button" variant="outline" className="justify-self-start md:justify-self-end" disabled={off}
+        onClick={() => setEditing({ role: row.role, taken: 0 })}>{t(row.unset ? "admin.brain.models.set" : "admin.brain.models.change")}</Button>}
+    </li>
+  }
 
-  const offered = result?.Offered ?? []
-  return <Wizard title={t("admin.brain.models.title")} submitLabel={t("admin.brain.models.save")} busy={busy} busyLabel={t("busy.saving")} error={error} dirty={JSON.stringify(draft) !== JSON.stringify(draftOf(now))} onSubmit={submit} onClose={onClose} steps={[
-    { key: "models", title: t("admin.brain.models.title"), check: () => { setChecked(true); return !Object.keys(problems).length }, content: <div className="grid gap-4">
-      <div role="radiogroup" aria-labelledby="brain-models-kind-label" className="grid gap-1">
-        <span id="brain-models-kind-label" className="text-sm font-medium text-foreground">{t("admin.brain.models.kind")}</span>
-        {KINDS.map((kind) => <DotChoice key={kind.id} name="brain-models-kind" label={t(`admin.brain.models.kind.${kind.id}`)} checked={draft.kind === kind.id} onPick={() => pick(kind.id)} />)}
-      </div>
-      {addressShown
-        ? <Field id="brain-models-address" label={t("admin.brain.models.address")} required error={shown("BaseURL")}>
-          <Input id="brain-models-address" value={draft.address} autoComplete="off" spellCheck={false} placeholder="https://models.example.com" onChange={(event) => { setAddressOpen(true); patch({ address: event.target.value }) }} />
-        </Field>
-        : <button type="button" className={FOLDED} aria-expanded="false" onClick={() => setAddressOpen(true)}><ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />{t("admin.brain.models.address.folded", { address: host(known) })}</button>}
-      <Field id="brain-models-key" label={t("admin.brain.models.key")} required={keyAgain(now, draft) && kindOf(draft.kind).needsKey} error={shown("AccessKey")}>
-        <PasswordInput id="brain-models-key" writeOnly={!draft.key} value={draft.key} autoComplete="new-password" spellCheck={false} placeholder={!now.KeySet ? "" : t(anew ? "admin.brain.models.keyAgain" : "admin.brain.models.keySet")} onChange={(event) => patch({ key: event.target.value })} />
-      </Field>
-      <Field id="brain-models-model" label={t("admin.brain.models.model")} required error={shown("Model")}>
-        <Input id="brain-models-model" maxLength={200} value={draft.model} list="brain-models-offered" autoComplete="off" spellCheck={false} onChange={(event) => patch({ model: event.target.value })} />
-      </Field>
-      <datalist id="brain-models-offered">{offered.map((model) => <option key={model} value={model} />)}</datalist>
-      {machinesOpen
-        ? <Field id="brain-models-machines" label={t("admin.brain.models.machines")}>
-          <Input id="brain-models-machines" maxLength={200} value={draft.machines} list="brain-models-offered" autoComplete="off" spellCheck={false} placeholder={draft.model} onChange={(event) => patch({ machines: event.target.value })} />
-        </Field>
-        : <button type="button" className={FOLDED} aria-expanded="false" onClick={() => setMachinesOpen(true)}><ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />{t("admin.brain.models.machines.folded", { model: draft.model || "—" })}</button>}
-      <div className="grid justify-items-start gap-2">
-        <Button type="button" variant="outline" busy={checking} busyLabel={t("busy.checking")} onClick={() => void check()}>{t("admin.brain.models.check")}</Button>
-        {result && <ul role="status" className="grid gap-1 text-sm">
-          {result.Checks.map((one) => <li key={one.Model} className={one.Problem ? "text-destructive" : "text-[var(--ib-ok)]"}>{one.Model}: {t(`admin.brain.models.problem.${one.Problem || "none"}`)}</li>)}
-        </ul>}
-      </div>
-      {onReset && <button type="button" className={FOLDED} disabled={busy} onClick={onReset}><RotateCcw aria-hidden="true" className="h-4 w-4 shrink-0" />{t("admin.brain.models.reset")}</button>}
-    </div> },
-  ]} />
+  return <AnalyticsBlock title={t("admin.brain.models.title")} actions={data?.Changeable && own &&
+    <Button type="button" variant="outline" onClick={() => { setAskError(""); setAsking({ kind: "reset" }) }}>{t("admin.brain.models.reset")}</Button>}>
+    {!data ? error ? <LoadError compact message={t("admin.brain.models.loadError")} error={error.cause} onRetry={() => void load()} /> : <LoadingArea compact label={t("admin.loading")} />
+      : <>
+        {sections.map((section, index) => <div key={section.group?.Key ?? index} className={index ? "border-t border-border" : undefined}>
+          {section.group && <h3 className="pt-3 text-xs font-semibold text-muted-foreground">{localized(section.group.Title, section.group.Key)}</h3>}
+          <ul className="divide-y divide-border">{section.rows.map(line)}</ul>
+        </div>)}
+        {!data.Changeable && <p className="mt-2 text-xs text-muted-foreground">{t("admin.brain.models.locked")}</p>}
+        {data.Changeable && !own && rows.length > 1 && <p className="mt-2 text-xs text-muted-foreground">{t("admin.brain.models.mainFirst")}</p>}
+      </>}
+    {editing && data && edited && <ModelDialog key={`${editing.role}:${editing.taken}`} now={data} role={edited.role} name={edited.name} help={edited.help}
+      removable={edited.role !== null && !edited.unset} taken={editing.taken > 0}
+      onClose={() => { setEditing(null); void load() }} onDone={(next) => { setData(next); setEditing(null) }}
+      onStale={() => void load().then(() => setEditing((now) => now && { ...now, taken: now.taken + 1 }))}
+      onRemove={() => { if (edited.role) { setAskError(""); setAsking({ kind: "remove", role: edited.role }) } }} />}
+    <ConfirmDialog open={asking !== null} onCancel={() => { if (!askBusy) setAsking(null) }} tone="danger" busy={askBusy} busyLabel={t("busy.saving")} error={askError}
+      title={asking?.kind === "remove" ? t("admin.brain.models.remove.title", { name: nameOf(asking.role) }) : t("admin.brain.models.reset.title")}
+      description={asking?.kind === "remove" ? t("admin.brain.models.remove.body") : t("admin.brain.models.reset.body")}
+      confirmLabel={asking?.kind === "remove" ? t("admin.brain.models.remove") : t("admin.brain.models.reset.confirm")} onConfirm={() => void confirm()} />
+  </AnalyticsBlock>
 }
-
-/** A part of the form that is folded: its name and what it holds now. */
-const FOLDED = "flex min-w-0 items-center gap-1 justify-self-start break-all text-left text-sm font-medium hover:underline"
-
-/** The code of a change somebody else was faster with. */
-const TAKEN = 73631
-
-const REASONS = ["PROTOCOL_REQUIRED", "ADDRESS_REQUIRED", "ADDRESS_INVALID", "ADDRESS_NOT_ALLOWED", "KEY_REQUIRED", "KEY_INVALID", "MODEL_REQUIRED", "MODEL_INVALID", "PRESET_INVALID", "ROLE_UNKNOWN"] as const satisfies readonly string[] as readonly string[]

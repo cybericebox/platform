@@ -100,7 +100,7 @@ describe("admin shell", () => {
 
   it("titles the top bar and the document by route, never 'Home' for other sections", () => {
     media.matches = false
-    path.value = "/resources/"
+    path.value = "/laboratory/resources/"
     render(<AdminShell><span>content</span></AdminShell>)
     expect(screen.getByTestId("bar-title")).toHaveTextContent("admin.nav.section.labs > admin.nav.resources")
     expect(document.title).toBe("admin.title.template")

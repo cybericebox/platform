@@ -4,13 +4,11 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"time"
 
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/platform/backend/internal/authz/rights"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
-	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
@@ -35,7 +33,7 @@ const (
 // SeedCatalogPeople adds that data to a seeded database; a re-run adds nothing twice. access gives the people their
 // rights (Cyber Brain, the two readers); without it those rights are taken back and only the modules and proposals are
 // seeded.
-func (s *Seeder) SeedCatalogPeople(ctx context.Context, eventTags []string, access bool, out io.Writer) (CatalogPeople, error) {
+func (s *Seeder) SeedCatalogPeople(ctx context.Context, access bool, out io.Writer) (CatalogPeople, error) {
 	if out != nil {
 		s.out = out
 	}
@@ -100,27 +98,31 @@ func (s *Seeder) SeedCatalogPeople(ctx context.Context, eventTags []string, acce
 		s.logf("%s %s %q: %t", grant.user.Email, grant.label, standScriptsName, access)
 	}
 
-	var eventID uuid.UUID
-	for _, tag := range eventTags {
-		event, getErr := s.events.GetLiveByTag(ctx, tag, time.Now())
-		if getErr == nil {
-			eventID = event.ID
-			break
-		}
-		if !repositoryTools.IsObjectNotFoundError(getErr) {
-			return names, fmt.Errorf("find event %q: %w", tag, getErr)
-		}
-	}
-	if eventID == uuid.Nil {
-		return names, fmt.Errorf("no seeded event among %v: proposals come from modules of an event", eventTags)
-	}
-	return names, s.seedProposals(ctx, eventID, author.ID, admin.ID)
+	return names, s.seedProposals(ctx, author.ID, admin.ID)
 }
 
-// seedProposals makes three modules of the event by the author and proposes them: one waits, one is accepted, one is
-// declined.
-func (s *Seeder) seedProposals(ctx context.Context, eventID, author, admin uuid.UUID) error {
-	known, err := s.exercises.ListProposals(ctx, "")
+// SeedProposals adds only the offers of the catalog, one of every state, by the author of catalogPeople: no right is
+// given to anybody (the author owns the modules they made).
+func (s *Seeder) SeedProposals(ctx context.Context, out io.Writer) (CatalogPeople, error) {
+	if out != nil {
+		s.out = out
+	}
+	names := catalogPeople()
+	author, err := s.users.GetByEmail(ctx, names.Author)
+	if err != nil {
+		return names, fmt.Errorf("the seeded account %s is not there (run the seed first): %w", names.Author, err)
+	}
+	admin, err := s.users.GetByEmail(ctx, organizerEmail(1))
+	if err != nil {
+		return names, fmt.Errorf("the seeded organizer is not there (run the seed first): %w", err)
+	}
+	return names, s.seedProposals(ctx, author.ID, admin.ID)
+}
+
+// seedProposals makes modules of the catalog by the author and offers them to all events: one waits for its first
+// check, one is open, one is open with a newer version waiting, one is returned with remarks, one is declined.
+func (s *Seeder) seedProposals(ctx context.Context, author, admin uuid.UUID) error {
+	known, err := s.exercises.ListProposals(ctx, exerciseUseCase.Actor{UserID: admin}, "")
 	if err != nil {
 		return fmt.Errorf("list proposals: %w", err)
 	}
@@ -132,35 +134,57 @@ func (s *Seeder) seedProposals(ctx context.Context, eventID, author, admin uuid.
 		{NamePrefix + "Proposal Waiting", "waits"},
 		{NamePrefix + "Proposal Accepted", "accepted"},
 		{NamePrefix + "Proposal Declined", "declined"},
+		{NamePrefix + "Proposal Returned", "returned"},
+		{NamePrefix + "Proposal Update", "update"},
 	} {
 		variants := []exerciseModel.Variant{{ID: seedID(spec.name, "variant"), Index: 0,
 			Tasks: []exerciseModel.Task{{ID: seedID(spec.name, "task"), Name: "Find the flag", Description: mustJSON(lexical("Find the flag.")), Difficulty: exerciseModel.DifficultyEasy,
 				Check: exerciseModel.FlagCheck("ICE{seed_proposal}")}},
 			Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{}, Connections: []exerciseModel.Connection{}}}}
-		id, err := s.ensureModule(ctx, spec.name, &eventID, author, variants)
+		id, err := s.ensureModule(ctx, spec.name, nil, author, variants)
 		if err != nil {
 			return err
 		}
 		if proposed[id] {
-			s.logf("proposal of %q: kept", spec.name)
+			s.logf("proposal of %q %s: kept", spec.name, id)
 			continue
 		}
-		view, err := s.exercises.ProposeExercise(ctx, exerciseUseCase.Actor{UserID: author}, id, "Please add it to the catalog.")
+		view, err := s.exercises.ProposeExercise(ctx, exerciseUseCase.Actor{UserID: author}, id, "Please open it to all events.")
 		if err != nil {
 			return fmt.Errorf("propose %q: %w", spec.name, err)
 		}
 		switch spec.state {
 		case "accepted":
-			_, err = s.exercises.ApproveProposal(ctx, exerciseUseCase.Actor{UserID: admin}, view.ID, exerciseUseCase.ApproveProposalInput{Note: "Taken into the catalog."})
+			_, err = s.exercises.ApproveProposal(ctx, exerciseUseCase.Actor{UserID: admin}, view.ID, "Accepted.")
 		case "declined":
 			_, err = s.exercises.RejectProposal(ctx, exerciseUseCase.Actor{UserID: admin}, view.ID, "Too close to a module we already have.")
+		case "returned":
+			_, err = s.exercises.ReturnProposal(ctx, exerciseUseCase.Actor{UserID: admin}, view.ID, "Say in the task where the flag is to be looked for.")
+		case "update":
+			if _, err = s.exercises.ApproveProposal(ctx, exerciseUseCase.Actor{UserID: admin}, view.ID, "Accepted."); err == nil {
+				err = s.offerNewer(ctx, author, id, variants)
+			}
 		}
 		if err != nil {
 			return fmt.Errorf("decide on %q: %w", spec.name, err)
 		}
-		s.logf("proposal of %q: %s", spec.name, spec.state)
+		s.logf("proposal of %q %s: %s", spec.name, id, spec.state)
 	}
 	return nil
+}
+
+// offerNewer publishes a second version of the module, with a harder task, and sends it to be checked.
+func (s *Seeder) offerNewer(ctx context.Context, author, id uuid.UUID, variants []exerciseModel.Variant) error {
+	variants[0].Tasks[0].Description = mustJSON(lexical("Find the flag in the newer version."))
+	variants[0].Tasks[0].Difficulty = exerciseModel.DifficultyMedium
+	if _, err := s.exercises.SaveDraft(ctx, id, exerciseUseCase.SaveDraftInput{Variants: variants, SavedBy: author}); err != nil {
+		return fmt.Errorf("save the newer draft: %w", err)
+	}
+	if _, err := s.exercises.PublishDraft(ctx, id); err != nil {
+		return fmt.Errorf("publish the newer version: %w", err)
+	}
+	_, err := s.exercises.ProposeExercise(ctx, exerciseUseCase.Actor{UserID: author}, id, "A harder task, please look again.")
+	return err
 }
 
 // ensureModule publishes a module under the name once; one that is there already is left as it is.
@@ -170,7 +194,6 @@ func (s *Seeder) ensureModule(ctx context.Context, name string, event *uuid.UUID
 		return uuid.Nil, fmt.Errorf("find exercise %q: %w", name, err)
 	}
 	for _, item := range found.Exercises {
-		// The accepted proposal leaves a catalog copy of the same name: the module of the event is the one with it.
 		if item.Name == name && (item.Scope == "event") == (event != nil) {
 			return item.ID, nil
 		}

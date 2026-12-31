@@ -51,7 +51,7 @@ const REWRITTEN: [pattern: RegExp, meaning: string][] = [
   [/\.Tasks\.4\.(Difficulty|Check)$/, "a theory task has neither"],
 ]
 
-const response = () => structuredClone(fixture) as unknown as { AdminNote: string; Narrative: unknown; Variants: VariantDTO[] }
+const response = () => structuredClone(fixture) as unknown as { AdminNote: string; ExpectedMinutes: number; Narrative: unknown; Variants: VariantDTO[] }
 
 describe("a hand-written module opened and saved by the editor", () => {
   it("passes the editor's validation", async () => {
@@ -62,8 +62,8 @@ describe("a hand-written module opened and saved by the editor", () => {
 
   it("changes nothing but the way defaults are written", async () => {
     const { sent } = await roundTrip()
-    const { AdminNote, Narrative, Variants } = response()
-    const changes = diff({ AdminNote, Narrative, Variants }, sent)
+    const { AdminNote, ExpectedMinutes, Narrative, Variants } = response()
+    const changes = diff({ AdminNote, ExpectedMinutes, Narrative, Variants }, sent)
     expect(changes.filter(([path]) => !REWRITTEN.some(([pattern]) => pattern.test(path)))).toEqual([])
   })
 })

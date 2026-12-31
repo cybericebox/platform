@@ -362,6 +362,7 @@ func TestCleanupDestroysOwnedGroupWithoutCaps(t *testing.T) {
 					return
 				}
 				q.EXPECT().IsOwnedRetainedLabGroup(gomock.Any(), g.LabGroupName).Return(true, nil)
+				q.EXPECT().ListExistingEventIDs(gomock.Any(), []uuid.UUID{eventID}).Return([]uuid.UUID{eventID}, nil)
 				if path == "queued" {
 					require.NoError(t, u.CleanupQueuedLabGroups(context.Background()))
 				} else {
@@ -408,7 +409,8 @@ func TestUnknownLifecycleCapabilitiesKeepCapableBehaviour(t *testing.T) {
 	t.Run("retention holds", func(t *testing.T) {
 		q := postgresMocks.NewMockQuerier(gomock.NewController(t))
 		allowJournal(q)
-		g, _, _ := capsGroupRow(t)
+		g, eventID, _ := capsGroupRow(t)
+		q.EXPECT().ListExistingEventIDs(gomock.Any(), []uuid.UUID{eventID}).Return([]uuid.UUID{eventID}, nil)
 		infra := &capsInfra{unknown: true}
 		u := NewEventUseCase(Dependencies{Repo: q, UoW: vpnLifecycleWorker{q}, Infra: infra})
 		u.SetLifecycleControls(true)

@@ -32,6 +32,7 @@ type (
 		UsersUseCase
 		EventsUseCase
 		TasksUseCase
+		CatalogUseCase
 		InfrastructureUseCase
 		MailUseCase
 	}
@@ -46,6 +47,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 	h.initUsers(router)
 	h.initEvents(router)
 	h.initTasks(router)
+	h.initCatalog(router)
 	h.initInfrastructure(router)
 	h.initMail(router)
 }

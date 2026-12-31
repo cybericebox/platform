@@ -19,6 +19,8 @@ export type SideItem = {
   newTab?: string
   // What stands after the name: a count, a mark.
   trail?: ReactNode
+  // The row is an action of the page, not a place: a button, and the address only names it.
+  onSelect?: () => void
   // The full text shown when the name is cut off.
   overflowTip?: string
   className?: string
@@ -149,7 +151,7 @@ export function SideMenu({ ariaLabel, navLabel, head, headUnder, items, groups =
     if (!overlay) return
     const target = event.target as Element
     const beside = target === event.currentTarget && event.clientX > event.currentTarget.getBoundingClientRect().right
-    if (beside || target.closest("a[href]")) setOpened(false)
+    if (beside || target.closest("a[href], [data-side-select]")) setOpened(false)
   }
   // The reader can still open or close any group by hand.
   const [openGroupID, setOpenGroupID] = useState<string | null>(activeGroupID)
@@ -173,6 +175,7 @@ export function SideMenu({ ariaLabel, navLabel, head, headUnder, items, groups =
       {item.newTab && <span className="sr-only">{item.newTab}</span>}
     </>
     const rowClass = item.className ? `ib-admin-side__item ${item.className}` : "ib-admin-side__item"
+    if (item.onSelect) return <button type="button" data-side-select className={rowClass} onClick={() => { onClick?.(); item.onSelect?.() }}>{content}</button>
     return item.external
       ? <a className={rowClass} href={item.href} {...(item.newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{content}</a>
       : <Link className={rowClass} href={item.href} aria-current={item.current ? "page" : undefined} onClick={onClick}>{content}</Link>

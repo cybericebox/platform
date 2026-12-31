@@ -26,6 +26,7 @@ type catalogUseCase struct {
 	IUseCase
 	events             platformAnalyticsUseCase.EventsView
 	tasks              platformAnalyticsUseCase.TasksView
+	catalog            platformAnalyticsUseCase.CatalogView
 	calls              int
 	categories, levels []string
 	tableQuery         platformAnalyticsUseCase.TableQuery
@@ -47,6 +48,11 @@ func (f *catalogUseCase) GetEventsTable(
 		Rows:  f.events.Events,
 		Total: int64(len(f.events.Events)),
 	}, nil
+}
+
+func (f *catalogUseCase) GetCatalog(context.Context, *time.Time, *time.Time) (platformAnalyticsUseCase.CatalogView, error) {
+	f.calls++
+	return f.catalog, nil
 }
 
 func (f *catalogUseCase) GetTasksTable(
@@ -101,6 +107,7 @@ func serveCatalog(t *testing.T, uc *catalogUseCase, prot *catalogProt, target st
 
 func TestCatalogRoutesAreStaffGated(t *testing.T) {
 	for _, target := range []string{
+		"/api/analytics/catalog",
 		"/api/analytics/events", "/api/analytics/events/export.csv?table=events",
 		"/api/analytics/tasks", "/api/analytics/tasks/export.csv?table=tasks",
 	} {
@@ -132,7 +139,6 @@ func TestEventsResponseAndCSV(t *testing.T) {
 			{ID: uuid.Must(uuid.NewV7()), Tag: "draft", Name: "Draft", Status: "not_published"},
 		},
 		EventsTotal: 2, EventsLimit: 200,
-		Upcoming: []platformAnalyticsUseCase.UpcomingEventView{{Tag: "next", Name: "Next", StartAt: day.Add(48 * time.Hour), Published: true, Registrations: 3}},
 	}}
 
 	w := serveCatalog(t, uc, &catalogProt{}, "/api/analytics/events?from=2026-09-01T00:00:00Z")
@@ -147,7 +153,7 @@ func TestEventsResponseAndCSV(t *testing.T) {
 	}
 	got := body.Data
 	if got.Totals.Registrations != 7 || len(got.Events) != 2 || got.Events[0].CompletionRate != 0.5 || got.Events[0].DurationSeconds == nil ||
-		got.Events[1].StartAt != nil || got.EventsTotal != 2 || got.EventsLimit != 200 || len(got.Upcoming) != 1 {
+		got.Events[1].StartAt != nil || got.EventsTotal != 2 || got.EventsLimit != 200 {
 		t.Fatalf("response = %+v", got)
 	}
 	if !strings.Contains(w.Body.String(), `"CompletionRate"`) || !strings.Contains(w.Body.String(), `"DurationSeconds"`) {
@@ -169,7 +175,7 @@ func TestEventsResponseAndCSV(t *testing.T) {
 	if len(rows) != 3 || rows[0][0] != "Захід" || rows[1][0] != `'=HYPERLINK("x")` || rows[1][10] != "3600" || rows[2][3] != "" || rows[2][10] != "" {
 		t.Fatalf("events csv = %q", rows)
 	}
-	for table, header := range map[string]string{"series": "День (UTC)", "upcoming": "Захід"} {
+	for table, header := range map[string]string{"series": "День (UTC)"} {
 		w = serveCatalog(t, uc, &catalogProt{}, "/api/analytics/events/export.csv?table="+table)
 		rows, err = csv.NewReader(strings.NewReader(string(w.Body.Bytes()[3:]))).ReadAll()
 		if err != nil || len(rows) != 2 || rows[0][0] != header {

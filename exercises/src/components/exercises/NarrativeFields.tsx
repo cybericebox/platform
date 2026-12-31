@@ -2,7 +2,9 @@
 
 import { useT } from "@/i18n/useT"
 import { useEffect, useRef, useState, type ChangeEvent } from "react"
-import { Trash2, Upload } from "lucide-react"
+import { Trash2 } from "lucide-react"
+import { cn } from "@/utils/cn"
+import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Controller, useFormState, useWatch, type UseFormReturn } from "react-hook-form"
 
 import { apiGetBlob } from "@/api/client"
@@ -23,6 +25,7 @@ import { exerciseErrorMessage } from "@/lib/exerciseErrors"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import { richTextHasContent } from "@/lib/hintText"
 import type { ModuleCoverData } from "@/lib/moduleCover"
+import { toast } from "@/components/ui/toast"
 
 /** What the server takes as a cover (it looks at the content, not the name), and the size the catalog sends. */
 export const COVER = { accept: ["image/png", "image/jpeg", "image/gif", "image/webp"], max: 5 * 1024 * 1024 }
@@ -48,7 +51,7 @@ export function CoverPicture({ fileId }: { fileId: string }) {
     return () => { cancelled = true; if (url) URL.revokeObjectURL(url) }
   }, [fileId, attempt])
   const current = state.id === fileId ? state : { id: fileId }
-  return <div className="flex aspect-[120/68] w-full max-w-sm items-center justify-center overflow-hidden rounded-md border border-border bg-muted/30">
+  return <div className="general-cover-box flex aspect-[120/68] w-full max-w-sm items-center justify-center overflow-hidden rounded-md border border-border bg-muted/30">
     {current.url
       // A stored file of the API, not a static asset.
       // eslint-disable-next-line @next/next/no-img-element
@@ -62,9 +65,10 @@ export function CoverPicture({ fileId }: { fileId: string }) {
 /** What the participant sees while no picture is uploaded. `hint`: an author may still give the drawing a topic. */
 export function DrawnCover({ name, cover, hint = false }: { name: string; cover: ModuleCoverData | null | undefined; hint?: boolean }) {
   const t = useT()
-  return <div className="w-full max-w-sm space-y-1" data-testid="auto-cover">
+  return <div className="general-cover-drawn w-full max-w-sm space-y-1" data-testid="auto-cover">
     <ModuleCover cover={cover} title={name} />
-    <p className="text-xs text-muted-foreground">{t(hint && cover && !cover.Objects?.length ? "ed.a.general.cover.noTopic" : "ed.a.general.cover.auto")}</p>
+    {/* said only while editing: in the view the picture stands alone */}
+    {hint && <p className="text-xs text-muted-foreground">{t(cover && !cover.Objects?.length ? "ed.a.general.cover.noTopic" : "ed.a.general.cover.auto")}</p>}
   </div>
 }
 
@@ -81,16 +85,21 @@ export function CoverSection({ draftForm, disabled, readOnly, name, drawn }: { d
 
   const setCover = (id: string) => { draftForm.setValue("Narrative.Cover", id, { shouldDirty: true }); draftForm.clearErrors("Narrative.Cover") }
 
-  async function picked(event: ChangeEvent<HTMLInputElement>) {
+  function picked(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ""
-    if (!file) return
+    void take(file)
+  }
+
+  async function take(file: File | undefined) {
+    if (!file || disabled || busy !== null) return
     setRefused("")
     if (!COVER.accept.includes(file.type)) return setRefused(t("ed.a.general.cover.type"))
     if (file.size > COVER.max) return setRefused(t("ed.a.general.cover.tooBig", { max: COVER.max / 1024 / 1024 }))
     setBusy(0)
     try {
       setCover((await uploadExerciseFile(file, setBusy)).FileID)
+      toast.success(t("exercises.answers.coverReplaced"))
     } catch (failure) {
       setRefused(exerciseErrorMessage(failure))
     } finally {
@@ -100,19 +109,28 @@ export function CoverSection({ draftForm, disabled, readOnly, name, drawn }: { d
 
   return <section className="general-section general-cover" aria-label={t("ed.a.general.cover.label")}>
     <FieldLabel as="h2" text={t("ed.a.general.cover.label")} help={helpOf("cover")} labelClassName="general-section-title" />
-    {cover ? <CoverPicture fileId={cover} /> : <DrawnCover name={name} cover={drawn} hint={!readOnly} />}
-    {!readOnly && <div {...fieldProps("Narrative.Cover", coverError)} tabIndex={-1} className="flex flex-wrap items-center gap-2">
-      <input ref={input} type="file" className="hidden" data-testid="cover-input" accept={COVER.accept.join(",")} onChange={picked} />
-      <Button type="button" variant="outline" disabled={disabled} busy={busy !== null} busyLabel={t("admin.exFiles.uploadingProgress", { percent: busy ?? 0 })} onClick={() => input.current?.click()}>
-        <Upload aria-hidden="true" className="h-4 w-4" />{t(cover ? "ed.a.general.cover.replace" : "ed.a.general.cover.upload")}
-      </Button>
-      {cover && <Button type="button" variant="ghost" disabled={disabled || busy !== null} onClick={() => setRemoving(true)}>
-        <Trash2 aria-hidden="true" className="h-4 w-4" />{t("ed.a.general.cover.remove")}
-      </Button>}
-    </div>}
+    {/* the controls of the picture lie over it, seen while it is under the pointer or holds the focus; always on touch */}
+    <div className="group relative w-full max-w-sm general-cover-frame">
+      {cover ? <CoverPicture fileId={cover} /> : <DrawnCover name={name} cover={drawn} hint={!readOnly} />}
+      {/* the picture itself is the button: a press opens the choice of a file, a dropped file is taken */}
+      {!readOnly && <button type="button" className="absolute inset-0 cursor-pointer rounded-lg disabled:cursor-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" disabled={disabled || busy !== null}
+        aria-label={t("ed.a.general.cover.replace")} onClick={() => input.current?.click()}
+        onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault() }}
+        onDrop={(event) => { event.preventDefault(); void take(event.dataTransfer.files[0]) }} />}
+      {!readOnly && <div {...fieldProps("Narrative.Cover", coverError)} tabIndex={-1} className={cn("absolute right-2 top-2 flex items-center gap-1", busy === null && "row-reveal")}>
+        <input ref={input} type="file" className="hidden" data-testid="cover-input" accept={COVER.accept.join(",")} onChange={picked} />
+        {/* the upload's progress; the picture under it is what is pressed */}
+        {busy !== null && <Button type="button" variant="outline" className="bg-card" busy busyLabel={t("admin.exFiles.uploadingProgress", { percent: busy })} />}
+        {cover && <HoverTooltip text={t("ed.a.general.cover.remove")}>
+          <Button type="button" variant="outline" size="icon" className="ib-btn--danger-icon bg-card text-muted-foreground" disabled={disabled || busy !== null} aria-label={t("ed.a.general.cover.remove")} onClick={() => setRemoving(true)}>
+            <Trash2 aria-hidden="true" className="h-4 w-4" />
+          </Button>
+        </HoverTooltip>}
+      </div>}
+    </div>
     {!readOnly && <FieldError path="Narrative.Cover" message={coverError} />}
     <ConfirmDialog open={removing} tone="danger" title={t("ed.a.general.cover.removeTitle")} description={t("ed.a.general.cover.removeDescription")}
-      confirmLabel={t("ed.a.general.cover.remove")} onCancel={() => setRemoving(false)} onConfirm={() => { setCover(""); setRefused(""); setRemoving(false) }} />
+      confirmLabel={t("ed.a.general.cover.remove")} onCancel={() => setRemoving(false)} onConfirm={() => { setCover(""); setRefused(""); setRemoving(false); toast.success(t("exercises.answers.coverRemoved")) }} />
   </section>
 }
 

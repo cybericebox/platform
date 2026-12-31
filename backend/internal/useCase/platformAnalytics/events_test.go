@@ -19,7 +19,6 @@ type catalogFakeStore struct {
 	series   []platformAnalyticsRepo.EventDay
 	statuses []platformAnalyticsRepo.EventStatusCount
 	events   []platformAnalyticsRepo.EventRow
-	upcoming []platformAnalyticsRepo.UpcomingEvent
 	tasks    []platformAnalyticsRepo.CatalogTask
 	cats     []string
 	calls    int
@@ -39,9 +38,6 @@ func (f *catalogFakeStore) EventStatuses(context.Context, time.Time, time.Time, 
 }
 func (f *catalogFakeStore) Events(context.Context, time.Time, time.Time, time.Time, int32) ([]platformAnalyticsRepo.EventRow, int64, error) {
 	return f.events, int64(len(f.events)), nil
-}
-func (f *catalogFakeStore) UpcomingEvents(context.Context, time.Time, int32) ([]platformAnalyticsRepo.UpcomingEvent, error) {
-	return f.upcoming, nil
 }
 func (f *catalogFakeStore) TaskCatalog(_ context.Context, _, _ time.Time, categories, levels []string, _ int32) ([]platformAnalyticsRepo.CatalogTask, int64, error) {
 	f.calls++
@@ -69,7 +65,6 @@ func TestGetEvents(t *testing.T) {
 			{ID: uuid.Must(uuid.NewV7()), Tag: "ctf", Name: "CTF", Status: 3, Configured: true, StartAt: day, FinishAt: &finish, Participants: 20, Teams: 8, Solves: 30, TeamsSolved: 6},
 			{ID: uuid.Must(uuid.NewV7()), Tag: "draft", Name: "Draft", Status: 0},
 		},
-		upcoming: []platformAnalyticsRepo.UpcomingEvent{{Tag: "next", Name: "Next", StartAt: catalogTestNow.Add(time.Hour), Published: true, Registrations: 3}},
 	}
 	u := newCatalogUseCase(store)
 	from := day.AddDate(0, 0, -7)
@@ -90,9 +85,6 @@ func TestGetEvents(t *testing.T) {
 	}
 	if draft.CompletionRate != 0 || draft.DurationSeconds != nil || !draft.StartAt.IsZero() {
 		t.Fatalf("draft row = %+v", draft)
-	}
-	if len(v.Upcoming) != 1 || v.Upcoming[0].Registrations != 3 || v.EventsLimit != eventsTableLimit {
-		t.Fatalf("upcoming = %+v", v.Upcoming)
 	}
 	// The period is UTC-day aligned and includes today.
 	if !store.seriesFrom.Equal(day.AddDate(0, 0, -7)) || !store.seriesTo.Equal(time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)) {

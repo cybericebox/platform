@@ -50,7 +50,7 @@ export function opensRow(event: MouseEvent<HTMLElement>): boolean {
  * menu) that the selection bar replaces, one scroll container with pinned select and identity columns, sticky header,
  * resizable columns, pagination. The page gives the columns, the filter fields, the row actions and the bulk actions.
  */
-export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabel, defs, facets, searchLabel, emptyLabel, emptyInitialLabel, errorLabel, actions, rowActions, actionsWidth: ownWidth, actionsLabel, selectable, bulk, selectAllError, pinnedKey = "ib-table__pin", exportName, bare, picture = "table", help, menuItems, toolbarEnd, emptyAction, ownCards, keepTable, details, onRowClick, current }: {
+export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabel, defs, facets, searchLabel, emptyLabel, emptyInitialLabel, errorLabel, actions, rowActions, actionsWidth: ownWidth, actionsLabel, selectable, bulk, selectAllError, pinnedKey = "ib-table__pin", exportName, bare, picture = "table", help, menuItems, toolbarEnd, emptyAction, ownCards, keepTable, details, onRowClick, current, underHead }: {
   list: IndexList<Row>
   columns: readonly ColumnDef<Row>[]
   identity: string
@@ -79,6 +79,8 @@ export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabe
   exportName?: string
   /** Inside a tab of an object page: no title of its own. */
   bare?: boolean
+  /** Stands between the page head and the table: the slices of the page. */
+  underHead?: ReactNode
   picture?: EmptyKind
   /** What the page is for, behind "?" of its title. */
   help?: string
@@ -182,7 +184,7 @@ export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabe
                 const place = phonePlace(col, content)
                 const bare = bareNumber(content) ?? (typeof bareDate(content) === "string" ? bareDate(content) as string : undefined)
                 // The value beside the name may have short words of its own ("250 points").
-                const short = (place === undefined || place === "end") && key !== identity ? (col.short ? col.short(row) : place === "end" || bare === undefined ? undefined : t("ui.table.labelValue", { label: col.label, value: bare })) : undefined
+                const short = (place === undefined || place === "end" || (place === "sub" && col.short)) && key !== identity ? (col.short ? col.short(row) : place === "end" || bare === undefined ? undefined : t("ui.table.labelValue", { label: col.label, value: bare })) : undefined
                 const dropped = short === null || short === "" || (place === undefined && key !== identity && ++inLine > PHONE_LINE)
                 return key === identity
                   ? <td key={key} className={`ib-table__primary ${pinnedKey}`} data-phone={place}>{content}</td>
@@ -198,6 +200,7 @@ export function IndexTable<Row>({ list, columns, identity, title, rowId, rowLabe
 
   return <>
     {!bare && <PageHeader title={title} help={help} onTitleLine="always" actions={(actions || exportName || menuItems) && <>{(exportName || menuItems) && <PageMenu onExport={exportName ? exportRows : undefined} disabled={list.total === 0} items={menuItems} />}{actions}</>} />}
+    {underHead}
     {details === undefined ? table : <DetailsSplit details={details}>{table}</DetailsSplit>}
   </>
 }

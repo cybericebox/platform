@@ -14,7 +14,7 @@ export function SearchInput({ value, onChange, label, clearLabel, autoFocus, onK
   clearLabel?: string; autoFocus?: boolean; onKeyDown?: KeyboardEventHandler<HTMLInputElement>; className?: string
 }) {
   const box = useRef<HTMLSpanElement>(null)
-  return <span ref={box} className={cn("relative min-w-[min(100%,14rem)] flex-1 lg:max-w-xs", className)}>
+  return <span ref={box} className={cn("relative block min-w-[min(100%,14rem)] flex-1 lg:max-w-xs", className)}>
     <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-(--ib-dim)" />
     <Input type="search" autoFocus={autoFocus} value={value} onChange={(event) => onChange(event.target.value)} onKeyDown={onKeyDown} placeholder={label} aria-label={label}
       className={clearLabel ? "w-full pl-9! pr-9! outline-none! [&::-webkit-search-cancel-button]:appearance-none" : "pl-9"} />

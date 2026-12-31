@@ -69,7 +69,7 @@ func (u *ExerciseUseCase) importSummary(ctx context.Context, parsed ParsedExerci
 	if (len(parsed.Sources) > 0 || parsed.EditBase.VersionID == uuid.Nil) && sourcesFingerprint(parsed.Sources) != target.SourcesHash() {
 		summary.MetadataChanged = true
 	}
-	if narrativeChanged(source.Narrative, target.Narrative, sourceHashes, targetHashes) {
+	if narrativeChanged(source.Narrative, target.Narrative, sourceHashes, targetHashes) || source.ExpectedMinutes != target.ExpectedMinutes {
 		summary.MetadataChanged = true
 	}
 	oldFiles := importFiles(exerciseModel.WithNarrativeFiles(targetCopy.Variants, target.Narrative), targetHashes)

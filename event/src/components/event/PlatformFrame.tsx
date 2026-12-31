@@ -6,7 +6,7 @@ import {useQuery} from "@tanstack/react-query";
 import {UserRound} from "lucide-react";
 import {useT} from "@/i18n/useT";
 import {BRAND} from "@/i18n/brand";
-import crest from "@/styles/assets/crest-128.png";
+import crest from "@/styles/assets/crest.webp";
 import {signOut} from "@/api/authAPI";
 import {getCatalogAccess, getCurrentUser, profilePictureUrl} from "@/api/clientAuth";
 import {InboxButton} from "@ui/user-menus/InboxButton";

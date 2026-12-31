@@ -25,7 +25,7 @@ export function useExerciseNames(ids: string[]): Record<string, string> {
 
 type VersionRef = { DeployID: string; ExerciseID: string; VersionID: string; VariantID: string }
 
-/** The 1-based number of each deploy's variant in its version, by deploy id; fetched once per version. */
+/** The 1-based number of each deploy's variant in its version, by deploy id, where the version has more than one; fetched once per version. */
 export function useVariantNumbers(items: VersionRef[]): Record<string, number> {
   const [variants, setVariants] = useState<Record<string, string[]>>({})
   const wanted = [...new Set(items.map((item) => `${item.ExerciseID}|${item.VersionID}`))].filter((key) => variants[key] === undefined).sort().join(",")
@@ -43,8 +43,9 @@ export function useVariantNumbers(items: VersionRef[]): Record<string, number> {
   }, [wanted])
   const out: Record<string, number> = {}
   for (const item of items) {
-    const at = variants[`${item.ExerciseID}|${item.VersionID}`]?.indexOf(item.VariantID) ?? -1
-    if (at >= 0) out[item.DeployID] = at + 1
+    const of = variants[`${item.ExerciseID}|${item.VersionID}`] ?? []
+    const at = of.indexOf(item.VariantID)
+    if (of.length > 1 && at >= 0) out[item.DeployID] = at + 1
   }
   return out
 }

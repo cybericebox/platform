@@ -3,7 +3,7 @@
 import { useLang, useT } from "@/i18n/useT"
 import { useMemo, useState } from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
-import { ExternalLink, History, Maximize2, Terminal, X } from "lucide-react"
+import { ExternalLink, History, Terminal, X } from "lucide-react"
 
 import type { DeployStatus } from "@/api/exercises/deploy"
 import type { NormalizedTopology } from "@/api/exercises/versions"
@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { labNodeInfo, labTopology } from "@/lib/labTopology"
 import { cableStatusByConnection } from "@/lib/labConsole"
-import { hasConsole, isDeviceFailed, stageFor, type DeviceStage } from "@/lib/testLab"
+import { hasConsole, stageFor, type DeviceStage } from "@/lib/testLab"
 import { SidePanel, SummaryList, type SummaryRow } from "../kit/SidePanel"
 import { deviceKindText, initText, stageText, type DeviceActions } from "./DeviceList"
 
@@ -124,29 +124,4 @@ export function SchemaFull({ open, onClose, topology, status, actions }: {
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   </DialogPrimitive.Root>
-}
-
-/** The “Schema” tab of the lab panel: the canvas with a button that opens it over the whole screen. */
-export function SchemaTab({ topology, status, selected, onSelect, onFull }: {
-  topology: NormalizedTopology
-  status: DeployStatus | null
-  selected: string | null
-  onSelect: (key: string | null) => void
-  onFull: () => void
-}) {
-  const t = useT()
-  const stages = topology.Devices.map((device) => stageFor(device, status))
-  const busy = stages.filter((stage) => stage.kind !== "ready" && !isDeviceFailed(stage)).length
-  const failed = stages.filter(isDeviceFailed).length
-  return <div className="flex min-h-0 flex-1 flex-col gap-2">
-    <div className="flex items-center justify-between gap-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">{t("ed.d.schema.title")}</h3>
-      <HoverTooltip text={t("ed.d.schema.full")}>
-        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={t("ed.d.schema.full")} onClick={onFull}><Maximize2 aria-hidden="true" size={16} /></Button>
-      </HoverTooltip>
-    </div>
-    <div className="relative min-h-[18rem] flex-1 overflow-hidden rounded-md border border-border"><SchemaView topology={topology} status={status} selected={selected} onSelect={onSelect} /></div>
-    <p className="text-xs text-muted-foreground">{t(busy > 0 && failed > 0 ? "ed.d.schema.summaryBoth" : busy > 0 ? "ed.d.schema.summaryBusy" : failed > 0 ? "ed.d.schema.summaryFailed" : "ed.d.schema.summary",
-      { ready: stages.filter((stage) => stage.kind === "ready").length, total: topology.Devices.length, busy, failed })}</p>
-  </div>
 }

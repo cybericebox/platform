@@ -39,6 +39,7 @@ func (f *chatSource) ExportTaskVersionForEdit(context.Context, exerciseUseCase.A
 }
 
 type v2Rig struct {
+	modelUsage *memModelUsage
 	*saveRig
 	brain    *braintest.Brain
 	sessions *memSessions
@@ -54,8 +55,9 @@ func newV2Rig(t *testing.T) *v2Rig {
 	imp := &fakeImporter{line: line, start: exerciseUseCase.ArchiveImportStart{Exercises: []exerciseUseCase.ExerciseView{{ID: taskID}}}}
 	files := &fakeFiles{line: line}
 	out := &v2Rig{
-		saveRig: &saveRig{line: line, importer: imp, files: files, saves: &memSaves{rows: map[string]assistantModel.Save{}, hash: map[string]string{}}, audit: &auditLog{}},
-		brain:   fake, subjects: newMemSubjects(), sessions: &memSessions{rows: map[string]string{}, authors: map[string]uuid.UUID{}}, tasks: &chatSource{archive: []byte("source")},
+		saveRig:    &saveRig{line: line, importer: imp, files: files, saves: &memSaves{rows: map[string]assistantModel.Save{}, hash: map[string]string{}}, audit: &auditLog{}},
+		modelUsage: &memModelUsage{},
+		brain:      fake, subjects: newMemSubjects(), sessions: &memSessions{rows: map[string]string{}, authors: map[string]uuid.UUID{}}, tasks: &chatSource{archive: []byte("source")},
 	}
 	caFile := filepath.Join(t.TempDir(), "brain-ca.crt")
 	if err := os.WriteFile(caFile, fake.CAPEM, 0o600); err != nil {
@@ -66,8 +68,9 @@ func newV2Rig(t *testing.T) *v2Rig {
 	r.uc = assistant.New(assistant.Dependencies{
 		Store: r.store, Cipher: cipher(t, keyA), Subjects: out.subjects, Sessions: out.sessions, Tasks: out.tasks,
 		Saves: out.saves, Importer: imp, Files: files, Audit: out.audit.record,
-		Config: assistant.Config{Endpoint: fake.ControllerAddress, GRPCEndpoint: fake.ControllerAddress, EnrollmentToken: fake.Token, CAFile: caFile},
-		Now:    clockNow.now,
+		Config:     assistant.Config{Endpoint: fake.ControllerAddress, GRPCEndpoint: fake.ControllerAddress, EnrollmentToken: fake.Token, CAFile: caFile},
+		Now:        clockNow.now,
+		ModelUsage: out.modelUsage,
 	})
 	out.rig = r
 	if enrolled, err := r.uc.BootstrapBrain(context.Background()); err != nil || !enrolled {

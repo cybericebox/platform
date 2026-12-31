@@ -1,4 +1,5 @@
 "use client"
+import { SelectMenu } from "@ui/controls/select-menu"
 import { useT } from "@/i18n/useT"
 import { hasCached, useCachedState } from "@/lib/pageCache"
 import { TriangleAlert } from "lucide-react"
@@ -18,9 +19,9 @@ import { FormCard, FormRow } from "@ui/page/FormPage"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { LoadError } from "@/components/ui/load-error"
-import { NumberInput, parseNumberInput } from "@/components/ui/number-input"
+import { NumberField, parseNumberInput } from "@ui/controls/number-field"
 import { CardActions } from "@/components/settings/CardActions"
-import { Select } from "@/components/ui/select"
+import { useCardPending } from "@/components/settings/cardPending"
 import { LoadingArea, Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 
@@ -87,13 +88,15 @@ function serverField(err: unknown): { field: string; min?: number; max?: number 
  * field is a number with a unit, the privacy-policy note shown only when the value differs from the Policy. The
  * save sends every field in base units, busies only its own button and keeps edits typed meanwhile.
  */
-export function LimitSettingsCard({ card, title, description, groups, units, labelKey }: {
+export function LimitSettingsCard({ card, title, description, groups, units, labelKey, frames = false }: {
   card: LimitCard
   title: string
   description?: string
   groups: LimitGroup[]
   units: Record<string, Unit[]>
   labelKey: (key: string) => string
+  /** Each group in a frame of its own, one row per value: the name at the left, the number and the unit on one edge. */
+  frames?: boolean
 }) {
   const t = useT()
   const canWrite = useRole().can("platform.settings.write")
@@ -149,6 +152,7 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
   }, [])
 
   useEffect(() => { if (card === "retention") queueMicrotask(() => void loadPolicy()) }, [card, loadPolicy])
+  useCardPending((!settings && !loadError) || (card === "retention" && policy.status === "loading"))
 
   /** The Policy's period for a published field in seconds; none while the Policy is not loaded or does not name the field. */
   const policyOf = (field: LimitField): PolicyPeriod | undefined => (field.InPrivacyPolicy && policy.status === "ready" ? policy.periods[field.Key] : undefined)
@@ -292,14 +296,13 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
         {canWrite ? (
           <FieldValidation error={error}>
             <div className="flex flex-wrap items-center gap-2">
-              <NumberInput id={id} className="w-28 max-w-full" value={entry?.text ?? ""} aria-invalid={Boolean(error)}
-                onChange={(text) => edit(field.Key, { text })} />
+              <NumberField id={id} className="w-28 max-w-full" decimal={entry?.unit === "times"} step={entry?.unit === "times" ? 0.1 : undefined} value={entry?.text ?? ""} aria-invalid={Boolean(error)}
+                onValue={(text) => edit(field.Key, { text })} />
               {fieldUnits.length > 1 && entry?.unit ? (
                 <div className="w-32 max-w-full">
-                  <Select aria-label={t("admin.limits.unitLabel", { field: label })} value={entry.unit}
-                    onChange={(event) => edit(field.Key, { unit: event.target.value as Unit })}>
-                    {fieldUnits.map((unit) => <option key={unit} value={unit}>{tPlural(`admin.limits.unit.${unit}`, count)}</option>)}
-                  </Select>
+                  <SelectMenu ariaLabel={t("admin.limits.unitLabel", { field: label })} value={entry.unit} className="w-full"
+                    onChange={(unit) => edit(field.Key, { unit: unit as Unit })}
+                    options={fieldUnits.map((unit) => ({ value: unit, label: tPlural(`admin.limits.unit.${unit}`, count) }))} />
                 </div>
               ) : entry?.unit ? (
                 <span className="text-sm text-muted-foreground">{tPlural(`admin.limits.unit.${entry.unit}`, count)}</span>
@@ -315,8 +318,92 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
     )
   }
 
+  function renderRow(field: LimitField) {
+    const id = `${idPrefix}-${field.Key}`
+    const label = t(labelKey(field.Key))
+    const entry = draft[field.Key]
+    const fieldUnits = allowed(field.Key)
+    const amount = parseNumberInput(entry?.text ?? "")
+    const count = amount === null || Number.isNaN(amount) ? 0 : amount
+    const error = serverErrors[field.Key] ?? clientErrors[field.Key]
+    const note = policyNote(field, canWrite ? baseOf(entry) : field.Value, fieldUnits)
+    return (
+      <div key={field.Key} data-field={field.Key} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1">
+        <label htmlFor={canWrite ? id : undefined} className="flex min-h-[var(--ib-control-h)] items-center text-sm">{label}</label>
+        {canWrite ? (
+          <div className="w-52 max-w-full">
+            <FieldValidation error={error}>
+              <div className="flex items-center justify-end gap-2">
+                <NumberField id={id} className="w-20" decimal={entry?.unit === "times"} step={entry?.unit === "times" ? 0.1 : undefined} value={entry?.text ?? ""} aria-invalid={Boolean(error)} onValue={(text) => edit(field.Key, { text })} />
+                <div className="w-28 shrink-0">
+                  {fieldUnits.length > 1 && entry?.unit ? (
+                    <SelectMenu ariaLabel={t("admin.limits.unitLabel", { field: label })} value={entry.unit} className="w-full"
+                    onChange={(unit) => edit(field.Key, { unit: unit as Unit })}
+                    options={fieldUnits.map((unit) => ({ value: unit, label: tPlural(`admin.limits.unit.${unit}`, count) }))} />
+                  ) : entry?.unit ? <span className="text-sm text-muted-foreground">{tPlural(`admin.limits.unit.${entry.unit}`, count)}</span> : null}
+                </div>
+              </div>
+            </FieldValidation>
+          </div>
+        ) : <p className="flex min-h-[var(--ib-control-h)] items-center justify-end text-sm">{formatAmount(field.Kind, field.Value, fieldUnits)}</p>}
+        {(note || (field.InPrivacyPolicy && policy.status === "loading")) && <div className="col-span-2">
+          {field.InPrivacyPolicy && policy.status === "loading" && <Spinner size="sm" className="h-4" />}
+          {note}
+        </div>}
+      </div>
+    )
+  }
+
+  const actions = canWrite && <>
+    {settings?.Custom && !loadError && <Button type="button" variant="outline" onClick={() => { setResetError(""); setResetting(true) }}>{t("admin.limits.reset")}</Button>}
+    {settings && !loadError && <CardActions dirty={dirty} busy={saveBusy} saveLabel={t("admin.limits.save")} onSave={() => void save()} onCancel={cancel} />}
+  </>
+
+  const confirm = <ConfirmDialog
+    open={resetting}
+    onCancel={() => setResetting(false)}
+    tone="danger"
+    title={t("admin.limits.resetTitle")}
+    description={t("admin.limits.resetBody")}
+    cancelLabel={t("admin.limits.cancel")}
+    confirmLabel={t("admin.limits.resetConfirm")}
+    busy={resetBusy} busyLabel={t("busy.resetting")}
+    error={resetError}
+    onConfirm={() => void reset()}
+  />
+
+  const reserve = !settings || loadError
+    ? <div data-testid="limit-reserve" className="flex flex-col" style={{ minHeight: reservedHeight(groups, canWrite) }}>
+      {loadError ? <LoadError className="flex-1" message={t("admin.limits.loadError")} error={loadError.cause} onRetry={() => void load()} />
+        : <LoadingArea className="flex-1" label={t("admin.loading")} />}
+    </div>
+    : null
+  const notes = <>
+    {policy.status === "error" && <LoadError compact message={t("admin.limits.policyLoadError")} error={policy.cause} onRetry={() => void loadPolicy()} />}
+    {settings?.Ignored && <p role="status" className="text-sm text-muted-foreground">{t("admin.limits.ignored")}</p>}
+  </>
+  const fieldsOf = (group: LimitGroup) => group.keys.map((key) => byKey.get(key)).filter((field): field is LimitField => !!field)
+
+  if (frames) return (
+    <section aria-label={title} className="flex flex-col gap-4">
+      <div className="flex min-h-[var(--ib-control-h)] flex-wrap items-center gap-2">
+        {description && <p className="m-0 text-sm text-muted-foreground">{description}</p>}
+        <div className="ib-form-card__actions">{actions}</div>
+      </div>
+      {reserve ?? <>
+        {notes}
+        <div className="gap-4 xl:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid">
+          {groups.map((group, index) => fieldsOf(group).length > 0 && (
+            <FormCard key={group.titleKey ?? index} title={group.titleKey ? t(group.titleKey) : title}>{fieldsOf(group).map(renderRow)}</FormCard>
+          ))}
+        </div>
+      </>}
+      {confirm}
+    </section>
+  )
+
   return (
-    <FormCard title={title} help={description} actions={canWrite && settings?.Custom && !loadError && <Button type="button" variant="outline" onClick={() => { setResetError(""); setResetting(true) }}>{t("admin.limits.reset")}</Button>}>
+    <FormCard title={title} help={description} actions={actions}>
         {loadError ? (
           <div data-testid="limit-reserve" className="flex flex-col" style={{ minHeight: reservedHeight(groups, canWrite) }}>
             <LoadError className="flex-1" message={t("admin.limits.loadError")} error={loadError.cause} onRetry={() => void load()} />
@@ -339,24 +426,10 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
                 </section>
               )
             })}
-            {canWrite && (
-              <CardActions dirty={dirty} busy={saveBusy} saveLabel={t("admin.limits.save")} onSave={() => void save()} onCancel={cancel} />
-            )}
           </>
         )}
 
-      <ConfirmDialog
-        open={resetting}
-        onCancel={() => setResetting(false)}
-        tone="danger"
-        title={t("admin.limits.resetTitle")}
-        description={t("admin.limits.resetBody")}
-        cancelLabel={t("admin.limits.cancel")}
-        confirmLabel={t("admin.limits.resetConfirm")}
-        busy={resetBusy} busyLabel={t("busy.resetting")}
-        error={resetError}
-        onConfirm={() => void reset()}
-      />
+      {confirm}
     </FormCard>
   )
 }

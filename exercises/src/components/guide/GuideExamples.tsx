@@ -1,6 +1,6 @@
 "use client"
 
-import { useT } from "@/i18n/useT"
+import { useLang, useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { getImportExampleDocument, type ImportExampleDocument } from "@/api/exercises/archive"
 import { LoadError } from "@/components/ui/load-error"
@@ -18,6 +18,8 @@ type State = { kind: "loading" } | { kind: "error"; cause: unknown } | { kind: "
  */
 export function GuideExamples() {
   const t = useT()
+  // the server writes the example in the language of the reader, so a switch asks again
+  const lang = useLang()
   const [format, setFormat] = useState<Format>("yaml")
   const [state, setState] = useState<State>({ kind: "loading" })
 
@@ -28,7 +30,7 @@ export function GuideExamples() {
       .then((document) => { if (active) setState({ kind: "ready", document }) })
       .catch((cause) => { if (active) setState({ kind: "error", cause }) })
     return () => { active = false }
-  }, [attempt])
+  }, [attempt, lang])
 
   const text = state.kind === "ready" ? (format === "yaml" ? state.document.Yaml : state.document.Json) : ""
   const formatLabel = t(`exercises.guide.examples.${format}`)

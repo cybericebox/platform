@@ -51,7 +51,7 @@ func (q *Queries) CountExerciseTestLabs(ctx context.Context, arg CountExerciseTe
 
 const createExerciseTestDeploy = `-- name: CreateExerciseTestDeploy :one
 INSERT INTO exercise_test_deployments (id, group_name, lab_name, version_id, variant_id, created_by, created_at, expires_at, flags, event_id, run_seconds, dossier)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, group_name, version_id, variant_id, created_by, created_at, expires_at, flags, solved, lab_name, event_id, ending_at, run_seconds, dossier
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, group_name, version_id, variant_id, created_by, created_at, expires_at, flags, solved, lab_name, event_id, ending_at, run_seconds, dossier, answers
 `
 
 type CreateExerciseTestDeployParams struct {
@@ -100,6 +100,7 @@ func (q *Queries) CreateExerciseTestDeploy(ctx context.Context, arg CreateExerci
 		&i.EndingAt,
 		&i.RunSeconds,
 		&i.Dossier,
+		&i.Answers,
 	)
 	return i, err
 }
@@ -141,7 +142,7 @@ func (q *Queries) DeleteOwnedExerciseTestDeploy(ctx context.Context, arg DeleteO
 
 const extendOwnedExerciseTestDeploy = `-- name: ExtendOwnedExerciseTestDeploy :one
 UPDATE exercise_test_deployments SET expires_at = $1, ending_at = NULL
-WHERE id = $2 AND created_by = $3 RETURNING id, group_name, version_id, variant_id, created_by, created_at, expires_at, flags, solved, lab_name, event_id, ending_at, run_seconds, dossier
+WHERE id = $2 AND created_by = $3 RETURNING id, group_name, version_id, variant_id, created_by, created_at, expires_at, flags, solved, lab_name, event_id, ending_at, run_seconds, dossier, answers
 `
 
 type ExtendOwnedExerciseTestDeployParams struct {
@@ -168,12 +169,13 @@ func (q *Queries) ExtendOwnedExerciseTestDeploy(ctx context.Context, arg ExtendO
 		&i.EndingAt,
 		&i.RunSeconds,
 		&i.Dossier,
+		&i.Answers,
 	)
 	return i, err
 }
 
 const getOwnedExerciseTestDeploy = `-- name: GetOwnedExerciseTestDeploy :one
-SELECT id, group_name, version_id, variant_id, created_by, created_at, expires_at, flags, solved, lab_name, event_id, ending_at, run_seconds, dossier FROM exercise_test_deployments WHERE id = $1 AND created_by = $2
+SELECT id, group_name, version_id, variant_id, created_by, created_at, expires_at, flags, solved, lab_name, event_id, ending_at, run_seconds, dossier, answers FROM exercise_test_deployments WHERE id = $1 AND created_by = $2
 `
 
 type GetOwnedExerciseTestDeployParams struct {
@@ -199,12 +201,13 @@ func (q *Queries) GetOwnedExerciseTestDeploy(ctx context.Context, arg GetOwnedEx
 		&i.EndingAt,
 		&i.RunSeconds,
 		&i.Dossier,
+		&i.Answers,
 	)
 	return i, err
 }
 
 const listExpiredExerciseTestDeploys = `-- name: ListExpiredExerciseTestDeploys :many
-SELECT id, group_name, version_id, variant_id, created_by, created_at, expires_at, flags, solved, lab_name, event_id, ending_at, run_seconds, dossier FROM exercise_test_deployments WHERE expires_at <= $1 ORDER BY expires_at
+SELECT id, group_name, version_id, variant_id, created_by, created_at, expires_at, flags, solved, lab_name, event_id, ending_at, run_seconds, dossier, answers FROM exercise_test_deployments WHERE expires_at <= $1 ORDER BY expires_at
 `
 
 func (q *Queries) ListExpiredExerciseTestDeploys(ctx context.Context, expiresAt time.Time) ([]ExerciseTestDeployment, error) {
@@ -231,6 +234,7 @@ func (q *Queries) ListExpiredExerciseTestDeploys(ctx context.Context, expiresAt 
 			&i.EndingAt,
 			&i.RunSeconds,
 			&i.Dossier,
+			&i.Answers,
 		); err != nil {
 			return nil, err
 		}
@@ -243,7 +247,7 @@ func (q *Queries) ListExpiredExerciseTestDeploys(ctx context.Context, expiresAt 
 }
 
 const listOwnedExerciseTestDeploys = `-- name: ListOwnedExerciseTestDeploys :many
-SELECT id, group_name, version_id, variant_id, created_by, created_at, expires_at, flags, solved, lab_name, event_id, ending_at, run_seconds, dossier FROM exercise_test_deployments WHERE created_by = $1 ORDER BY expires_at
+SELECT id, group_name, version_id, variant_id, created_by, created_at, expires_at, flags, solved, lab_name, event_id, ending_at, run_seconds, dossier, answers FROM exercise_test_deployments WHERE created_by = $1 ORDER BY expires_at
 `
 
 func (q *Queries) ListOwnedExerciseTestDeploys(ctx context.Context, createdBy uuid.UUID) ([]ExerciseTestDeployment, error) {
@@ -270,6 +274,7 @@ func (q *Queries) ListOwnedExerciseTestDeploys(ctx context.Context, createdBy uu
 			&i.EndingAt,
 			&i.RunSeconds,
 			&i.Dossier,
+			&i.Answers,
 		); err != nil {
 			return nil, err
 		}
@@ -282,7 +287,7 @@ func (q *Queries) ListOwnedExerciseTestDeploys(ctx context.Context, createdBy uu
 }
 
 const listOwnedExerciseTestDeploysForExercise = `-- name: ListOwnedExerciseTestDeploysForExercise :many
-SELECT d.id, d.group_name, d.version_id, d.variant_id, d.created_by, d.created_at, d.expires_at, d.flags, d.solved, d.lab_name, d.event_id, d.ending_at, d.run_seconds, d.dossier FROM exercise_test_deployments d
+SELECT d.id, d.group_name, d.version_id, d.variant_id, d.created_by, d.created_at, d.expires_at, d.flags, d.solved, d.lab_name, d.event_id, d.ending_at, d.run_seconds, d.dossier, d.answers FROM exercise_test_deployments d
 JOIN exercise_versions v ON v.id = d.version_id
 WHERE d.created_by = $1 AND v.exercise_id = $2
 ORDER BY d.expires_at
@@ -317,6 +322,7 @@ func (q *Queries) ListOwnedExerciseTestDeploysForExercise(ctx context.Context, a
 			&i.EndingAt,
 			&i.RunSeconds,
 			&i.Dossier,
+			&i.Answers,
 		); err != nil {
 			return nil, err
 		}
@@ -341,7 +347,7 @@ func (q *Queries) LockExerciseTestDeploysOf(ctx context.Context, owner string) e
 const markExerciseTestDeploySolved = `-- name: MarkExerciseTestDeploySolved :one
 UPDATE exercise_test_deployments
 SET solved = CASE WHEN solved @> jsonb_build_array($1::text) THEN solved ELSE solved || jsonb_build_array($1::text) END
-WHERE id = $2 AND created_by = $3 RETURNING id, group_name, version_id, variant_id, created_by, created_at, expires_at, flags, solved, lab_name, event_id, ending_at, run_seconds, dossier
+WHERE id = $2 AND created_by = $3 RETURNING id, group_name, version_id, variant_id, created_by, created_at, expires_at, flags, solved, lab_name, event_id, ending_at, run_seconds, dossier, answers
 `
 
 type MarkExerciseTestDeploySolvedParams struct {
@@ -369,8 +375,41 @@ func (q *Queries) MarkExerciseTestDeploySolved(ctx context.Context, arg MarkExer
 		&i.EndingAt,
 		&i.RunSeconds,
 		&i.Dossier,
+		&i.Answers,
 	)
 	return i, err
+}
+
+const recordExerciseTestDeployAnswer = `-- name: RecordExerciseTestDeployAnswer :execrows
+UPDATE exercise_test_deployments
+SET answers = CASE WHEN NOT $1::bool AND COALESCE((answers -> $2::text ->> 'correct')::bool, false) THEN answers
+                   ELSE jsonb_set(answers, ARRAY[$2::text], $3::jsonb) END,
+    solved = CASE WHEN $1::bool AND NOT solved @> jsonb_build_array($2::text) THEN solved || jsonb_build_array($2::text) ELSE solved END
+WHERE id = $4 AND created_by = $5
+`
+
+type RecordExerciseTestDeployAnswerParams struct {
+	Correct   bool      `json:"correct"`
+	TaskID    string    `json:"task_id"`
+	Answer    []byte    `json:"answer"`
+	ID        uuid.UUID `json:"id"`
+	CreatedBy uuid.UUID `json:"created_by"`
+}
+
+// Keeps the last answer put in for a task and, when it is right, marks the task solved: one statement, so the two never
+// differ. A wrong answer never replaces a right one.
+func (q *Queries) RecordExerciseTestDeployAnswer(ctx context.Context, arg RecordExerciseTestDeployAnswerParams) (int64, error) {
+	result, err := q.db.Exec(ctx, recordExerciseTestDeployAnswer,
+		arg.Correct,
+		arg.TaskID,
+		arg.Answer,
+		arg.ID,
+		arg.CreatedBy,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setExerciseTestDeployEndingAt = `-- name: SetExerciseTestDeployEndingAt :execrows

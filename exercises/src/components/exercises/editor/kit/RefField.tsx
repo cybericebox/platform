@@ -30,6 +30,8 @@ type RefFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onCh
   expandTool?: ReactNode
   /** A task that must not be offered in the picker (the task being edited). */
   excludeTaskKey?: string
+  /** The picker offers schema variables only. */
+  variablesOnly?: boolean
 }
 
 type Range = { start: number; end: number }
@@ -75,7 +77,7 @@ const TOKEN_CLASS = {
  * eye, “New schema variable” in the picker, an expand tool. The ref is the input (or the text area).
  */
 export const RefField = forwardRef<HTMLInputElement & HTMLTextAreaElement, RefFieldProps>(function RefField({
-  variantIndex, value, onValueChange, picker = true, mono = true, multiline = false, rows = 4, mask = false, onNewVariable, expandTool, excludeTaskKey,
+  variantIndex, value, onValueChange, picker = true, mono = true, multiline = false, rows = 4, mask = false, onNewVariable, expandTool, excludeTaskKey, variablesOnly,
   disabled, className, onBlur, onSelect, onKeyUp, onClick, onKeyDown, ...rest
 }, forwardedRef) {
   const t = useT()
@@ -160,7 +162,7 @@ export const RefField = forwardRef<HTMLInputElement & HTMLTextAreaElement, RefFi
           {revealed ? <EyeOff aria-hidden="true" className="h-4 w-4" /> : <Eye aria-hidden="true" className="h-4 w-4" />}
         </button>
       </HoverTooltip>}
-      {picker && !disabled && <TaskRefPicker variantIndex={variantIndex} onPick={insert} excludeTaskKey={excludeTaskKey}
+      {picker && !disabled && <TaskRefPicker variantIndex={variantIndex} onPick={insert} excludeTaskKey={excludeTaskKey} variablesOnly={variablesOnly}
         onNewVariable={onNewVariable ? () => onNewVariable((name) => insert(`{{var.${name}}}`)) : undefined} />}
       {expandTool}
     </span>

@@ -189,7 +189,7 @@ export function DeviceImageField({ variantIndex, deviceIndex, disabled, compact 
   return <div data-testid="image-drop-zone" className="min-w-0" onDragOver={onDragOver} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
     <FormField control={control} name={`${base}.Image`} render={({ field, fieldState }) => (
       <FormItem className={compact ? "space-y-1" : undefined}>
-        <div className="flex items-center gap-1">{label}<GuideLink topic="obrazy" /></div>
+        <div className="flex items-center gap-1">{label}<GuideLink topic="images" /></div>
         {dragging && canUpload && !uploading
           ? <div data-image-dropping className={cn(CONTROL, "justify-center border-dashed border-primary bg-accent font-medium")}>{dropText}</div>
           : control_ ?? <div className={cn(CONTROL, "flex-nowrap focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/40", disabled && "opacity-50")}>

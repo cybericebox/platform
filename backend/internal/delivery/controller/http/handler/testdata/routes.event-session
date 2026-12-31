@@ -39,6 +39,7 @@ POST /api/admin/errors/settings/test | refused
 GET /api/admin/errors/stream | refused
 GET /api/admin/fairplay/findings | refused
 GET /api/admin/fairplay/findings/:findingID/evidence | refused
+GET /api/analytics/catalog | refused
 GET /api/analytics/events | refused
 GET /api/analytics/events/export.csv | refused
 GET /api/analytics/events/table | refused
@@ -134,6 +135,11 @@ DELETE /api/brain/inference | refused
 GET /api/brain/inference | refused
 PUT /api/brain/inference | refused
 POST /api/brain/inference/check | refused
+DELETE /api/brain/inference/roles/:role | refused
+PUT /api/brain/inference/roles/:role | refused
+POST /api/brain/inference/roles/:role/check | refused
+GET /api/brain/state | refused
+GET /api/brain/usage | refused
 GET /api/events | refused
 POST /api/events | refused
 DELETE /api/events/:id | refused
@@ -600,6 +606,9 @@ PUT /api/exercises/:id/owner | refused
 POST /api/exercises/:id/proposals | refused
 POST /api/exercises/:id/publish | refused
 GET /api/exercises/:id/roles | refused
+GET /api/exercises/:id/sharing | refused
+DELETE /api/exercises/:id/sharing/all-events | refused
+GET /api/exercises/:id/statistics | refused
 POST /api/exercises/:id/unarchive | refused
 GET /api/exercises/:id/usage | refused
 GET /api/exercises/:id/variant-stats | refused
@@ -664,7 +673,10 @@ GET /api/exercises/preferences/catalog-columns | refused
 PUT /api/exercises/preferences/catalog-columns | refused
 GET /api/exercises/proposals | refused
 POST /api/exercises/proposals/:proposalID/approve | refused
+GET /api/exercises/proposals/:proposalID/changes | refused
 POST /api/exercises/proposals/:proposalID/reject | refused
+POST /api/exercises/proposals/:proposalID/return | refused
+POST /api/exercises/proposals/:proposalID/withdraw | refused
 GET /api/exercises/tags | refused
 GET /api/exercises/test-labs/bookings | refused
 POST /api/exercises/test-labs/bookings | refused
@@ -798,6 +810,8 @@ GET /api/people/lookup | refused
 GET /api/render/events/:tag/manifest | refused
 GET /api/render/events/:tag/page | refused
 GET /api/render/key | refused
+GET /api/resource-requests | refused
+GET /api/resource-requests/:kind/:requestID | refused
 GET /api/settings | refused
 GET /api/settings/:key | refused
 PUT /api/settings/:key | refused

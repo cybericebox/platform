@@ -24,7 +24,7 @@ beforeEach(() => mocks.apiGet.mockReset())
 describe("SectionPage + useAnalyticsResource", () => {
   it("fetches with the period from the shell and extra params, then shows data", async () => {
     mocks.apiGet.mockResolvedValue({ Total: 5 })
-    render(<SectionPage title="Events" subtitle="sub"><Body /></SectionPage>)
+    render(<SectionPage title="Events"><Body /></SectionPage>)
     expect(screen.getByText("Events")).toBeInTheDocument()
     await screen.findByText("total 5")
     const [path, init] = mocks.apiGet.mock.calls[0]
@@ -44,13 +44,13 @@ describe("SectionPage + useAnalyticsResource", () => {
     render(<SectionPage title="Events"><Body /></SectionPage>)
     await waitFor(() => expect(screen.getByText("Немає доступу до аналітики")).toBeInTheDocument())
   })
-  it("has an auto-refresh switch only when the page enables it", () => {
+  it("says how fresh the numbers are, with no switch and no button to refresh", async () => {
     mocks.apiGet.mockResolvedValue({ Total: 1 })
-    const { unmount } = render(<SectionPage title="A"><p>x</p></SectionPage>)
-    expect(screen.queryByRole("switch")).toBeNull()
-    unmount()
-    render(<SectionPage title="A" autoRefresh="off"><p>x</p></SectionPage>)
-    expect(screen.getByRole("switch", { name: /Автооновлення/ })).toHaveAttribute("aria-checked", "false")
+    render(<SectionPage title="A"><Body /></SectionPage>)
+    await screen.findByText("total 1")
+    expect(screen.getByRole("status", { name: /Оновлюється наживо/ })).toBeInTheDocument()
+    expect(screen.queryByRole("switch", { name: /Автооновлення/ })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Оновити" })).toBeNull()
   })
   it("keeps the previous data on screen while a changed filter loads", async () => {
     function Filtered() {

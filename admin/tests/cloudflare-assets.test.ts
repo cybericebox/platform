@@ -52,14 +52,6 @@ describe("cloudflare assets", () => {
     expect(() => connect("http://policy.example.org")).toThrow()
   })
 
-  it("serves /errors/<id> from the errors page only when the export has it", () => {
-    const out = exportDir({ "index.html": page("one()"), "errors/index.html": page("e()"), "en/errors/index.html": page("e()") })
-    prepare(out, env)
-    expect(readFileSync(path.join(out, "_redirects"), "utf8")).toBe(
-      "/errors/index.txt /errors/index.txt 200\n/errors/:id /errors/ 200\n/en/errors/index.txt /en/errors/index.txt 200\n/en/errors/:id /en/errors/ 200\n",
-    )
-  })
-
   it("refuses a domain that could break the header", () => {
     expect(() => contentPolicy({ ...env, NEXT_PUBLIC_DOMAIN: 'a.test" x' }, [])).toThrow()
     expect(() => contentPolicy({}, [])).toThrow()

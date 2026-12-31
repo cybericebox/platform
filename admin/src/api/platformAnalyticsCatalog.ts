@@ -15,7 +15,6 @@ export type EventsAnalytics = {
   Events: EventAnalyticsRow[]
   EventsTotal: number
   EventsLimit: number
-  Upcoming: UpcomingEvent[]
 }
 
 export type EventAnalyticsRow = {
@@ -34,15 +33,19 @@ export type EventAnalyticsRow = {
   TeamsSolved: number
   /** Teams with at least one solve / teams, 0..1. */
   CompletionRate: number
+  /** Fair play findings of the event; null without the right to see them. */
+  FairPlayFindings?: number | null
 }
 
-export type UpcomingEvent = {
-  ID: string
-  Tag: string
-  Name: string
-  StartAt: string
-  Published: boolean
-  Registrations: number
+/** GET /api/analytics/catalog: numbers only. Tasks and the waiting offers are the state now; the rest is of the period. */
+export type CatalogSummary = {
+  Period: AnalyticsPeriod
+  Modules: { Total: number; Published: number; Draft: number; Archived: number; NeverUsed: number }
+  Authors: { Active: number; Publishing: number; VersionsPublished: number; ModulesFirstPublished: number }
+  Proposals: {
+    Waiting: number; OldestWaitingSince: string | null; MedianWaitingSeconds: number | null
+    Offered: number; Accepted: number; Returned: number; Declined: number; Withdrawn: number; MedianDecisionSeconds: number | null
+  }
 }
 
 export type TaskCalibration = "ok" | "too_easy" | "too_hard" | "insufficient" | "unknown"

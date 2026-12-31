@@ -63,7 +63,8 @@ export function useTextEditor(variantIndex: number, path: PlaceholdersPath): { c
     const example = placeholder.Kind === "external.link" ? exampleLabLink(placeholder.DeviceName || "web") :
       placeholder.Kind === "gateway.subnet" ? "10.0.0.0/24" :
       ipExample(placeholder)
-    return { name: placeholder.Key, description, example }
+    const icon = placeholder.Kind === "ip" && placeholder.AsLink ? "ip.link" as const : placeholder.Kind
+    return { name: placeholder.Key, description, example, icon }
   })
   const unavailableLabels = Object.fromEntries(placeholders.flatMap((placeholder) => {
     if (placeholder.Kind === "external.link" && placeholder.DeviceName) {

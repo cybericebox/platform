@@ -239,7 +239,7 @@ function FileRow({ base, dp, index, disabled, exerciseId, sizes, total, pendingD
       <InputField name={`${pathBase}.Mode`} label={t("ed.c.init.mode")} mono disabled={disabled} placeholder="0400" help={{ intro: t("ed.c.h.mode"), default: t("ed.c.h.modeDefault") }} />
       <div className="flex h-full items-end justify-end">
         {!disabled && <ConfirmRemoveAction ariaLabel={t("ed.c.init.removeN", { n })} onClick={onRemove} className="h-8 w-8"
-          wrapperClassName="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100" />}
+          />}
       </div>
     </div>
     <div className="min-w-0">

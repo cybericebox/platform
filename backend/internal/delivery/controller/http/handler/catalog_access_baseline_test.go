@@ -449,7 +449,7 @@ func newCatalogWorld(t *testing.T, db *testhelpers.TestDB) *catalogWorld {
 		w.markers["mark-export-"+who], w.markers["mark-upload-"+who] = "export:"+who, "upload:"+who
 	}
 	proposal, err := repo.CreateProposal(ctx, exerciseRepo.Proposal{ID: uuid.Must(uuid.NewV7()), ExerciseID: w.modules[2].id,
-		EventID: uuid.NullUUID{UUID: w.events["own"], Valid: true}, Note: "mark-proposal", ProposedBy: uuid.NullUUID{UUID: author, Valid: true}, ProposedAt: now})
+		Recipient: "all_events", Note: "mark-proposal", ProposedBy: uuid.NullUUID{UUID: author, Valid: true}, ProposedAt: now})
 	w.must(err)
 	w.proposal, w.markers["mark-proposal"] = proposal.ID, "proposal"
 	w.elevation = uuid.Must(uuid.NewV7())

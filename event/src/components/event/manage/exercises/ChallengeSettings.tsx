@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field"
 import {EventButton} from "@/components/ui/EventButton";
 import {CancelChanges} from "@ui/page/CancelChanges";
 import {savedToast} from "@/components/ui/feedback";
@@ -237,10 +238,10 @@ export function ChallengeSettings() {
             <EventSelect ariaLabel={t("manage.challenges.scoring.decay")} invalid={!!problem} describedBy={problem ? "score-decay-problem" : undefined} value={String(mode)} options={decayOptions()} onValueChange={next => chooseMode(Number(next) as ScoringMode)} disabled={disabled} />
             <DecayProblem id={"score-decay-problem"} text={problem} /></div>
         <div className="event-manage-field"><ManageFieldLabel htmlFor="score-min" title={t("manage.scoring.minPercent")} help={t("manage.scoring.minPercentHelp")} required />
-            <input id="score-min" className="event-manage-input" type="number" min={0} max={100} step={1} required value={shown(value.MinPercent)} aria-invalid={!!errors.min} aria-describedby={errors.min ? "score-min-error" : undefined} onChange={changeEvent => update({MinPercent: numberOf(changeEvent.target.value)})} disabled={disabled} />
+            <PlainNumberField id="score-min" className="event-manage-input" min={0} max={100} step={1} required value={shown(value.MinPercent)} aria-invalid={!!errors.min} aria-describedby={errors.min ? "score-min-error" : undefined} onChange={changeEvent => update({MinPercent: numberOf(changeEvent.target.value)})} disabled={disabled} />
             {errors.min && <p className="event-manage-validation" id="score-min-error" role="alert">{errors.min}</p>}</div>
         {mode !== 3 && <div className="event-manage-field"><ManageFieldLabel htmlFor="score-floor" title={t("manage.scoring.floor")} help={t("manage.scoring.floorHelp")} required />
-            <input id="score-floor" className="event-manage-input" type="number" min={1} max={100} step={1} required value={shown(value.FloorAtPercent)} aria-invalid={!!errors.floor} aria-describedby={errors.floor ? "score-floor-error" : undefined} onChange={changeEvent => update({FloorAtPercent: numberOf(changeEvent.target.value)})} disabled={disabled} />
+            <PlainNumberField id="score-floor" className="event-manage-input" min={1} max={100} step={1} required value={shown(value.FloorAtPercent)} aria-invalid={!!errors.floor} aria-describedby={errors.floor ? "score-floor-error" : undefined} onChange={changeEvent => update({FloorAtPercent: numberOf(changeEvent.target.value)})} disabled={disabled} />
             {errors.floor && <p className="event-manage-validation" id="score-floor-error" role="alert">{errors.floor}</p>}</div>}
     </div>;
 

@@ -1,7 +1,7 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import { Fragment, useEffect, useState } from "react"
+import { Fragment, useEffect, useState, type ReactNode } from "react"
 import { Controller, get, useFieldArray, useFormContext, useWatch } from "react-hook-form"
 import { useErrorsAt } from "../fieldErrors"
 import { ChevronRight, LocateFixed, Trash2 } from "lucide-react"
@@ -34,7 +34,9 @@ export function decodeEndpoint(value: string): NormalizedEndpoint {
  * column “Type”). A row opens by its chevron or a click (no pencil) into two dropdowns; the row actions are “Show on the schema”
  * and the trash. A console cable offers only serial and console ports, one of each, on two devices, free ones only.
  */
-export function ConnectionsTable({ variantIndex, readOnly, expandedIndex, onExpand, selectedIndex, onShow }: {
+export function ConnectionsTable({ variantIndex, readOnly, expandedIndex, onExpand, selectedIndex, onShow, emptyAction }: {
+  /** The way on, offered in the empty block: the first connection, or a device to connect. */
+  emptyAction?: ReactNode
   variantIndex: number
   readOnly: boolean
   expandedIndex: number | null
@@ -108,8 +110,8 @@ export function ConnectionsTable({ variantIndex, readOnly, expandedIndex, onExpa
 
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
     {fields.length === 0
-      ? <div className="flex min-h-48 flex-1 items-center justify-center rounded-lg border border-border bg-card"><EmptyState picture="table" message={t(readOnly ? "admin.exTopo.noConnections" : "admin.exTopo.noConnectionsEditable")} /></div>
-      : <Table label={t("admin.exTopo.connections")} className="min-w-[36rem] table-fixed" regionClassName="flex-1 rounded-lg border border-border bg-card">
+      ? <div className="flex min-h-48 flex-1 items-center justify-center rounded-lg border border-border bg-card"><EmptyState picture="table" message={t(readOnly ? "admin.exTopo.noConnections" : "admin.exTopo.noConnectionsEditable")} action={!readOnly && emptyAction} /></div>
+      : <Table label={t("admin.exTopo.connections")} className="infra-cards @min-[36rem]:min-w-[36rem] table-fixed" regionClassName="infra-links flex-1 rounded-lg border border-border bg-card">
         <thead>
           <tr className={TABLE_HEAD_ROW}>
             <th scope="col" className={cn(TABLE_HEAD_CELL, "w-24 px-0")}><div className="pl-10">#</div></th>
@@ -126,25 +128,25 @@ export function ConnectionsTable({ variantIndex, readOnly, expandedIndex, onExpa
             return <Fragment key={field.id}>
               <tr data-testid={`connection-row-${ci}`} data-console={cable || undefined} data-selected={selectedIndex === ci || undefined} className="group h-10 cursor-default transition-colors hover:bg-[var(--ib-hover)] data-[selected]:bg-accent/60"
                 onClick={(event) => { if (!(event.target as HTMLElement).closest("button")) onExpand(open ? null : ci) }}>
-                <td className={cn(TABLE_CELL, "px-0 tabular-nums")}>
+                <td className={cn(TABLE_CELL, "infra-name px-0 tabular-nums")}>
                   <button type="button" aria-expanded={open} aria-label={t("admin.exTopo.overview.editConnectionN", { n: ci + 1 })} onClick={() => onExpand(open ? null : ci)}
                     className="flex h-8 items-center gap-1 pr-2 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">
                     <span className="flex w-10 justify-center"><ChevronRight aria-hidden="true" className={cn("h-4 w-4 transition-transform motion-reduce:transition-none", open && "rotate-90")} /></span>
                     <span className="font-medium text-foreground">{ci + 1}</span>
                   </button>
                 </td>
-                <td className={cn(TABLE_CELL, "min-w-0")} data-connection-kind={cable ? "console" : "network"}>
+                <td className={cn(TABLE_CELL, "min-w-0")} data-label={t("ed.c.th.typeTitle")} data-connection-kind={cable ? "console" : "network"}>
                   <span className="inline-flex items-center gap-1.5 whitespace-nowrap">{cable
                     ? <><CableSwatch console />{t("ed.c.th.kindConsole")}</>
                     : <><CableSwatch />{t("ed.c.th.kindNetwork")}</>}</span>
                 </td>
-                {([0, 1] as const).map((side) => <td key={side} className={cn(TABLE_CELL, "min-w-0 truncate")}>{endpointSummary(connections[ci]?.Endpoints[side])}</td>)}
-                <td className={cn(TABLE_CELL, "px-1 py-1")}><RowActions actions={[
+                {([0, 1] as const).map((side) => <td key={side} data-label={t(side === 0 ? "admin.exTopo.endpoint.first" : "admin.exTopo.endpoint.second")} className={cn(TABLE_CELL, "min-w-0 truncate")}>{endpointSummary(connections[ci]?.Endpoints[side])}</td>)}
+                <td className={cn(TABLE_CELL, "infra-actions px-1 py-1")}><RowActions actions={[
                   { key: "show", label: t("admin.exTopo.overview.showOnDiagram"), icon: <LocateFixed aria-hidden="true" className="h-4 w-4" />, disabled: !canShow(ci), onSelect: () => onShow(ci) },
                   ...(readOnly ? [] : [{ key: "remove", label: t("admin.exTopo.removeConnection"), icon: <Trash2 aria-hidden="true" className="h-4 w-4" />, danger: true, onSelect: () => setPendingRemoval(ci) }]),
                 ]} /></td>
               </tr>
-              {open && <tr><td colSpan={5} className="border-b border-border/50 p-0"><div data-testid={`connection-editor-${ci}`} className="grid gap-3 bg-muted/20 p-3 pl-14 sm:grid-cols-2">
+              {open && <tr><td colSpan={5} className="infra-editor border-b border-border/50 p-0"><div data-testid={`connection-editor-${ci}`} className="grid gap-3 bg-muted/20 p-3 pl-14 sm:grid-cols-2">
                 {([0, 1] as const).map((side) => <EndpointSelect key={side} path={`${name}.${ci}.Endpoints.${side}`} side={side} disabled={readOnly} options={options(ci, side)} />)}
                 {cable && <p className="text-xs text-muted-foreground sm:col-span-2">{t("ed.c.cable.outsideNetworks")}</p>}
               </div></td></tr>}

@@ -92,6 +92,7 @@ import {
   UNORDERED_LIST,
   type TextMatchTransformer,
   type Transformer,
+  registerMarkdownShortcuts,
 } from "@lexical/markdown";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
@@ -137,6 +138,7 @@ import {
 import { cn } from "@/utils/cn";
 import { HoverTooltip } from "@/components/ui/hover-tooltip";
 import { type VariableDef } from "./variableUtils";
+import { PlaceholderIcon, type PlaceholderIconKind } from "@/components/exercises/PlaceholderIcon";
 import { VariablePickerMenu } from "./VariablePickerMenu";
 import {
   DropdownMenu,
@@ -426,9 +428,10 @@ function VariablePreview({ name, formats }: { name: string; formats: TextFormatT
     formats.includes("strikethrough") && "line-through", formats.includes("code") && "font-mono");
   const cleanStyle = marked ? undefined : { background: "transparent", border: 0, padding: 0, color: "inherit", fontSize: "inherit", lineHeight: "inherit" };
   const hint = definition?.description ?? (missing ? content : name);
+  const sign = definition?.icon && <PlaceholderIcon kind={definition.icon as PlaceholderIconKind} className="mr-0.5 inline h-3.5 w-3.5 shrink-0 self-center text-muted-foreground" />
   if (onEdit) return <HoverTooltip text={hint} describe className="inline"><button type="button" contentEditable={false} className={cn(style, "cursor-pointer hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary")}
     style={cleanStyle} aria-label={t("admin.exPh.editNamed", { name: content })}
-    onClick={(event) => { event.preventDefault(); onEdit(name) }}>{content}</button></HoverTooltip>;
+    onClick={(event) => { event.preventDefault(); onEdit(name) }}>{sign}{content}</button></HoverTooltip>;
   return (
     <HoverTooltip text={hint} className="inline">
       <span
@@ -437,7 +440,7 @@ function VariablePreview({ name, formats }: { name: string; formats: TextFormatT
         style={cleanStyle}
         contentEditable={false}
       >
-        {content}
+        {sign}{content}
       </span>
     </HoverTooltip>
   );
@@ -480,7 +483,7 @@ function Tooltip({
       {children}
       <div
         role="tooltip"
-        className="pointer-events-none max-md:hidden absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-30 rounded-md bg-foreground px-2 py-1 text-2xs leading-none text-background whitespace-nowrap opacity-0 group-hover/format-tip:opacity-100 group-focus-within/format-tip:opacity-100 transition-opacity"
+        className="pointer-events-none hidden absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-30 rounded-md bg-foreground px-2 py-1 text-2xs leading-none text-background whitespace-nowrap md:group-hover/format-tip:block md:group-focus-within/format-tip:block"
       >
         {label}
       </div>
@@ -1186,6 +1189,31 @@ function MarkdownPastePlugin({ variables }: { variables: VariableDef[] }): null 
   return null;
 }
 
+// Markdown typed by hand becomes formatting too («**bold** », «- », «# »): the same set as a paste. A copy block
+// holds a command, where stars and backticks are part of the text, so nothing is rewritten there.
+function MarkdownTypingPlugin(): null {
+  const [editor] = useLexicalComposerContext();
+  useEffect(() => {
+    const guarded = new Proxy(editor, {
+      get(target, property) {
+        if (property === "registerUpdateListener") {
+          return (listener: Parameters<LexicalEditor["registerUpdateListener"]>[0]) => target.registerUpdateListener((payload) => {
+            const inCopyBlock = payload.editorState.read(() => {
+              const selection = $getSelection();
+              return $isRangeSelection(selection) && selection.anchor.getNode().getTopLevelElement() instanceof CopyBlockNode;
+            });
+            if (!inCopyBlock) listener(payload);
+          });
+        }
+        const value = Reflect.get(target, property, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    return registerMarkdownShortcuts(guarded, MARKDOWN_TRANSFORMERS);
+  }, [editor]);
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // Theme — DS Tailwind v4 tokens (no ai-tutor CSS vars)
 // ---------------------------------------------------------------------------
@@ -1332,6 +1360,7 @@ export function RichTextEditor({
         <LinkPlugin />
         <VariablePlugin variables={variables} />
         <MarkdownPastePlugin variables={variables} />
+        <MarkdownTypingPlugin />
         {!allowAlignment && <NoAlignmentPlugin />}
         <EditableSync editable={!disabled} />
         <ExternalStateSync value={value} lastEmittedRef={lastEmitted} />

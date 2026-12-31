@@ -13,6 +13,7 @@ import { Switch } from "@/components/ui/switch"
 import { toast } from "@/components/ui/toast"
 import { agoText, failureReasonLabel, sizeText } from "@/lib/deviceLive"
 import { exerciseErrorMessage } from "@/lib/exerciseErrors"
+import { savedToast } from "@ui/feedback/saved"
 
 /** The warning of a device that did not start: reason, restarts and the last message of the node. */
 export function DeviceFailure({ device }: { device: DeployDeviceStatus }) {
@@ -60,7 +61,7 @@ export function DeviceLiveInfo({ deployId, device }: { deployId: string; device:
     setOverride(enable)
     waiting.current += 1
     queue.current = queue.current.then(() => setDeployDeviceRescue(deployId, name, enable)).then(
-      () => { waiting.current -= 1 },
+      () => { waiting.current -= 1; savedToast(t, t("exercises.answers.savedRescue")) },
       (cause) => {
         waiting.current -= 1
         if (waiting.current === 0) setOverride(null)

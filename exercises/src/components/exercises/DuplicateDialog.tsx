@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { t } from "@/i18n/t"
 import { exerciseErrorMessage } from "@/lib/exerciseErrors"
 import { exerciseHref } from "@/lib/exerciseRoutes"
+import { toast } from "@/components/ui/toast"
 
 /** The longest name of a module (the server's limit). */
 const MAX_NAME = 50
@@ -37,6 +38,7 @@ export function DuplicateDialog({ module, onClose }: { module: { ID: string; Nam
     try {
       const created = await duplicateExercise(module.ID, copyName(module.Name))
       onClose()
+      toast.success(t("exercises.answers.duplicated"))
       router.push(exerciseHref(created.ID))
     } catch (failure) {
       setError(exerciseErrorMessage(failure))

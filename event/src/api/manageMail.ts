@@ -2,7 +2,7 @@ import {z} from "zod";
 import {manageApiError} from "@/api/manage";
 import {requireApiOrigin} from "@/utils/origins";
 import {t} from "@/i18n/t";
-import {parseNumberInput} from "@/components/ui/EventNumberInput";
+import {parseNumberInput} from "@ui/controls/number-field";
 import {list} from "@/api/wire";
 
 // W7 “Mail”: event sender and reply-to identity, start reminder,

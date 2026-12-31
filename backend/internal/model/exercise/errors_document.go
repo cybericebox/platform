@@ -89,6 +89,10 @@ var (
 	ErrServiceCommandUnknown = err.ErrConflict.WithObjectCode(model.ExerciseDocumentObjectCode).
 					WithMessage("The command to start after the bootstrap of a device is unknown: set the command of the device").
 					WithDetailCode(11)
+	// ErrSignInInvalid: a sign-in entry of a device; device, field and reason name it.
+	ErrSignInInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
+				WithMessage("A sign-in entry of a device is not filled in correctly").
+				WithDetailCode(27)
 	// ErrLabOptionUnavailable: the target laboratory lacks an option the task needs (checks, terminal, a bootstrap limit);
 	// options names it and limit the value when it is a limit.
 	ErrLabOptionUnavailable = err.ErrConflict.WithObjectCode(model.ExerciseDocumentObjectCode).
@@ -163,6 +167,11 @@ var (
 	ErrRichTextInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
 				WithMessage("The text is not a document of the editor").
 				WithDetailCode(46)
+	// ErrTaskStageInvalid: the steps of a variant cannot be so: the first item joins nothing, a task waits for one of its
+	// own step, or the variants group their tasks differently; field names it (with_previous, requires).
+	ErrTaskStageInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
+				WithMessage("The tasks cannot be joined into steps like this").
+				WithDetailCode(28)
 	ErrBootstrapTooLarge = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
 				WithMessage("A bootstrap file is over 256 KiB, or the script and files of a device are over 512 KiB").
 				WithDetailCode(17)

@@ -53,7 +53,7 @@ export function CopyBlock({ value, labels, openUrl, onOpen }: CopyBlockProps) {
   }
   return <div data-copy-block className="my-2 flex h-8 min-w-0 max-w-full items-center gap-1 rounded-md border border-border bg-muted/50 px-2">
     <code className="min-w-0 flex-1 overflow-x-auto whitespace-pre font-mono text-sm">{value}</code>
-    <CopyActionTooltip text={copied ? labels.copied : labels.copy}><button type="button" className={action} aria-label={copied ? labels.copied : labels.copy} onClick={() => void copy()}>
+    <CopyActionTooltip text={copied ? labels.copied : labels.copy}><button type="button" data-copy-button data-copied={copied || undefined} className={action} aria-label={copied ? labels.copied : labels.copy} onClick={() => void copy()}>
       {copied ? <Check aria-hidden="true" className="h-3.5 w-3.5" /> : <Copy aria-hidden="true" className="h-3.5 w-3.5" />}
     </button></CopyActionTooltip>
     {href && <CopyActionTooltip text={labels.open}><button type="button" className={action} aria-label={labels.open}

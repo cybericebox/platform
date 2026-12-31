@@ -11,118 +11,54 @@ import (
 	"github.com/gofrs/uuid"
 )
 
-const listExerciseVariantIssues = `-- name: ListExerciseVariantIssues :many
-SELECT m.exercise_version_id, m.variant_id, count(*)::bigint AS issued
-FROM exercise_variant_issue_marks m
+const listExerciseVariantMarks = `-- name: ListExerciseVariantMarks :many
+SELECT m.exercise_version_id, m.variant_id, m.event_team_id, m.task_id,
+       ($1::boolean
+           OR COALESCE(t.event_id = ANY ($2::uuid[]), false))::boolean AS visible
+FROM (SELECT i.event_team_id, i.exercise_version_id, i.variant_id,
+             '00000000-0000-0000-0000-000000000000'::uuid AS task_id
+      FROM exercise_variant_issue_marks i
+      UNION ALL
+      SELECT s.event_team_id, s.exercise_version_id, s.variant_id, s.task_id
+      FROM exercise_variant_solve_marks s) m
          JOIN exercise_versions v ON v.id = m.exercise_version_id
-WHERE v.exercise_id = $1
-GROUP BY m.exercise_version_id, m.variant_id
-ORDER BY m.exercise_version_id, m.variant_id
+         LEFT JOIN event_teams t ON t.id = m.event_team_id
+WHERE v.exercise_id = $3
+  AND NOT COALESCE(t.hidden OR t.moderators, false)
 `
 
-type ListExerciseVariantIssuesRow struct {
+type ListExerciseVariantMarksParams struct {
+	AllEvents     bool        `json:"all_events"`
+	VisibleEvents []uuid.UUID `json:"visible_events"`
+	ExerciseID    uuid.UUID   `json:"exercise_id"`
+}
+
+type ListExerciseVariantMarksRow struct {
 	ExerciseVersionID uuid.UUID `json:"exercise_version_id"`
 	VariantID         uuid.UUID `json:"variant_id"`
-	Issued            int64     `json:"issued"`
-}
-
-// Teams each variant of every version of the exercise was issued to (grow-only marks).
-func (q *Queries) ListExerciseVariantIssues(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseVariantIssuesRow, error) {
-	rows, err := q.db.Query(ctx, listExerciseVariantIssues, exerciseID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListExerciseVariantIssuesRow{}
-	for rows.Next() {
-		var i ListExerciseVariantIssuesRow
-		if err := rows.Scan(&i.ExerciseVersionID, &i.VariantID, &i.Issued); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listExerciseVariantSolveDepths = `-- name: ListExerciseVariantSolveDepths :many
-SELECT d.exercise_version_id, d.variant_id, d.solved_tasks, count(*)::bigint AS teams
-FROM (SELECT m.exercise_version_id, m.variant_id, m.event_team_id, count(*)::bigint AS solved_tasks
-      FROM exercise_variant_solve_marks m
-               JOIN exercise_versions v ON v.id = m.exercise_version_id
-      WHERE v.exercise_id = $1
-      GROUP BY m.exercise_version_id, m.variant_id, m.event_team_id) d
-GROUP BY d.exercise_version_id, d.variant_id, d.solved_tasks
-ORDER BY d.exercise_version_id, d.variant_id, d.solved_tasks
-`
-
-type ListExerciseVariantSolveDepthsRow struct {
-	ExerciseVersionID uuid.UUID `json:"exercise_version_id"`
-	VariantID         uuid.UUID `json:"variant_id"`
-	SolvedTasks       int64     `json:"solved_tasks"`
-	Teams             int64     `json:"teams"`
-}
-
-// Per variant: how many teams solved how many distinct subtasks of it (the use case compares with the variant's
-// subtask count to get the teams that solved it fully).
-func (q *Queries) ListExerciseVariantSolveDepths(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseVariantSolveDepthsRow, error) {
-	rows, err := q.db.Query(ctx, listExerciseVariantSolveDepths, exerciseID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListExerciseVariantSolveDepthsRow{}
-	for rows.Next() {
-		var i ListExerciseVariantSolveDepthsRow
-		if err := rows.Scan(
-			&i.ExerciseVersionID,
-			&i.VariantID,
-			&i.SolvedTasks,
-			&i.Teams,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listExerciseVariantTaskSolves = `-- name: ListExerciseVariantTaskSolves :many
-SELECT m.exercise_version_id, m.variant_id, m.task_id, count(*)::bigint AS solved
-FROM exercise_variant_solve_marks m
-         JOIN exercise_versions v ON v.id = m.exercise_version_id
-WHERE v.exercise_id = $1
-GROUP BY m.exercise_version_id, m.variant_id, m.task_id
-ORDER BY m.exercise_version_id, m.variant_id, m.task_id
-`
-
-type ListExerciseVariantTaskSolvesRow struct {
-	ExerciseVersionID uuid.UUID `json:"exercise_version_id"`
-	VariantID         uuid.UUID `json:"variant_id"`
+	EventTeamID       uuid.UUID `json:"event_team_id"`
 	TaskID            uuid.UUID `json:"task_id"`
-	Solved            int64     `json:"solved"`
+	Visible           bool      `json:"visible"`
 }
 
-// Teams that solved each subtask of each variant of every version of the exercise.
-func (q *Queries) ListExerciseVariantTaskSolves(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseVariantTaskSolvesRow, error) {
-	rows, err := q.db.Query(ctx, listExerciseVariantTaskSolves, exerciseID)
+// The grow-only marks of every version of the exercise, one row per team and fact: a variant issued (task_id is the
+// nil uuid) or a subtask of it solved. Hidden teams and the moderators team are left out. visible says whether the
+// caller may see the results of the team's event; the team of a deleted event is visible only with all_events.
+func (q *Queries) ListExerciseVariantMarks(ctx context.Context, arg ListExerciseVariantMarksParams) ([]ListExerciseVariantMarksRow, error) {
+	rows, err := q.db.Query(ctx, listExerciseVariantMarks, arg.AllEvents, arg.VisibleEvents, arg.ExerciseID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListExerciseVariantTaskSolvesRow{}
+	items := []ListExerciseVariantMarksRow{}
 	for rows.Next() {
-		var i ListExerciseVariantTaskSolvesRow
+		var i ListExerciseVariantMarksRow
 		if err := rows.Scan(
 			&i.ExerciseVersionID,
 			&i.VariantID,
+			&i.EventTeamID,
 			&i.TaskID,
-			&i.Solved,
+			&i.Visible,
 		); err != nil {
 			return nil, err
 		}

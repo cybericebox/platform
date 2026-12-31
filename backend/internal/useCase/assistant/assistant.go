@@ -92,6 +92,10 @@ type (
 		// Saves remembers how a session was saved; Subjects keeps the users' pseudonyms.
 		Saves    SaveStore
 		Subjects SubjectStore
+		// Usage counts the use of the assistant; nil: no summary (tests).
+		Usage UsageStore
+		// ModelUsage keeps the summed use of the models; nil: not collected (tests).
+		ModelUsage ModelUsageStore
 		// Sessions remembers where the brain serves each session; nil: everything at the address of the connection (tests).
 		Sessions SessionStore
 		// Audit records the admin audit entry of a task the assistant saved; nil: none.
@@ -131,6 +135,8 @@ type (
 		importer   Importer
 		files      FileStore
 		saves      SaveStore
+		usage      UsageStore
+		modelUsage ModelUsageStore
 		stats      StatsSource
 		statsAdmin StatsAdminStore
 
@@ -201,7 +207,7 @@ func (c *clients) stop() {
 // New builds the use case. It reads nothing and dials nothing.
 func New(d Dependencies) *UseCase {
 	u := &UseCase{
-		store: d.Store, cipher: d.Cipher, cfg: d.Config, enroll: d.Enroll, now: d.Now, importer: d.Importer, files: d.Files, saves: d.Saves, subjects: d.Subjects, sessions: d.Sessions, audit: d.Audit, stats: d.Stats, statsAdmin: d.StatsAdmin,
+		store: d.Store, cipher: d.Cipher, cfg: d.Config, enroll: d.Enroll, now: d.Now, importer: d.Importer, files: d.Files, saves: d.Saves, subjects: d.Subjects, sessions: d.Sessions, usage: d.Usage, modelUsage: d.ModelUsage, audit: d.Audit, stats: d.Stats, statsAdmin: d.StatsAdmin,
 		watchMin: orDefault(d.WatchMin, watchBackoffMin), watchMax: orDefault(d.WatchMax, watchBackoffMax), answerPause: orDefault(d.AnswerPause, 200*time.Millisecond),
 		runs: d.Runs, users: d.Users, labs: d.Labs, activity: d.LabActivity, tasks: d.Tasks, maxActive: d.MaxActiveRuns,
 		runMax: orDefault(d.RunMaxDuration, DefaultRunMaxDuration), runGrace: orDefault(d.RunGrace, DefaultRunGrace),
@@ -683,6 +689,12 @@ func (u *UseCase) MaintainBrain(ctx context.Context) {
 			log.Error().Err(err).Msg("Pushing the statistics to the brain failed")
 		}
 	}
+	pull := func() {
+		if err := u.PullModelUsage(ctx); err != nil {
+			log.Error().Err(err).Msg("Reading the use of the models failed")
+		}
+	}
+	pull()
 	t := time.NewTicker(MaintainInterval)
 	defer t.Stop()
 	s := time.NewTicker(SettleInterval)
@@ -699,6 +711,7 @@ func (u *UseCase) MaintainBrain(ctx context.Context) {
 			settle()
 		case <-p.C:
 			push()
+			pull()
 		}
 	}
 }

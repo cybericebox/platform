@@ -556,6 +556,33 @@
       ],
       "type": "object"
     },
+    "SignIn": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "find": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer"
+        },
+        "user": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "VMSettings": {
       "additionalProperties": false,
       "properties": {
@@ -1870,6 +1897,12 @@
           },
           "type": "array"
         },
+        "sign_in": {
+          "items": {
+            "$ref": "#/$defs/SignIn"
+          },
+          "type": "array"
+        },
         "start_after": {
           "description": "nodes only: names of the nodes this node starts after; never itself and never in a circle",
           "items": {
@@ -2386,6 +2419,9 @@
           "maxItems": 32,
           "type": "array",
           "uniqueItems": true
+        },
+        "with_previous": {
+          "type": "boolean"
         }
       },
       "then": {
@@ -2596,6 +2632,9 @@
         },
         "exercise": {
           "$ref": "#/$defs/archiveExerciseV2"
+        },
+        "expected_minutes": {
+          "type": "integer"
         },
         "id": {
           "type": "string"

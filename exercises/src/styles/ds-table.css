@@ -6,7 +6,7 @@
    Contract:
    - <thead> is ALWAYS rendered: in loading, empty and error states too. The state is one full-width body cell:
        <tbody class="ib-table__state"><tr><td colspan="N"><div class="ib-empty ib-empty--loading">…crest…</div></td></tr></tbody>
-     (empty = tray + message, error = LoadError, see components/empty-state). The block keeps its size: set --ib-state-h on
+     (empty = sign of what is empty + message, error = LoadError, see components/empty-state). The block keeps its size: set --ib-state-h on
      .ib-table-wrap to rows × --ib-row-h, so loading → empty → data does not jump.
    - every <th> has scope="col" (row headers scope="row"); the table has a caption (.ib-sr is fine) or aria-label.
    - sort header: <th aria-sort="ascending|descending|none"><button class="ib-table__sort">Назва <svg…/></button></th>.

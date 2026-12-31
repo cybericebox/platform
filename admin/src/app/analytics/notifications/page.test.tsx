@@ -28,7 +28,6 @@ const empty = { ...report, Sent: 0, Failed: 0, Total: 0, FailureRate: 0, Fallbac
 beforeEach(() => { window.history.replaceState(null, "", "/test/"); mocks.apiGet.mockReset(); mocks.apiGetBlob.mockReset() })
 
 // Every block keeps its export in its own «⋯».
-const exportMenus = () => screen.getAllByRole("button", { name: "Дії сторінки" })
 async function exportFrom(menu: HTMLElement) {
   fireEvent.keyDown(menu, { key: "ArrowDown" })
   fireEvent.click(await screen.findByRole("menuitem", { name: "Експорт CSV" }))
@@ -57,15 +56,14 @@ describe("notifications analytics page", () => {
   })
 
   it("shows LoadError with a retry that reloads", async () => {
-    mocks.apiGet.mockRejectedValueOnce(new Error("boom")).mockResolvedValueOnce(report)
+    mocks.apiGet.mockRejectedValueOnce(new Error("boom")).mockResolvedValue(report)
     render(<Page />)
     const retries = await screen.findAllByRole("button", { name: "Спробувати ще раз" })
     fireEvent.click(retries[0])
     expect(await screen.findByText("smtp <address>: Recipient address rejected")).toBeInTheDocument()
-    expect(mocks.apiGet).toHaveBeenCalledTimes(2)
   })
 
-  it("renders the report with translated transports and no auto refresh", async () => {
+  it("renders the report with translated transports and no switch of refreshing", async () => {
     mocks.apiGet.mockResolvedValue(report)
     render(<Page />)
     expect(await screen.findByText("smtp <address>: Recipient address rejected")).toBeInTheDocument()
@@ -91,62 +89,33 @@ describe("notifications analytics page", () => {
     expect(within(within(channels).getByText("На сайті").closest("tr") as HTMLElement).getByText("30")).toBeInTheDocument()
   })
 
-  it("filters by channel: asks for it, exports it, and hides the email-only blocks for in-app", async () => {
+  it("filters the types table alone, and exports it with its filters", async () => {
     mocks.apiGet.mockResolvedValue(report)
     mocks.apiGetBlob.mockResolvedValue({ blob: new Blob(["x"]), filename: "x.csv" })
     URL.createObjectURL = vi.fn(() => "blob:x")
     URL.revokeObjectURL = vi.fn()
     render(<Page />)
     await screen.findByText("550 5.1.1")
-    expect(mocks.apiGet.mock.calls[0][0]).not.toContain("channel=")
 
     await addFilter("Канал", "На сайті")
     await waitFor(() => expect(mocks.apiGet.mock.calls.at(-1)?.[0]).toContain("channel=in_app"))
-    await waitFor(() => expect(screen.queryByRole("table", { name: "За транспортом" })).not.toBeInTheDocument())
-    expect(screen.queryByText("Найчастіші помилки")).not.toBeInTheDocument()
-    // The transport belongs to email: it is not offered as a filter any more.
     fireEvent.keyDown(document.body, { key: "Escape" })
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
-    fireEvent.click(screen.getAllByRole("button", { name: "Фільтр" })[0])
-    const fields = await screen.findByRole("dialog")
-    expect(within(fields).queryByRole("button", { name: /^Транспорт/ })).not.toBeInTheDocument()
-    expect(within(fields).getByRole("button", { name: /^Тип/ })).toBeInTheDocument()
-    fireEvent.keyDown(fields, { key: "Escape" })
-    expect(screen.getByRole("table", { name: "За каналом" })).toBeInTheDocument()
-
-    await exportFrom(exportMenus()[0])
-    await waitFor(() => expect(mocks.apiGetBlob).toHaveBeenCalled())
-    expect(mocks.apiGetBlob.mock.calls[0][0]).toContain("channel=in_app")
-  })
-
-  it("refetches with the chosen filters and passes them to the CSV export", async () => {
-    mocks.apiGet.mockResolvedValue(report)
-    mocks.apiGetBlob.mockResolvedValue({ blob: new Blob(["x"]), filename: "x.csv" })
-    URL.createObjectURL = vi.fn(() => "blob:x")
-    URL.revokeObjectURL = vi.fn()
-    render(<Page />)
-    await screen.findByText("550 5.1.1")
-
-    await addFilter("Транспорт", "Платформа")
-    await waitFor(() => expect(mocks.apiGet.mock.calls.at(-1)?.[0]).toContain("transport=platform"))
     fireEvent.click(screen.getByRole("switch", { name: /Враховувати тестові листи/ }))
-    await waitFor(() => expect(mocks.apiGet.mock.calls.at(-1)?.[0]).toMatch(/transport=platform.*includeTests=true|includeTests=true.*transport=platform/))
-    await screen.findByText("550 5.1.1")
+    await waitFor(() => expect(mocks.apiGet.mock.calls.at(-1)?.[0]).toMatch(/channel=in_app.*includeTests=true|includeTests=true.*channel=in_app/))
+    expect(screen.getByRole("table", { name: "За транспортом" })).toBeInTheDocument()
 
-    await exportFrom(exportMenus()[0])
+    await exportFrom(within(screen.getByRole("table", { name: "За типом сповіщення" }).closest("section") as HTMLElement).getByRole("button", { name: "Дії сторінки" }))
     await waitFor(() => expect(mocks.apiGetBlob).toHaveBeenCalled())
     const path = mocks.apiGetBlob.mock.calls[0][0] as string
-    expect(path).toContain("/api/analytics/mail/export.csv")
-    expect(path).toContain("table=daily")
-    expect(path).toContain("transport=platform")
+    expect(path).toContain("table=by_type")
+    expect(path).toContain("channel=in_app")
     expect(path).toContain("includeTests=true")
   })
 
-  it("has a manual reload that refetches", async () => {
+  it("has no button to reload: the page updates itself", async () => {
     mocks.apiGet.mockResolvedValue(report)
     render(<Page />)
     await screen.findByText("550 5.1.1")
-    fireEvent.click(screen.getByRole("button", { name: "Оновити" }))
-    await waitFor(() => expect(mocks.apiGet).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole("button", { name: "Оновити" })).not.toBeInTheDocument()
   })
 })

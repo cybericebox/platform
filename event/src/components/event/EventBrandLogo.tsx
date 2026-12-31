@@ -2,7 +2,7 @@
 
 import {createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode} from "react";
 import Image from "next/image";
-import crest from "@/styles/assets/crest-128.png";
+import crest from "@/styles/assets/crest.webp";
 import type {PublicEventInfo} from "@/types/publicEventInfo";
 import {resolveEventLogoURL} from "@/utils/eventLogoURL";
 import {readCachedLogo, subscribeCachedBrand, writeCachedBrand} from "@/utils/eventBrandCache";

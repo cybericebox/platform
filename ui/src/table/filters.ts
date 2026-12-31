@@ -9,6 +9,12 @@ export type FilterDef = {
   key: string
   label: string
   type: FilterType
+  /** The sign of «nothing found» among the values, where the field has one. */
+  nothing?: import("../controls/empty-sign").SignKind
+  /** What a search of the values that finds none says, with the noun of the field. */
+  emptyLabel?: string
+  /** The values are still coming, or did not come. */
+  state?: { loading?: boolean; failed?: { cause: unknown; retry: () => void } }
   options?: FilterOption[]
   /** A choice that holds one value: picking another replaces it. */
   single?: boolean
@@ -16,6 +22,10 @@ export type FilterDef = {
   uncounted?: boolean
   /** The operators the backend of the page understands; defaults by type. */
   ops?: Op[]
+  /** The key of a second field with the same values that are taken out: one list edits both, one chip says both. */
+  without?: string
+  /** No chip and no place in "add filter" of its own: another field edits it. */
+  hidden?: boolean
 }
 /** all: every chosen value at once (tags). */
 export type Op = "in" | "not_in" | "all" | "contains" | "is" | "gt" | "gte" | "lt" | "eq" | "after" | "before" | "between" | "empty" | "not_empty"

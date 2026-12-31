@@ -15,6 +15,7 @@ vi.mock("@/api/exercises/deploy", () => ({ listDeploys: vi.fn().mockResolvedValu
 import { listDeploys } from "@/api/exercises/deploy"
 import { getExerciseCapabilities } from "@/api/exercises/capabilities"
 vi.mock("@/api/exercises/capabilities", () => ({ getExerciseCapabilities: vi.fn().mockResolvedValue({ Laboratories: true, MaxLabGateways: 10, Resources: RESOURCES_CONFIG }) }))
+vi.mock("@/api/exercises/testLabs", () => ({ getRoom: vi.fn(), createBooking: vi.fn(), cancelBooking: vi.fn(), listBookings: vi.fn().mockResolvedValue([]) }))
 vi.mock("@/api/exercises/catalog", () => ({
   getExercise: vi.fn(), updateExercise: vi.fn(), createExercise: vi.fn(), updateExerciseKeepalive: vi.fn(),
   deleteExercise: vi.fn(), archiveExercise: vi.fn(), unarchiveExercise: vi.fn(), getExerciseUsage: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock("@/api/exercises/versions", () => ({
 }))
 
 import { ApiError } from "@/api/client"
+import { getRoom } from "@/api/exercises/testLabs"
 import { archiveExercise, deleteExercise, getExercise, getExerciseUsage, unarchiveExercise, updateExercise } from "@/api/exercises/catalog"
 import { createCheckpoint, getDraft, getVersion, listVersions, publishDraft, restoreVersion, saveDraft } from "@/api/exercises/versions"
 import { toast } from "@/components/ui/toast"
@@ -104,7 +106,7 @@ describe("exercise page — modes", () => {
     await waitFor(() => expect(updateExercise).toHaveBeenCalledWith("ex-1", { Name: "Web 102", Description: "", Tags: [] }, ""), { timeout: 2000 })
     expect(await screen.findByText("admin.exPage.save.saved")).toBeInTheDocument()
     expect(saveDraft).not.toHaveBeenCalled() // A name-only edit does not rewrite the unchanged working copy.
-    fireEvent.click(screen.getByRole("button", { name: "admin.exPage.action.save" }))
+    fireEvent.click(screen.getByRole("button", { name: "admin.exPage.action.done" }))
     expect(await screen.findByRole("button", { name: "admin.exPage.action.edit" })).toBeInTheDocument()
     expect(screen.queryByRole("textbox", { name:/ed.a.general.name.label/ })).not.toBeInTheDocument()
   })
@@ -147,7 +149,7 @@ describe("exercise page — modes", () => {
     render(<Page />)
     expect(await screen.findByDisplayValue("Offline name")).toBeInTheDocument()
     expect(toast.success).toHaveBeenCalledWith("admin.exPage.toast.pendingRestored")
-    expect(screen.getByRole("button", { name: "admin.exPage.action.save" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "admin.exPage.action.done" })).toBeInTheDocument()
     await waitFor(() => expect(updateExercise).toHaveBeenCalledWith("ex-1", { Name: "Offline name", Description: "", Tags: [] }, ""), { timeout: 2000 })
   })
 
@@ -161,13 +163,6 @@ describe("exercise page — modes", () => {
     expect(getDraft).toHaveBeenCalledWith("ex-1")
   })
 })
-
-/** The start button of the test dialog, once the run lengths were read. */
-async function startButton() {
-  const button = await screen.findByRole("button", { name: "ed.d.start.go" })
-  await waitFor(() => expect(button).toBeEnabled())
-  return button
-}
 
 describe("exercise page — publishing and history", () => {
   it("publishes a valid working copy", async () => {
@@ -272,7 +267,7 @@ describe("exercise page — publishing and history", () => {
     // “Go to” opens the subtask and closes the list.
     fireEvent.click(within(dialog).getByRole("button", { name: "ed.shell.issues.go" }))
     expect(await screen.findByRole("tab", { name: "ed.shell.tab.tasks", selected: true })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "admin.exPage.action.save" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "admin.exPage.action.done" })).toBeInTheDocument()
   })
 
   it("opens a history entry as a read-only version view", async () => {
@@ -350,8 +345,9 @@ describe("exercise page — publishing and history", () => {
     vi.mocked(restoreVersion).mockResolvedValue(workingCopy)
     render(<Page />)
     await screen.findByRole("heading", { name: "Web 101" })
-    openMore()
-    fireEvent.click(await screen.findByRole("menuitem", { name: "admin.exPage.action.revert" }))
+    // it stands in the header of the editing mode, beside Save
+    fireEvent.click(screen.getByRole("button", { name: "admin.exPage.action.edit" }))
+    fireEvent.click(screen.getByRole("button", { name: "admin.exPage.action.revert" }))
     fireEvent.click(screen.getByRole("button", { name: "admin.exPage.revert.confirm" }))
     await waitFor(() => expect(restoreVersion).toHaveBeenCalledWith("ex-1", "pub-1"))
   })
@@ -363,8 +359,10 @@ describe("exercise page — publishing and history", () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     const test = await screen.findByRole("button", { name: "admin.exPage.action.test" })
     expect(test).toBeEnabled()
+    // one variant: nothing to ask
     fireEvent.click(test)
-    expect(await screen.findByRole("button", { name: "ed.d.start.go" })).toBeEnabled()
+    await waitFor(() => expect(h.push).toHaveBeenCalledWith("/test?exercise=ex-1&version=draft-1&variant=variant-1"))
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
   it("disables a lab variant when the platform infrastructure is not connected", async () => {
@@ -387,32 +385,29 @@ describe("exercise page — publishing and history", () => {
     fireEvent.click(await screen.findByRole("button", { name:"admin.exPage.action.edit" }))
     fireEvent.change(screen.getByLabelText(/ed.a.general.name.label/), { target:{ value:"Web 103" } })
     fireEvent.click(screen.getByRole("button", { name:"admin.exPage.action.test" }))
-    fireEvent.click(await startButton())
-    await waitFor(() => expect(h.push).toHaveBeenCalledWith("/test?exercise=ex-1&version=metadata-draft-2&variant=variant-1&minutes=60"))
+    await waitFor(() => expect(h.push).toHaveBeenCalledWith("/test?exercise=ex-1&version=metadata-draft-2&variant=variant-1"))
     expect(updateExercise).toHaveBeenCalledWith("ex-1", { Name:"Web 103", Description:"", Tags:[] }, "")
     expect(saveDraft).not.toHaveBeenCalled()
   })
 
-  it("opens the testing page for the chosen variant from the header", async () => {
+  it("opens the testing page of the only variant straight from the header", async () => {
     vi.mocked(getDraft).mockResolvedValue(withDevice)
     render(<Page />)
     fireEvent.click(await screen.findByRole("button", { name: "admin.exPage.action.test" }))
-    fireEvent.click(await startButton())
-    await waitFor(() => expect(h.push).toHaveBeenCalledWith("/test?exercise=ex-1&version=draft-1&variant=variant-1&minutes=60"))
+    await waitFor(() => expect(h.push).toHaveBeenCalledWith("/test?exercise=ex-1&version=draft-1&variant=variant-1"))
   })
 })
 
 describe("exercise page — one test lab per user", () => {
-  async function pickVariant() {
+  async function startTest() {
     vi.mocked(getDraft).mockResolvedValue(withDevice)
     render(<Page />)
     fireEvent.click(await screen.findByRole("button", { name: "admin.exPage.action.test" }))
-    fireEvent.click(await startButton())
   }
 
   it("offers the user's running test of another exercise instead of starting a second", async () => {
     vi.mocked(listDeploys).mockResolvedValue([{ DeployID: "run-9", Lab: "lab", ExerciseID: "ex-2", VersionID: "v", VariantID: "x", CreatedAt: "", ExpiresAt: "2999-01-01T00:00:00Z", Tasks: [] }])
-    await pickVariant()
+    await startTest()
     const dialog = await screen.findByRole("dialog")
     expect(within(dialog).getByText("admin.exTest.runningTitle")).toBeInTheDocument()
     expect(h.push).not.toHaveBeenCalled()
@@ -423,16 +418,36 @@ describe("exercise page — one test lab per user", () => {
   it("starts a new test while fewer labs run than the limit allows", async () => {
     vi.mocked(getExerciseCapabilities).mockResolvedValue({ Laboratories: true, MaxLabGateways: 10, MaxActiveTestDeploys: 2, Resources: RESOURCES_CONFIG })
     vi.mocked(listDeploys).mockResolvedValue([{ DeployID: "run-9", Lab: "lab", ExerciseID: "ex-2", VersionID: "v", VariantID: "x", CreatedAt: "", ExpiresAt: "2999-01-01T00:00:00Z", Tasks: [] }])
-    await pickVariant()
-    await waitFor(() => expect(h.push).toHaveBeenCalledWith("/test?exercise=ex-1&version=draft-1&variant=variant-1&minutes=60"))
+    await startTest()
+    await waitFor(() => expect(h.push).toHaveBeenCalledWith("/test?exercise=ex-1&version=draft-1&variant=variant-1"))
     vi.mocked(getExerciseCapabilities).mockResolvedValue({ Laboratories: true, MaxLabGateways: 10, Resources: RESOURCES_CONFIG })
+  })
+
+  it("says at once that there is no room, with the way to book it, and does not open the testing page", async () => {
+    vi.mocked(listDeploys).mockResolvedValue([])
+    vi.mocked(getRoom).mockResolvedValue({ Available: false, Via: "", NearestFrom: null, Starts: [new Date(Math.ceil((Date.now() + 3_600_000) / 1_800_000) * 1_800_000).toISOString()] })
+    await startTest()
+    const dialog = await screen.findByRole("dialog")
+    expect(await within(dialog).findByRole("button", { name: "exercises.start.reserve" })).toBeInTheDocument()
+    expect(h.push).not.toHaveBeenCalled()
+  })
+
+  it("opens the start dialog on the variant a refused start came back with", async () => {
+    h.search = "id=ex-1&test=variant-1"
+    vi.mocked(listDeploys).mockResolvedValue([])
+    vi.mocked(getRoom).mockResolvedValue({ Available: false, Via: "", NearestFrom: null, Never: "device" })
+    vi.mocked(getDraft).mockResolvedValue(withDevice)
+    render(<Page />)
+    const dialog = await screen.findByRole("dialog")
+    expect(await within(dialog).findByText("exercises.start.never.device")).toBeInTheDocument()
+    expect(within(dialog).queryByRole("button", { name: "ed.d.start.go" })).not.toBeInTheDocument()
   })
 
   it("lists every running lab once the limit is reached, each with an open button", async () => {
     vi.mocked(getExerciseCapabilities).mockResolvedValue({ Laboratories: true, MaxLabGateways: 10, MaxActiveTestDeploys: 2, Resources: RESOURCES_CONFIG })
     const lab = (id: string, ex: string) => ({ DeployID: id, Lab: "lab", ExerciseID: ex, VersionID: "v", VariantID: "x", CreatedAt: "", ExpiresAt: "2999-01-01T00:00:00Z", Tasks: [] })
     vi.mocked(listDeploys).mockResolvedValue([lab("run-8", "ex-8"), lab("run-9", "ex-9")])
-    await pickVariant()
+    await startTest()
     const dialog = await screen.findByRole("dialog")
     expect(within(dialog).getByText("admin.exTest.limitDescription")).toBeInTheDocument()
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(2)
@@ -444,7 +459,7 @@ describe("exercise page — one test lab per user", () => {
 
   it("opens the running test straight away when it belongs to this exercise", async () => {
     vi.mocked(listDeploys).mockResolvedValue([{ DeployID: "run-1", Lab: "lab", ExerciseID: "ex-1", VersionID: "draft-1", VariantID: "variant-1", CreatedAt: "", ExpiresAt: "2999-01-01T00:00:00Z", Tasks: [] }])
-    await pickVariant()
+    await startTest()
     await waitFor(() => expect(h.push).toHaveBeenCalledWith("/test?exercise=ex-1&deploy=run-1"))
   })
 })

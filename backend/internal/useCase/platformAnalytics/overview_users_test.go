@@ -71,10 +71,6 @@ func (s *ouStore) OverviewMailDays(_ context.Context, from, _ time.Time) ([]plat
 	return []platformAnalyticsRepo.OverviewMailDay{{Day: from, Sent: 2}}, nil
 }
 
-func (s *ouStore) UsersByRole(context.Context) ([]platformAnalyticsRepo.UsersRoleCount, error) {
-	return []platformAnalyticsRepo.UsersRoleCount{{Role: "user", Count: 90}, {Role: "super_admin", Count: 1}}, nil
-}
-
 func (s *ouStore) UsersBlocked(_ context.Context, status string) (int64, error) {
 	s.blockedStatus = status
 	return 4, nil
@@ -203,7 +199,7 @@ func TestUsersReportComposesTheStatsAndTheAggregates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if view.Total != 100 || view.Blocked != 4 || store.blockedStatus != "blocked" || len(view.ByRole) != 2 {
+	if view.Total != 100 || view.Blocked != 4 || store.blockedStatus != "blocked" {
 		t.Fatalf("stats = %+v (status %q)", view, store.blockedStatus)
 	}
 	if view.New.Value != 12 || *view.New.Previous != 10 || view.Active.Value != 40 {

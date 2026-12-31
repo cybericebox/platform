@@ -15,7 +15,7 @@
        <p class="ib-error__text">Перевірте адресу або увійдіть в обліковий запис.</p>
        <div class="ib-error__actions"><a class="ib-btn ib-btn--primary" href="…">Увійти</a><a class="ib-link" href="…">Назад</a></div>
        <p class="ib-error__ref">Код помилки: 50310</p></main>
-     <footer class="ib-error__footer"><a class="ib-error__brand" href="/"><img src="assets/crest-64.png" width="18" height="18" alt="">Cyber&nbsp;ICE&nbsp;Box</a>
+     <footer class="ib-error__footer"><a class="ib-error__brand" href="/"><img src="assets/crest.webp" width="18" height="18" alt="">Cyber&nbsp;ICE&nbsp;Box</a>
        <nav class="ib-error__links" aria-label="…"><a href="/">На головну</a><a href="…">Надіслати відгук</a></nav></footer></div>
    Block mode: same column in <div class="ib-error ib-error--block"><div class="ib-error__main">…</div></div>; use <h2> there if the shell has an <h1>.
    All texts come from the app's i18n messages (t("key")); the code «404»/«500» is the HTTP status, not text. Tokens only, both themes, no shadows. */

@@ -1,5 +1,6 @@
 "use client";
 
+import type {SignKind} from "@ui/controls/empty-sign";
 import {useEffect, useRef, useState, type ReactNode, type Ref} from "react";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {liveCaptionBlock, liveEstimateWidth, liveListGeometry, type LiveListGeometry} from "./liveFit";
@@ -41,9 +42,9 @@ export function LiveCaption({caption, metrics, children, ref}: {caption: ReactNo
 
 // Table, solves and stages: exactly N rows split the height under the
 // caption (liveListGeometry, the same rule as the editor warnings).
-export function LiveList({caption, rows, header, metrics, empty, progress, children}: {
+export function LiveList({caption, rows, header, metrics, empty, emptyKind, progress, children}: {
     // null: the block hides its caption and the rows take its room.
-    caption: ReactNode | null; rows: number; header: boolean; metrics: LiveMetrics; empty: string | null;
+    caption: ReactNode | null; rows: number; header: boolean; metrics: LiveMetrics; empty: string | null; /** What the block lists, for the sign of its empty state. */ emptyKind: SignKind;
     // The page bar of a paged table: restarts with each page.
     progress?: {page: number; seconds: number; elapsed: number} | null;
     children: (geometry: LiveListGeometry, width: number) => ReactNode;
@@ -57,7 +58,7 @@ export function LiveList({caption, rows, header, metrics, empty, progress, child
         {caption !== null && <LiveCaption ref={captionRef} caption={caption} metrics={metrics}>
             {progress && <PageProgress key={progress.page} seconds={progress.seconds} elapsed={progress.elapsed} />}
         </LiveCaption>}
-        {empty !== null ? <EmptyState compact message={empty} /> : children(geometry, size.width)}
+        {empty !== null ? <EmptyState compact kind={emptyKind} message={empty} /> : children(geometry, size.width)}
     </div>;
 }
 

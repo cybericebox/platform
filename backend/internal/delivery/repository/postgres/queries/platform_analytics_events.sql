@@ -248,33 +248,3 @@ ORDER BY
   s.start_at DESC, s.id DESC
 LIMIT sqlc.arg(limit_val) OFFSET sqlc.arg(offset_val);
 
--- name: ListPlatformAnalyticsUpcomingEvents :many
--- The next events by start date (scheduled, not started and not withdrawn),
--- with the registrations so far. Not bound to the period.
-WITH next AS (
-    SELECT e.id, e.tag, e.name, e.start_at, e.publish_at, e.publish_held_at
-    FROM events e
-    WHERE e.lifecycle_configured
-      AND e.start_at > sqlc.arg(as_of)::timestamptz
-      AND (e.withdraw_at IS NULL OR e.withdraw_at > sqlc.arg(as_of)::timestamptz)
-    ORDER BY e.start_at, e.id
-    LIMIT sqlc.arg(row_limit)
-), registered AS (
-    SELECT p.event_id, count(*) AS n
-    FROM event_participants p
-    LEFT JOIN event_teams t ON t.id = p.team_id
-    WHERE p.event_id IN (SELECT id FROM next)
-      AND NOT (p.invited AND p.status = 1)
-      AND NOT COALESCE(t.moderators, false)
-      AND NOT COALESCE(t.hidden, false)
-    GROUP BY p.event_id
-)
-SELECT n.id                                  AS event_id,
-       n.tag::text                           AS tag,
-       n.name::text                          AS name,
-       n.start_at::timestamptz               AS start_at,
-       (n.publish_at <= sqlc.arg(as_of)::timestamptz AND n.publish_held_at IS NULL)::boolean AS published,
-       COALESCE(r.n, 0)::bigint              AS registrations
-FROM next n
-LEFT JOIN registered r ON r.event_id = n.id
-ORDER BY n.start_at, n.id;

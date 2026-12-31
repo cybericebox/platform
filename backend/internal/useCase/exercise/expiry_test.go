@@ -190,6 +190,7 @@ func TestDestroyDeployTest_EndsAnExpiredLabItsAuthorStillSees(t *testing.T) {
 	now := fixedNow()
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().SetExerciseTestDeployEndingAt(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
 	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, id := fixedID(3), fixedID(5)
 	row := postgres.ExerciseTestDeployment{ID: id, GroupName: "tu-x", LabName: "l-x", CreatedBy: owner, ExpiresAt: now.Add(-17 * time.Minute)}

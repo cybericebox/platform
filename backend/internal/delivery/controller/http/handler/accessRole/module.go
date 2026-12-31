@@ -17,6 +17,8 @@ type grantPatchRequest struct {
 	Role string `json:"Role"`
 	// ExpiresAt: absent leaves the end, null removes it.
 	ExpiresAt json.RawMessage `json:"ExpiresAt" swaggertype:"string"`
+	// MayShare adds or takes «May give access» beside «Editor»; absent leaves it (the author alone).
+	MayShare *bool `json:"MayShare"`
 }
 
 // updateModuleGrant godoc
@@ -44,7 +46,7 @@ func (h *Handler) updateModuleGrant(c *gin.Context) {
 		response.AbortWithBadRequest(c, err)
 		return
 	}
-	in := accessUseCase.GrantPatch{Role: req.Role, SetExpiry: len(req.ExpiresAt) > 0}
+	in := accessUseCase.GrantPatch{Role: req.Role, SetExpiry: len(req.ExpiresAt) > 0, MayShare: req.MayShare}
 	if in.SetExpiry {
 		var end *time.Time
 		if err := json.Unmarshal(req.ExpiresAt, &end); err != nil {

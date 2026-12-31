@@ -11,10 +11,10 @@ export type RowAction = { key: string; label: string; icon: ReactNode; onSelect:
  * needs the `group` class.
  */
 export function RowActions({ actions, className }: { actions: RowAction[]; className?: string }) {
-  return <div className={cn("flex items-center justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 motion-reduce:transition-none", className)}>
+  return <div className={cn("row-reveal flex items-center justify-end gap-1", className)}>
     {actions.map((action) => <HoverTooltip key={action.key} text={action.label}>
       <Button type="button" variant="ghost" size="icon" aria-label={action.label} disabled={action.disabled} onClick={action.onSelect}
-        className={cn("h-8 w-8", action.danger ? "text-destructive hover:bg-destructive/10 hover:text-destructive" : "text-muted-foreground hover:text-foreground")}>
+        className={cn("h-8 w-8", "text-muted-foreground", action.danger ? "ib-btn--danger-icon" : "hover:text-foreground")}>
         {action.icon}
       </Button>
     </HoverTooltip>)}

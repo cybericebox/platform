@@ -8,7 +8,7 @@ import { EventsAnalytics } from "@/components/analytics/events/EventsAnalytics"
 
 function EventsAnalyticsPage() {
   const t = useT()
-  return <SectionPage title={t("admin.platformAnalytics.events.title")} subtitle={t("admin.platformAnalytics.events.subtitle")} autoRefresh="off">
+  return <SectionPage title={t("admin.platformAnalytics.events.title")}>
     <EventsAnalytics />
   </SectionPage>
 }

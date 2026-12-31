@@ -119,6 +119,8 @@ type LabDeployStatus struct {
 	Gateways []LabDeployedGateway
 	Devices  []LabDeployedDevice
 	Access   []LabAccess
+	// SignIn is how to sign in to the machines of the run (the lab's owner only).
+	SignIn []LabSignIn
 	// ConsoleCables are the console lines of the lab (the laboratory's status.console_cables, contract 3.1), one per cable it made.
 	ConsoleCables []LabConsoleCable
 	// VPNConfig is the author's WireGuard config, present once a VPN-enabled lab
@@ -143,6 +145,8 @@ type LabDeployStatus struct {
 	// SolvedTasks are the tasks the author has already checked correctly, and the state tasks whose checks pass (see
 	// StateTasks); filled by the use case.
 	SolvedTasks []uuid.UUID
+	// Answers are the last answers of the run's owner, ordered by task; filled by the use case for the owner only.
+	Answers []TestAnswer
 	// StateTasks is where every task checked by the state of the lab stands, for the author of the test only; filled by the
 	// use case from the recorded check results. Absent for a variant without state tasks.
 	StateTasks []TaskCheckState

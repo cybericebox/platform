@@ -275,7 +275,7 @@ func (u *ResourceCalendarUseCase) DecideResourceChangeRequest(ctx context.Contex
 			if setErr != nil {
 				return platformErr(setErr, "Failed to read the calendar settings")
 			}
-			_, conflicts, covered, pErr := u.placeAndCheck(ctx, s, r, true, states, settings.TestPool, now)
+			_, conflicts, covered, pErr := u.placeAndCheck(ctx, s, r, true, states, settings.TestPool, Amount{}, now)
 			if pErr != nil {
 				return pErr
 			}

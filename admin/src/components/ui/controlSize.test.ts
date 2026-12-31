@@ -8,7 +8,7 @@ const SRC = join(process.cwd(), "src")
 // The shared components of ui/ are held to the same rule.
 const under = (dir: string) => (readdirSync(join(SRC, dir), { recursive: true }) as string[]).map((name) => join(dir, name))
 const files = [...(readdirSync(SRC, { recursive: true }) as string[]), ...under("../../ui/src")].filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx") && !/user-menus|state-pictures/.test(name))
-const CONTROL = /<(Button|SaveButton|Input|NumberInput|PasswordInput|Select|SelectMenu|DateTimePicker|Segmented|SearchInput)\b(?:[^<>]|=>|<[^>]*>)*?>/g
+const CONTROL = /<(Button|SaveButton|Input|NumberField|PlainNumberField|PasswordInput|SelectMenu|DateTimePicker|Segmented|SearchInput)\b(?:[^<>]|=>|<[^>]*>)*?>/g
 const OTHER_HEIGHT = /(?<![\w:-])(?:min-)?h-(?:[5-7]|9|1[0-2]|\[)/
 
 /** The control's own attributes: elements passed inside it (an icon) keep their sizes. */

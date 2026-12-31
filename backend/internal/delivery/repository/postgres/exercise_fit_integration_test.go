@@ -93,7 +93,7 @@ func TestExerciseFit(t *testing.T) {
 	for _, id := range ids {
 		all = append(all, id)
 	}
-	extras, err := repo.CardExtras(ctx, all)
+	extras, err := repo.CardExtras(ctx, all, uuid.NullUUID{})
 	if err != nil {
 		t.Fatal(err)
 	}

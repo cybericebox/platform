@@ -25,13 +25,17 @@ type admission struct {
 	via         string
 	reservation *uuid.UUID
 	nearest     *time.Time
+	// never: why the laboratory can never start (NeverNoCluster, NeverDevice, NeverTotal); "" when waiting helps.
+	never string
 }
 
 // decideTestLab decides whether a test laboratory may start now: inside the author's own booked window, else
 // inside the guaranteed pool, else from room no event has reserved above the pool; otherwise it says when the
 // nearest free window starts. The calendar lock is held by the caller.
 func (u *ResourceCalendarUseCase) decideTestLab(ctx context.Context, s Store, states []agentState, size, device Amount, owner uuid.UUID, lease time.Duration, now time.Time) (admission, error) {
-	if err := u.requireHeldCoverage(ctx, s, now, nil); err != nil {
+	// What runs outside every reservation is not free, whoever it belongs to.
+	uncovered, err := u.uncoveredHeld(ctx, s, now, uuid.Nil)
+	if err != nil {
 		return admission{}, err
 	}
 	settings, err := s.Settings(ctx)
@@ -69,12 +73,7 @@ func (u *ResourceCalendarUseCase) decideTestLab(ctx context.Context, s Store, st
 			pooled = pooled.Add(h.Size)
 		}
 	}
-	if pooled.Add(size).Within(settings.TestPool) {
-		return admission{via: calModel.ViaPool}, nil
-	}
-	// 3. Above the pool: room no event or booking has reserved while the lease runs, on one agent, and the pool
-	// (or what the labs hold above it) stays untouched.
-	agents := usedAgents(states)
+	agents := occupy(usedAgents(states), uncovered)
 	w, err := calModel.NewWindow(now, now.Add(lease))
 	if err != nil {
 		return admission{}, calModel.ErrBookingInvalid.Err()
@@ -83,6 +82,12 @@ func (u *ResourceCalendarUseCase) decideTestLab(ctx context.Context, s Store, st
 	if err != nil {
 		return admission{}, platformErr(err, "Failed to read the reservations")
 	}
+	// With nothing running outside the reservations the pool is free by definition; else it has to be there.
+	if pooled.Add(size).Within(settings.TestPool) && (uncovered == (Amount{}) || u.fitsAbovePool(agents, rs, w, Amount{}, pooled, size, device)) {
+		return admission{via: calModel.ViaPool}, nil
+	}
+	// 3. Above the pool: room no event or booking has reserved while the lease runs, on one agent, and the pool
+	// (or what the labs hold above it) stays untouched.
 	if u.fitsAbovePool(agents, rs, w, settings.TestPool, pooled, size, device) {
 		return admission{via: calModel.ViaFree}, nil
 	}
@@ -94,7 +99,24 @@ func (u *ResourceCalendarUseCase) decideTestLab(ctx context.Context, s Store, st
 	if from, ok := calModel.NearestFree(now, lease, u.cfg.SearchHorizon, agents, later, settings.TestPool, size, device); ok {
 		return admission{nearest: &from}, nil
 	}
-	return admission{}, nil
+	return admission{never: neverFits(usedAgents(states), size, device)}, nil
+}
+
+// neverFits says why no cluster holds the laboratory even when it is empty; "" when one does.
+func neverFits(agents []calModel.Agent, size, device Amount) string {
+	if len(agents) == 0 {
+		return NeverNoCluster
+	}
+	why := NeverDevice
+	for _, a := range agents {
+		if a.Allows(device) {
+			if size.Within(a.Capacity) {
+				return ""
+			}
+			why = NeverTotal
+		}
+	}
+	return why
 }
 
 // fitsAbovePool: some agent holds the lab in every slot of the lease next to what is placed there, and the
@@ -137,6 +159,9 @@ func (u *ResourceCalendarUseCase) leaseOf(ctx context.Context, l time.Duration) 
 }
 
 func noRoom(a admission, lease time.Duration) error {
+	if a.never != "" {
+		return calModel.ErrTestLabNeverFits.WithPublicContext("reason", a.never).Err()
+	}
 	e := calModel.ErrNoTestLabRoom.WithPublicContext("window_minutes", int(lease/time.Minute))
 	if a.nearest != nil {
 		e = e.WithPublicContext("nearest_from", a.nearest.UTC().Format(time.RFC3339))
@@ -258,19 +283,51 @@ func (u *ResourceCalendarUseCase) CheckTestLabRoom(ctx context.Context, owner uu
 	if err != nil {
 		return TestLabRoom{}, err
 	}
-	var result admission
+	var (
+		result admission
+		starts []time.Time
+	)
 	err = u.tx.Do(ctx, func(ctx context.Context, s Store) error {
 		a, dErr := u.decideTestLab(ctx, s, states, u.sizeWithOverhead(size), device, owner, lease, now)
 		result = a
+		if dErr != nil || a.via != "" || a.never != "" {
+			return dErr
+		}
+		starts, dErr = u.bookableStarts(ctx, s, states, u.sizeWithOverhead(size), device, lease, now)
 		return dErr
 	})
 	if err != nil {
 		return TestLabRoom{}, err
 	}
 	if result.via == "" {
-		return TestLabRoom{NearestFrom: result.nearest}, nil
+		return TestLabRoom{NearestFrom: result.nearest, Never: result.never, Starts: starts}, nil
 	}
 	return TestLabRoom{Available: true, Via: result.via}, nil
+}
+
+// bookableStarts are the slot starts from which a window of this length may be booked now: each one is checked as
+// BookTestLab checks it, over the whole length.
+func (u *ResourceCalendarUseCase) bookableStarts(ctx context.Context, s Store, states []agentState, size, device Amount, length time.Duration, now time.Time) ([]time.Time, error) {
+	settings, err := s.Settings(ctx)
+	if err != nil {
+		return nil, platformErr(err, "Failed to read the calendar settings")
+	}
+	rs, err := s.ListEndingAfter(ctx, now)
+	if err != nil {
+		return nil, platformErr(err, "Failed to read the reservations")
+	}
+	agents := usedAgents(states)
+	var out []time.Time
+	for start := calModel.SlotCeil(now); !start.After(now.Add(calModel.MaxBookingAhead)); start = start.Add(calModel.SlotDuration) {
+		w, wErr := calModel.NewBookingWindow(start, length, now)
+		if wErr != nil {
+			return nil, nil // a length that cannot be booked has no starts
+		}
+		if calModel.FitsWindow(w, agents, rs, settings.TestPool, size, device) {
+			out = append(out, start)
+		}
+	}
+	return out, nil
 }
 
 // BookTestLab reserves a window of room for the author's test laboratory (for example 2 hours from HH:MM). The
@@ -278,6 +335,10 @@ func (u *ResourceCalendarUseCase) CheckTestLabRoom(ctx context.Context, owner uu
 // nearest window that does.
 func (u *ResourceCalendarUseCase) BookTestLab(ctx context.Context, owner uuid.UUID, start time.Time, duration time.Duration, size, device Amount) (BookingView, error) {
 	now := u.now().UTC()
+	// A booking starts on a quarter of an hour: every time zone's whole and half hours are one.
+	if !start.Equal(start.Truncate(calModel.SlotDuration)) {
+		return BookingView{}, calModel.ErrBookingStartNotRound.WithPublicContext("field", "Start").Err()
+	}
 	w, err := calModel.NewBookingWindow(start, duration, now)
 	if err != nil {
 		return BookingView{}, err
@@ -310,7 +371,7 @@ func (u *ResourceCalendarUseCase) BookTestLab(ctx context.Context, owner uuid.UU
 			if eErr != nil {
 				return platformErr(eErr, "Failed to read the reservations")
 			}
-			a := admission{}
+			a := admission{never: neverFits(agents, size, device)}
 			if from, ok := calModel.NearestFree(w.Start, duration, u.cfg.SearchHorizon, agents, later, settings.TestPool, size, device); ok {
 				a.nearest = &from
 			}

@@ -24,6 +24,8 @@ export type Column<Row> = {
   // Numbers keep aligned digits; every cell stays left-aligned like its header.
   numeric?: boolean
   className?: string
+  /** Not shown until chosen in «Колонки»: the default set of a table fits its frame at 1440. */
+  optional?: boolean
 }
 
 /**
@@ -36,7 +38,7 @@ export type Column<Row> = {
  * A list that grows with the data is a full table: give it `search` (or its own toolbar and footer). Without them it is a
  * summary of a few fixed rows (a channel, a role): no tools, no count, no empty room, set into the card of its block.
  */
-export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loading = false, error, onRetry, emptyMessage, errorMessage, emptyPicture, onReset, emptyAction, minHeight = 320, ariaLabel, defaultSort, sort, onSort, renderDetail, search, toolbar, footer, fill, rowActions, actionsLabel }: {
+export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loading = false, error, onRetry, emptyMessage, errorMessage, emptyPicture, onReset, emptyAction, minHeight = 320, ariaLabel, defaultSort, sort, onSort, renderDetail, search, toolbar, footer, fill, rowActions, actionsLabel, cards = true, even = false, columnFilters = true }: {
   columns: Column<Row>[]
   rows: Row[] | undefined
   rowKey: (row: Row) => string
@@ -61,6 +63,12 @@ export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loa
   /** The buttons of a row, in a last column of their own that the columns menu does not list. */
   rowActions?: (row: Row) => ReactNode
   actionsLabel?: string
+  /** On a phone every row is a card (the default): the first column is its name, the others are told with their column. */
+  cards?: boolean
+  /** The same column widths in tables one under another: the name takes what the equal others leave and wraps to two lines. */
+  even?: boolean
+  /** False: the caller filters on the server with its own filters in `toolbar`. */
+  columnFilters?: boolean
   /** Takes the height of the page or the tab it stands in; the rows scroll inside. */
   fill?: boolean
   /** Search and filters, the top row inside the frame. */
@@ -73,7 +81,7 @@ export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loa
   const t = useT()
   const signature = all.map((column) => column.key).join(".")
   const allKeys = useMemo(() => signature.split("."), [signature])
-  const { cols, update, reset, changed } = useTableView({ table: `data.${signature}`, allKeys, identity: allKeys[0], defaultCols: allKeys, remote: false })
+  const { cols, update, reset, changed } = useTableView({ table: `data.${signature}`, allKeys, identity: allKeys[0], defaultCols: all.filter((column) => !column.optional).map((column) => column.key), remote: false })
   const columns = cols.map((key) => all.find((column) => column.key === key)!)
   // A table of two or three columns has nothing to choose from.
   const [find, setFind] = useState("")
@@ -82,7 +90,7 @@ export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loa
   // The filters of a full table come from its columns: the values the rows have, and more or less than for a number.
   const [bag, setBag] = useState<FilterBag>({})
   const [pinned, setPinned] = useState<string[]>([])
-  const defs: FilterDef[] = !search ? [] : all.flatMap((column): FilterDef[] => {
+  const defs: FilterDef[] = !search || !columnFilters ? [] : all.flatMap((column): FilterDef[] => {
     if (column.filterValues) {
       const options = new Map((given ?? []).flatMap(column.filterValues).map((option) => [option.value, option.label]))
       return [{ key: column.key, label: column.header, type: "choice", ops: ["in", "not_in"], options: [...options].map(([value, label]) => ({ value, label })) }]
@@ -122,7 +130,8 @@ export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loa
   return <TableWrap label={ariaLabel} fill={fill} rows={fill ? 8 : undefined} minHeight={!fill && (full || state !== "ready") ? minHeight : undefined} className={fill ? "min-h-0" : full ? undefined : "ib-table-inset"}
     toolbar={full ? <>{search && <SearchInput value={find} onChange={setFind} label={search.label} />}{defs.length > 0 && <FilterBar defs={defs} bag={bag} onChange={setBag} pinned={pinned} onPinned={setPinned} />}<ResetFilters active={filtered} onReset={() => setBag({})} />{toolbar}{menu}</> : undefined}
     footer={full ? footer ?? <span className="text-sm text-muted-foreground">{t("ui.table.totalCount", { total: sorted.length })}</span> : undefined}>
-    <table aria-label={ariaLabel} aria-busy={loading} className="ib-table">
+    <table aria-label={ariaLabel} aria-busy={loading} className={`ib-table${cards ? " ib-table--cards" : ""}${even ? " table-fixed" : ""}`}>
+      {even && <colgroup>{columns.map((column, index) => <col key={column.key} style={index ? { width: "16%" } : undefined} />)}</colgroup>}
       <thead>
         <tr>{columns.map((column) => column.sortValue
           ? <SortTh key={column.key} label={column.header} field={column.key} activeField={active.field} direction={active.direction} onSort={toggle} num={column.numeric} />
@@ -137,7 +146,7 @@ export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loa
           const detail = renderDetail?.(row)
           return <Fragment key={rowKey(row)}>
             <tr className={href ? "relative" : undefined}>
-              {columns.map((column, index) => <td key={column.key} className={`${column.numeric ? "ib-table__num" : ""} ${column.className ?? ""}`}>
+              {columns.map((column, index) => <td key={column.key} data-label={cards && index > 0 ? column.header : undefined} className={`${column.numeric ? "ib-table__num" : ""} ${cards && index === 0 ? "ib-table__primary" : ""} ${even && index === 0 ? "!whitespace-normal break-words" : ""} ${column.className ?? ""}`}>
                 {href && index === 0
                   ? <Link href={href} className="after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-primary">{column.cell(row)}</Link>
                   : column.cell(row)}

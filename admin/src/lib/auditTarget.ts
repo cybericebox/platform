@@ -4,7 +4,7 @@ import { exercisesOrigin } from "@/lib/origins"
 const PAGES: Record<string, string> = {
   event: "/events/detail", user: "/users/detail", group: "/access/groups/detail", broadcast: "/notifications/broadcasts/detail",
 }
-const LISTS: Record<string, string> = { agent: "/agents", "test-lab": "/labs?tab=testLabs" }
+const LISTS: Record<string, string> = { agent: "/laboratory/clusters", "test-lab": "/laboratory/stands?tab=testLabs" }
 
 /** The page of an object of the journal; none when it has no page of its own or is gone. */
 export function auditTargetLink(target: AuditTarget): { href: string; external?: boolean } | null {

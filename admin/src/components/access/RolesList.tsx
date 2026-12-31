@@ -53,7 +53,7 @@ function Roles() {
     <div className="ib-index">
       <IndexTable list={list} columns={columns} identity="name" title={t("admin.nav.roles")} rowId={(role) => role.Key} rowLabel={nameOf} defs={defs}
         facets={async (def, others) => localFacets(await listRoles(), def, others, spec)}
-        searchLabel={t("admin.access.roles.search")} emptyLabel={t("ui.table.nothingFound")} emptyInitialLabel={t(has("roles.manage") ? "admin.access.roles.empty" : "admin.access.roles.emptyReadonly")} errorLabel={t("admin.access.roles.loadError")}
+        searchLabel={t("admin.access.roles.search")} emptyLabel={t("admin.access.roles.notFoundList")} emptyInitialLabel={t(has("roles.manage") ? "admin.access.roles.empty" : "admin.access.roles.emptyReadonly")} errorLabel={t("admin.access.roles.loadError")}
         actionsLabel={t("admin.users.col.actions")} exportName="roles"
         actions={has("roles.manage") ? <Button className="shrink-0" onClick={() => act("roles.manage", () => setCreating(true))}>{t("admin.access.roles.create")}</Button> : undefined}
         emptyAction={has("roles.manage") ? <Button type="button" onClick={() => act("roles.manage", () => setCreating(true))}>{t("admin.access.roles.create")}</Button> : undefined} />

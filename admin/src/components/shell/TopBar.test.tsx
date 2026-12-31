@@ -101,9 +101,9 @@ describe("top bar", () => {
   })
 
   it("links every step of a deep path except the page itself", () => {
-    render(<TopBar crumbs={[{ label: "Помилки", href: "/errors" }, { label: "Назва обʼєкта", href: "/errors/object" }, { label: "Контрольна перевірка доставки CIB-NOTIFY-20261015-e8605811" }]} />)
-    expect(screen.getByRole("link", { name: "Помилки" })).toHaveAttribute("href", "/errors")
-    expect(screen.getByRole("link", { name: "Назва обʼєкта" })).toHaveAttribute("href", "/errors/object")
+    render(<TopBar crumbs={[{ label: "Помилки", href: "/logs/errors" }, { label: "Назва обʼєкта", href: "/logs/errors/object" }, { label: "Контрольна перевірка доставки CIB-NOTIFY-20261015-e8605811" }]} />)
+    expect(screen.getByRole("link", { name: "Помилки" })).toHaveAttribute("href", "/logs/errors")
+    expect(screen.getByRole("link", { name: "Назва обʼєкта" })).toHaveAttribute("href", "/logs/errors/object")
     expect(screen.getByText(/CIB-NOTIFY/)).toHaveAttribute("aria-current", "page")
     expect(screen.queryByRole("link", { name: /CIB-NOTIFY/ })).not.toBeInTheDocument()
   })

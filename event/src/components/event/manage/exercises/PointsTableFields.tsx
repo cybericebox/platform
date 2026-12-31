@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field"
 import { useT } from "@/i18n/useT"
 import {POINTS_LEVELS, type PointsTable} from "@/api/manage";
 import {MAX_TASK_POINTS, numberOf} from "./scoringModel";
@@ -19,7 +20,7 @@ export function PointsTableFields({title, table, onChange, disabled}: {title: st
             const invalid = !pointsValid(value);
             const field = `score-points-${level}`;
             return <div className="event-manage-field" key={level}><ManageFieldLabel htmlFor={field} title={t(taskDifficultyKey(level))} />
-                <input id={field} className="event-manage-input" type="number" inputMode="numeric" min={1} max={MAX_TASK_POINTS} step={1} required value={Number.isNaN(value) ? "" : value}
+                <PlainNumberField id={field} className="event-manage-input" min={1} max={MAX_TASK_POINTS} step={1} required value={Number.isNaN(value) ? "" : value}
                     aria-invalid={invalid} aria-describedby={invalid ? `${field}-error` : undefined} onChange={changeEvent => onChange({...table, [level]: numberOf(changeEvent.target.value)})} />
                 {invalid && <p className="event-manage-validation" id={`${field}-error`} role="alert">{t("manage.challenges.scoring.maxInvalid", {max: MAX_TASK_POINTS})}</p>}</div>;
         })}

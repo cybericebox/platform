@@ -10,6 +10,7 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui
 import { tRich } from "@/i18n/tRich"
 import { downloadBlob } from "@/lib/downloadBlob"
 import { TEST_VPN_FILE } from "@/lib/wireguard"
+import { downloadedToast } from "@ui/feedback/saved"
 import "@/styles/vpn-dialog.css"
 
 const WIREGUARD_INSTALL_URL = "https://www.wireguard.com/install/"
@@ -44,6 +45,7 @@ export function VpnDialog({ open, ready, config, connected, probeUrl, onClose }:
     try {
       if (!config) throw new Error("empty")
       downloadBlob(new Blob([config], { type: "text/plain;charset=utf-8" }), TEST_VPN_FILE)
+      downloadedToast(t)
     } catch (failure) {
       setError(failure instanceof Error && failure.message === "empty" ? t("ed.d.vpn.error.notReady") : t("ed.d.vpn.error.failed"))
     } finally {

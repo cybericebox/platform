@@ -8,6 +8,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
@@ -161,6 +162,18 @@ func TestReimportKeepsIdentityReportsUsageAndDryRunWritesNothing(t *testing.T) {
 	}
 	require.True(t, codes[exerciseModel.ImportWarnUsedByEvents])
 	require.False(t, codes[exerciseModel.ImportWarnNoExerciseID])
+
+	// Who writes the module but sees no event is told how many use it, never which.
+	blind := exercise.NewExerciseUseCase(exercise.Dependencies{
+		Rights: rights.NewChecker(caseRights(rightsCase{role: rights.RoleModuleEditor}), rights.FactorsOff, nil),
+		Repo:   db.Queries, Media: postgresArchiveMedia{newFakeMedia(), db.Queries},
+		CatalogUoW: postgres.NewUnitOfWorker[exercise.CatalogRepository](postgres.NewUoWFactory(db.Pool)),
+	})
+	blind.SetArchiveImport(exercise.ArchiveImportDependencies{Sources: sources})
+	hidden, err := blind.PreviewArchiveImport(ctx, actor, in)
+	require.NoError(t, err)
+	require.Empty(t, hidden.Items[0].Report.Usage.Events)
+	require.Equal(t, 1, hidden.Items[0].Report.Usage.OtherEvents)
 
 	result, err := uc.CommitArchiveImport(
 		ctx,

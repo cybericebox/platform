@@ -34,13 +34,18 @@ export function ResourceHeavyBadge({ show }: { show: boolean }) {
   return show ? <Badge tone="info" data-badge="resource-heavy">{t("exercises.res.heavy")}</Badge> : null
 }
 
-/** Whether the published version fits a competition, and why; a mixed one carries no mark. */
-export function SuitabilityBadge({ suitability, stateTask }: { suitability?: Suitability; stateTask?: string }) {
+/** The mark of a module (by its published version, by the draft while never published) and why; most carry none. */
+export function SuitabilityBadge({ suitability, stateTask, icon = false }: { suitability?: Suitability; stateTask?: string; /** In the table: the flag alone, its tooltip starting with the word. */ icon?: boolean }) {
   const t = useT()
   if (suitability !== "competition" && suitability !== "not_for_events") return null
   const reason = suitability === "competition" ? t("exercises.suitability.why.competition")
     : stateTask ? t("exercises.suitability.why.stateTask", { name: stateTask }) : t("exercises.suitability.why.state")
-  return <SuitabilityMark value={suitability} label={t(`exercises.suitability.${suitability}`)} reason={reason} />
+  if (icon) {
+    const tip = suitability === "competition" ? t("exercises.suitability.tip.competition")
+      : stateTask ? t("exercises.suitability.tip.stateTask", { name: stateTask }) : t("exercises.suitability.tip.state")
+    return <SuitabilityMark iconOnly value={suitability} label={t(`exercises.suitability.${suitability}`)} reason={tip} />
+  }
+  return <SuitabilityMark wordOnly value={suitability} label={t(`exercises.suitability.${suitability}`)} reason={reason} />
 }
 
 /** One status per row. */
@@ -79,15 +84,24 @@ export function AuthorCell({ name, wrap = false }: { name: string; wrap?: boolea
     : <span aria-label={t("exercises.author.unknown")} className="text-muted-foreground">—</span>
 }
 
+// The wide recipients, by the name the server gives them.
+const OPEN_TO: Record<string, string> = { events: "exercises.sharing.allEvents" }
+export const openToMarks = (recipients: string[] | null | undefined, t: (key: string) => string) => (recipients ?? []).flatMap((recipient) => OPEN_TO[recipient] ? [t(OPEN_TO[recipient])] : [])
+
+/** Whom a module is open to widely: one short mark per audience (people and groups are not listed here). */
+export function OpenToCell({ marks }: { marks: string[] }) {
+  return <span className="flex flex-wrap items-center gap-1">{marks.map((mark) => <Badge key={mark} tone="info">{mark}</Badge>)}</span>
+}
+
 /** The number of subtasks of the first variant; «—» without a variant. */
 export function SubtaskCountCell({ count, names = [] }: { count: number | null; names?: string[] }) {
   const t = useT()
   if (count === null) return <span aria-label={t("exercises.subtasks.none")} className="text-muted-foreground">—</span>
-  // A click, tap, Enter or Space opens the names in a column; above the row's link overlay (z-10).
+  // A click, tap, Enter or Space opens the names in a column. The number stands on the edge of the column's title.
   return <Popover>
     <PopoverTrigger asChild>
       <button type="button" aria-label={t("exercises.subtasks.show", { count })}
-        className="relative z-10 inline-flex h-7 min-w-7 items-center rounded-sm px-1 tabular-nums underline decoration-dotted underline-offset-4 hover:bg-[var(--ib-hover)] focus-visible:outline-2 focus-visible:outline-primary">
+        className="-mx-1 inline-flex h-7 min-w-7 items-center rounded-sm px-1 tabular-nums underline decoration-dotted underline-offset-4 hover:bg-[var(--ib-hover)] focus-visible:outline-2 focus-visible:outline-primary">
         {count}
       </button>
     </PopoverTrigger>

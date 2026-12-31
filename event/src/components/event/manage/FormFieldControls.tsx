@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field"
 import "./answerSettings.css";
 
 import { useT } from "@/i18n/useT"
@@ -118,7 +119,7 @@ export function FormCheckSettings({blocks, index, disabled, onChange, errors}: P
     const range = check?.type === "number" && check.op === "range";
     const errorID = `${field.id}-check-error`;
     const number = (key: "min" | "max", label: string) => <label className="event-manage-field"><span>{label}</span>
-        <input className="event-manage-input" type="number" disabled={disabled} value={check?.[key] ?? ""} aria-invalid={!!errors.check || undefined} aria-describedby={errors.check ? errorID : undefined}
+        <PlainNumberField className="event-manage-input" disabled={disabled} value={check?.[key] ?? ""} aria-invalid={!!errors.check || undefined} aria-describedby={errors.check ? errorID : undefined}
             onChange={event => patch({[key]: event.target.value === "" ? undefined : Number(event.target.value)})} /></label>;
     const text = (label: string, value: string, onText: (value: string) => void, extra: {maxLength: number; placeholder?: string}) => <label className="event-manage-field"><span>{label}</span>
         <input className="event-manage-input" disabled={disabled} value={value} {...extra} onChange={event => onText(event.target.value)} /></label>;
@@ -175,7 +176,7 @@ export function FormFileSettings({blocks, index, disabled, onChange, errors}: Pr
             {typesMissing && <p id={`${field.id}-file-types-error`} className="event-content-editor__field-error" role="alert">{t("manage.fields.editor.fileTypesEmpty")}</p>}
         </div>
         <div className="event-manage-field"><label htmlFor={sizeID}>{t("manage.fields.editor.fileSize")}</label>
-            <input id={sizeID} className="event-manage-input event-form-file-settings__size" type="number" min={1} max={maxFileMB} step={1} value={Number.isNaN(size) ? "" : size} aria-invalid={sizeInvalid} aria-describedby={sizeInvalid ? `${sizeID}-error` : undefined} disabled={disabled} onChange={e => update({maxSizeMB: e.target.value === "" ? Number.NaN : Number(e.target.value)})} />
+            <PlainNumberField id={sizeID} className="event-manage-input event-form-file-settings__size" min={1} max={maxFileMB} step={1} value={Number.isNaN(size) ? "" : size} aria-invalid={sizeInvalid} aria-describedby={sizeInvalid ? `${sizeID}-error` : undefined} disabled={disabled} onChange={e => update({maxSizeMB: e.target.value === "" ? Number.NaN : Number(e.target.value)})} />
             <small>{t("manage.fields.editor.fileSizeHint", {max: maxFileMB})}</small>
             {sizeInvalid && <p id={`${sizeID}-error`} className="event-content-editor__field-error" role="alert">{t("manage.fields.validation.fileSize", {n: index + 1, max: maxFileMB})}</p>}
         </div>

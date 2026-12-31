@@ -1,3 +1,4 @@
+import { stepsOf } from "@/lib/editor/steps"
 import type { UseFormReturn } from "react-hook-form"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
 import { emptyCondition, itemId, type TaskFormValues } from "@/lib/editor/schemas/task"
@@ -58,7 +59,8 @@ export function setCheckChoice(form: Form, taskIndex: number, choice: CheckChoic
 }
 
 /** Tasks the task at `index` may open after: not itself, and none that already (directly or not) waits for it. */
-export function eligibleRequires(tasks: (Pick<TaskFormValues, "Key" | "Requires"> & { Kind?: TaskFormValues["Kind"] })[], index: number): number[] {
+export function eligibleRequires(tasks: (Pick<TaskFormValues, "Key" | "Requires"> & { Kind?: TaskFormValues["Kind"]; WithPrevious?: boolean })[], index: number): number[] {
+  const steps = stepsOf(tasks)
   const self = tasks[index]?.Key
   const byKey = new Map(tasks.map((task) => [task.Key, task]))
   const waitsFor = (key: string, target: string, seen = new Set<string>()): boolean => {
@@ -67,7 +69,7 @@ export function eligibleRequires(tasks: (Pick<TaskFormValues, "Key" | "Requires"
     seen.add(key)
     return (byKey.get(key)?.Requires ?? []).some((next) => waitsFor(next, target, seen))
   }
-  return tasks.flatMap((task, position) => (position === index || task.Key === "" || task.Kind === "theory" || (self && waitsFor(task.Key, self)) ? [] : [position]))
+  return tasks.flatMap((task, position) => (steps[position] === steps[index] || task.Key === "" || task.Kind === "theory" || (self && waitsFor(task.Key, self)) ? [] : [position]))
 }
 
 /** A help line goes after «term — », so its first letter is lower case. */

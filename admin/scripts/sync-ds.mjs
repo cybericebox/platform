@@ -35,8 +35,7 @@ const FILES = [
   { from: "patterns/service-down/service-down.css", to: "src/styles/ds/service-down.css" },
   { from: "components/chart-theme/chart-theme.js", to: "src/styles/ds/chart-theme.js" },
   { from: "components/chart-theme/chart-theme.d.ts", to: "src/styles/ds/chart-theme.d.ts" },
-  { from: "assets/crest-64.png", to: "public/crest-64.png" },
-  { from: "assets/crest-128.png", to: "public/crest-128.png" },
+  { from: "assets/crest.webp", to: "public/crest.webp" },
 ]
 const manifestFile = path.join(root, "src/styles/ds/manifest.json")
 

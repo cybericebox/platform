@@ -114,7 +114,7 @@ export function ExportDialog({ exerciseIds, hasSources = false, onClose, onExpor
     <DialogContent>
       <form method="post" noValidate onSubmit={(event) => void submit(event)} className="space-y-4">
         <DialogHeader>
-          <DialogTitle>{t("ed.a.export.title")}</DialogTitle>
+          <DialogTitle>{t(exerciseIds.length > 1 ? "ed.a.export.titleMany" : "ed.a.export.title")}</DialogTitle>
           <DialogDescription>{t("ed.a.export.description")}</DialogDescription>
         </DialogHeader>
         <div className="relative space-y-4">

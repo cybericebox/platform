@@ -23,7 +23,7 @@ export function ChannelTableBlock({ res, params }: { res: MailResource; params: 
   ]
   return <AnalyticsBlock title={t(P + "byChannel.title")} hint={t(P + "byChannel.hint")}
     actions={<CsvExportButton section="mail" table="by_channel" params={params} disabled={!rows || rows.length === 0} />}>
-    <DataTable ariaLabel={t(P + "byChannel.title")} columns={columns} rows={rows} rowKey={(row) => row.Key} loading={res.loading} error={res.error} onRetry={res.reload}
+    <DataTable cards even ariaLabel={t(P + "byChannel.title")} columns={columns} rows={rows} rowKey={(row) => row.Key} loading={res.loading} error={res.error} onRetry={res.reload}
       errorMessage={t(P + "table.error")} emptyMessage={t(P + "table.empty")} defaultSort={{ field: "sent", direction: "desc" }} minHeight={240} />
   </AnalyticsBlock>
 }

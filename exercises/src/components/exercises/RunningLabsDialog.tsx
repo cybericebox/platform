@@ -1,21 +1,23 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ExternalLink, LogOut, X } from "lucide-react"
+import { X } from "lucide-react"
+import { EmptySign } from "@ui/controls/empty-sign"
 
-import { destroyDeploy, type DeployListItem } from "@/api/exercises/deploy"
+import { deployStatus, destroyDeploy, type DeployListItem, type DeployStatus } from "@/api/exercises/deploy"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { HoverTooltip } from "@/components/ui/hover-tooltip"
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { LoadError } from "@/components/ui/load-error"
+import { LoadingArea } from "@/components/ui/spinner"
 import { exerciseErrorMessage } from "@/lib/exerciseErrors"
 import { testLabHref } from "@/lib/exerciseRoutes"
 import { useOtherLabsRunning } from "@/lib/useOtherLabsRunning"
 import { LEASE_FAST_BELOW_MS, useLeaseClock } from "@/lib/useLeaseClock"
 import { useExerciseNames, useVariantNumbers } from "@/lib/useExerciseNames"
+import { toast } from "@/components/ui/toast"
 
 /** "1:42" (h:mm, rounded up) while 10 minutes or more are left, "9:41" (m:ss) under that; zero at the end. */
 export function timeLeft(expiresAt: string, now: number): string {
@@ -28,15 +30,48 @@ export function timeLeft(expiresAt: string, now: number): string {
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`
 }
 
+type LabState = "starting" | "queued" | "ready" | "failed"
+
+export function labState(status: DeployStatus): LabState {
+  if (status.Phase === "Failed" || status.Phase === "Error") return "failed"
+  if (status.Ready || status.Phase === "Ready") return "ready"
+  return status.Phase === "Queued" || (status.Queue?.Position ?? 0) > 0 ? "queued" : "starting"
+}
+
+// The state of every lab of the open window, read again whenever the list is.
+function useLabStates(items: DeployListItem[], open: boolean): Record<string, LabState> {
+  const [states, setStates] = useState<Record<string, LabState>>({})
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    for (const item of items) {
+      if (item.Kind === "static" || item.Expired) continue
+      void (async () => {
+        try {
+          const state = labState(await deployStatus(item.DeployID))
+          if (!cancelled) setStates((current) => current[item.DeployID] === state ? current : { ...current, [item.DeployID]: state })
+        } catch {
+          // The row keeps what it said; the next read of the list tries again.
+        }
+      })()
+    }
+    return () => { cancelled = true }
+  }, [items, open])
+  return states
+}
+
 /**
- * The user's running test labs: one row per lab (exercise, variant, time left) with an icon
- * button to open its test page and one to end it (after a danger confirmation). Used by the
- * navbar indicator and by the "Test" button once the limit of running labs is reached.
+ * The person's running test labs: one row per lab (module, variant, state, time left) with the ways to open its test
+ * page and to end it. The end is confirmed as a step of this window, never in a window over it. Used by «My stands»
+ * and by the "Test" button once the limit of running labs is reached.
  */
-export function RunningLabsDialog({ open, items, description, onClose, onEnded, onExpired }: {
+export function RunningLabsDialog({ open, items, description, loading = false, error: loadError = null, onRetry, onClose, onEnded, onExpired }: {
   open: boolean
   items: DeployListItem[]
   description?: string
+  loading?: boolean
+  error?: unknown
+  onRetry?: () => void
   onClose: () => void
   /** A lab was ended here. */
   onEnded: (deployId: string) => void
@@ -48,13 +83,26 @@ export function RunningLabsDialog({ open, items, description, onClose, onEnded, 
   const now = useLeaseClock(items.filter((item) => !item.Expired).map((item) => item.ExpiresAt), open, onExpired)
   const names = useExerciseNames(items.map((item) => item.ExerciseID))
   const variants = useVariantNumbers(items)
+  const states = useLabStates(items, open)
   const [ending, setEnding] = useState<DeployListItem | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const closeRef = useRef<HTMLButtonElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
   const othersRunning = useOtherLabsRunning(ending?.DeployID ?? null, 1)
-  const statusOf = (item: DeployListItem) => item.Expired || new Date(item.ExpiresAt).getTime() <= now ? t("admin.exTest.expiredMark") : t("admin.exTest.left", { time: timeLeft(item.ExpiresAt, now) })
   const nameOf = (item: DeployListItem) => names[item.ExerciseID] ?? t("admin.exTest.unknownExercise")
+  const statusOf = (item: DeployListItem) => {
+    if (item.Expired || new Date(item.ExpiresAt).getTime() <= now) return t("admin.exTest.expiredMark")
+    const left = t("admin.exTest.left", { time: timeLeft(item.ExpiresAt, now) })
+    const state = states[item.DeployID]
+    if (!state) return left
+    // The time of a lab is counted while it runs: before that only its state is told.
+    return state === "ready" ? t("admin.exTest.stateAndTime", { state: t("admin.exTest.state.ready"), time: left }) : t(`admin.exTest.state.${state}`)
+  }
+  const endingNow = ending !== null
+  useEffect(() => { if (endingNow) cancelRef.current?.focus() }, [endingNow])
+  const stay = () => { if (!busy) setEnding(null) }
+  const close = () => { if (busy) return; setEnding(null); onClose() }
 
   async function end() {
     if (!ending) return
@@ -64,6 +112,7 @@ export function RunningLabsDialog({ open, items, description, onClose, onEnded, 
       await destroyDeploy(ending.DeployID)
       onEnded(ending.DeployID)
       setEnding(null)
+      toast.success(t("exercises.answers.testStopped"))
     } catch (cause) {
       setError(exerciseErrorMessage(cause))
     } finally {
@@ -71,56 +120,59 @@ export function RunningLabsDialog({ open, items, description, onClose, onEnded, 
     }
   }
 
-  return <>
-    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose() }}>
-      {/* The first focus goes to the close button: on a row's icon it would open that icon's tooltip over the title. */}
-      <DialogContent className="max-w-lg" {...(description ? {} : { "aria-describedby": undefined })}
-        onOpenAutoFocus={(event) => { event.preventDefault(); closeRef.current?.focus() }}>
-        <DialogHeader className="flex-row items-start justify-between gap-3 space-y-0 text-left">
-          <div className="min-w-0 space-y-1.5">
-            <DialogTitle>{t("admin.exTest.runningTitle")}</DialogTitle>
-            {description && <DialogDescription>{description}</DialogDescription>}
-          </div>
-          <DialogClose asChild>
-            <button ref={closeRef} type="button" aria-label={t("admin.exTest.runningClose")} className="ib-hit shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary"><X aria-hidden="true" className="h-5 w-5" /></button>
-          </DialogClose>
+  return <Dialog open={open} onOpenChange={(next) => { if (!next) close() }}>
+    <DialogContent className="max-w-lg" {...(description || ending ? {} : { "aria-describedby": undefined })}
+      onOpenAutoFocus={(event) => { event.preventDefault(); closeRef.current?.focus() }}
+      // Esc leaves the step first; a second one closes the window.
+      onEscapeKeyDown={(event) => { if (ending) { event.preventDefault(); stay() } }}>
+      {ending ? <>
+        <DialogHeader>
+          <DialogTitle>{t("admin.exTest.endTitle")}</DialogTitle>
+          <p className="truncate text-sm font-medium text-foreground">{nameOf(ending)}</p>
+          <DialogDescription>{t(ending.Kind === "static" ? "admin.exTest.endDescriptionStatic" : othersRunning ? "admin.exTest.endDescriptionOthers" : "admin.exTest.endDescription")}</DialogDescription>
         </DialogHeader>
-        <ul className="space-y-1.5">
-          {items.map((item) => {
-            const name = nameOf(item)
-            const variant = variants[item.DeployID]
-            return <li key={item.DeployID} className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2">
-              <div className="min-w-0 flex-1">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="truncate text-sm font-medium text-foreground">{name}</span>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <DialogFooter>
+          <Button ref={cancelRef} type="button" variant="outline" disabled={busy} onClick={stay}>{t("admin.exPage.dialog.cancel")}</Button>
+          <Button type="button" variant="destructive" busy={busy} busyLabel={t("admin.exTest.ending")} onClick={() => void end()}>{t("admin.exTest.endConfirm")}</Button>
+        </DialogFooter>
+      </> : <>
+        <DialogHeader className="text-left">
+          {/* The cross stands on the line of the title, as in the access window. */}
+          <div className="flex items-center justify-between gap-3">
+            <DialogTitle>{t("admin.exTest.runningTitle")}</DialogTitle>
+            <DialogClose asChild>
+              <Button ref={closeRef} type="button" variant="ghost" size="icon" className="-my-2 shrink-0" aria-label={t("admin.exTest.runningClose")}><X aria-hidden="true" className="h-4 w-4" /></Button>
+            </DialogClose>
+          </div>
+          {description && <DialogDescription>{description}</DialogDescription>}
+        </DialogHeader>
+        {loading ? <div className="flex min-h-32 items-center justify-center"><LoadingArea /></div>
+          : loadError ? <div className="flex min-h-32 items-center justify-center"><LoadError compact error={loadError} message={t("admin.exTest.loadError")} onRetry={onRetry} /></div>
+          : items.length === 0 ? <div className="flex min-h-32 items-center justify-center"><EmptySign kind="stand" title={t("admin.exTest.none")} hint={t("admin.exTest.noneHint")} /></div>
+          : <ul className="space-y-1.5">
+            {items.map((item) => {
+              const name = nameOf(item)
+              const variant = variants[item.DeployID]
+              return <li key={item.DeployID} data-lab-state={item.Expired ? "expired" : states[item.DeployID]} className="flex flex-col gap-2 rounded-md border border-border px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 items-center gap-2"><span className="truncate text-sm font-medium text-foreground">{name}</span></div>
+                  {/* The kind goes on the second line: beside the name it would leave a phone no room for the name. */}
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-muted-foreground">
+                    <span>{variant ? t("admin.exTest.runningVariant", { variant, status: statusOf(item) }) : statusOf(item)}</span>
+                    {item.Kind === "static" && <Badge tone="muted">{t("admin.exTest.kindStatic")}</Badge>}
+                  </div>
                 </div>
-                {/* The kind goes on the second line: beside the name it would leave a phone no room for the name. */}
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-muted-foreground">
-                  <span>{variant ? t("admin.exTest.runningVariant", { variant, status: statusOf(item) }) : statusOf(item)}</span>
-                  {item.Kind === "static" && <Badge tone="muted">{t("admin.exTest.kindStatic")}</Badge>}
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button type="button" variant="outline" aria-label={t("admin.exTest.openLabNamed", { name })}
+                    onClick={() => { onClose(); router.push(testLabHref(item.ExerciseID, item.DeployID)) }}>{t("admin.exTest.openShort")}</Button>
+                  <Button type="button" variant="outline" aria-label={t("admin.exTest.endLabNamed", { name })}
+                    onClick={() => { setError(""); setEnding(item) }}>{t("admin.exTest.endConfirm")}</Button>
                 </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <HoverTooltip text={t("admin.exTest.openLab")}>
-                  <Button type="button" variant="outline" className="w-8 p-0" aria-label={t("admin.exTest.openLabNamed", { name })}
-                    onClick={() => { onClose(); router.push(testLabHref(item.ExerciseID, item.DeployID)) }}>
-                    <ExternalLink aria-hidden="true" size={16} />
-                  </Button>
-                </HoverTooltip>
-                <HoverTooltip text={t("admin.exTest.end")}>
-                  <Button type="button" variant="outline" className="w-8 p-0" aria-label={t("admin.exTest.endLabNamed", { name })}
-                    onClick={() => { setError(""); setEnding(item) }}>
-                    <LogOut aria-hidden="true" size={16} />
-                  </Button>
-                </HoverTooltip>
-              </div>
-            </li>
-          })}
-        </ul>
-      </DialogContent>
-    </Dialog>
-    <ConfirmDialog open={ending !== null} tone="danger" busy={busy} error={error} title={t("admin.exTest.endTitle")}
-      description={t(ending?.Kind === "static" ? "admin.exTest.endDescriptionStatic" : othersRunning ? "admin.exTest.endDescriptionOthers" : "admin.exTest.endDescription")} confirmLabel={t("admin.exTest.endConfirm")} busyLabel={t("admin.exTest.ending")} cancelLabel={t("admin.exPage.dialog.cancel")}
-      onCancel={() => setEnding(null)} onConfirm={() => void end()} />
-  </>
+              </li>
+            })}
+          </ul>}
+      </>}
+    </DialogContent>
+  </Dialog>
 }

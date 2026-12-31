@@ -9,7 +9,7 @@ import { GuideProse } from "./GuideProse"
 
 const load = vi.mocked(getImportExampleDocument)
 const writeText = vi.fn().mockResolvedValue(undefined)
-const names = async (lang: "uk" | "en") => [...(await GUIDE_LOADERS[lang].pryklady()).html.matchAll(/data-guide-example="([a-z-]+)"/g)].map((m) => m[1])
+const names = async (lang: "uk" | "en") => [...(await GUIDE_LOADERS[lang].examples()).html.matchAll(/data-guide-example="([a-z-]+)"/g)].map((m) => m[1])
 
 describe("laboratory examples", () => {
   beforeEach(() => {

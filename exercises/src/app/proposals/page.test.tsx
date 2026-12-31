@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import type { Proposal } from "@/api/exercises/proposals"
 
-const h = vi.hoisted(() => ({ isAdmin: true, canPublish: true }))
+const h = vi.hoisted(() => ({ isAdmin: true, canPublish: true, id: "" }))
 
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 vi.mock("@/components/ui/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -12,18 +12,18 @@ vi.mock("@/components/shell/AccessContext", () => ({
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ me: { Email: "viewer@cib.test" } }) }))
 vi.mock("@/api/events/list", () => ({ listEventOptions: vi.fn().mockResolvedValue([]), listNearestEvents: vi.fn().mockResolvedValue([]), getEventOption: vi.fn().mockRejectedValue(new Error("missing")) }))
 vi.mock("@/api/tablePrefs", () => ({ getTablePrefs: vi.fn().mockResolvedValue(null), putTablePrefs: vi.fn().mockResolvedValue({}), deleteTablePrefs: vi.fn().mockResolvedValue(undefined) }))
-vi.mock("next/navigation", () => ({ useSearchParams: () => null, usePathname: () => "/proposals", useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }))
-vi.mock("@/api/exercises/proposals", () => ({ listProposals: vi.fn(), approveProposal: vi.fn(), rejectProposal: vi.fn() }))
+const push = vi.hoisted(() => vi.fn())
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(h.id ? `id=${h.id}` : ""), usePathname: () => "/proposals", useRouter: () => ({ push, replace: vi.fn() }) }))
+vi.mock("@/api/exercises/proposals", async (original) => ({ ...await original<typeof import("@/api/exercises/proposals")>(), listProposals: vi.fn(), decideProposal: vi.fn(), getProposalChanges: vi.fn(), getSharing: vi.fn(), takeBackFromAllEvents: vi.fn() }))
+vi.mock("@/api/exercises/versions", () => ({ getVersion: vi.fn().mockResolvedValue({ Variants: [{ ID: "var1" }] }) }))
 
-import { approveProposal, listProposals, rejectProposal } from "@/api/exercises/proposals"
-import { ApiError } from "@/api/client"
+import { decideProposal, getProposalChanges, getSharing, listProposals, takeBackFromAllEvents } from "@/api/exercises/proposals"
 import { toast } from "@/components/ui/toast"
 import ProposalsPage from "./page"
 
 const proposal: Proposal = {
-  ID: "p1", ExerciseID: "e1", ExerciseName: "Header tricks", EventID: "ev1", EventName: "Winter CTF", Status: "pending",
-  Note: "Worked well", ProposedBy: "u1", ProposedByName: "Olena K.", ProposedAt: "2026-09-20T10:00:00Z",
-  DecidedAt: null, DecisionNote: "", CatalogExerciseID: null,
+  ID: "p1", ExerciseID: "e1", ExerciseName: "Header tricks", Status: "pending", VersionID: "v2", Version: 5,
+  Note: "Worked well", ProposedByName: "Olena K.", ProposedAt: "2026-09-20T10:00:00Z", DecidedAt: null, DecidedByName: "", DecisionNote: "",
 }
 
 // The page reads the three statuses and filters here, so each read answers with its own rows only.
@@ -34,8 +34,11 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/proposals")
   window.localStorage.clear()
   h.isAdmin = true
+  h.id = ""
   h.canPublish = true
   serve(proposal)
+  vi.mocked(getProposalChanges).mockResolvedValue({ Base: { VersionID: "v1", Version: 3 }, Proposed: { VersionID: "v2", Version: 5 }, Card: ["story"], Tasks: [{ Name: "Trace", Change: "added", Fields: [] }], Stand: { Changed: true, Devices: [] } })
+  vi.mocked(getSharing).mockResolvedValue({ AllEvents: null, Open: null, History: [], CanPropose: false, CanWithdraw: false, CanTakeBack: false })
 })
 
 describe("proposals page", () => {
@@ -43,7 +46,6 @@ describe("proposals page", () => {
     serve(proposal, { ...proposal, ID: "p2", ExerciseName: "Old trick", Status: "approved" })
     render(<ProposalsPage />)
     expect(await screen.findByText("Header tricks")).toBeInTheDocument()
-    expect(screen.getByText("Winter CTF")).toBeInTheDocument()
     expect(screen.queryByText("Old trick")).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "ui.table.filterEdit" }))
     fireEvent.click(await screen.findByRole("checkbox", { name: /exercises\.proposals\.status\.approved/ }))
@@ -58,87 +60,105 @@ describe("proposals page", () => {
     expect(screen.queryByText("ui.table.nothingFound")).not.toBeInTheDocument()
   })
 
-  it("keeps the full rationale and actions with the proposal in its row", async () => {
-    const note = "First line\nSecond line\nThird line\nThe full rationale must remain reachable."
-    serve({ ...proposal, Note: note })
+  it("leaves a way to see all when nothing waits", async () => {
+    serve({ ...proposal, Status: "approved" })
     render(<ProposalsPage />)
-    const row = (await screen.findByText("Header tricks")).closest("tr")!
-    expect(row).toContainElement(screen.getByRole("button", { name: "exercises.proposals.approve" }))
-    // The cell is one cut line; the whole text is in its overflow tip.
-    expect(row.querySelector(`[data-label="exercises.proposals.col.note"] [data-overflow-tip]`)).toHaveAttribute("data-overflow-tip", note)
-    // On a phone the rows turn into cards.
-    expect(screen.getByRole("table")).toHaveClass("ib-table--cards")
+    expect(await screen.findByText("exercises.proposals.empty.pending")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "exercises.proposals.showAll" }))
+    expect(await screen.findByText("Header tricks")).toBeInTheDocument()
   })
 
-  it("approves with the prefilled name and links to the new catalog exercise", async () => {
-    vi.mocked(approveProposal).mockResolvedValue({ ...proposal, Status: "approved", CatalogExerciseID: "c9" })
+  it("says nothing was ever proposed when all are shown and there are none", async () => {
+    serve()
     render(<ProposalsPage />)
-    fireEvent.click(await screen.findByRole("button", { name: "exercises.proposals.approve" }))
-    expect(screen.getByLabelText(/^exercises\.proposals\.name/)).toHaveValue("Header tricks")
-    fireEvent.click(screen.getAllByRole("button", { name: "exercises.proposals.approve" }).at(-1)!)
-    await waitFor(() => expect(approveProposal).toHaveBeenCalledWith("p1", { Name: "Header tricks", Note: "" }))
-    expect(await screen.findByRole("link", { name: "exercises.proposals.openCatalog" })).toHaveAttribute("href", "/detail?id=c9")
-    expect(toast.success).toHaveBeenCalledWith("exercises.proposals.approvedToast")
+    fireEvent.click(await screen.findByRole("button", { name: "exercises.proposals.showAll" }))
+    expect(await screen.findByText("exercises.proposals.empty.all")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "exercises.proposals.showAll" })).toBeNull()
   })
 
-  it("rejects with a note", async () => {
-    vi.mocked(rejectProposal).mockImplementation(async () => {
-      const rejected: Proposal = { ...proposal, Status: "rejected" }
-      serve(rejected)
-      return rejected
-    })
+  const open = async () => {
+    h.id = "p1"
     render(<ProposalsPage />)
-    fireEvent.click(await screen.findByRole("button", { name: "exercises.proposals.reject" }))
-    fireEvent.change(screen.getByLabelText("exercises.proposals.rejectNote"), { target: { value: "Duplicate" } })
-    fireEvent.click(screen.getAllByRole("button", { name: "exercises.proposals.reject" }).at(-1)!)
-    await waitFor(() => expect(rejectProposal).toHaveBeenCalledWith("p1", "Duplicate"))
-    await waitFor(() => expect(screen.queryByText("Header tricks")).not.toBeInTheDocument())
+    return screen.findByRole("heading", { level: 1, name: "Header tricks" })
+  }
+
+  it("opens the page of a proposal from its row", async () => {
+    render(<ProposalsPage />)
+    expect(await screen.findByRole("link", { name: "Header tricks" })).toHaveAttribute("href", "/proposals?id=p1")
+    fireEvent.click(screen.getByText("exercises.sharing.allEvents"))
+    expect(push).toHaveBeenCalledWith("/proposals?id=p1")
+  })
+
+  it("shows what changed, the version and the test stand, with no way to edit", async () => {
+    await open()
+    expect(await screen.findByText("exercises.proposals.changesSince")).toBeInTheDocument()
+    expect(screen.getByText("exercises.proposals.change.added")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "exercises.proposals.openVersion" })).toHaveAttribute("href", "/detail?id=e1&version=v2")
+    expect(await screen.findByRole("link", { name: "exercises.proposals.testStand" })).toHaveAttribute("href", "/test?exercise=e1&version=v2&variant=var1")
+  })
+
+  it("returns only with remarks written, then the list is read again", async () => {
+    vi.mocked(decideProposal).mockImplementation(async () => { serve({ ...proposal, Status: "returned" }); return proposal })
+    await open()
+    fireEvent.click(screen.getByRole("button", { name: "exercises.proposals.return" }))
+    const confirm = await screen.findByRole("dialog", { name: "exercises.proposals.ask.return" })
+    fireEvent.click(within(confirm).getByRole("button", { name: "exercises.proposals.return" }))
+    expect(within(confirm).getByRole("alert")).toHaveTextContent("exercises.proposals.noteRequired")
+    expect(decideProposal).not.toHaveBeenCalled()
+    fireEvent.change(within(confirm).getByLabelText(/exercises\.proposals\.note\.return/), { target: { value: "Fix task 2" } })
+    fireEvent.click(within(confirm).getByRole("button", { name: "exercises.proposals.return" }))
+    await waitFor(() => expect(decideProposal).toHaveBeenCalledWith("p1", "return", "Fix task 2"))
+    expect(toast.success).toHaveBeenCalledWith("exercises.proposals.done.return")
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/proposals"))
+  })
+
+  it("keeps no changes card on a decided first version", async () => {
+    serve({ ...proposal, Status: "rejected" })
+    vi.mocked(getProposalChanges).mockResolvedValue({ Base: null, Proposed: { VersionID: "v2", Version: 5 }, Card: [], Tasks: [], Stand: { Changed: false, Devices: [] } })
+    await open()
+    await waitFor(() => expect(getProposalChanges).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByText("exercises.proposals.changes")).toBeNull())
+    expect(screen.queryByText("exercises.proposals.firstCheck")).toBeNull()
+  })
+
+  it("closes the open module for all events, with a reason written", async () => {
+    serve({ ...proposal, Status: "approved" })
+    vi.mocked(getSharing).mockResolvedValue({ AllEvents: { VersionID: "v2", Version: 5, AcceptedAt: "2026-09-21T10:00:00Z", LatestVersion: 5, Behind: false }, Open: null, History: [], CanPropose: false, CanWithdraw: false, CanTakeBack: true })
+    vi.mocked(takeBackFromAllEvents).mockResolvedValue()
+    await open()
+    fireEvent.click(await screen.findByRole("button", { name: "exercises.sharing.takeBack" }))
+    const confirm = await screen.findByRole("dialog", { name: "exercises.sharing.takeBackTitle" })
+    fireEvent.click(within(confirm).getByRole("button", { name: "exercises.sharing.takeBack" }))
+    expect(within(confirm).getByRole("alert")).toHaveTextContent("exercises.proposals.closeReasonRequired")
+    expect(takeBackFromAllEvents).not.toHaveBeenCalled()
+    fireEvent.change(within(confirm).getByLabelText(/exercises\.proposals\.note\.reject/), { target: { value: "Flag leaked" } })
+    fireEvent.click(within(confirm).getByRole("button", { name: "exercises.sharing.takeBack" }))
+    await waitFor(() => expect(takeBackFromAllEvents).toHaveBeenCalledWith("e1", "Flag leaked"))
+    await waitFor(() => expect(screen.queryByRole("button", { name: "exercises.sharing.takeBack" })).toBeNull())
+  })
+
+  it("draws no accept button on one's own offer and says why", async () => {
+    serve({ ...proposal, CanAccept: false })
+    await open()
+    expect(screen.getByRole("button", { name: "exercises.proposals.return" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "exercises.proposals.approve" })).toBeNull()
+    expect(screen.getByText("exercises.proposals.ownOffer")).toBeInTheDocument()
+  })
+
+  it("gives a reader without the right no decisions", async () => {
+    h.canPublish = false
+    await open()
+    expect(screen.queryByRole("button", { name: "exercises.proposals.approve" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "exercises.proposals.reject" })).toBeNull()
   })
 
   it("is closed to non-admins with the centered no-access screen", () => {
     h.isAdmin = false
     render(<ProposalsPage />)
     expect(screen.getByRole("heading", { name: "exercises.proposals.forbidden" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "auth.noAccess.switch" })).toBeInTheDocument()
+    // Inside the shell: no card, no account, no button of its own.
+    expect(screen.queryByRole("button", { name: "auth.noAccess.switch" })).not.toBeInTheDocument()
     expect(listProposals).not.toHaveBeenCalled()
-  })
-
-  it("lists proposals for a read-only admin without the decisions the API would refuse", async () => {
-    h.canPublish = false
-    render(<ProposalsPage />)
-    expect(await screen.findByText("Header tricks")).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "exercises.proposals.approve" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "exercises.proposals.reject" })).not.toBeInTheDocument()
-    expect(screen.queryByText("exercises.proposals.col.actions")).not.toBeInTheDocument()
-  })
-
-  it("names the running operation on the busy approve and reject buttons", async () => {
-    vi.mocked(approveProposal).mockReturnValue(new Promise(() => {}))
-    vi.mocked(rejectProposal).mockReturnValue(new Promise(() => {}))
-    const { unmount } = render(<ProposalsPage />)
-    fireEvent.click(await screen.findByRole("button", { name: "exercises.proposals.approve" }))
-    fireEvent.click(screen.getAllByRole("button", { name: "exercises.proposals.approve" }).at(-1)!)
-    expect(await screen.findByRole("button", { name: /exercises\.proposals\.approving/ })).toHaveAttribute("aria-busy", "true")
-    unmount()
-    render(<ProposalsPage />)
-    fireEvent.click(await screen.findByRole("button", { name: "exercises.proposals.reject" }))
-    fireEvent.click(screen.getAllByRole("button", { name: "exercises.proposals.reject" }).at(-1)!)
-    expect(await screen.findByRole("button", { name: /exercises\.proposals\.rejecting/ })).toHaveAttribute("aria-busy", "true")
-  })
-
-  it("places a taken catalog name beside its input and clears it when edited", async () => {
-    vi.mocked(approveProposal).mockRejectedValue(new ApiError(409, { Status: { Code: 40903 } }))
-    render(<ProposalsPage />)
-    fireEvent.click(await screen.findByRole("button", { name: "exercises.proposals.approve" }))
-    fireEvent.click(screen.getAllByRole("button", { name: "exercises.proposals.approve" }).at(-1)!)
-    const message = await screen.findByText("exercises.err.nameExists")
-    const input = screen.getByLabelText(/^exercises\.proposals\.name/)
-    expect(input).toHaveAttribute("aria-invalid", "true")
-    expect(input).toHaveAttribute("aria-describedby", message.id)
-    expect(input.parentElement).toContainElement(message)
-    expect(toast.error).not.toHaveBeenCalled()
-    fireEvent.change(input, { target: { value: "Another exercise" } })
-    expect(screen.queryByText("exercises.err.nameExists")).not.toBeInTheDocument()
   })
 
 })

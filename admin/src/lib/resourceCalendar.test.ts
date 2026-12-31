@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { getStats } from "@/api/resourceCalendar"
 import type { Reservation, Timeline } from "@/api/resourceCalendar"
 import { resourceObservation } from "@/test/labLifecycle"
-import { timelineOption } from "@/components/resources/timelineOption"
+import { roundStep, timelineOption } from "@/components/resources/timelineOption"
 import { testChartTheme } from "@/test/chartTheme"
 import { MIB, amountToText, attentionIDs, buildMaintenanceTracks, buildTimelineModel, rangeFrom, textToAmount } from "./resourceCalendar"
 
@@ -180,5 +180,11 @@ describe("buildTimelineModel with an empty answer", () => {
   it("reads missing capacity as no pool and no limit", () => {
     const model = buildTimelineModel({} as Timeline, "cpu")
     expect(model.capacity).toBeNull()
+  })
+})
+
+describe("the memory axis of the schedule", () => {
+  it("steps by round numbers", () => {
+    expect([0.3, 1, 1.5, 4, 75, 100].map(roundStep)).toEqual([0.5, 1, 2, 5, 100, 100])
   })
 })

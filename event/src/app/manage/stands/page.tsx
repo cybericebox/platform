@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field"
 import {downloadedToast, savedToast} from "@/components/ui/feedback";
 import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
@@ -97,7 +98,7 @@ function ScheduleSection({eventID, labs, canManage}: {eventID: string; labs: Man
             <div><dt>{t("manage.labs.schedule.teardown")}</dt><dd>{moment(labs.TeardownAt) ?? t("manage.labs.schedule.teardownPending")}</dd></div>
             <div><dt>{t("manage.labs.schedule.challenges")}</dt><dd>{labs.ChallengesOpened ? t("manage.labs.schedule.challengesOpen") : t("manage.labs.schedule.challengesWaiting")}</dd></div>
         </dl>
-        <div className="event-manage-field"><ManageFieldLabel htmlFor="stand-delay" title={t("manage.labs.schedule.delay")} help={`${t("manage.labs.schedule.delayHelp", TEARDOWN_DELAY_RANGE)}\n\n${t("manage.labs.schedule.deployComputed")}`} /><input aria-invalid={dirty && !valid || undefined} aria-describedby={dirty && !valid ? "stand-delay-error" : undefined} id="stand-delay" className="event-manage-input" type="number" min={TEARDOWN_DELAY_RANGE.min} max={TEARDOWN_DELAY_RANGE.max} value={Number.isNaN(delay) ? "" : delay} onChange={change => setEdit({delay: change.target.valueAsNumber})} onBlur={commit} onKeyDown={key => {if (key.key === "Enter") {key.preventDefault(); commit();}}} disabled={!canManage} />{dirty && !valid && <p id="stand-delay-error" className="event-manage-validation" role="alert">{t("manage.labs.schedule.invalid", {delayMin: TEARDOWN_DELAY_RANGE.min, delayMax: TEARDOWN_DELAY_RANGE.max})}</p>}</div>
+        <div className="event-manage-field"><ManageFieldLabel htmlFor="stand-delay" title={t("manage.labs.schedule.delay")} help={`${t("manage.labs.schedule.delayHelp", TEARDOWN_DELAY_RANGE)}\n\n${t("manage.labs.schedule.deployComputed")}`} /><PlainNumberField aria-invalid={dirty && !valid || undefined} aria-describedby={dirty && !valid ? "stand-delay-error" : undefined} id="stand-delay" className="event-manage-input" min={TEARDOWN_DELAY_RANGE.min} max={TEARDOWN_DELAY_RANGE.max} value={Number.isNaN(delay) ? "" : delay} onChange={change => setEdit({delay: change.target.valueAsNumber})} onBlur={commit} onKeyDown={key => {if (key.key === "Enter") {key.preventDefault(); commit();}}} disabled={!canManage} />{dirty && !valid && <p id="stand-delay-error" className="event-manage-validation" role="alert">{t("manage.labs.schedule.invalid", {delayMin: TEARDOWN_DELAY_RANGE.min, delayMax: TEARDOWN_DELAY_RANGE.max})}</p>}</div>
     </div>;
 }
 

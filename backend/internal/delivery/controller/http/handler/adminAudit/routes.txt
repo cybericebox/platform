@@ -4,6 +4,7 @@ DELETE /api/auth/passkeys/:id
 DELETE /api/auth/totp
 DELETE /api/brain/connection
 DELETE /api/brain/inference
+DELETE /api/brain/inference/roles/:role
 DELETE /api/events/:id
 DELETE /api/events/:id/manage/banners/:bannerID
 DELETE /api/events/:id/manage/content/landing/draft
@@ -40,6 +41,7 @@ DELETE /api/events/:id/managers/:userID
 DELETE /api/exercises/:id
 DELETE /api/exercises/:id/draft
 DELETE /api/exercises/:id/grants/:grantID
+DELETE /api/exercises/:id/sharing/all-events
 DELETE /api/exercises/deploys/:deployID
 DELETE /api/exercises/import/jobs/:jobID
 DELETE /api/exercises/test-labs/bookings/:bookingID
@@ -238,6 +240,8 @@ POST /api/exercises/import/upload
 POST /api/exercises/import/uploaded
 POST /api/exercises/proposals/:proposalID/approve
 POST /api/exercises/proposals/:proposalID/reject
+POST /api/exercises/proposals/:proposalID/return
+POST /api/exercises/proposals/:proposalID/withdraw
 POST /api/exercises/test-labs/bookings
 POST /api/exercises/uploads
 POST /api/exercises/uploads/:uploadID/complete
@@ -286,6 +290,7 @@ PUT /api/admin/assistant/statistics/defaults/:source
 PUT /api/admin/assistant/statistics/events/:eventID
 PUT /api/admin/errors/settings
 PUT /api/brain/inference
+PUT /api/brain/inference/roles/:role
 PUT /api/events/:id
 PUT /api/events/:id/config
 PUT /api/events/:id/infrastructure

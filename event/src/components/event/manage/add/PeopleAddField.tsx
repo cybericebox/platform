@@ -3,7 +3,7 @@
 import {useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent} from "react";
 import * as Popover from "@radix-ui/react-popover";
 import {lookupPeople, type PersonHint} from "@ui/people/lookup";
-import {NobodyFound} from "@ui/people/NobodyFound";
+import {EmptySign} from "@ui/controls/empty-sign";
 import {FIELD_GAP, FIELD_POPUP} from "@ui/controls/popup";
 import {CheckChoice} from "@ui/table/dot-choice";
 import {LoadingArea} from "@host/components/ui/spinner";
@@ -99,7 +99,7 @@ export function PeopleAddField({id, draftSlot, people, onChange, onTyped, member
                 onInteractOutside={event => {if (box.current?.contains(event.target as Node)) event.preventDefault();}}
                 className={`z-(--ib-z-popover,80) max-h-[min(18rem,var(--radix-popover-content-available-height))] w-[var(--radix-popover-trigger-width)] overflow-y-auto p-1 ${FIELD_POPUP}`}>
                 {!ready ? <LoadingArea compact className="h-24" />
-                    : found.items.length === 0 ? <NobodyFound title={t(found.failure === "closed" ? "manage.add.searchClosed" : found.failure ? "ui.person.failed" : "ui.person.nobody")} hint={found.failure ? undefined : t("ui.person.hint")} />
+                    : found.items.length === 0 ? <EmptySign search kind="person" className="py-5" title={t(found.failure === "closed" ? "manage.add.searchClosed" : found.failure ? "ui.person.failed" : "ui.person.nobody")} hint={found.failure ? undefined : t("ui.person.hint")} />
                     : <ul aria-label={t("ui.person.found")}>{found.items.map(item => <li key={item.key}><CheckChoice checked={people.some(person => person.key === item.key)} disabled={!!blocked?.(item)} onPick={() => toggle(item)}
                         label={<><span className="block truncate">{item.name}</span><span className="block truncate text-xs text-(--ib-dim)">{[item.name === item.hint ? "" : item.hint, blocked?.(item) ?? (item.member ? t("manage.add.member") : "")].filter(Boolean).join(" · ")}</span></>} /></li>)}</ul>}
                 {ready && found.failure === "closed" && found.items.length > 0 && <p className="px-2 py-1.5 text-xs text-(--ib-dim)">{t("manage.add.searchClosed")}</p>}

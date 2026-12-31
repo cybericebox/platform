@@ -683,7 +683,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                                 options={lengthChoices.AllowedMinutes.map(minutes => ({value: String(minutes), label: minutes % 60 === 0 ? t("lab.preview.duration.hours", {n: minutes / 60}) : t("lab.preview.duration.minutes", {n: minutes})}))}
                                 onValueChange={value => setChosenLength(Number(value))} /></label>}
                         <EventButton className="ib-btn ib-btn--primary" busy={starting} busyLabel={t("common.busy.starting")} onClick={() => void start()}>{t("participantPreview.lab.start")}</EventButton>
-                    </div> : <EmptyState compact message={t("participantPreview.lab.unavailable")} />}
+                    </div> : <EmptyState kind="stand" compact message={t("participantPreview.lab.unavailable")} />}
                     {startError instanceof ParticipantChallengeError && startError.code === TEST_LAB_LIMIT && runningTestLabs(startError.context).length > 0
                         ? <TestLabLimit eventID={eventID} labs={runningTestLabs(startError.context)} onStopped={() => {setStartError(undefined); void start();}} />
                         : startError instanceof ParticipantChallengeError && startError.code === ApiErrorCode.PreviewLabStarting

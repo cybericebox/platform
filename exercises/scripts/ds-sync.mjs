@@ -25,8 +25,7 @@ const COPIES = {
   "src/styles/ds-modal-motion.css": "components/modal/radix-motion.css",
   "src/styles/ds-admin-sidebar.css": "patterns/admin-sidebar/admin-sidebar.css",
   "src/styles/ds-tokens.css": "tokens.css",
-  "public/assets/crest-64.png": "assets/crest-64.png",
-  "public/assets/crest-128.png": "assets/crest-128.png",
+  "public/assets/crest.webp": "assets/crest.webp",
   "src/styles/ds-error-page.css": "patterns/error-page/error-page.css",
   "src/styles/ds-service-down.css": "patterns/service-down/service-down.css",
 }

@@ -94,7 +94,7 @@ describe("new event wizard", () => {
   it("leads to adding an agent only someone who may, and tells the others who does", async () => {
     vi.mocked(getInfrastructureAvailable).mockResolvedValue(false)
     const { unmount } = open()
-    expect(await screen.findByRole("link", { name: "admin.agents.add" })).toHaveAttribute("href", "/agents?add=1")
+    expect(await screen.findByRole("link", { name: "admin.agents.add" })).toHaveAttribute("href", "/laboratory/clusters?add=1")
     unmount()
     role.writesInfrastructure = false
     open()

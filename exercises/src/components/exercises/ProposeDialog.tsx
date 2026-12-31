@@ -2,7 +2,7 @@
 
 import { useT } from "@/i18n/useT"
 import { useState } from "react"
-import { proposeExercise, type Proposal } from "@/api/exercises/proposals"
+import { proposeExercise } from "@/api/exercises/proposals"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
@@ -12,11 +12,11 @@ import { toastApiError } from "@/components/ui/toastApiError"
 
 export const PROPOSAL_NOTE_LIMIT = 2000
 
-/** Managers: propose a published event exercise to the platform catalog. */
+/** The author sends the published version to be checked for all events. */
 export function ProposeDialog({ exerciseId, onClose, onProposed }: {
   exerciseId: string
   onClose: () => void
-  onProposed: (proposal: Proposal) => void
+  onProposed: () => void
 }) {
   const t = useT()
   const [note, setNote] = useState("")
@@ -26,9 +26,9 @@ export function ProposeDialog({ exerciseId, onClose, onProposed }: {
   async function submit() {
     setBusy(true)
     try {
-      const proposal = await proposeExercise(exerciseId, note)
+      await proposeExercise(exerciseId, note)
       toast.success(t("exercises.propose.sent"))
-      onProposed(proposal)
+      onProposed()
     } catch (error) {
       toastApiError(error, () => void submit())
     } finally {
@@ -50,7 +50,7 @@ export function ProposeDialog({ exerciseId, onClose, onProposed }: {
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t("admin.exPage.dialog.cancel")}</Button>
-          <Button type="button" disabled={busy || tooLong} onClick={() => void submit()}>{t("exercises.propose.submit")}</Button>
+          <Button type="button" busy={busy} busyLabel={t("exercises.propose.sending")} disabled={tooLong} onClick={() => void submit()}>{t("exercises.propose.submit")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

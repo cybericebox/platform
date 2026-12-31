@@ -69,6 +69,9 @@ const (
 	TypeProposalSubmitted    = "exercise.proposal.submitted"
 	TypeProposalApproved     = "exercise.proposal.approved"
 	TypeProposalRejected     = "exercise.proposal.rejected"
+	TypeProposalReturned     = "exercise.proposal.returned"
+	// TypeSharingClosed: who decides on proposals closed a module for all events; the author is told why.
+	TypeSharingClosed = "exercise.sharing.closed"
 	// The resource elevation flow: an author asks to take task devices above the platform frame, the platform
 	// admins decide.
 	TypeElevationRequested = "exercise.elevation.requested"
@@ -90,6 +93,8 @@ var categoryRules = map[string]map[RecipientRole]Category{
 	TypeProposalSubmitted:                         {RoleAdmin: CategoryRequests, "": CategoryPersonal},
 	TypeProposalApproved:                          {"": CategoryPersonal},
 	TypeProposalRejected:                          {"": CategoryPersonal},
+	TypeProposalReturned:                          {"": CategoryPersonal},
+	TypeSharingClosed:                             {"": CategoryPersonal},
 	TypeElevationRequested:                        {RoleAdmin: CategoryRequests, "": CategoryPersonal},
 	TypeElevationApproved:                         {"": CategoryPersonal},
 	TypeElevationRejected:                         {"": CategoryPersonal},

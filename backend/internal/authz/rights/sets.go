@@ -39,6 +39,7 @@ const (
 	RoleModuleAuthor   = "catalog_author"
 	RoleModuleEditor   = "catalog_editor"
 	RoleModuleExport   = "module_export"
+	RoleModuleShare    = "module_share"
 	RoleModuleOwner    = "module_owner"
 	RoleCatalogManager = "catalog_manager"
 
@@ -139,6 +140,8 @@ var roles = []Role{
 		Rights: []Right{ModuleList, ModuleOpenFull, ModuleFlagsView, ModuleCreate, ModuleEdit, ModulePublish, ModuleChecks, ModuleFiles, ModuleElevationRequest, ModuleArchive, ModuleOpenParticipant, ModuleUse}},
 	{Key: RoleModuleExport, Name: "Export", Description: "Exports a module; added to another role", Kind: KindModule,
 		Rights: []Right{ModuleList, ModuleOpenFull, ModuleFlagsView, ModuleExport}},
+	{Key: RoleModuleShare, Name: "Can give access", Description: "Gives others access to a module; added to the editor role", Kind: KindModule, System: true,
+		Rights: []Right{ModuleList, ModuleAccessGrant}},
 	{Key: RoleModuleOwner, Name: "Module owner", Description: "Every right on one module; export with secrets is separate", Kind: KindModule, System: true,
 		Rights: ofClass(ClassModule, ModuleProposalsDecide, ModuleElevationDecide, ModuleExportSecrets)},
 	{Key: RoleCatalogManager, Name: "Catalog owner", Description: "Works with every module; copying and exporting one, adding it to an event and giving access are the author's", Kind: KindPlatform, Rights: ofClass(ClassModule, ModuleElevationDecide, ModuleAccessGrant, ModuleOwnerReplace, ModuleUse, ModuleCopy, ModuleExport, ModuleExportSecrets)},

@@ -38,6 +38,7 @@ POST   /api/admin/errors/settings/test | gate: platform.errors.write | layers: -
 GET    /api/admin/errors/stream | gate: platform.errors.read | layers: - | keys: platform.errors.read @ platform
 GET    /api/admin/fairplay/findings | gate: platform.audit.read | layers: - | keys: platform.addresses.read @ platform
 GET    /api/admin/fairplay/findings/:findingID/evidence | gate: platform.audit.read | layers: - | keys: platform.addresses.read @ platform
+GET    /api/analytics/catalog | gate: analytics.read | layers: - | keys: analytics.read @ platform
 GET    /api/analytics/events | gate: analytics.read | layers: - | keys: analytics.read @ platform
 GET    /api/analytics/events/export.csv | gate: analytics.read | layers: - | keys: analytics.read @ platform
 GET    /api/analytics/events/table | gate: analytics.read | layers: - | keys: analytics.read @ platform
@@ -133,6 +134,11 @@ DELETE /api/brain/inference | gate: platform.settings.write | layers: - | keys: 
 GET    /api/brain/inference | gate: platform.settings.read | layers: - | keys: cyberbrain.settings.read @ platform
 PUT    /api/brain/inference | gate: platform.settings.write | layers: - | keys: cyberbrain.settings.update @ platform
 POST   /api/brain/inference/check | gate: platform.settings.write | layers: - | keys: cyberbrain.settings.update @ platform
+DELETE /api/brain/inference/roles/:role | gate: platform.settings.write | layers: - | keys: cyberbrain.settings.update @ platform
+PUT    /api/brain/inference/roles/:role | gate: platform.settings.write | layers: - | keys: cyberbrain.settings.update @ platform
+POST   /api/brain/inference/roles/:role/check | gate: platform.settings.write | layers: - | keys: cyberbrain.settings.update @ platform
+GET    /api/brain/state | gate: platform.settings.read | layers: - | keys: cyberbrain.settings.read @ platform
+GET    /api/brain/usage | gate: platform.settings.read | layers: - | keys: cyberbrain.settings.read @ platform
 GET    /api/events | gate: events.read | layers: - | keys: events.list @ platform data(events.read,events.archived.read)
 POST   /api/events | gate: events.write | layers: - | keys: events.create @ platform
 DELETE /api/events/:id | gate: events.write | layers: - | keys: events.delete @ event(:id) data(events.archived.read)
@@ -599,6 +605,9 @@ PUT    /api/exercises/:id/owner | gate: self | layers: accessRole.requireManage,
 POST   /api/exercises/:id/proposals | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.publish,event.exercises.publish) @ object(exercise)
 POST   /api/exercises/:id/publish | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.publish,event.exercises.publish) @ object(exercise)
 GET    /api/exercises/:id/roles | gate: self | layers: accessRole.requireRead | keys: exercises.audiences.update @ object(exercise)
+GET    /api/exercises/:id/sharing | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,(author)) @ object(exercise)
+DELETE /api/exercises/:id/sharing/all-events | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,(author)) @ object(exercise)
+GET    /api/exercises/:id/statistics | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise)
 POST   /api/exercises/:id/unarchive | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
 GET    /api/exercises/:id/usage | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise)
 GET    /api/exercises/:id/variant-stats | gate: self | layers: exercise.authorize.func | keys: anyOf(exercises.read,event.exercises.read,(author)) @ object(exercise)
@@ -663,7 +672,10 @@ GET    /api/exercises/preferences/catalog-columns | gate: self | layers: - | key
 PUT    /api/exercises/preferences/catalog-columns | gate: self | layers: - | keys: (owner) @ object(preferences)
 GET    /api/exercises/proposals | gate: exercises.read | layers: - | keys: exercises.publish @ platform
 POST   /api/exercises/proposals/:proposalID/approve | gate: exercises.publish | layers: - | keys: exercises.publish @ platform
+GET    /api/exercises/proposals/:proposalID/changes | gate: self | layers: - | keys: anyOf(exercises.create,exercises.update) @ catalog
 POST   /api/exercises/proposals/:proposalID/reject | gate: exercises.publish | layers: - | keys: exercises.publish @ platform
+POST   /api/exercises/proposals/:proposalID/return | gate: exercises.publish | layers: - | keys: exercises.publish @ platform
+POST   /api/exercises/proposals/:proposalID/withdraw | gate: self | layers: - | keys: anyOf(exercises.create,exercises.update) @ catalog
 GET    /api/exercises/tags | gate: self | layers: - | keys: anyOf(exercises.list,event.exercises.list,(author)) @ catalog
 GET    /api/exercises/test-labs/bookings | gate: self | layers: - | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
 POST   /api/exercises/test-labs/bookings | gate: self | layers: - | keys: allOf(exercises.testlab.start) + anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
@@ -797,6 +809,8 @@ GET    /api/people/lookup | gate: self | layers: middleware.RateLimitPerUser.fun
 GET    /api/render/events/:tag/manifest | gate: - | layers: eventself.(*EventRenderHandler).requireSecret | keys: - @ service(render)
 GET    /api/render/events/:tag/page | gate: - | layers: eventself.(*EventRenderHandler).requireSecret | keys: - @ service(render)
 GET    /api/render/key | gate: - | layers: eventself.(*EventRenderHandler).requireSecret | keys: - @ service(render)
+GET    /api/resource-requests | gate: self | layers: - | keys: infrastructure.read @ platform
+GET    /api/resource-requests/:kind/:requestID | gate: self | layers: - | keys: infrastructure.read @ platform
 GET    /api/settings | gate: platform.settings.read | layers: - | keys: platform.settings.read @ platform
 GET    /api/settings/:key | gate: platform.settings.read | layers: - | keys: platform.settings.read @ platform
 PUT    /api/settings/:key | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform

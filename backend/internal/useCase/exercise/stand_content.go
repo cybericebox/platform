@@ -26,6 +26,7 @@ func WithoutStand(v VersionView) VersionView {
 			device := &variant.Topology.Devices[d]
 			device.Bootstrap, device.Command, device.Args = exerciseModel.Bootstrap{}, nil, nil
 		}
+		variant.Topology = withoutSignInSecrets(variant.Topology)
 		variant.Topology.Variables = slices.Clone(variant.Topology.Variables)
 		for n := range variant.Topology.Variables {
 			variant.Topology.Variables[n].Value, variant.Topology.Variables[n].Template = "", ""

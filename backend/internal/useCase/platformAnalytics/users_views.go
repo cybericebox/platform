@@ -22,10 +22,9 @@ const (
 type (
 	UsersView struct {
 		Period OverviewPeriodView
-		// Total and Blocked are the accounts now; ByRole splits Total by role.
+		// Total and Blocked are the accounts now.
 		Total   int64
 		Blocked int64
-		ByRole  []UsersRoleView
 		// New registered in the period; Active had recorded activity in it.
 		New    OverviewMetricView
 		Active OverviewMetricView
@@ -36,11 +35,6 @@ type (
 		ActiveByDay []UsersActiveDayView
 		Methods     []UsersMethodView
 		Retention   UsersRetentionView
-	}
-
-	UsersRoleView struct {
-		Role  string
-		Count int64
 	}
 
 	UsersActiveDayView struct {

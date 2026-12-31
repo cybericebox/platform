@@ -140,7 +140,7 @@ export function TaskPage({staff = false, tasks, task, shown, stages, modal, even
                 {hasIntro(task) && <Tipped tip={folded ? t("challenges.intro.title") : ""}><button type="button" className="event-task__row is-intro" ref={row} data-row={INTRO} aria-current={intro ? "true" : undefined} onClick={() => choose(INTRO)}>
                     <BookOpen className="event-task__legend" aria-hidden="true" /><span className="event-task__name">{t("challenges.intro.title")}</span>
                 </button></Tipped>}
-                {rows.length === 0 && <EmptyState compact message={t("challenges.filter.empty")} />}
+                {rows.length === 0 && <EmptyState kind="task" search compact message={t("challenges.filter.empty")} />}
                 <ol>{rows.map(item => {
                     const theory = isTheory(item);
                     const solved = isDone(item);

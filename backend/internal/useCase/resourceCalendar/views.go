@@ -296,6 +296,14 @@ type BookingView struct {
 }
 
 // TestLabRoom answers whether a test laboratory fits now.
+// Why a test laboratory can never start: no cluster at all, none that runs a machine that large, or none that holds the
+// whole laboratory.
+const (
+	NeverNoCluster = "cluster"
+	NeverDevice    = "device"
+	NeverTotal     = "total"
+)
+
 type TestLabRoom struct {
 	ExpiresAt time.Time
 	// Available is true when the laboratory can start now; Via says how (pool, free, booking).
@@ -303,6 +311,11 @@ type TestLabRoom struct {
 	Via       string
 	// NearestFrom is the start of the nearest free window when not available (nil: none within the horizon).
 	NearestFrom *time.Time
+	// Never says why the laboratory can never start, whenever it is asked (see the Never* values); "" otherwise.
+	Never string
+	// Starts are the slot starts within the booking horizon from which the laboratory fits for its whole length, when
+	// there is no room now.
+	Starts []time.Time
 	// AgentID is the agent the laboratory goes to; PartID the part of its run (nil for a run inside a booking,
 	// which runs under the booking's part).
 	AgentID uuid.UUID

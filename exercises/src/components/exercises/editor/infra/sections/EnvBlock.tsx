@@ -172,7 +172,7 @@ function EnvRow({ base, variantIndex, index, disabled, onRemove, requestVariable
         </button>
       </HoverTooltip>} />
       {!disabled
-        ? <ConfirmRemoveAction ariaLabel={t("ed.c.env.removeN", { n })} onClick={onRemove} className="h-8 w-8" wrapperClassName="justify-self-center self-start mt-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100" />
+        ? <ConfirmRemoveAction ariaLabel={t("ed.c.env.removeN", { n })} onClick={onRemove} className="h-8 w-8" wrapperClassName="justify-self-center self-start mt-0.5" />
         : <span />}
     </div>
   </div>

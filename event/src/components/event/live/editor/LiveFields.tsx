@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field"
 import { useT } from "@/i18n/useT"
 import {useId, useState, type ReactNode} from "react";
 import {CircleHelp} from "lucide-react";
@@ -28,7 +29,7 @@ export function LiveField({label, help, required = false, note, warning, error, 
 // applied at once, and leaving the field restores the last valid one.
 export function LiveNumberInput({id, value, min, max, disabled, onChange}: {id: string; value: number; min: number; max: number; disabled: boolean; onChange: (value: number) => void}) {
     const [draft, setDraft] = useState<string | null>(null);
-    return <input id={id} className="event-manage-input" type="number" inputMode="numeric" min={min} max={max} step={1} disabled={disabled}
+    return <PlainNumberField id={id} className="event-manage-input" min={min} max={max} step={1} disabled={disabled}
         value={draft ?? (Number.isFinite(value) ? value : "")}
         onChange={event => {
             setDraft(event.target.value);

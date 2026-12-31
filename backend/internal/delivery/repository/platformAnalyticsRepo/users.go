@@ -13,7 +13,6 @@ import (
 // user stats (roles, blocked), the shared new / active account counts of the
 // overview, and the period-bound aggregates.
 type UsersQueries interface {
-	CountUsersByRoleAll(context.Context) ([]postgres.CountUsersByRoleAllRow, error)
 	CountUsersByStatus(context.Context, string) (int64, error)
 	GetPlatformOverviewUsers(context.Context, postgres.GetPlatformOverviewUsersParams) (postgres.GetPlatformOverviewUsersRow, error)
 	GetPlatformActiveUsers(context.Context, postgres.GetPlatformActiveUsersParams) (postgres.GetPlatformActiveUsersRow, error)
@@ -30,12 +29,6 @@ type UsersQueries interface {
 }
 
 type (
-	// UsersRoleCount is the accounts holding one role.
-	UsersRoleCount struct {
-		Role  string
-		Count int64
-	}
-
 	// UsersActiveDay is the daily and weekly active accounts of one UTC day.
 	UsersActiveDay struct {
 		Day      time.Time
@@ -64,18 +57,6 @@ type (
 		LastSeenAt   time.Time
 	}
 )
-
-func (r *Repository) UsersByRole(ctx context.Context) ([]UsersRoleCount, error) {
-	rows, err := r.q.CountUsersByRoleAll(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]UsersRoleCount, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, UsersRoleCount{Role: row.Role, Count: row.Count})
-	}
-	return out, nil
-}
 
 // UsersBlocked counts the blocked accounts.
 func (r *Repository) UsersBlocked(ctx context.Context, status string) (int64, error) {

@@ -1,4 +1,5 @@
 "use client"
+import { OnChange } from "@ui/page/OnChange"
 import { useT } from "@/i18n/useT"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { useEffect, useMemo, useState } from "react"
@@ -163,8 +164,11 @@ export function ErrorNotifySettings() {
       {writable && (
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <SaveButton type="button" onClick={() => void save()} dirty={dirty} busy={saving} disabled={issues.length > 0}>{t("admin.errors.settings.save")}</SaveButton>
             <Button type="button" variant="outline" onClick={() => void test()} busy={testing} busyLabel={t("busy.sending")}>{t("admin.errors.settings.test")}</Button>
+            <OnChange dirty={dirty || saving}>
+              <SaveButton type="button" onClick={() => void save()} dirty={dirty} busy={saving} disabled={issues.length > 0}>{t("admin.errors.settings.save")}</SaveButton>
+              <Button type="button" variant="outline" disabled={saving || !dirty} onClick={() => { setDraft(draftOf(settings!)); setSaveError("") }}>{t("admin.settings.cancel")}</Button>
+            </OnChange>
           </div>
           {dirty && <p className="text-xs text-muted-foreground">{t("admin.errors.settings.testSavedOnly")}</p>}
           {saveError && <p role="alert" className="w-full text-sm text-destructive">{saveError}</p>}

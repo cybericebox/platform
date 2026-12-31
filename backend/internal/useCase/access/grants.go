@@ -39,6 +39,10 @@ type Grant struct {
 	GrantedAt    time.Time
 	ExpiresAt    *time.Time
 	Reason       string
+	GrantedByName string
+	// On a module. MayShare: «May give access» stands beside this editor grant. CanChange, CanRemove, CanShare: what the
+	// caller may do with the row.
+	MayShare, CanChange, CanRemove, CanShare bool
 	// AttachedEvents, on a module: in how many events the module is connected by this person or a member of this group.
 	AttachedEvents int
 }
@@ -52,6 +56,8 @@ type GrantInput struct {
 	Role      string
 	ExpiresAt *time.Time
 	Reason    string
+	// MayShare, with «Editor» on a catalog module: the person or group may give access too. The author alone.
+	MayShare bool
 }
 
 // The rights of the three kinds of object: to see who holds what, to give and to take back.
@@ -76,14 +82,25 @@ func (u *Roles) ListAccessGrants(ctx context.Context, o Object) ([]Grant, error)
 		return nil, err
 	}
 	view, give, _ := grantRights(o)
+	// The list of a module is read by who gives access to it and, without any control, by who edits it.
 	if err = u.require(ctx, u.repo, actor, view, on); err != nil {
-		return nil, err
+		if o.ModuleID == uuid.Nil || on.EventID() != uuid.Nil || u.require(ctx, u.repo, actor, rights.ModuleEdit, on) != nil {
+			return nil, err
+		}
 	}
 	// Addresses and the reasons, a free text, are personal data, as on the staff page: for who gives roles here or
 	// holds the right to personal data.
 	personal, err := u.mayReadAddresses(ctx, actor, give, on)
 	if err != nil {
 		return nil, err
+	}
+	// On a catalog module addresses are for who gives access to it; reading the list shows names only, whoever reads.
+	if o.ModuleID != uuid.Nil && on.EventID() == uuid.Nil {
+		g, _, standingErr := moduleStanding(ctx, u.repo, actor, o.ModuleID)
+		if standingErr != nil {
+			return nil, standingErr
+		}
+		personal = personal && g != nil
 	}
 	rows, err := u.repo.ListAccessGrantsOn(ctx, postgres.ListAccessGrantsOnParams{EventID: nullable(o.EventID), ModuleID: nullable(o.ModuleID)})
 	if err != nil {
@@ -93,20 +110,38 @@ func (u *Roles) ListAccessGrants(ctx context.Context, o Object) ([]Grant, error)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]Grant, len(rows))
-	for i, r := range rows {
-		out[i] = Grant{ID: r.ID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, SubjectName: r.SubjectName, SubjectEmail: r.SubjectEmail,
-			Role: r.RoleKey, GrantedBy: ptr(r.GrantedBy), GrantedAt: r.GrantedAt, Reason: r.Reason, AttachedEvents: attached[r.ID]}
+	controls, err := u.grantControls(ctx, actor, o, on, rows)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Grant, 0, len(rows))
+	for _, r := range rows {
+		// «May give access» is told on the editor row, not as a row of its own.
+		if o.ModuleID != uuid.Nil && r.RoleKey == rights.RoleModuleShare {
+			continue
+		}
+		g := Grant{ID: r.ID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, SubjectName: r.SubjectName, SubjectEmail: r.SubjectEmail,
+			Role: r.RoleKey, GrantedBy: ptr(r.GrantedBy), GrantedByName: r.GrantedByName, GrantedAt: r.GrantedAt, Reason: r.Reason, AttachedEvents: attached[r.ID]}
+		if o.ModuleID != uuid.Nil {
+			g.CanChange, g.CanRemove, g.CanShare = controls(r)
+			g.MayShare = r.RoleKey == rights.RoleModuleEditor && slices.ContainsFunc(rows, func(other postgres.ListAccessGrantsOnRow) bool {
+				return other.RoleKey == rights.RoleModuleShare && sameSubject(other, r.SubjectType, r.SubjectID)
+			})
+		}
 		if r.ExpiresAt.Valid {
-			out[i].ExpiresAt = &r.ExpiresAt.Time
+			g.ExpiresAt = &r.ExpiresAt.Time
 		}
 		if !personal {
-			out[i].SubjectEmail, out[i].Reason = "", ""
+			g.SubjectEmail, g.Reason = "", ""
 			// A person without a name is listed under the address.
-			if r.SubjectType == subjectUser && strings.Contains(out[i].SubjectName, "@") {
-				out[i].SubjectName = ""
+			if r.SubjectType == subjectUser && strings.Contains(g.SubjectName, "@") {
+				g.SubjectName = ""
+			}
+			if strings.Contains(g.GrantedByName, "@") {
+				g.GrantedByName = ""
 			}
 		}
+		out = append(out, g)
 	}
 	return out, nil
 }
@@ -133,7 +168,8 @@ func (u *Roles) mayReadAddresses(ctx context.Context, actor uuid.UUID, give righ
 func roleFits(role Role, o Object) error {
 	fits := false
 	switch {
-	case role.Key == rights.RoleEventOwner || role.Key == rights.RoleModuleOwner:
+	case role.Key == rights.RoleEventOwner || role.Key == rights.RoleModuleOwner || role.Key == rights.RoleModuleShare:
+	// «May give access» is never given by itself: it goes with the editor grant of one module.
 	case o.ModuleID != uuid.Nil:
 		fits = moduleDialogRole(role.Key)
 	case o.EventID != uuid.Nil:
@@ -391,7 +427,8 @@ func (u *Roles) GrantAccessRole(ctx context.Context, o Object, in GrantInput) (u
 	if err = u.require(txCtx, repo, actor, give, on); err != nil {
 		return uuid.Nil, err
 	}
-	if err = u.requireAuthor(txCtx, repo, actor, o); err != nil {
+	g, err := u.requireGiver(txCtx, repo, actor, o)
+	if err != nil {
 		return uuid.Nil, err
 	}
 	role, err := u.loadRole(txCtx, repo, in.Role)
@@ -435,6 +472,26 @@ func (u *Roles) GrantAccessRole(ctx context.Context, o Object, in GrantInput) (u
 	if in.ExpiresAt != nil {
 		expires = pgtype.Timestamptz{Time: *in.ExpiresAt, Valid: true}
 	}
+	var rows []postgres.ListAccessGrantsOnRow
+	if o.ModuleID != uuid.Nil {
+		if rows, err = repo.ListAccessGrantsOn(txCtx, postgres.ListAccessGrantsOnParams{ModuleID: nullable(o.ModuleID)}); err != nil {
+			return uuid.Nil, platformErr(err, "Failed to read the grants")
+		}
+	}
+	if err = g.may(rows, in.SubjectType, in.SubjectID, role.Key); err != nil {
+		return uuid.Nil, err
+	}
+	if err = g.within(expires); err != nil {
+		return uuid.Nil, err
+	}
+	if in.MayShare {
+		if g == nil || !g.author {
+			return uuid.Nil, accessRoleModel.ErrNotAllowed.Err()
+		}
+		if role.Key != rights.RoleModuleEditor {
+			return uuid.Nil, accessRoleModel.ErrRoleNotForObject.Err()
+		}
+	}
 	var id uuid.UUID
 	action, reason := "grant", in.Reason
 	err = KeepFullAccess(txCtx, repo, func() (changeErr error) {
@@ -475,6 +532,15 @@ func (u *Roles) GrantAccessRole(ctx context.Context, o Object, in GrantInput) (u
 	}
 	if err = u.logGrant(txCtx, repo, actor, action, o, in.SubjectType, in.SubjectID, role.Key, reason); err != nil {
 		return uuid.Nil, err
+	}
+	if o.ModuleID != uuid.Nil && role.Key == rights.RoleModuleEditor {
+		var want *bool
+		if in.MayShare {
+			want = &in.MayShare
+		}
+		if err = u.syncShare(txCtx, repo, actor, o, rows, in.SubjectType, in.SubjectID, want, true, expires); err != nil {
+			return uuid.Nil, err
+		}
 	}
 	if err = unit.Save(); err != nil {
 		return uuid.Nil, platformErr(err, "Failed to save the grant")
@@ -518,7 +584,8 @@ func (u *Roles) RevokeAccessGrant(ctx context.Context, o Object, id uuid.UUID) e
 	if err = u.require(txCtx, repo, actor, take, on); err != nil {
 		return err
 	}
-	if err = u.requireAuthor(txCtx, repo, actor, o); err != nil {
+	g, err := u.requireGiver(txCtx, repo, actor, o)
+	if err != nil {
 		return err
 	}
 	rows, err := repo.ListAccessGrantsOn(txCtx, postgres.ListAccessGrantsOnParams{EventID: nullable(o.EventID), ModuleID: nullable(o.ModuleID)})
@@ -540,6 +607,9 @@ func (u *Roles) RevokeAccessGrant(ctx context.Context, o Object, id uuid.UUID) e
 	if err = u.ownRights(txCtx, repo, actor, grant.SubjectType, grant.SubjectID); err != nil {
 		return err
 	}
+	if err = g.may(rows, grant.SubjectType, grant.SubjectID, role.Key); err != nil {
+		return err
+	}
 	if err = u.requireHolds(txCtx, repo, actor, role.held(), on); err != nil {
 		return err
 	}
@@ -554,6 +624,11 @@ func (u *Roles) RevokeAccessGrant(ctx context.Context, o Object, id uuid.UUID) e
 	}
 	if err = u.logGrant(txCtx, repo, actor, "revoke", o, grant.SubjectType, grant.SubjectID, role.Key, ""); err != nil {
 		return err
+	}
+	if o.ModuleID != uuid.Nil && role.Key == rights.RoleModuleEditor {
+		if err = u.syncShare(txCtx, repo, actor, o, rows, grant.SubjectType, grant.SubjectID, nil, false, grant.ExpiresAt); err != nil {
+			return err
+		}
 	}
 	if err = unit.Save(); err != nil {
 		return platformErr(err, "Failed to save the change")

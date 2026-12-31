@@ -11,6 +11,7 @@ import { toast } from "@/components/ui/toast"
 import { ImageWarningIcon, LabQueueIndicator, standQueueLabs } from "@/components/infrastructure/LabIndicators"
 import { LabLiveView } from "@/components/infrastructure/LabLiveView"
 import { GroupLifecycleFacts, LifecycleFacts } from "@/components/infrastructure/LifecycleFacts"
+import { StandNetworkFacts } from "@/components/infrastructure/StandNetworkFacts"
 import { useLabDetail } from "@/components/infrastructure/useLabDetail"
 import { StandStatusBadge, teamLabel } from "@/components/infrastructure/labView"
 import { TestLabStatusBadge, testLabAuthor } from "@/components/infrastructure/labView"
@@ -117,6 +118,7 @@ function StandDetail({ stand, canWrite, onClose }: { stand: Stand; canWrite: boo
             onReset={(device) => setReset({ device, challengeId: lab.ChallengeID, run: () => resetStandDevice(stand.EventID, stand.TeamID, lab.ChallengeID, device) })}
             onRescue={(device, enable) => rescue(lab.ChallengeID, device, enable)} />
         </li>)}</ul>}
+      <StandNetworkFacts eventId={stand.EventID} teamId={stand.TeamID} />
     </div>}</Body>
     <ResetDialog target={activeReset} onClose={() => setReset(null)} onDone={refresh} />
   </Shell>

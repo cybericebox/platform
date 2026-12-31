@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field"
 import {CancelChanges} from "@ui/page/CancelChanges";
 import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
@@ -143,7 +144,7 @@ export default function ResultsSettingsPage() {
     const part = (label: string, current: number, max: number | undefined, onChange: (next: number) => void) =>
         <label className="event-manage-field">
             <span>{label}</span>
-            <input className="event-manage-input event-vis__number" type="number" inputMode="numeric" min={0} max={max} value={current} disabled={disabled} aria-invalid={!!startError || undefined} aria-describedby={startError ? "results-start-error" : undefined} onChange={event => onChange(Math.max(0, Math.floor(Number(event.target.value) || 0)))} />
+            <PlainNumberField className="event-manage-input event-vis__number" min={0} max={max} value={current} disabled={disabled} aria-invalid={!!startError || undefined} aria-describedby={startError ? "results-start-error" : undefined} onChange={event => onChange(Math.max(0, Math.floor(Number(event.target.value) || 0)))} />
         </label>;
     const freeze = <section className="ib-form-card event-vis__card" aria-label={t("manage.results.settings.freeze")}>
         <div className="event-vis__head">

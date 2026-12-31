@@ -193,7 +193,6 @@ func TestUsersMapsTheReport(t *testing.T) {
 	day := time.Date(2026, 9, 29, 0, 0, 0, 0, time.UTC)
 	uc := &ouUseCase{users: platformAnalyticsUseCase.UsersView{
 		Total: 100, Blocked: 3, AvgDailyActive: 12.5,
-		ByRole:        []platformAnalyticsUseCase.UsersRoleView{{Role: "user", Count: 99}},
 		ActiveByDay:   []platformAnalyticsUseCase.UsersActiveDayView{{Day: day, DAU: 5, WAU: 9}},
 		Methods:       []platformAnalyticsUseCase.UsersMethodView{{Method: "google", Total: 30, New: 4}},
 		Retention:     platformAnalyticsUseCase.UsersRetentionView{One: 10, Two: 4, ThreePlus: 2, Never: 84},
@@ -207,7 +206,7 @@ func TestUsersMapsTheReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := body.Data
-	if d.Total != 100 || d.Blocked != 3 || d.AvgDailyActive != 12.5 || d.ByRole[0].Count != 99 || d.ActiveByDay[0].WAU != 9 ||
+	if d.Total != 100 || d.Blocked != 3 || d.AvgDailyActive != 12.5 || d.ActiveByDay[0].WAU != 9 ||
 		d.Methods[0].Method != "google" || d.Retention.ThreePlus != 2 || d.Registrations[0].New != 6 {
 		t.Fatalf("body = %s", w.Body.String())
 	}

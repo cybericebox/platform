@@ -5,7 +5,6 @@ import { EMPTY_INFRASTRUCTURE } from "@/components/analytics/emptyReports"
 import { compareDelta } from "../overview/format"
 import { KpiTile, SectionPage, useAnalyticsResource } from "@/components/analytics"
 import { formatNumber } from "@/lib/locale"
-import { CapacityBlock } from "./CapacityBlock"
 import { FailuresBlock } from "./FailuresBlock"
 import { KindHoursBlock } from "./KindHoursBlock"
 import { ResourcesBlock } from "./ResourcesBlock"
@@ -26,10 +25,10 @@ function Body() {
   const moderatorsActive = data?.Moderators?.Active ?? 0
   const testActive = data?.TestLabs?.Active ?? 0
   return <div className="space-y-6">
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-      <KpiTile {...tile} label={t(P + "kpi.activeNow")} hint={t(P + "kpi.activeNowHint")} href="/labs" value={data && formatNumber(data.Stands.Active + testActive)}
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+      <KpiTile {...tile} label={t(P + "kpi.activeNow")} hint={t(P + "kpi.activeNowHint")} href="/laboratory/stands" value={data && formatNumber(data.Stands.Active + testActive)}
         sub={data ? t(P + "kpi.activeNowSub", { events: formatNumber(data.Stands.Active - moderatorsActive), moderators: formatNumber(moderatorsActive), tests: formatNumber(testActive) }) : undefined} />
-      <KpiTile {...tile} label={t(P + "kpi.failedNow")} hint={t(P + "kpi.failedNowHint")} href="/labs?status=failed" value={data && formatNumber(data.Stands.Failed)}
+      <KpiTile {...tile} label={t(P + "kpi.failedNow")} hint={t(P + "kpi.failedNowHint")} href="/laboratory/stands?status=failed" value={data && formatNumber(data.Stands.Failed)}
         sub={data ? t(P + "kpi.failedNowSub", { removed: formatNumber(data.Stands.Removed) }) : undefined} />
       <KpiTile {...tile} label={t(P + "kpi.standHours")} hint={t(P + "kpi.standHoursHint")} value={data && formatNumber(data.StandHours.AllHours ?? data.StandHours.TotalHours, { maximumFractionDigits: 1 })} delta={compareDelta(data ? (data.StandHours.AllHours ?? data.StandHours.TotalHours) : undefined, previous ? (previous.StandHours.AllHours ?? previous.StandHours.TotalHours) : undefined)}
         sub={data ? t(P + "kpi.standHoursSub", { events: kindHours("event"), moderators: kindHours("moderators"), tests: kindHours("test") }) : undefined} />
@@ -43,14 +42,13 @@ function Body() {
     <ResourcesBlock res={res} />
     <StandHoursBlock res={res} />
     <FailuresBlock res={res} />
-    <CapacityBlock res={res} />
   </div>
 }
 
-/** Platform analytics, "Infrastructure": stand-hours, peaks, failures and cluster capacity. Auto refresh is offered, off by default. */
+/** Platform analytics, "Infrastructure": stand-hours, peaks, and failures. */
 export function InfrastructureAnalytics() {
   const t = useT()
-  return <SectionPage title={t("admin.platformAnalytics.infrastructure.title")} subtitle={t("admin.platformAnalytics.infrastructure.subtitle")} autoRefresh="off">
+  return <SectionPage title={t("admin.platformAnalytics.infrastructure.title")}>
     <Body />
   </SectionPage>
 }

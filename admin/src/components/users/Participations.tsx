@@ -47,6 +47,6 @@ export function Participations({ userID }: { userID: string }) {
     { key: "role", label: t("admin.userDetail.teamRole"), sort: "role", width: 180, dim: true, cell: (row) => roleText(row) || "—" },
   ]
   return <IndexTable bare list={list} columns={columns} identity="event" title={t("admin.userDetail.participations")} rowId={rowID} rowLabel={eventName} defs={defs} facets={async (def, others) => localFacets(await load(), def, others, SPEC)}
-    searchLabel={t("admin.userDetail.eventSearch")} emptyLabel={t("ui.table.nothingFound")} emptyInitialLabel={t("admin.userDetail.participationsEmpty")} errorLabel={t("admin.userDetail.participationsError")}
+    searchLabel={t("admin.userDetail.eventSearch")} emptyLabel={t("admin.events.notFoundList")} emptyInitialLabel={t("admin.userDetail.participationsEmpty")} errorLabel={t("admin.userDetail.participationsError")}
     actionsLabel={t("admin.users.col.actions")} />
 }

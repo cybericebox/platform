@@ -13,7 +13,7 @@ export function AnswersList({fields, answers, erased = []}: {fields: FormField[]
     const known = new Set(fields.map(field => field.key));
     const extra = Object.entries(answers).filter(([key]) => !known.has(key));
     const shown = fields.filter(field => !field.staffOnly);
-    if (shown.length === 0 && extra.length === 0) return <EmptyState compact message={t("manage.fields.noAnswers")} />;
+    if (shown.length === 0 && extra.length === 0) return <EmptyState kind="form" compact message={t("manage.fields.noAnswers")} />;
     return <dl className="event-form-responses__answers">
         {shown.map(field => <div key={field.key}><dt>{field.label || field.key}</dt><dd>{erased.includes(field.key) && answers[field.key] === undefined ? t("forms.erased") : formatAnswer(answers[field.key])}</dd></div>)}
         {extra.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{formatAnswer(value)}</dd></div>)}

@@ -26,7 +26,7 @@ export function ResultsTeamDetails({team, onClose}: {team: ModeratorResultsTeam;
     return <Details title={teamLabel(team)} meta={real} onClose={onClose}>
         <dl className="event-attempt__facts">{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
         <PanelBlock id="results-solves" icon={ListChecks} title={t("manage.results.detail.solves")} sum={number.format(team.Solves.length)}>
-            {team.Solves.length === 0 ? <EmptyState compact message={t("manage.results.detail.empty")} />
+            {team.Solves.length === 0 ? <EmptyState kind="task" compact message={t("manage.results.detail.empty")} />
                 : <ul className="event-results-solves">{team.Solves.map(solve => <li key={solve.ChallengeID}>
                     <b>{solve.ChallengeName || t("manage.attempts.challenge")}</b>
                     <span className="ib-num">{number.format(solve.Points)}</span>

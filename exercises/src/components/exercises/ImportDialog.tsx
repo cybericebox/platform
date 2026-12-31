@@ -35,6 +35,7 @@ import { ImportReportView, PublishWarningList, ReportVerdict } from "./editor/ge
 import { readPublishWarnings } from "@/api/exercises/publishWarnings"
 import { pluralKey } from "@/lib/presetLabels"
 import { IMPORT_CONFIRMATION_STALE, importFieldFailure, isUnknownImportOutcome, useArchiveImport } from "./useArchiveImport"
+import { downloadedToast } from "@ui/feedback/saved"
 import "@/styles/exercise-import.css"
 
 export function defaultImportTarget(targets: OwnerOption[], requested: string | null): string | null {
@@ -58,6 +59,8 @@ function ArchiveImportDialog({ onClose, isOriginActive, onImported, jobId, targe
   const { me } = useRole()
   const actorID = me?.ID ?? null
   const [owner, setOwner] = useState(() => defaultImportTarget(targets, initialTarget))
+  // The place is asked only when neither the rights nor the event the person came from tell it.
+  const asksTarget = targets.length > 0 && defaultImportTarget(targets, initialTarget) === null
   const [exampleBusy, setExampleBusy] = useState(false)
   const [exampleError, setExampleError] = useState<string | null>(null)
   const [ownerError, setOwnerError] = useState<string | null>(null)
@@ -90,7 +93,7 @@ function ArchiveImportDialog({ onClose, isOriginActive, onImported, jobId, targe
   const hasNew = flow.items.some(item => item.Target.Mode === "new")
   async function downloadExample() {
     setExampleBusy(true); setExampleError(null)
-    try { const archive = await downloadImportExample(); if (mounted.current) downloadBlob(archive.blob, archive.filename) }
+    try { const archive = await downloadImportExample(); if (mounted.current) { downloadBlob(archive.blob, archive.filename); downloadedToast(t) } }
     catch (cause) { if (mounted.current) setExampleError(exerciseErrorCode(cause) !== null ? exerciseErrorMessage(cause) : t("admin.exImport.exampleError")) }
     finally { if (mounted.current) setExampleBusy(false) }
   }
@@ -217,26 +220,24 @@ function ArchiveImportDialog({ onClose, isOriginActive, onImported, jobId, targe
   const choosing = !busy && !activeJob && !recovery && !result && !uncertain
   const passwordShown = showPassword || Boolean(flow.password) || Boolean(flow.fileError) || Boolean(flow.passwordError)
   const fileInput = (control: Partial<FieldControlProps>, bare: boolean) => <FileInput {...control} accept=".zip,application/zip" file={flow.file}
-    buttonOnly={bare} chooseLabel={bare ? t("admin.exImport.otherFile") : undefined}
-    className={bare ? undefined : `exercise-import-file${!flow.file ? " exercise-import-file-empty" : ""}`} disabled={busy || Boolean(activeJob) || uncertain} onFile={chooseArchive} />
+    buttonOnly={bare} chooseLabel={bare ? t("admin.exImport.otherFile") : undefined} disabled={busy || Boolean(activeJob) || uncertain} onFile={chooseArchive} />
   const progressBar = (label: string) => progress !== null && <div className="exercise-import-progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }} /></div>
   return <><Dialog open onOpenChange={open => { if (!open) close() }}>
     <DialogContent className={`exercise-import-dialog${compact ? " exercise-import-compact" : ""}`} {...dropProps} onEscapeKeyDown={event => { if (dragging) { event.preventDefault(); dragDepth.current = 0; setDragging(false) } }} onOpenAutoFocus={event => { event.preventDefault(); titleRef.current?.focus() }}>
       {dragging && dropActive && <div className="exercise-import-drop-overlay">{t("admin.exImport.dropHere")}</div>}
       <header className="exercise-import-head"><DialogTitle ref={titleRef} tabIndex={-1}>{t(fixedExercise ? "admin.exImport.update.title" : "admin.exImport.title")}</DialogTitle>
         <DialogDescription className="sr-only">{t(compact ? "admin.exImport.update.startIntro" : fixedExercise ? "admin.exImport.update.fixedIntro" : "admin.exImport.update.intro")}</DialogDescription>
-        <div className="exercise-import-header-actions"><HoverTooltip text={t("admin.exImport.guideArchive")}><Button asChild variant="ghost" size="icon" className="aria-disabled:cursor-default aria-disabled:opacity-50"><Link data-dialog-guide href="/guide/arkhiv/" aria-label={t("admin.exImport.guideArchive")} aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); else { if (!dispatched.current) { flow.releaseEditors(); cancelReplacement?.() }; onClose() } }}><BookOpen aria-hidden="true" className="h-4 w-4" /></Link></Button></HoverTooltip>
+        <div className="exercise-import-header-actions"><HoverTooltip text={t("admin.exImport.guideArchive")}><Button asChild variant="ghost" size="icon" className="aria-disabled:cursor-default aria-disabled:opacity-50"><Link data-dialog-guide href="/guide/archive/" aria-label={t("admin.exImport.guideArchive")} aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); else { if (!dispatched.current) { flow.releaseEditors(); cancelReplacement?.() }; onClose() } }}><BookOpen aria-hidden="true" className="h-4 w-4" /></Link></Button></HoverTooltip>
         <HoverTooltip text={t("admin.exImport.close")}><Button type="button" variant="ghost" size="icon" aria-label={t("admin.exImport.close")} onClick={close}><X aria-hidden="true" className="h-4 w-4" /></Button></HoverTooltip></div>
       </header>
       <div className="exercise-import-body">
         {compact ? flow.busy
           ? <div className="exercise-import-filebar"><FileArchive aria-hidden="true" className="h-4 w-4 shrink-0" /><strong>{flow.file?.name}</strong><span className="flex-1" /><span className="exercise-import-busy"><Spinner size="sm" />{busyLabel}</span>{progressBar(busyLabel)}</div>
           : <>
-            <Field className="exercise-import-initial-field" label={t("admin.exImport.file")} required error={flow.fileError}>{control => <div className="exercise-import-dropzone">
-              <Upload aria-hidden="true" className="h-6 w-6" /><p>{t("admin.exImport.dropPrompt")}</p>
-              {fileInput(control, false)}
-              <p className="text-xs text-muted-foreground">{t("admin.exImport.update.zipHelp")}</p>
-            </div>}</Field>
+            <Field className="exercise-import-initial-field" label={t("admin.exImport.file")} required error={flow.fileError}>{control => <FileInput {...control} accept=".zip,application/zip" file={flow.file} disabled={busy || Boolean(activeJob) || uncertain} onFile={chooseArchive} zone={<>
+              <Upload aria-hidden="true" className="h-6 w-6" /><span className="text-foreground">{t("admin.exImport.dropPrompt")}</span>
+              <span className="text-xs">{t("admin.exImport.update.zipHelp")}</span>
+            </>} />}</Field>
             {!flow.file && <p className="exercise-import-example-line">{t("admin.exImport.noArchive")}{" "}<Button type="button" variant="link" className="h-auto p-0 pointer-coarse:h-auto" busy={exampleBusy} busyLabel={t("admin.exImport.update.exampleDownloading")} onClick={() => void downloadExample()}>{!exampleBusy && <Download aria-hidden="true" className="h-4 w-4" />}{t("admin.exImport.example")}</Button></p>}
             {(exampleError || flow.error) && <p role="alert" className="text-sm text-destructive">{exampleError ?? flow.error}</p>}
           </>
@@ -252,9 +253,8 @@ function ArchiveImportDialog({ onClose, isOriginActive, onImported, jobId, targe
             <Field label={t("admin.exImport.password")} hint={flow.passwordError ? undefined : t("admin.exImport.update.passwordHelp")} error={flow.passwordError}>{control => <PasswordInput {...control} autoComplete="off" autoFocus={Boolean(flow.passwordError)} value={flow.password} disabled={busy} onChange={event => flow.setPassword(event.target.value)} />}</Field>
             {!flow.preview && <Button type="button" variant="outline" busy={busy} busyLabel={busyLabel} disabled={busy || !flow.file} onClick={() => void flow.previewArchive()}>{t("admin.exImport.update.check")}</Button>}
           </div>}
-          {!fixedExercise && hasNew && !running && !activeJob && !result && !uncertain && <div className="exercise-import-destination"><Field label={t("admin.exImport.update.destination")} error={ownerError}>{control => targets.length > 1
-            ? <SelectMenu {...control} value={owner ?? ""} placeholder={t("admin.exImport.targetPick")} disabled={busy} options={targets.map(target => ({ value: target.value, label: target.label }))} onChange={value => { setOwner(value); setOwnerError(null); flow.ownerChanged() }} />
-            : <span id={control.id} className="text-sm">{targets[0]?.label ?? t("admin.exImport.targetCatalog")}</span>}</Field><FieldHelp text={t("admin.exImport.update.destinationHelp")} /></div>}
+          {!fixedExercise && hasNew && !running && !activeJob && !result && !uncertain && asksTarget && <div className="exercise-import-destination"><Field label={t("admin.exImport.update.destination")} error={ownerError}>{control =>
+            <SelectMenu {...control} value={owner ?? ""} placeholder={t("admin.exImport.targetPick")} disabled={busy} options={targets.map(target => ({ value: target.value, label: target.label }))} onChange={value => { setOwner(value); setOwnerError(null); flow.ownerChanged() }} />}</Field><FieldHelp text={t("admin.exImport.update.destinationHelp")} /></div>}
           <section className="exercise-import-content" data-testid="import-content">
           {reconcileError ? <div className="exercise-import-state"><p role="alert">{reconcileError}</p><Button type="button" onClick={() => { setDispatching(true); void onReconcile?.().then(onClose).catch(() => setReconcileError(t("admin.exImport.update.reconcileError"))).finally(() => setDispatching(false)) }} busy={dispatching} busyLabel={t("admin.exImport.update.reconciling")}>{t("error.load.retry")}</Button></div>
           : result ? <div className="exercise-import-results"><h2>{t("admin.exImport.resultTitle")}</h2><p className="text-sm text-muted-foreground">{result.created !== undefined && result.updated !== undefined ? result.unchanged ? t("admin.exImport.update.doneCountsUnchanged", { created: result.created, updated: result.updated, unchanged: result.unchanged }) : t("admin.exImport.update.doneCounts", { created: result.created, updated: result.updated }) : t("admin.exImport.done", { count: result.exercises.length })}</p>

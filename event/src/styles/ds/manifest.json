@@ -101,13 +101,13 @@
   },
   "error-page.css": {
     "kind": "copy",
-    "source": "1afdf6594613b22c79f9f54d283e4e6da79746118edb97f18d4035d64203834b",
-    "sha": "a61b59c5ba864750cd153945ab2fd5a194f45f97230a5e791aded3015aa0b670"
+    "source": "f340f475095221fb925d3035c6c0f15c7313b3da62c0687043ca34dd42ff566b",
+    "sha": "ff9089faacfa25f1e41876a4bfa2ca24a7c6e3785c049b3e1f05cb2749d5ebfc"
   },
   "service-down.css": {
     "kind": "copy",
-    "source": "4933539d02d2e81b8521d388008140830942e6f600074ecfade5030c09f88615",
-    "sha": "4933539d02d2e81b8521d388008140830942e6f600074ecfade5030c09f88615"
+    "source": "77b5e118c94f4955e1ae4b962b125d011d1fb5771f42b990585f1f05d64d89a5",
+    "sha": "77b5e118c94f4955e1ae4b962b125d011d1fb5771f42b990585f1f05d64d89a5"
   },
   "tokens.css": {
     "kind": "extended",
@@ -136,8 +136,8 @@
   },
   "empty-state.css": {
     "kind": "extended",
-    "source": "fdc39b592ba733c7b89426b7af2fd8a5129e464f3c6d08100329683ca6003557",
-    "sha": "66fc004f3a6237a3c27ae3cec8bf71fbe494cc34f7c887300a52afa08e133dcb"
+    "source": "eb5dcd1a5db45477fb2e8835dcc32a8fa3d71280297ee6c650a08a11248a93f3",
+    "sha": "5a862d60defb4ec214ebd9455507782e29e8623e072bf37cfd8ace42068d9d31"
   },
   "footer.css": {
     "kind": "extended",
@@ -152,7 +152,7 @@
   "input.css": {
     "kind": "extended",
     "source": "a199103a7f1c805b07e3567bf53fd335fc9777fab9b823814dc06540be2dabed",
-    "sha": "41c966734ba27908441179266b6cb8261f0ef8c15b0b912ad8f478dece322063"
+    "sha": "6fbc2cc24d11d3199d5d6d9315c9dc16968fffdd262847752dd45ae759952055"
   },
   "select.css": {
     "kind": "extended",
@@ -200,9 +200,9 @@
     "sha": "20743d1c3a7d145f930e36863542f6ccc6eaef36aebe7cfa666eaf5936a75a42"
   },
   "table.css": {
-    "kind": "copy",
+    "kind": "extended",
     "source": "cb7da0f72fd3f72765c652c9cba3cf2a09ebf32f9cd2d05925d89b5510755612",
-    "sha": "dd74497b22693641761ad3a9f5bbf4d6bf091b87e31b34121caa6729bb69371b"
+    "sha": "db61774f59f7b56a5299a850df9b4de778b958d43024d5ef8d2d8aff4f4101c6"
   },
   "pagination.css": {
     "kind": "copy",

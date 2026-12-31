@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import { render, screen } from "@testing-library/react"
-import { AnalyticsChart } from "./AnalyticsChart"
+import { AnalyticsChart, roomForLegend } from "./AnalyticsChart"
 import { lineOption } from "./chartOptions"
 
 vi.mock("echarts-for-react", () => ({ default: ({ option }: { option: { series: unknown[] } }) => <div data-testid="echart">{option.series.length} series</div> }))
@@ -25,5 +25,16 @@ describe("AnalyticsChart", () => {
   it("renders the option once ready, also as a function of the theme", async () => {
     render(<AnalyticsChart ariaLabel="chart" option={(theme) => lineOption([{ name: "a", data: [[1, 2]] }], { theme })} />)
     expect(await screen.findByTestId("echart")).toHaveTextContent("1 series")
+  })
+})
+
+describe("the legend of a chart on a phone", () => {
+  it("moves the plot under all its names", () => {
+    const option = { legend: { top: 0 }, grid: { top: 36, left: 44 }, series: [{}, {}, {}] }
+    expect(roomForLegend(option)?.grid).toEqual({ top: 78, left: 44 })
+  })
+
+  it("leaves a chart with one series or no legend above it as it is", () => {
+    for (const option of [{ legend: { top: 0 }, series: [{}] }, { legend: { show: false }, series: [{}, {}] }, { legend: { bottom: 0 }, series: [{}, {}] }]) expect(roomForLegend(option)).toBe(option)
   })
 })

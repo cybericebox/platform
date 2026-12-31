@@ -12,7 +12,7 @@ export const POLL_INTERVAL_MS = 20_000
  * `refreshing` is true while a run is in flight; `updatedAt` is the time of the
  * last completed run (ms).
  */
-export function usePolling(load: () => Promise<void>, enabled: boolean, intervalMs: number = POLL_INTERVAL_MS) {
+export function usePolling(load: () => Promise<void>, enabled: boolean, intervalMs: number = POLL_INTERVAL_MS, immediate = true) {
   const [updatedAt, setUpdatedAt] = useState<number | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const loadRef = useRef(load)
@@ -42,25 +42,13 @@ export function usePolling(load: () => Promise<void>, enabled: boolean, interval
 
   useEffect(() => {
     if (!enabled) return
-    void refresh()
+    if (immediate) void refresh()
     const timer = setInterval(() => { if (!document.hidden) void refresh() }, intervalMs)
     const onVisible = () => { if (!document.hidden && Date.now() - lastRun.current >= intervalMs) void refresh() }
     document.addEventListener("visibilitychange", onVisible)
     const unsubscribe = onServiceRestored(() => void refresh(true))
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); unsubscribe() }
-  }, [enabled, intervalMs, refresh])
+  }, [enabled, intervalMs, immediate, refresh])
 
   return { updatedAt, refreshing, refresh }
-}
-
-/** Whole seconds since `since`, re-rendered every second while mounted. */
-export function useSecondsSince(since: number | null): number | null {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (since === null) return
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [since])
-  if (since === null) return null
-  return Math.max(0, Math.floor((now - since) / 1000))
 }

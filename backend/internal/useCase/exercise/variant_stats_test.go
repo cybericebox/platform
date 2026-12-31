@@ -50,85 +50,77 @@ func statsVersionRow(t *testing.T, id uuid.UUID, status string, createdAt time.T
 	return row
 }
 
-func TestGetVariantStats_ShapesPerVersion(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	q := postgresMocks.NewMockQuerier(ctrl)
+// marks are what n teams did with a variant: each got it and solved the first solved[i] of the tasks.
+func marks(version, variant uuid.UUID, visible bool, solved ...int) []postgres.ListExerciseVariantMarksRow {
+	var out []postgres.ListExerciseVariantMarksRow
+	for _, n := range solved {
+		team := uuid.Must(uuid.NewV4())
+		for _, task := range []uuid.UUID{uuid.Nil, statsTask1, statsTask2}[:n+1] {
+			out = append(out, postgres.ListExerciseVariantMarksRow{ExerciseVersionID: version, VariantID: variant,
+				EventTeamID: team, TaskID: task, Visible: visible})
+		}
+	}
+	return out
+}
+
+func statsOf(t *testing.T, rows []postgres.ListExerciseVariantMarksRow, versions ...postgres.ExerciseVersion) []exercise.VersionVariantStats {
+	t.Helper()
+	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
 	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
-	oldPublished := statsCreated.Add(time.Hour)
-	newPublished := statsCreated.Add(48 * time.Hour)
-
-	q.EXPECT().ListExerciseVersions(gomock.Any(), statsExercise).Return([]postgres.ExerciseVersion{
-		statsVersionRow(t, statsOld, "unpublished", statsCreated, &oldPublished),
-		statsVersionRow(t, statsUnused, "draft", statsCreated.Add(72*time.Hour), nil),
-		statsVersionRow(t, statsNew, "published", statsCreated.Add(24*time.Hour), &newPublished),
-	}, nil)
-	q.EXPECT().ListExerciseVariantIssues(gomock.Any(), statsExercise).Return([]postgres.ListExerciseVariantIssuesRow{
-		{ExerciseVersionID: statsOld, VariantID: statsVar1, Issued: 5},
-		{ExerciseVersionID: statsNew, VariantID: statsVar0, Issued: 3},
-	}, nil)
-	q.EXPECT().ListExerciseVariantTaskSolves(gomock.Any(), statsExercise).Return([]postgres.ListExerciseVariantTaskSolvesRow{
-		{ExerciseVersionID: statsOld, VariantID: statsVar1, TaskID: statsTask2, Solved: 4},
-		{ExerciseVersionID: statsNew, VariantID: statsVar0, TaskID: statsTask1, Solved: 2},
-	}, nil)
-	// Fully solved = teams with at least as many solved subtasks as the variant has (2).
-	q.EXPECT().ListExerciseVariantSolveDepths(gomock.Any(), statsExercise).Return([]postgres.ListExerciseVariantSolveDepthsRow{
-		{ExerciseVersionID: statsOld, VariantID: statsVar1, SolvedTasks: 1, Teams: 2},
-		{ExerciseVersionID: statsOld, VariantID: statsVar1, SolvedTasks: 2, Teams: 1},
-		{ExerciseVersionID: statsOld, VariantID: statsVar1, SolvedTasks: 3, Teams: 1},
-		{ExerciseVersionID: statsNew, VariantID: statsVar0, SolvedTasks: 1, Teams: 1},
-		{ExerciseVersionID: statsNew, VariantID: statsVar0, SolvedTasks: 2, Teams: 1},
-	}, nil)
-
+	q.EXPECT().ListExerciseVersions(gomock.Any(), statsExercise).Return(versions, nil)
+	q.EXPECT().ListExerciseVariantMarks(gomock.Any(), gomock.Any()).Return(rows, nil)
 	got, err := uc.GetVariantStats(context.Background(), statsExercise)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return got
+}
+
+func TestGetVariantStats_ShapesPerVersion(t *testing.T) {
+	oldPublished := statsCreated.Add(time.Hour)
+	newPublished := statsCreated.Add(48 * time.Hour)
+	rows := append(marks(statsNew, statsVar0, true, 2, 1, 1, 0, 0), marks(statsOld, statsVar1, true, 2, 2, 2, 2)...)
+	got := statsOf(t, rows,
+		statsVersionRow(t, statsOld, "unpublished", statsCreated, &oldPublished),
+		statsVersionRow(t, statsUnused, "draft", statsCreated.Add(72*time.Hour), nil),
+		statsVersionRow(t, statsNew, "published", statsCreated.Add(24*time.Hour), &newPublished))
+
+	empty := func(variant uuid.UUID, number int) exercise.VariantStats {
+		return exercise.VariantStats{VariantID: variant, Number: number,
+			Tasks: []exercise.TaskSolves{{TaskID: statsTask1, Name: "Recon"}, {TaskID: statsTask2, Name: "Exploit"}}}
+	}
+	five := exercise.VariantStats{VariantID: statsVar0, Number: 1, Shown: true, Issued: 5, Solved: 1,
+		Tasks: []exercise.TaskSolves{{TaskID: statsTask1, Name: "Recon", Solved: 3}, {TaskID: statsTask2, Name: "Exploit", Solved: 1}}}
 	want := []exercise.VersionVariantStats{
-		{VersionID: statsNew, Status: "published", CreatedAt: statsCreated.Add(24 * time.Hour), PublishedAt: &newPublished, Variants: []exercise.VariantStats{
-			{VariantID: statsVar0, Number: 1, Issued: 3, Solved: 1, Tasks: []exercise.TaskSolves{{TaskID: statsTask1, Name: "Recon", Solved: 2}, {TaskID: statsTask2, Name: "Exploit"}}},
-			{VariantID: statsVar1, Number: 2, Tasks: []exercise.TaskSolves{{TaskID: statsTask1, Name: "Recon"}, {TaskID: statsTask2, Name: "Exploit"}}},
-		}},
-		{VersionID: statsOld, Status: "unpublished", CreatedAt: statsCreated, PublishedAt: &oldPublished, Variants: []exercise.VariantStats{
-			{VariantID: statsVar0, Number: 1, Tasks: []exercise.TaskSolves{{TaskID: statsTask1, Name: "Recon"}, {TaskID: statsTask2, Name: "Exploit"}}},
-			{VariantID: statsVar1, Number: 2, Issued: 5, Solved: 2, Tasks: []exercise.TaskSolves{{TaskID: statsTask1, Name: "Recon"}, {TaskID: statsTask2, Name: "Exploit", Solved: 4}}},
-		}},
+		{VersionID: statsNew, Status: "published", CreatedAt: statsCreated.Add(24 * time.Hour), PublishedAt: &newPublished,
+			Variants: []exercise.VariantStats{five, empty(statsVar1, 2)}},
+		// four teams: the version is listed, its figures are not told
+		{VersionID: statsOld, Status: "unpublished", CreatedAt: statsCreated, PublishedAt: &oldPublished,
+			Variants: []exercise.VariantStats{empty(statsVar0, 1), empty(statsVar1, 2)}},
 	}
 	assertJSONEqual(t, got, want)
 }
 
+// Fewer than five foreign teams are not added to one's own: taking one's own away would show them.
+func TestGetVariantStats_ForeignTeamsCannotBeSubtracted(t *testing.T) {
+	version := statsVersionRow(t, statsNew, "published", statsCreated, &statsCreated)
+	own := marks(statsNew, statsVar0, true, 2, 2, 2, 2, 2)
+	four := append(append([]postgres.ListExerciseVariantMarksRow{}, own...), marks(statsNew, statsVar0, false, 2, 2, 2, 2)...)
+	if got := statsOf(t, four, version)[0].Variants[0]; got.Issued != 5 || got.Solved != 5 {
+		t.Errorf("four foreign teams are added: %+v", got)
+	}
+	all := append(four, marks(statsNew, statsVar0, false, 0)...)
+	if got := statsOf(t, all, version)[0].Variants[0]; got.Issued != 10 || got.Solved != 9 {
+		t.Errorf("five foreign teams count: %+v", got)
+	}
+}
+
 func TestGetVariantStats_DropsUnknownVariant(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	q := postgresMocks.NewMockQuerier(ctrl)
-	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
-	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 	unknown := uuid.FromStringOrNil("0199f100-0000-7000-8000-0000000000ff")
-
-	q.EXPECT().ListExerciseVersions(gomock.Any(), statsExercise).Return([]postgres.ExerciseVersion{
-		statsVersionRow(t, statsNew, "published", statsCreated, &statsCreated),
-	}, nil)
-	q.EXPECT().ListExerciseVariantIssues(gomock.Any(), statsExercise).Return([]postgres.ListExerciseVariantIssuesRow{
-		{ExerciseVersionID: statsNew, VariantID: unknown, Issued: 7},
-		{ExerciseVersionID: statsNew, VariantID: statsVar1, Issued: 1},
-	}, nil)
-	q.EXPECT().ListExerciseVariantTaskSolves(gomock.Any(), statsExercise).Return([]postgres.ListExerciseVariantTaskSolvesRow{
-		{ExerciseVersionID: statsNew, VariantID: unknown, TaskID: statsTask1, Solved: 7},
-	}, nil)
-	q.EXPECT().ListExerciseVariantSolveDepths(gomock.Any(), statsExercise).Return([]postgres.ListExerciseVariantSolveDepthsRow{
-		{ExerciseVersionID: statsNew, VariantID: unknown, SolvedTasks: 2, Teams: 7},
-	}, nil)
-
-	got, err := uc.GetVariantStats(context.Background(), statsExercise)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1 || len(got[0].Variants) != 2 {
-		t.Fatalf("stats = %+v", got)
-	}
-	for _, v := range got[0].Variants {
-		if v.VariantID == unknown || (v.VariantID == statsVar0 && v.Issued != 0) || v.Tasks[0].Solved != 0 {
-			t.Fatalf("an unknown variant must be dropped: %+v", got[0].Variants)
-		}
+	got := statsOf(t, marks(statsNew, unknown, true, 2, 2, 2, 2, 2), statsVersionRow(t, statsNew, "published", statsCreated, &statsCreated))
+	if len(got) != 0 {
+		t.Fatalf("an unknown variant must be dropped: %+v", got)
 	}
 }
 
@@ -141,9 +133,7 @@ func TestGetVariantStats_EmptyWhenNeverIssued(t *testing.T) {
 	q.EXPECT().ListExerciseVersions(gomock.Any(), statsExercise).Return([]postgres.ExerciseVersion{
 		statsVersionRow(t, statsNew, "published", statsCreated, &statsCreated),
 	}, nil)
-	q.EXPECT().ListExerciseVariantIssues(gomock.Any(), statsExercise).Return(nil, nil)
-	q.EXPECT().ListExerciseVariantTaskSolves(gomock.Any(), statsExercise).Return(nil, nil)
-	q.EXPECT().ListExerciseVariantSolveDepths(gomock.Any(), statsExercise).Return(nil, nil)
+	q.EXPECT().ListExerciseVariantMarks(gomock.Any(), gomock.Any()).Return(nil, nil)
 
 	got, err := uc.GetVariantStats(context.Background(), statsExercise)
 	if err != nil {
@@ -161,7 +151,7 @@ func TestGetVariantStats_RepositoryFailureIsPlatformError(t *testing.T) {
 	uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 
 	q.EXPECT().ListExerciseVersions(gomock.Any(), statsExercise).Return(nil, nil).AnyTimes()
-	q.EXPECT().ListExerciseVariantIssues(gomock.Any(), statsExercise).Return(nil, errors.New("boom"))
+	q.EXPECT().ListExerciseVariantMarks(gomock.Any(), gomock.Any()).Return(nil, errors.New("boom"))
 
 	_, err := uc.GetVariantStats(context.Background(), statsExercise)
 	var ae appErr.Error

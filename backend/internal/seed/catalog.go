@@ -88,6 +88,9 @@ type (
 		// Device and FlagVar hand the flag to a lab device through an env var.
 		Device  string
 		FlagVar string
+		// Theory makes the item a text to read (Text is its paragraphs); WithPrevious puts it on the step of the one above.
+		Theory       bool `json:",omitempty"`
+		WithPrevious bool `json:",omitempty"`
 	}
 
 	hintSpec struct {
@@ -132,6 +135,11 @@ func (e exerciseSpec) variants() []exerciseModel.Variant {
 				Key:         task.Key,
 				Check:       task.check(e.Key),
 			}
+			if task.Theory {
+				built.Kind, built.Description, built.Check = exerciseModel.TaskKindTheory, nil, exerciseModel.Check{}
+				built.Content = []exerciseModel.ContentBlock{{Type: exerciseModel.ContentText, Doc: mustJSON(lexical(task.Text...))}}
+			}
+			built.WithPrevious = task.WithPrevious
 			if task.Device != "" {
 				// The flag reaches the device through its bootstrap env, like any task value.
 				for di := range topology.Devices {

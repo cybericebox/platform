@@ -13,6 +13,7 @@
  * so `@/lib/exerciseSchemas` stays the one import path for the form model.
  */
 import { z } from "zod"
+import { MAX_EXPECTED_MINUTES } from "./runLimit"
 import { t } from "@/i18n/t"
 import { linkedAnswerMode, linkedFlagConflicts, ownImages } from "@/lib/linkedVariants"
 import { hintsAligned } from "@/lib/hintSync"
@@ -50,6 +51,8 @@ export type DraftFormValues = {
   AdminNote: string
   /** Absent only in a buffer written before the field existed: then nothing is sent and the server keeps its own. */
   Narrative?: NarrativeFormValues
+  /** The minutes the module takes (0: none); absent like Narrative: then nothing is sent. */
+  ExpectedMinutes?: number
   Variants: VariantFormValues[]
 }
 
@@ -97,6 +100,7 @@ export const draftSchema = z
   .object({
     AdminNote: z.string(),
     Narrative: narrativeSchema.optional(),
+    ExpectedMinutes: z.number().int().min(0).max(MAX_EXPECTED_MINUTES, { error: () => t("ed.a.general.time.tooLong", { max: MAX_EXPECTED_MINUTES }) }).optional(),
     Variants: z.array(variantSchema).min(1, { error: () => t("admin.ex.val.variantRequired") }),
   })
   .superRefine((draft, ctx) => {
@@ -177,7 +181,7 @@ export function emptyVariant(index: number): VariantFormValues {
 }
 
 export function emptyDraft(): DraftFormValues {
-  return { AdminNote: "", Narrative: { Cover: "", Story: null, Files: [] }, Variants: [emptyVariant(1)] }
+  return { AdminNote: "", ExpectedMinutes: 0, Narrative: { Cover: "", Story: null, Files: [] }, Variants: [emptyVariant(1)] }
 }
 
 // ── Serialization: version → form → saveDraftRequest ────────────────────────────
@@ -187,6 +191,7 @@ export function toDraftFormValues(version: Version | null): DraftFormValues {
   if (!version) return emptyDraft()
   return withBaseModes({
     AdminNote: version.AdminNote,
+    ExpectedMinutes: version.ExpectedMinutes ?? 0,
     Narrative: { Cover: version.Narrative?.CoverFileID ?? "", Placeholders: (version.Narrative?.Placeholders ?? []).map((p, pi) => placeholderToForm(p, `ph_legacy_story_${pi}`)), Story: (version.Narrative?.Story ?? null) as Record<string, unknown> | null, Files: version.Narrative?.Files ?? [] },
     Variants: version.Variants.map((v, vi) => ({
       ID: v.ID,
@@ -242,6 +247,7 @@ export function toSaveDraftInput(values: DraftFormValues): SaveDraftInput {
   }))
   return {
     AdminNote: values.AdminNote,
+    ...(values.ExpectedMinutes !== undefined ? { ExpectedMinutes: values.ExpectedMinutes } : {}),
     ...(values.Narrative ? { Narrative: { CoverFileID: values.Narrative.Cover || null, ...(values.Narrative.Placeholders?.length ? { Placeholders: values.Narrative.Placeholders.map(placeholderToDTO) } : {}), Story: values.Narrative.Story && richTextHasContent(values.Narrative.Story) ? values.Narrative.Story as LexicalDoc : null, Files: (values.Narrative.Files ?? []).map((file) => ({ FileID: file.FileID, Name: file.Name })) } } : {}),
     Variants: variants,
   }

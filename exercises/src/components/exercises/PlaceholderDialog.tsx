@@ -1,6 +1,8 @@
 "use client"
 
+import {NumberField} from "@ui/controls/number-field"
 import { useT } from "@/i18n/useT"
+import { PlaceholderIcon } from "./PlaceholderIcon"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
@@ -117,7 +119,7 @@ function PlaceholderDialogContent({ value, topology, onSave, onOpenChange, onAdd
         {options.map((option) => <button key={option.kind} type="button" disabled={!option.enabled}
           aria-pressed={kind === option.kind} onClick={() => choose(option.kind)}
           className="min-h-16 rounded-md border border-border px-3 py-2 text-left text-sm transition-colors enabled:hover:bg-muted/50 enabled:focus-visible:outline-2 enabled:focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-primary/5">
-          <span className="block font-medium">{option.label}</span>
+          <span className="flex items-center gap-2 font-medium"><PlaceholderIcon kind={option.kind} />{option.label}</span>
           {!option.enabled && <span className="mt-1 block text-xs leading-snug text-muted-foreground">{option.reason}</span>}
         </button>)}
       </div>
@@ -144,7 +146,7 @@ function PlaceholderDialogContent({ value, topology, onSave, onOpenChange, onAdd
           </div>}
           <div>
             <FieldLabel htmlFor="placeholder-last-octet" className="mb-1" text={t("admin.exPh.lastOctet")} required helpText={t("admin.exPh.lastOctetHelp")} />
-            <Input id="placeholder-last-octet" type="number" min={0} max={255} value={draft.LastOctet}
+            <NumberField id="placeholder-last-octet" min={0} max={255} value={draft.LastOctet}
               onChange={(event) => setDraft({ ...draft, LastOctet: Number(event.target.value) })} />
           </div>
           {draft.IPReference === "static" && value && <div>
@@ -167,7 +169,7 @@ function PlaceholderDialogContent({ value, topology, onSave, onOpenChange, onAdd
           </div>
           <div>
             <FieldLabel htmlFor="placeholder-port" className="mb-1" text={t("admin.exPh.port")} helpText={t("admin.exPh.portHelp")} />
-            <Input id="placeholder-port" inputMode="numeric" maxLength={5} value={draft.PortText ?? ""} placeholder={t("admin.exPh.port.placeholder")}
+            <NumberField id="placeholder-port" min={1} max={65535} value={draft.PortText ?? ""} placeholder={t("admin.exPh.port.placeholder")}
               aria-invalid={Boolean(portError)} aria-describedby={portError ? "placeholder-port-error" : undefined}
               onChange={(event) => setDraft({ ...draft, PortText: event.target.value.trim() })} />
             {portError && <p id="placeholder-port-error" className="mt-1 text-xs text-destructive">{portError}</p>}

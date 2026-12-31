@@ -32,13 +32,14 @@ function identityColumns(): Column<TaskUsageRow>[] {
 
 function usageColumns(): Column<TaskUsageRow>[] {
   return [
-    ...identityColumns(),
+    // The tags stay a filter here; the column waits in «Колонки», so the rest fits the frame.
+    ...identityColumns().map((column) => (column.key === "categories" ? { ...column, optional: true } : column)),
     { key: "solves", header: t("admin.platformAnalytics.tasks.col.solves"), numeric: true, sortValue: (row) => row.Solves, cell: (row) => formatCount(row.Solves) },
     { key: "solveRate", header: t("admin.platformAnalytics.tasks.col.solveRate"), numeric: true, sortValue: (row) => (row.TeamsTried > 0 ? row.SolveRate : null),
       cell: (row) => row.TeamsTried > 0 ? formatPercent(row.SolveRate) : "–" },
     { key: "medianSolveSeconds", header: t("admin.platformAnalytics.tasks.col.median"), numeric: true, sortValue: (row) => row.MedianSolveSeconds,
       cell: (row) => <span className="whitespace-nowrap">{formatDuration(row.MedianSolveSeconds)}</span> },
-    { key: "hintRate", header: t("admin.platformAnalytics.tasks.col.hintRate"), numeric: true, sortValue: (row) => (row.TeamsEngaged > 0 ? row.HintRate : null),
+    { key: "hintRate", optional: true, header: t("admin.platformAnalytics.tasks.col.hintRate"), numeric: true, sortValue: (row) => (row.TeamsEngaged > 0 ? row.HintRate : null),
       cell: (row) => row.TeamsEngaged > 0 ? formatPercent(row.HintRate) : "–" },
     { key: "calibration", header: t("admin.platformAnalytics.tasks.col.calibration"),
       cell: (row) => t(`admin.platformAnalytics.tasks.calibration.${row.Calibration}`) },

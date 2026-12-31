@@ -20,5 +20,5 @@ it("says in the page's words that no models are set, with the way there for full
   cleanup()
   role.value = "super_admin"
   render(<FailureNote text={notSet} />)
-  expect(screen.getByRole("link", { name: "Задати моделі" }).getAttribute("href")).toBe("https://admin.example.test/brain")
+  expect(screen.getByRole("link", { name: "Задати моделі" }).getAttribute("href")).toBe("https://admin.example.test/cyber-brain")
 })

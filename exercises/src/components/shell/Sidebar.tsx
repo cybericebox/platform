@@ -3,11 +3,11 @@
 import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { usePathname, useSelectedLayoutSegment } from "next/navigation"
-import { BookOpen, BrainCircuit, ClipboardList, Puzzle } from "lucide-react"
+import { BookOpen, BrainCircuit, ClipboardList, Puzzle, Server } from "lucide-react"
 import { SideMenu } from "@ui/side-menu/SideMenu"
 import { STORAGE_SIDE_COLLAPSED } from "@/lib/storageKeys"
 import { useBrainUse } from "@/lib/useBrainUse"
-import { RunningTestsMenu } from "./RunningTestsMenu"
+import { useMyLabs } from "./MyLabs"
 import { ShellAccount } from "./ShellAccount"
 import { Logo } from "@/components/brand/Logo"
 import { BRAND_HEAD, BRAND_ICE, BRAND_TAIL } from "@/i18n/brand"
@@ -22,6 +22,7 @@ export function Sidebar({ onNavigate, onClose, account = false }: { onNavigate?:
   const lost = useSelectedLayoutSegment() === "/_not-found"
   const { access } = useExerciseAccess()
   const brain = useBrainUse()
+  const labs = useMyLabs()
   const [returnTo, setReturnTo] = useState<string | null>(null)
   useEffect(() => {
     const search = new URLSearchParams(window.location.search)
@@ -31,8 +32,11 @@ export function Sidebar({ onNavigate, onClose, account = false }: { onNavigate?:
   const back = useBackLink(returnTo)
   const leads = back && (back.kind === "admin" || back.kind === "event") ? { href: back.href, kind: back.kind } : null
   const items = [
-    { href: "/", label: "exercises.nav.catalog", icon: Puzzle, active: !lost && !pathname.startsWith("/proposals") && !pathname.startsWith("/guide") && !pathname.startsWith("/assistant") },
-    ...(brain ? [{ href: "/assistant/", label: "exercises.nav.assistant", icon: BrainCircuit, active: !lost && pathname.startsWith("/assistant") }] : []),
+    { href: "/", label: "exercises.nav.catalog", icon: Puzzle, active: !lost && !pathname.startsWith("/proposals") && !pathname.startsWith("/guide") && !pathname.startsWith("/cyber-brain") },
+    // Not a page: it opens the list of the person's labs over the page.
+    ...(labs.may ? [{ href: "#my-labs", label: "exercises.nav.stands", icon: Server, active: false, onSelect: labs.open,
+      trail: labs.count > 0 ? <span className="ib-admin-side__count">{labs.count}</span> : undefined }] : []),
+    ...(brain ? [{ href: "/cyber-brain/", label: "exercises.nav.assistant", icon: BrainCircuit, active: !lost && pathname.startsWith("/cyber-brain") }] : []),
     { href: "/guide/", label: "exercises.nav.guide", icon: BookOpen, active: !lost && pathname.startsWith("/guide") },
     ...(access?.IsAdmin ? [{ href: "/proposals", label: "exercises.nav.proposals", icon: ClipboardList, active: !lost && pathname.startsWith("/proposals") }] : []),
   ]
@@ -48,9 +52,9 @@ export function Sidebar({ onNavigate, onClose, account = false }: { onNavigate?:
           <small>{t("exercises.app.title")}</small>
         </div>
       </>}
-      items={items.map((item) => ({ href: item.href, label: t(item.label), icon: item.icon, current: item.active }))}
+      items={items.map((item) => ({ href: item.href, label: t(item.label), icon: item.icon, current: item.active,
+        onSelect: "onSelect" in item ? item.onSelect : undefined, trail: "trail" in item ? item.trail : undefined }))}
       pathname={pathname}
-      foot={account && <RunningTestsMenu side />}
       back={leads ? { href: leads.href, label: t(leads.kind === "admin" ? "ui.sideMenu.back.admin" : "ui.sideMenu.back.event") } : null}
       account={account && <ShellAccount place="side" />}
       foldable={account}

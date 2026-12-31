@@ -6,7 +6,6 @@ import { useEffect, useMemo, useState } from "react"
 import { MAIL_FOOTER_MAX_BYTES, previewMailFooter, saveMailFooter, type LexicalState, type MailFooter, type MailFooterPreview, type MailSettings } from "@/api/mail/settings"
 import { localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
-import { RequirePermission } from "@/components/rbac/RequirePermission"
 import { EmailHtmlFrame } from "@/components/notifications/editor/EmailPreview"
 import { RichTextEditor } from "@ui/templates/editor/RichTextEditor"
 import type { VariableDef } from "@ui/templates/editor/variableUtils"
@@ -115,7 +114,10 @@ export function MailFooterCard({ footer, canWrite, onSaved }: { footer: MailFoot
   const isDefault = sameTemplateValue(footerValue(draft), footerValue(footer.DefaultContent))
 
   return (
-    <FormCard title={t("admin.mail.footer.title")} help={t("admin.mail.footer.description")} actions={canWrite && <Button variant="outline" onClick={() => change(footer.DefaultContent)} disabled={isDefault}>{t("admin.mail.footer.resetDefault")}</Button>}>
+    <FormCard title={t("admin.mail.footer.title")} help={t("admin.mail.footer.description")} actions={canWrite && <>
+      <Button variant="outline" onClick={() => change(footer.DefaultContent)} disabled={isDefault}>{t("admin.mail.footer.resetDefault")}</Button>
+      <CardActions dirty={dirty} busy={busy} saveLabel={t("admin.mail.save")} onSave={() => void save()} onCancel={() => change(baseline)} />
+    </>}>
         <div className="grid min-w-0 grid-cols-1 gap-4 2xl:grid-cols-2">
           <div className="min-w-0 space-y-2" data-testid="mail-footer-editor">
             <div className="flex items-center gap-1.5">
@@ -150,10 +152,6 @@ export function MailFooterCard({ footer, canWrite, onSaved }: { footer: MailFoot
 
         {error && <p role="alert" className="rounded-md bg-[var(--ib-danger-bg)] p-3 text-sm text-[var(--ib-danger)]">{error}</p>}
         {notice && <p role="status" className="rounded-md bg-[var(--ib-ok-bg)] p-3 text-sm text-foreground">{notice}</p>}
-
-        <RequirePermission perm="platform.settings.write">
-          <CardActions dirty={dirty} busy={busy} saveLabel={t("admin.mail.save")} onSave={() => void save()} onCancel={() => change(baseline)} />
-        </RequirePermission>
       </FormCard>
   )
 }

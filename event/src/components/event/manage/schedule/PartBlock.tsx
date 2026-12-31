@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field"
 import {useState} from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {MoreHorizontal, TimerReset, CircleStop, Trash2, Users} from "lucide-react";
@@ -64,7 +65,7 @@ export function PartBlock({eventID, n, part, stage, stages, last, only, errors, 
                             options={[{value: String(START_BY_SCHEDULE), label: t("manage.stages.start.schedule")}, {value: String(START_BY_BUTTON), label: t("manage.stages.start.button")}]} />
                         {/* The countdown the participants see after «Почати»: the number stands in words of its own. */}
                         {planned && <HoverTooltip text={t("manage.stages.countdownHelp")}><span className="event-time-part__how"><label htmlFor={`${id}-countdown`}>{t("manage.stages.countdown")}</label>
-                            <input id={`${id}-countdown`} className="event-manage-input event-time-part__seconds" type="number" inputMode="numeric" min={0} max={MAX_COUNTDOWN_SECONDS} step={1} value={Number.isFinite(part.Countdown) ? part.Countdown : ""} disabled={!canManage}
+                            <PlainNumberField id={`${id}-countdown`} className="event-manage-input event-time-part__seconds" min={0} max={MAX_COUNTDOWN_SECONDS} step={1} value={Number.isFinite(part.Countdown) ? part.Countdown : ""} disabled={!canManage}
                                 aria-invalid={!!errors[`${part.key}.Countdown`] || undefined} aria-describedby={errors[`${part.key}.Countdown`] ? `${id}-countdown-error` : undefined}
                                 onChange={event => onChange({...part, Countdown: event.target.value === "" ? Number.NaN : Number(event.target.value)})} />
                             <span>{t("manage.stages.countdownUnit")}</span></span></HoverTooltip>}

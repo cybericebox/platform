@@ -19,6 +19,6 @@ func TestLogoPNG(t *testing.T) {
 	assert.Equal(t, "image/png", branding.LogoContentType)
 	cfg, err := png.DecodeConfig(bytes.NewReader(branding.LogoPNG()))
 	require.NoError(t, err)
-	assert.Equal(t, 128, cfg.Width)
-	assert.Equal(t, 125, cfg.Height)
+	assert.Equal(t, 256, cfg.Width)
+	assert.Equal(t, 256, cfg.Height)
 }

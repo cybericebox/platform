@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field"
 import { useT } from "@/i18n/useT"
 import {useState, type FormEvent} from "react";
 import {toast} from "react-hot-toast";
@@ -44,7 +45,7 @@ export function StageExtendDialog({eventID, stage, parts = [stage], onClose, onD
             </>}>
             <div className="event-manage-field">
                 <label htmlFor={`stage-extend-${stage.ID}`}>{t("manage.stages.extend.minutes")}</label>
-                <input id={`stage-extend-${stage.ID}`} className="event-manage-input" type="number" inputMode="numeric" min={1} max={MAX_EXTEND_MINUTES} step={1} value={minutes} disabled={saving} autoFocus
+                <PlainNumberField id={`stage-extend-${stage.ID}`} className="event-manage-input" min={1} max={MAX_EXTEND_MINUTES} step={1} value={minutes} disabled={saving} autoFocus
                     aria-invalid={(touched && !valid) || undefined} aria-describedby={touched && !valid ? `stage-extend-${stage.ID}-error` : undefined} onChange={change => setMinutes(change.target.value)} />
                 {touched && !valid && <p id={`stage-extend-${stage.ID}-error`} className="event-manage-validation" role="alert">{t("manage.stages.extend.invalid", {max: MAX_EXTEND_MINUTES})}</p>}
             </div>

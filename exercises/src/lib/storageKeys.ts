@@ -28,8 +28,12 @@ export function chunkedUploadKey(file: string): string {
 }
 
 export const COOKIE_RETURN_TO = "cib_return_to"
-
 export const STORAGE_LAB_LAYOUTS = "cib_lab_layouts"
+/** The share of the task beside the windows of a run. */
+export const STORAGE_LAB_SPLIT = "cib_lab_split"
+/** What a person has read in one run (the answers are the server's): cleaned when the run is ended. */
+const RUN_READ = "cib_run_read"
+export const runReadKey = (run: string) => `${RUN_READ}_${run}`
 export const STORAGE_LAB_DOCK_SHOWN = "cib_lab_dock_shown"
 // Sign-in hint on the parent domain (set by the backend, only with functional consent).
 export const COOKIE_SIGNED_IN = "cib_signed_in"
@@ -38,8 +42,8 @@ export const COOKIE_LANGUAGE = "cib_lang"
 // Functional category (conveniences): written only with functional consent, removed when it is withdrawn. Unsaved work
 // (the pending buffer, uploads, import jobs) is not here: it carries out the user's own action.
 export const FUNCTIONAL_STORAGE = {
-  local: [STORAGE_INBOX_READ, STORAGE_SIDE_COLLAPSED, STORAGE_CATALOG_COLUMNS, STORAGE_LAB_LAYOUTS, STORAGE_LAB_DOCK_SHOWN],
-  localPrefixes: [EXERCISE_POSITION] as string[],
+  local: [STORAGE_INBOX_READ, STORAGE_SIDE_COLLAPSED, STORAGE_CATALOG_COLUMNS, STORAGE_LAB_LAYOUTS, STORAGE_LAB_DOCK_SHOWN, STORAGE_LAB_SPLIT],
+  localPrefixes: [EXERCISE_POSITION, RUN_READ] as string[],
   session: [STORAGE_EXERCISES_RETURN, STORAGE_BACK],
   sessionPrefixes: [] as string[],
   cookies: [COOKIE_SIGNED_IN],

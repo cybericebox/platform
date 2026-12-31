@@ -75,6 +75,7 @@ func (v Variant) documentFailures(f *failures) {
 		f.add(validateRequires(task, keys))
 	}
 	f.add(requiresCycle(v.Tasks, keys))
+	stageFailures(f, v.Tasks, keys)
 	f.add(v.ValidateOpponents())
 	f.add(v.ValidateDefender())
 	v.substitutionFailures(f)
@@ -135,6 +136,28 @@ func hasSubstitutionInJSON(raw json.RawMessage) bool {
 		return false
 	}
 	return walk(document)
+}
+
+// stageFailures checks the steps (see Task.WithPrevious): the first item has none above it, and a task does not wait for
+// one of its own step, whose questions are answered in any order.
+func stageFailures(f *failures, tasks []Task, keys map[string]int) {
+	step, steps := 0, make([]int, len(tasks))
+	for i, task := range tasks {
+		if !task.WithPrevious {
+			step++
+		} else if i == 0 {
+			f.add(forTask(ErrTaskStageInvalid, task).WithPublicContext("field", "with_previous").Err())
+		}
+		steps[i] = step
+	}
+	for i, task := range tasks {
+		for _, key := range task.Requires {
+			if j, known := keys[key]; known && j != i && steps[j] == steps[i] {
+				f.add(forTask(ErrTaskStageInvalid, task).WithPublicContext("field", "requires").WithPublicContext("key", key).Err())
+				break
+			}
+		}
+	}
 }
 
 func validateRequires(task Task, keys map[string]int) error {

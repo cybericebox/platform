@@ -63,16 +63,21 @@
   .ib-table tbody tr > td.ib-table__actions :is(button, a):not([aria-expanded="true"]) { opacity: 0; }
   .ib-table tbody tr:is(:hover, :focus-within) > td.ib-table__actions :is(button, a) { opacity: 1; }
 }
+/* The sticky header stands above everything a row may carry (a positioned trigger, a pinned cell); the region keeps
+   these layers to itself, so nothing of a table goes over what stands outside it. */
+.ib-table-wrap { isolation: isolate; }
+.ib-table thead th { z-index: 20; }
+
 /* Pinned left area: the select column and the identity column stay while the rest scrolls under them; a thin border
    (no shadow) closes the area. The cells are opaque so scrolled cells never show through. */
 .ib-table :is(th, td).ib-table__select { position: sticky; left: 0; width: 44px; min-width: 44px; max-width: 44px; padding: 0 0 0 var(--ib-3); }
-.ib-table th.ib-table__select { z-index: 3; background: var(--ib-table-head); }
+.ib-table th.ib-table__select { z-index: 22; background: var(--ib-table-head); }
 .ib-table td.ib-table__select { z-index: 1; background: var(--ib-surface); }
 .ib-table :is(th, td).ib-table__pin { position: sticky; }
 .ib-table-wrap[data-scrolled] .ib-table :is(th, td).ib-table__pin { border-right: 1px solid var(--ib-line); }
 .ib-table--selectable :is(th, td).ib-table__pin { left: 44px; }
 .ib-table:not(.ib-table--selectable) :is(th, td).ib-table__pin { left: 0; }
-.ib-table th.ib-table__pin { z-index: 3; background: var(--ib-table-head); }
+.ib-table th.ib-table__pin { z-index: 22; background: var(--ib-table-head); }
 .ib-table td.ib-table__pin { z-index: 1; background: var(--ib-surface); }
 .ib-table tbody tr:hover :is(td.ib-table__select, td.ib-table__pin) { background: linear-gradient(var(--ib-table-hover), var(--ib-table-hover)), var(--ib-surface); }
 /* A chosen or marked row is one colour from end to end, under the pointer too: its pinned cells and the others alike. */

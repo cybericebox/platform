@@ -1,5 +1,6 @@
 "use client"
 
+import { SelectMenu } from "@ui/controls/select-menu"
 import { useT } from "@/i18n/useT"
 import { cacheGeneration, recall, remember } from "@/lib/pageCache"
 import { useEffect, useState } from "react"
@@ -15,16 +16,15 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { NotFoundBlock } from "@/components/ErrorPage"
-import { Select } from "@/components/ui/select"
 import { Textarea } from "@ui/controls/textarea"
 import { toast } from "@/components/ui/toast"
 import { ApiError } from "@/api/client"
 import { localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
-import { formatDateTime, formatNumber } from "@/lib/locale"
+import { formatDateTime } from "@/lib/locale"
 import { formatBytes, formatCpu } from "@/lib/infrastructureMonitoring"
 import { useRole } from "@/lib/useRole"
-import { StatusBadge } from "./ElevationsPage"
+import { StatusBadge } from "@/components/requests/StatusBadge"
 
 type Decision = "approve" | "reject"
 type Device = ElevationRequest["Requested"][number]
@@ -49,7 +49,7 @@ const HISTORY_SHOWN = 5
 /** The cluster's free room beside what this request asks: the deciding person sees whether it fits. */
 function CapacityCard({ capacity }: { capacity: NonNullable<ElevationRequest["Capacity"]> }) {
   const t = useT()
-  const cpu = (millicores: number) => `${formatNumber(millicores)} ${t("admin.elevations.unit.millicores")}`
+  const cpu = (millicores: number) => formatCpu(millicores)
   const memory = (bytes: number) => formatBytes(bytes)
   return <Card className="space-y-3 p-4" data-testid="elevation-capacity">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -89,7 +89,7 @@ function AuthorHistory({ authorId, currentId, authorName }: { authorId: string; 
         : ready.error ? <LoadError message={t("admin.elevations.history.error")} error={ready.error} compact onRetry={() => setAttempt((n) => n + 1)} />
         : items.length === 0 ? <EmptyState picture="list" message={t("admin.elevations.history.none")} />
         : <ul className="divide-y divide-border">{items.map((entry) => <li key={entry.ID} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-sm">
-          <Link href={`/elevations/detail?id=${encodeURIComponent(entry.ID)}`} className="min-w-0 truncate font-medium text-primary hover:underline">{entry.ExerciseName}</Link>
+          <Link href={`/laboratory/requests/detail?id=${encodeURIComponent(entry.ID)}`} className="min-w-0 truncate font-medium text-primary hover:underline">{entry.ExerciseName}</Link>
           <span className="text-muted-foreground">{formatDateTime(entry.RequestedAt)}</span><StatusBadge status={entry.Status} />
         </li>)}</ul>}
     </div>
@@ -137,7 +137,7 @@ export function ElevationDetail({ id }: { id: string }) {
   const retry = () => { setState({ id: "", item: null, error: null }); setAttempt((value) => value + 1) }
 
   if (!id || (settled && state.error instanceof ApiError && state.error.status === 404)) return <NotFoundBlock title={t("admin.elevations.notFound")} />
-  const crumbs = (label: string) => [{ label: t("admin.nav.elevations"), href: "/elevations" }, { label }]
+  const crumbs = (label: string) => [{ label: t("admin.nav.elevations"), href: "/laboratory/requests" }, { label }]
   if (!settled) return <div className="flex h-full flex-col gap-5"><PageHeader title={t("admin.nav.elevations")} crumbs={crumbs(t("admin.loading"))} /><LoadingArea className="flex-1" label={t("admin.loading")} /></div>
   if (!item) return <div className="flex h-full flex-col gap-5"><PageHeader title={t("admin.nav.elevations")} crumbs={crumbs(t("admin.nav.elevations"))} /><LoadError message={t("admin.elevations.error.load")} error={state.error} onRetry={retry} className="flex-1" /></div>
 
@@ -194,7 +194,7 @@ export function ElevationDetail({ id }: { id: string }) {
 
     <Card className="overflow-hidden">
       <TableWrap label={t("admin.elevations.table")} rows={Math.max(2, item.Requested.length)} className="rounded-none border-0">
-        <table data-testid="elevation-devices" aria-label={t("admin.elevations.table")} className="ib-table">
+        <table data-testid="elevation-devices" aria-label={t("admin.elevations.table")} className="ib-table ib-table--cards">
           <thead><tr>
             <Th>{t("admin.elevations.col.device")}</Th>
             <Th>{t("admin.elevations.col.requested")}</Th>
@@ -207,16 +207,15 @@ export function ElevationDetail({ id }: { id: string }) {
               const name = device.Name || device.DeviceID
               const options = allowedPresets(device, presets)
               return <tr key={device.DeviceID}>
-                <td className="font-medium">{name}</td>
-                <td>{presetName(device.Blocks, presets)}</td>
-                <td>{formatCpu(device.CPUMillicores)}</td>
-                <td>{formatBytes(device.MemoryBytes)}</td>
-                {editing && <td>
+                <td className="ib-table__primary font-medium">{name}</td>
+                <td data-label={t("admin.elevations.col.requested")}>{presetName(device.Blocks, presets)}</td>
+                <td data-label={t("admin.elevations.col.cpu")}>{formatCpu(device.CPUMillicores)}</td>
+                <td data-label={t("admin.elevations.col.memory")}>{formatBytes(device.MemoryBytes)}</td>
+                {editing && <td data-label={t("admin.elevations.col.approved")}>
                   {options.some((preset) => preset.Blocks === device.Blocks)
-                    ? <Select value={String(approvedBlocks(device))} onChange={(event) => setEdit(device, Number(event.target.value))}
-                        aria-label={t("admin.elevations.edit.block", { name })} className="min-w-56">
-                        {options.map((preset) => <option key={preset.ID} value={preset.Blocks}>{presetName(preset.Blocks, presets)} · {sizeText(preset)}</option>)}
-                      </Select>
+                    ? <SelectMenu value={String(approvedBlocks(device))} onChange={(blocks) => setEdit(device, Number(blocks))}
+                        ariaLabel={t("admin.elevations.edit.block", { name })} className="min-w-56"
+                        options={options.map((preset) => ({ value: String(preset.Blocks), label: `${presetName(preset.Blocks, presets)} · ${sizeText(preset)}` }))} />
                     : <span className="text-xs text-muted-foreground">{presetName(device.Blocks, presets)}</span>}
                 </td>}
               </tr>

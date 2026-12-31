@@ -3,61 +3,70 @@
 import { useT } from "@/i18n/useT"
 import { useState, type Ref } from "react"
 
-import { createBooking, type Booking } from "@/api/exercises/testLabs"
+import { createBooking, getRoom, type Booking } from "@/api/exercises/testLabs"
 import { Button } from "@/components/ui/button"
 import { DateTimePicker } from "@/components/ui/date-time-picker"
 import { t } from "@/i18n/t"
 import { formatBookingRange, formatBookingStart, formatClock } from "@/lib/bookingFormat"
 import { BOOKING_DEFAULT_MINUTES, BOOKING_MAX_ACTIVE, BOOKING_MAX_DAYS_AHEAD } from "@/lib/bookingLimits"
-import { toLocalInput } from "@/lib/bookingFormTime"
+import { dayOf, offeredStarts } from "@/lib/bookingStarts"
+import { SelectMenu } from "@ui/controls/select-menu"
 import { exerciseErrorMessage } from "@/lib/exerciseErrors"
-import { isNoTestLabRoom, nearestFromError, withinHorizon, type TestSize } from "@/lib/noTestLabRoom"
+import { isNoTestLabRoom, type TestSize } from "@/lib/noTestLabRoom"
 
 /*
- * No free resources for a test now: the nearest free start, another one if asked, and the reservation. Shared by the
- * start dialog and the testing page.
+ * No free resources for a test now: a reservation at the nearest free half hour, or at another one if asked. No moment
+ * is named beside the reservation itself.
  */
 
-/** A start of today is just its time; another day says which. */
-export const startLabel = (iso: string) => new Date(iso).toDateString() === new Date().toDateString() ? formatClock(iso) : formatBookingStart(iso)
+/** A start of today is just its time; another day says which. It stands inside a sentence, so «tomorrow» is not capital. */
+export const startLabel = (iso: string) => {
+  if (new Date(iso).toDateString() === new Date().toDateString()) return formatClock(iso)
+  const label = formatBookingStart(iso)
+  return label.charAt(0).toLowerCase() + label.slice(1)
+}
 
-/** «Free from 14:30», or that there is nothing within the horizon. */
-export const freeFromText = (from: string | null) => from ? t("exercises.start.freeFrom", { time: startLabel(from) }) : t("exercises.start.noneSoon", { days: BOOKING_MAX_DAYS_AHEAD })
+/** What to say under «no free resources»: that a time can be reserved, or that the near days have none. No moment is named. */
+export const reserveHint = (start: string | null) => start ? t("exercises.start.canReserve") : t("exercises.start.noneSoon", { days: BOOKING_MAX_DAYS_AHEAD })
 
-export function useReservation({ target, minutes, nearest, bookings, onBooked }: {
+export function useReservation({ target, minutes, starts, bookings, onBooked }: {
   target: TestSize | null
   /** The length of the reservation: the one the test is asked for. */
   minutes?: number
-  /** The nearest free start within the horizon. */
-  nearest: string | null
+  /** The free quarter hours the server listed. */
+  starts: readonly string[]
   bookings: Booking[]
   onBooked?: (booking: Booking) => void
 }) {
   const t = useT()
-  const [other, setOther] = useState<string | null>(null)
-  const [refusedFrom, setRefusedFrom] = useState<string | null>(null)
+  /** Set while another time is chosen: the day of the date field and the start picked in its list ("" none yet). */
+  const [other, setOther] = useState<{ day: string; start: string } | null>(null)
+  /** The list asked again after a time turned out taken. */
+  const [asked, setAsked] = useState<readonly string[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [reserved, setReserved] = useState<Booking | null>(null)
   const [error, setError] = useState("")
-  const [latest] = useState(() => new Date(Date.now() + BOOKING_MAX_DAYS_AHEAD * 24 * 60 * 60 * 1000))
-  const suggested = refusedFrom ?? nearest
-  const typed = other ? new Date(other) : null
-  const startAt = typed && !Number.isNaN(typed.getTime()) ? typed.toISOString() : suggested
+  const [now] = useState(() => Date.now())
+  const offered = offeredStarts(asked ?? starts, now)
+  const suggested = offered[0] ?? null
+  const dayStarts = other ? offered.filter((start) => dayOf(start) === other.day) : []
+  const startAt = other ? (dayStarts.includes(other.start) ? other.start : dayStarts[0] ?? null) : suggested
 
   async function reserve() {
     if (!target || !startAt) return
     setBusy(true)
     setError("")
+    const length = minutes || BOOKING_DEFAULT_MINUTES
     try {
-      const booking = await createBooking({ Start: startAt, DurationMinutes: minutes || BOOKING_DEFAULT_MINUTES, Size: target.size, LargestDevice: target.largestDevice })
+      const booking = await createBooking({ Start: startAt, DurationMinutes: length, Size: target.size, LargestDevice: target.largestDevice })
       setReserved(booking)
       onBooked?.(booking)
     } catch (cause) {
       if (isNoTestLabRoom(cause)) {
-        const next = withinHorizon(nearestFromError(cause))
+        const room = await getRoom(target.size, target.largestDevice, length).catch(() => null)
         setOther(null)
-        setRefusedFrom(next)
-        setError(next ? t("exercises.start.taken") : freeFromText(null))
+        setAsked((room?.Starts ?? []).filter((start) => start !== startAt))
+        setError(t("exercises.start.taken"))
       } else setError(exerciseErrorMessage(cause))
     } finally {
       setBusy(false)
@@ -65,12 +74,14 @@ export function useReservation({ target, minutes, nearest, bookings, onBooked }:
   }
 
   return {
-    suggested, startAt, busy, reserved, error, bookings, other, latest,
+    suggested, startAt, dayStarts, busy, reserved, error, bookings, other,
     full: bookings.length >= BOOKING_MAX_ACTIVE,
     canReserve: Boolean(target && startAt),
     reserve,
-    setOther: (value: string) => { setOther(value); setError("") },
-    forget: () => { setOther(null); setRefusedFrom(null); setReserved(null); setError("") },
+    chooseOther: () => { if (suggested) setOther({ day: dayOf(suggested), start: suggested }) },
+    setDay: (day: string) => { setOther({ day, start: "" }); setError("") },
+    setStart: (start: string) => { setOther((current) => current && { ...current, start }); setError("") },
+    forget: () => { setOther(null); setAsked(null); setReserved(null); setError("") },
   }
 }
 
@@ -84,10 +95,24 @@ export function ReservationDetails({ reservation: r }: { reservation: Reservatio
     {r.bookings.map((booking) => <p key={booking.ID} className="text-muted-foreground">{t("exercises.start.own", { range: formatBookingRange(booking.From, booking.To) })}</p>)}
     {r.suggested && r.full && <p className="text-muted-foreground">{t("exercises.book.limit.tooMany", { max: BOOKING_MAX_ACTIVE })}</p>}
     {r.suggested && !r.full && (r.other === null
-      ? <Button type="button" variant="ghost" className="justify-self-start px-0 text-primary" onClick={() => r.setOther(toLocalInput(r.suggested!))}>{t("exercises.start.otherTime")}</Button>
-      : <DateTimePicker aria-label={t("exercises.start.otherTime")} max={r.latest} locale={t("exercises.book.locale")} value={r.other} onChange={r.setOther} />)}
+      ? <Button type="button" variant="ghost" className="justify-self-start px-0 text-primary" onClick={r.chooseOther}>{t("exercises.start.otherTime")}</Button>
+      : <OtherTime reservation={r} />)}
     {r.error && <p role="alert" className="text-xs text-destructive">{r.error}</p>}
   </>
+}
+
+/** Another time: the day, then one of its free half hours. */
+function OtherTime({ reservation: r }: { reservation: Reservation }) {
+  const t = useT()
+  const [today] = useState(() => new Date())
+  const last = new Date(today.getTime() + BOOKING_MAX_DAYS_AHEAD * 24 * 60 * 60 * 1000)
+  if (!r.other) return null
+  return <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_8rem]">
+    <DateTimePicker dateOnly aria-label={t("exercises.start.day")} min={today} max={last} locale={t("exercises.book.locale")} value={r.other.day} onChange={r.setDay} />
+    {r.startAt
+      ? <SelectMenu ariaLabel={t("exercises.start.time")} value={r.startAt} onChange={r.setStart} options={r.dayStarts.map((start) => ({ value: start, label: formatClock(start) }))} />
+      : <p role="status" className="text-muted-foreground sm:col-span-2">{t("exercises.start.noneThatDay")}</p>}
+  </div>
 }
 
 /** «Reserve at 14:30»; nothing once reserved or with no free start. */
@@ -95,6 +120,6 @@ export function ReserveButton({ reservation: r, ref }: { reservation: Reservatio
   const t = useT()
   if (r.reserved || !r.suggested) return null
   return <Button ref={ref} type="button" disabled={r.full || !r.canReserve} busy={r.busy} busyLabel={t("exercises.start.reserving")} onClick={() => void r.reserve()}>
-    {t("exercises.start.reserve", { time: startLabel(r.startAt ?? r.suggested) })}
+    {r.startAt ? t("exercises.start.reserve", { time: startLabel(r.startAt) }) : t("exercises.start.reservePlain")}
   </Button>
 }

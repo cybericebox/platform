@@ -30,7 +30,6 @@ type (
 		Period         overviewPeriodResponse   `json:"Period"`
 		Total          int64                    `json:"Total"`
 		Blocked        int64                    `json:"Blocked"`
-		ByRole         []usersRoleResponse      `json:"ByRole"`
 		New            overviewMetricResponse   `json:"New"`
 		Active         overviewMetricResponse   `json:"Active"`
 		AvgDailyActive float64                  `json:"AvgDailyActive"`
@@ -38,11 +37,6 @@ type (
 		ActiveByDay    []usersActiveDayResponse `json:"ActiveByDay"`
 		Methods        []usersMethodResponse    `json:"Methods"`
 		Retention      usersRetentionResponse   `json:"Retention"`
-	}
-
-	usersRoleResponse struct {
-		Role  string `json:"Role"`
-		Count int64  `json:"Count"`
 	}
 
 	usersActiveDayResponse struct {
@@ -97,14 +91,10 @@ func toUsersResponse(v platformAnalyticsUseCase.UsersView) usersResponse {
 	out := usersResponse{
 		Period: toOverviewPeriodResponse(v.Period), Total: v.Total, Blocked: v.Blocked,
 		New: toOverviewMetricResponse(v.New), Active: toOverviewMetricResponse(v.Active), AvgDailyActive: v.AvgDailyActive,
-		ByRole:        make([]usersRoleResponse, 0, len(v.ByRole)),
 		Registrations: make([]overviewDayNewResponse, 0, len(v.Registrations)),
 		ActiveByDay:   make([]usersActiveDayResponse, 0, len(v.ActiveByDay)),
 		Methods:       make([]usersMethodResponse, 0, len(v.Methods)),
 		Retention:     usersRetentionResponse{One: v.Retention.One, Two: v.Retention.Two, ThreePlus: v.Retention.ThreePlus, Never: v.Retention.Never},
-	}
-	for _, r := range v.ByRole {
-		out.ByRole = append(out.ByRole, usersRoleResponse{Role: r.Role, Count: r.Count})
 	}
 	for _, d := range v.Registrations {
 		out.Registrations = append(out.Registrations, overviewDayNewResponse{Day: d.Day, New: d.New})

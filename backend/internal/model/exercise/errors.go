@@ -183,9 +183,14 @@ var (
 	ErrExerciseProposalNotFound = err.ErrObjectNotFound.WithObjectCode(model.ExerciseObjectCode).
 					WithMessage("Exercise proposal not found").WithDetailCode(54)
 	ErrExerciseProposalInvalid = err.ErrConflict.WithObjectCode(model.ExerciseObjectCode).
-					WithMessage("Only a published event exercise without a pending proposal can be proposed").WithDetailCode(55)
+					WithMessage("Only the author of a published exercise may offer it to all events, one offer at a time and not a version that is already accepted").WithDetailCode(55)
 	ErrExerciseProposalDecided = err.ErrConflict.WithObjectCode(model.ExerciseObjectCode).
 					WithMessage("The exercise proposal was already decided").WithDetailCode(56)
+	ErrExerciseProposalNoteRequired = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).
+					WithMessage("Say what is wrong: a note is required").WithDetailCode(39)
+	// ErrExerciseProposalOwn: who decides by the right to manage modules does not accept their own offer.
+	ErrExerciseProposalOwn = err.ErrForbidden.WithObjectCode(model.ExerciseObjectCode).
+				WithMessage("You cannot accept your own exercise: another administrator does it").WithDetailCode(42)
 	// category B — data-dependent authorization guard (event membership or
 	// catalog access), always 403; the reason goes to server logs only.
 	ErrExerciseForbidden = err.ErrForbidden.WithObjectCode(model.ExerciseObjectCode).

@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field"
 import {CancelChanges} from "@ui/page/CancelChanges";
 import { useT } from "@/i18n/useT"
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
@@ -26,7 +27,6 @@ import {Mail, Server, TriangleAlert} from "lucide-react";
 import {EventButton} from "@/components/ui/EventButton";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {PasswordInput} from "@/components/ui/PasswordInput";
-import {EventNumberInput} from "@/components/ui/EventNumberInput";
 import "./mailSettings.css";
 
 function errorText(error: unknown, fallback: string) {
@@ -222,7 +222,7 @@ export function MailSettingsPanel() {
                 </div>
                 <div className="event-manage-field">
                     <ManageFieldLabel htmlFor="mail-smtp-port" title={t("manage.mail.smtp.port")} help={t("manage.mail.smtp.portHelp")} required />
-                    <input id="mail-smtp-port" aria-invalid={!!smtpErrors.port || undefined} aria-describedby={smtpErrors.port ? "mail-smtp-port-error" : undefined} className="event-manage-input" type="number" inputMode="numeric" min={1} max={65535} value={form.port} disabled={disabled} onChange={change => changeSMTP({port: change.target.value})} />
+                    <PlainNumberField id="mail-smtp-port" aria-invalid={!!smtpErrors.port || undefined} aria-describedby={smtpErrors.port ? "mail-smtp-port-error" : undefined} className="event-manage-input" min={1} max={65535} value={form.port} disabled={disabled} onChange={change => changeSMTP({port: change.target.value})} />
                     {smtpErrors.port && <p id="mail-smtp-port-error" className="event-manage-validation" role="alert">{smtpErrors.port}</p>}
                 </div>
                 <div className="event-manage-field">
@@ -248,12 +248,12 @@ export function MailSettingsPanel() {
                 <div className="event-manage-fields-two">
                     <div className="event-manage-field">
                         <ManageFieldLabel htmlFor="mail-smtp-max-per-second" title={t("manage.mail.smtp.maxPerSecond")} help={withLimitSource(t("manage.mail.smtp.maxPerSecondHelp"), settings.Limits.PerSecondSource)} />
-                        <EventNumberInput id="mail-smtp-max-per-second" aria-invalid={!!smtpErrors.maxPerSecond || undefined} aria-describedby={smtpErrors.maxPerSecond ? "mail-smtp-max-per-second-error" : undefined} decimal value={form.maxPerSecond} placeholder={t("manage.mail.smtp.limitPlaceholder")} disabled={disabled} onChange={value => changeSMTP({maxPerSecond: value})} />
+                        <PlainNumberField className="event-manage-input" id="mail-smtp-max-per-second" aria-invalid={!!smtpErrors.maxPerSecond || undefined} aria-describedby={smtpErrors.maxPerSecond ? "mail-smtp-max-per-second-error" : undefined} decimal value={form.maxPerSecond} placeholder={t("manage.mail.smtp.limitPlaceholder")} disabled={disabled} onValue={value => changeSMTP({maxPerSecond: value})} />
                         {smtpErrors.maxPerSecond && <p id="mail-smtp-max-per-second-error" className="event-manage-validation" role="alert">{smtpErrors.maxPerSecond}</p>}
                     </div>
                     <div className="event-manage-field">
                         <ManageFieldLabel htmlFor="mail-smtp-daily-quota" title={t("manage.mail.smtp.dailyQuota")} help={withLimitSource(t("manage.mail.smtp.dailyQuotaHelp"), settings.Limits.DailyQuotaSource)} />
-                        <EventNumberInput id="mail-smtp-daily-quota" aria-invalid={!!smtpErrors.dailyQuota || undefined} aria-describedby={smtpErrors.dailyQuota ? "mail-smtp-daily-quota-error" : undefined} value={form.dailyQuota} placeholder={t("manage.mail.smtp.limitPlaceholder")} disabled={disabled} onChange={value => changeSMTP({dailyQuota: value})} />
+                        <PlainNumberField className="event-manage-input" id="mail-smtp-daily-quota" aria-invalid={!!smtpErrors.dailyQuota || undefined} aria-describedby={smtpErrors.dailyQuota ? "mail-smtp-daily-quota-error" : undefined} value={form.dailyQuota} placeholder={t("manage.mail.smtp.limitPlaceholder")} disabled={disabled} onValue={value => changeSMTP({dailyQuota: value})} />
                         {smtpErrors.dailyQuota && <p id="mail-smtp-daily-quota-error" className="event-manage-validation" role="alert">{smtpErrors.dailyQuota}</p>}
                                             </div>
                 </div>

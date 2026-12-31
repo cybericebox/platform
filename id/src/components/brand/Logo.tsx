@@ -5,13 +5,13 @@ import Link from "next/link"
 
 import { useT } from "@/i18n/useT"
 
-// The original CyberICEBox (ICE CTF) crest emblem — the brand logo used across
-// the apps (shipped as favicon). Served as a lossless WebP from public/ (128x125),
+// The original CyberICEBox (ICE BOX) crest emblem — the brand logo used across
+// the apps (shipped as favicon). Served as a lossless WebP from public/ (512x512: sharp when the page is zoomed in),
 // not inlined, so the HTML and the JS bundle stay small.
-export const CREST_SRC = "/crest-128.webp"
+export const CREST_SRC = "/crest.webp"
 
 export interface LogoProps {
-  /** Rendered height in px (width scales with the 128:125 aspect). */
+  /** Rendered height in px (width scales with the square aspect). */
   size?: number
   className?: string
   /**
@@ -30,7 +30,7 @@ export function Logo({ size = 64, className, href, alt }: LogoProps) {
     <img
       src={CREST_SRC}
       alt={alt ?? t("meta.brand")}
-      width={Math.round((size * 128) / 125)}
+      width={size}
       height={size}
       className={className}
       style={{ display: "inline-block", objectFit: "contain" }}

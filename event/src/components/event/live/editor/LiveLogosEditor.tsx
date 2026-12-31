@@ -98,7 +98,7 @@ export function LiveLogosEditor({eventID, items, disabled, onChange}: {eventID: 
                 onDark={() => {darkFor.current = index; darkInput.current?.click();}}
                 onClearDark={() => onChange(items.map((other, position) => position === index ? {src: other.src, ...(other.opaque ? {opaque: true} : {})} : other))}
                 onRemove={() => onChange(items.filter((_, position) => position !== index))} />)}</ul>
-        </Sortable> : <EmptyState compact message={t("manage.live.logos.empty")} />}
+        </Sortable> : <EmptyState kind="image" compact message={t("manage.live.logos.empty")} />}
         <EventFilePicker id={pickerID} fileName={null} accept={liveLogoAccept} maxBytes={liveLogoMaxBytes} busy={busy} disabled={disabled || items.length >= maxLogos}
             prompt={t("manage.live.logos.pickerPrompt")} label={t("manage.live.logos.pickerLabel")} hint={t("manage.live.logos.pickerHint")} error={errorTarget === null ? error : null} onFile={file => void add(file)} />
         <input ref={darkInput} type="file" accept={liveLogoAccept} hidden onChange={event => void addDark(event.target.files)} />

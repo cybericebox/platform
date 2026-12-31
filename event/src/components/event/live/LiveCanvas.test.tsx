@@ -576,12 +576,17 @@ describe("the overall rating in a table", () => {
         vi.useFakeTimers({now});
         const view = render(<LiveCanvas layout={layout()} event={event} results={withRating()} reader />);
         await act(async () => {vi.advanceTimersByTime(1000);});
-        const select = view.container.querySelector("select.live-list__scope") as HTMLSelectElement;
-        expect([...select.options].map(option => option.textContent)).toEqual(["Увесь захід", "Перша частина", "Друга частина"]);
-        await act(async () => {fireEvent.change(select, {target: {value: partB}});});
+        const open = async () => {
+            await act(async () => {fireEvent.keyDown(view.container.querySelector("button.live-list__scope")!, {key: "Enter"});});
+            return [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+        };
+        const parts_ = await open();
+        expect(parts_.map(option => option.textContent)).toEqual(["Увесь захід", "Перша частина", "Друга частина"]);
+        await act(async () => {fireEvent.click(parts_[2]);});
         // In the second part the places run 1.. by the place in it.
         expect(names(view.container)).toEqual(["Команда 2", "Команда 1", "Команда 3"]);
-        await act(async () => {fireEvent.change(select, {target: {value: "event"}});});
+        const whole = await open();
+        await act(async () => {fireEvent.click(whole[0]);});
         await act(async () => {fireEvent.click(view.container.querySelector("button.live-table__pick")!);});
         const parts = view.container.querySelector(".live-rating-parts")!;
         expect(parts.textContent).toContain("Команда 3");

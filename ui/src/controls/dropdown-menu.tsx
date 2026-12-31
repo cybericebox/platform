@@ -67,7 +67,7 @@ const DropdownMenuSubContent = React.forwardRef<
   <DropdownMenuPrimitive.SubContent
     ref={ref}
     className={cn(
-      "ib-overlay-in z-50 min-w-[8rem] max-w-[calc(100vw-1rem)] max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto overscroll-contain rounded-(--ib-popup-r) border border-(--ib-line) bg-(--ib-raised) p-1 text-(--ib-body)",
+      "ib-overlay-in z-(--ib-z-popover,50) min-w-[8rem] max-w-[calc(100vw-1rem)] max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto overscroll-contain rounded-(--ib-popup-r) border border-(--ib-line) bg-(--ib-raised) p-1 text-(--ib-body)",
       className
     )}
     {...props}
@@ -88,7 +88,7 @@ const DropdownMenuContent = React.forwardRef<
       collisionPadding={collisionPadding}
       {...keepOwnScroll({ onWheel, onTouchMove })}
       className={cn(
-        "ib-overlay-in z-50 min-w-[8rem] max-w-[calc(100vw-1rem)] max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto overscroll-contain break-words rounded-(--ib-popup-r) border border-(--ib-line) bg-(--ib-raised) p-1 text-(--ib-body)",
+        "ib-overlay-in z-(--ib-z-popover,50) min-w-[8rem] max-w-[calc(100vw-1rem)] max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto overscroll-contain break-words rounded-(--ib-popup-r) border border-(--ib-line) bg-(--ib-raised) p-1 text-(--ib-body)",
         className
       )}
       {...props}

@@ -4,7 +4,7 @@ import { useT } from "@/i18n/useT"
 import {Fragment, useState, type ReactNode} from "react";
 import Image from "next/image";
 import {Copy} from "lucide-react";
-import crest from "@/styles/assets/crest-128.png";
+import crest from "@/styles/assets/crest.webp";
 import {BRAND} from "@/i18n/brand";
 import {FeedbackLink} from "@/components/FeedbackLink";
 import {EventBrandLogo, useEventBrandName, useEventBrandUnknown} from "./EventBrandLogo";

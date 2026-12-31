@@ -101,7 +101,6 @@ header; the origin of the retention file is the only extra `connect-src` source.
 The export can also be served as Workers static assets (`wrangler.jsonc`, no Worker code). Build with the values of the
 installation, then `mise run cloudflare:assets` (or both in one: `mise run cloudflare:build`): it puts the Content Security
 Policy into every page and writes `out/_headers` and `out/version.json`. `mise run cloudflare:dev` serves the result locally.
-`/errors/<id>` is served by the one `errors` page (`out/_redirects`), as nginx does.
 
 With Workers Builds (the repository connected to Cloudflare) the build command is `npm run cloudflare:build`, the deploy
 command `npm run cloudflare:deploy`, and the build variables are those of the installation plus `NODE_VERSION`. That build

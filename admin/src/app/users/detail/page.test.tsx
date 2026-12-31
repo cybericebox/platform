@@ -244,7 +244,7 @@ describe("admin user detail", () => {
     expect(within(link.closest("tr")!).getByText("Лисиці")).toBeInTheDocument()
     expect(within(link.closest("tr")!).getByText("admin.userDetail.participationRole.captain")).toBeInTheDocument()
     await choose("admin.userDetail.auditLink")
-    expect(mocks.push).toHaveBeenCalledWith("/audit?f.actor=in:user-1")
+    expect(mocks.push).toHaveBeenCalledWith("/logs/audit?f.actor=in:user-1")
   })
 
   it("says so when the person takes part in no event", async () => {

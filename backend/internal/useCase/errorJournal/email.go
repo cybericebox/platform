@@ -58,7 +58,7 @@ func (j *Journal) emailHTML(text string) (string, error) {
 	}
 	label := usertext.ErrorMailOpenError
 	if action == "" && j.cfg.AdminURL != "" {
-		action = strings.TrimRight(j.cfg.AdminURL, "/") + "/errors/"
+		action = strings.TrimRight(j.cfg.AdminURL, "/") + "/logs/errors/"
 		label = usertext.ErrorMailOpenJournal
 	}
 	if action != "" {
@@ -87,12 +87,8 @@ func (j *Journal) errorLink(line string) string {
 	if j.cfg.AdminURL == "" {
 		return ""
 	}
-	base := strings.TrimRight(j.cfg.AdminURL, "/") + "/errors/"
+	base := strings.TrimRight(j.cfg.AdminURL, "/") + "/logs/errors/"
 	id, ok := strings.CutPrefix(line, base+"?group=")
-	if !ok {
-		id, ok = strings.CutPrefix(line, base)
-		id = strings.TrimSuffix(id, "/")
-	}
 	if !ok {
 		return ""
 	}

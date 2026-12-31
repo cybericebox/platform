@@ -26,7 +26,7 @@ import type { SectionProps } from "./MainSection"
 type PortList = "ConsolePorts" | "SerialPorts"
 
 /** The trash of a row: shown on hover or focus of the row (always on a touch screen), like the rows of the environment. */
-const REVEAL = "opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
+const REVEAL = "row-reveal"
 
 /**
  * “Ports”: the console ports of the device (its management lines: the program that runs on each, or the device's own native
@@ -159,7 +159,7 @@ export function PortsSection({ variantIndex, deviceIndex, disabled }: SectionPro
                 <InputField name={`${row}.User`} label={t("ed.c.port.user")} disabled={disabled} className="w-40" placeholder={DEFAULT_CONSOLE_USER}
                   help={{ intro: t("ed.c.h.consoleUser"), default: t("ed.c.h.consoleUserDefault", { user: DEFAULT_CONSOLE_USER }) }} />
               </>}
-              {port.Mode === "tcp" && <InputField name={`${row}.Port`} label={t("ed.c.port.tcpPort")} required type="number" inputMode="numeric" mono disabled={disabled} className="w-40"
+              {port.Mode === "tcp" && <InputField name={`${row}.Port`} label={t("ed.c.port.tcpPort")} required number mono disabled={disabled} className="w-40"
                 help={{ intro: t("ed.c.h.consoleTcp") }} />}
               {port.Mode === "stdio" && <p className="flex min-h-8 items-center pt-6 text-sm text-muted-foreground">{t("ed.c.port.stdioNote")}</p>}
             </div>

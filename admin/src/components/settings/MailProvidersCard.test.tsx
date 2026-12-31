@@ -115,7 +115,7 @@ describe("MailProvidersCard", () => {
       LastError: "535 authentication failed", LastErrorAt: "2026-10-01T09:00:00Z", LastUsedAt,
     })])} />)
     expect(screen.queryByTestId("mail-provider-error")).not.toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Історія помилок" })).toHaveAttribute("href", "/errors?kind=mail&status=all&q=smtp-provider%3Ap1")
+    expect(screen.getByRole("link", { name: "Історія помилок" })).toHaveAttribute("href", "/logs/errors?kind=mail&status=all&q=smtp-provider%3Ap1")
     expect(latest?.Providers[0].LastError).toBe("535 authentication failed")
   })
 
@@ -343,7 +343,7 @@ describe("MailProvidersCard", () => {
     render(<Host initial={settings([provider("p1", "Brevo", 0, { DailyLimit: 300 })])} />)
     fireEvent.click(screen.getByRole("button", { name: "Змінити «Brevo»" }))
     expect(screen.getByPlaceholderText("Пароль збережено")).toHaveValue("")
-    expect(screen.getByLabelText("Ліміт листів на добу")).toHaveValue("300")
+    expect(screen.getByLabelText("Ліміт листів на добу")).toHaveValue(300)
     fireEvent.change(screen.getByLabelText(/Сервер/), { target: { value: "smtp2.example.com" } })
     fireEvent.click(screen.getByRole("button", { name: "Зберегти" }))
     await waitFor(() => expect(saveMailProvider).toHaveBeenCalledWith("p1", expect.objectContaining({ Host: "smtp2.example.com", Password: "", ClearPassword: false, DailyQuota: 300 })))

@@ -227,7 +227,7 @@ function Extras({ api, block, at, slots, onRemove }: { api: InsertApi; block: Co
       const file = block[slot]
       const upload = api.uploads[`${block.Key}:${slot}`]
       const names = SLOTS[slot]
-      return <div key={slot} {...fieldProps(`${at}.${slot}`, errors[slot])} role="group" aria-label={t(names.name)} className="theory-insert__file" data-empty={!file || undefined}>
+      return <div key={slot} {...fieldProps(`${at}.${slot}`, errors[slot])} role="group" aria-label={t(names.name)} className="group theory-insert__file" data-empty={!file || undefined}>
         {upload?.progress !== undefined
           ? <p role="status" className="flex items-center gap-2"><Spinner size="sm" />{t("admin.exFiles.uploadingProgress", { percent: upload.progress })}</p>
           : file

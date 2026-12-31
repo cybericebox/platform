@@ -21,7 +21,6 @@ function report(over: Partial<UsersReport> = {}): UsersReport {
   return {
     Period: { From: day(1), To: day(30), All: false, Previous: { From: day(1), To: day(1) } },
     Total: 1200, Blocked: 7,
-    ByRole: [{ Role: "user", Count: 1190 }, { Role: "super_admin", Count: 2 }],
     New: { Value: 60, Previous: 50 }, Active: { Value: 300, Previous: 400 },
     AvgDailyActive: 12.5,
     Registrations: [{ Day: day(1), New: 3 }, { Day: day(2), New: 5 }],
@@ -43,7 +42,7 @@ function serve(usersResult: () => Promise<unknown>) {
 
 beforeEach(() => {
   mocks.apiGet.mockReset()
-  mocks.granted = new Set(["analytics.read"])
+  mocks.granted = new Set(["analytics.read", "users.read"])
 })
 
 describe("analytics users page", () => {
@@ -53,7 +52,7 @@ describe("analytics users page", () => {
     expect(screen.getAllByRole("status").length).toBeGreaterThan(5)
   })
 
-  it("shows the stats bound to the period, activity, methods, retention and roles", async () => {
+  it("shows the stats bound to the period, activity, methods, and retention", async () => {
     serve(() => Promise.resolve(report()))
     render(<Page />)
     const total = await screen.findByRole("link", { name: "Усього облікових записів" })
@@ -63,8 +62,6 @@ describe("analytics users page", () => {
     expect(screen.getByText("−25%")).toBeInTheDocument()
     expect(screen.getByText("12,5")).toBeInTheDocument()
     expect(screen.getByText("Без жодного заходу: 1 060")).toBeInTheDocument()
-    const roles = screen.getByRole("table", { name: "За ролями" })
-    expect(within(roles).getByText("Повний доступ")).toBeInTheDocument()
     expect(await screen.findAllByTestId("echart")).toHaveLength(4)
     expect(mocks.apiGet.mock.calls[0][0]).toMatch(/^\/api\/analytics\/users\?from=.+&to=.+$/)
   })
@@ -78,7 +75,7 @@ describe("analytics users page", () => {
   })
 
   it("shows the people table to a caller holding analytics.users.read", async () => {
-    mocks.granted = new Set(["analytics.read", "analytics.users.read"])
+    mocks.granted = new Set(["analytics.read", "analytics.users.read", "users.read"])
     serve(() => Promise.resolve(report()))
     render(<Page />)
     const table = await screen.findByRole("table", { name: "Найактивніші користувачі" })
@@ -92,7 +89,7 @@ describe("analytics users page", () => {
   })
 
   it("searches the people on the server after a pause and starts again from the first page", async () => {
-    mocks.granted = new Set(["analytics.read", "analytics.users.read"])
+    mocks.granted = new Set(["analytics.read", "analytics.users.read", "users.read"])
     serve(() => Promise.resolve(report()))
     render(<Page />)
     await screen.findByRole("table", { name: "Найактивніші користувачі" })
@@ -103,11 +100,11 @@ describe("analytics users page", () => {
   it("shows the empty states when nothing happened in the period", async () => {
     serve(() => Promise.resolve(report({
       Registrations: [{ Day: day(1), New: 0 }], ActiveByDay: [{ Day: day(1), DAU: 0, WAU: 0 }],
-      Methods: [], Retention: { One: 0, Two: 0, ThreePlus: 0, Never: 0 }, ByRole: [],
+      Methods: [], Retention: { One: 0, Two: 0, ThreePlus: 0, Never: 0 },
     })))
     const { container } = render(<Page />)
     await screen.findByRole("link", { name: "Усього облікових записів" })
-    await waitFor(() => expect(container.querySelectorAll("[data-empty-state]")).toHaveLength(5))
+    await waitFor(() => expect(container.querySelectorAll("[data-empty-state]")).toHaveLength(4))
     expect(screen.queryByTestId("echart")).toBeNull()
   })
 

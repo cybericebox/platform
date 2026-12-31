@@ -44,7 +44,6 @@ export function AnswerCheck({ deployId, taskId, taskName, answer, runAnswer, sol
   const input = chosen ? choiceInput(chosen, choice) : null
   const complete = chosen ? input !== null : value !== ""
   const solved = solvedAt !== null || state.kind === "correct"
-  const at = state.kind === "correct" ? state.at : typeof solvedAt === "number" ? solvedAt : null
 
   function check() {
     if (!complete || pending.current) return
@@ -79,7 +78,7 @@ export function AnswerCheck({ deployId, taskId, taskName, answer, runAnswer, sol
     {randomFlag && <p role="note" className="mt-1 text-sm text-muted-foreground">{t("ed.d.answer.random")}</p>}
     {solved
       ? <p role="status" className="mt-2 flex items-center gap-2 text-sm text-[var(--ib-ok)]">
-        {t(flag ? "ed.d.answer.foundFlag" : "ed.d.answer.foundText")}{at !== null && <> · <span className="tabular-nums">{clockTime(at)}</span></>}
+        {t(flag ? "ed.d.answer.foundFlag" : "ed.d.answer.foundText")}
       </p>
       : chosen
         ? <>

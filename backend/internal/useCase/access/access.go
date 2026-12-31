@@ -56,6 +56,8 @@ type Repository interface {
 	UpsertEventGrant(context.Context, postgres.UpsertEventGrantParams) (uuid.UUID, error)
 	UpsertModuleGrant(context.Context, postgres.UpsertModuleGrantParams) (uuid.UUID, error)
 	IsModuleAuthor(context.Context, postgres.IsModuleAuthorParams) (bool, error)
+	ModuleShare(context.Context, postgres.ModuleShareParams) (postgres.ModuleShareRow, error)
+	ModuleAccessState(context.Context, uuid.UUID) (postgres.ModuleAccessStateRow, error)
 	CountModuleEventsBySubject(context.Context, uuid.UUID) ([]postgres.CountModuleEventsBySubjectRow, error)
 	DeletePlatformGrant(context.Context, uuid.UUID) error
 	DeleteEventGrant(context.Context, uuid.UUID) error

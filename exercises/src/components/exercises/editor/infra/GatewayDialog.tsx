@@ -1,5 +1,6 @@
 "use client"
 
+import {NumberField} from "@ui/controls/number-field"
 import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { X } from "lucide-react"
@@ -113,11 +114,11 @@ export function GatewayDialog({ variantIndex, deviceIndex, disabled, onClose }: 
                 </div>
                 {ranges.map((range, index) => <div key={index} className="group flex items-center gap-2">
                   <span className="shrink-0 text-xs text-muted-foreground">.</span>
-                  <Input type="number" min={2} max={254} step={1} value={range.Start} disabled={disabled} aria-label={t("admin.exTopo.dhcp.rangeStartN", { n: index + 1 })} aria-invalid={rangesError ? true : undefined}
+                  <NumberField min={2} max={254} step={1} value={range.Start} disabled={disabled} aria-label={t("admin.exTopo.dhcp.rangeStartN", { n: index + 1 })} aria-invalid={rangesError ? true : undefined}
                     aria-describedby={rangesError ? props["aria-describedby"] : undefined} className="min-w-0" onChange={(event) => field.onChange(ranges.map((item, i) => i === index ? { ...item, Start: Number(event.target.value) } : item))} />
                   <span aria-hidden="true" className="text-xs text-muted-foreground">—</span>
                   <span className="shrink-0 text-xs text-muted-foreground">.</span>
-                  <Input type="number" min={2} max={254} step={1} value={range.End} disabled={disabled} aria-label={t("admin.exTopo.dhcp.rangeEndN", { n: index + 1 })} aria-invalid={rangesError ? true : undefined}
+                  <NumberField min={2} max={254} step={1} value={range.End} disabled={disabled} aria-label={t("admin.exTopo.dhcp.rangeEndN", { n: index + 1 })} aria-invalid={rangesError ? true : undefined}
                     aria-describedby={rangesError ? props["aria-describedby"] : undefined} className="min-w-0" onChange={(event) => field.onChange(ranges.map((item, i) => i === index ? { ...item, End: Number(event.target.value) } : item))} />
                   {!disabled && <RemoveAction ariaLabel={t("admin.exTopo.dhcp.removeRangeN", { n: index + 1 })} onClick={() => field.onChange(ranges.filter((_, i) => i !== index))} className="h-8 w-8 shrink-0" wrapperClassName={REVEAL_ON_HOVER} />}
                 </div>)}

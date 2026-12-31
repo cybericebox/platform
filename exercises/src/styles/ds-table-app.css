@@ -25,3 +25,58 @@
 .ib-table th { font-size: var(--ib-fs-13); font-weight: var(--ib-w-medium); }
 .ib-table td { font-size: var(--ib-fs-14); }
 .ib-table tbody tr { height: var(--ib-row-h); }
+
+/* Rows shown as cards have no columns to choose. */
+.ib-table-frame:has(.ib-table--cards) { container: ib-frame / inline-size; }
+@container ib-frame (max-width: 767px) { .ib-columns { display: none; } }
+
+/* The selection bar on a phone holds two rows: the counter and "clear", the actions under them. While more rows
+   can be selected, "select all" takes the place beside the counter and "clear" ends the row of the actions. */
+@media (max-width: 767px) {
+  .ib-table-frame .ib-page-header__bulk { row-gap: 0; column-gap: var(--ib-2); padding: var(--ib-1); }
+  .ib-table-frame .ib-page-header__bulk > span:first-child { padding-left: var(--ib-1); }
+  .ib-table-frame .ib-page-header__bulk b { margin-right: 0; }
+  .ib-table-frame .ib-page-header__bulk button { padding-inline: var(--ib-2); }
+  .ib-table-frame .ib-page-header__bulk > .ib-page-header__end { order: 1; }
+  .ib-table-frame .ib-page-header__bulk > button { order: 1; }
+  .ib-table-frame .ib-page-header__bulk::after { content: ""; order: 2; flex-basis: 100%; }
+  .ib-table-frame .ib-page-header__bulk > span:not(:first-child, .ib-page-header__end) { order: 3; }
+  .ib-table-frame .ib-page-header__bulk:has(> button) > .ib-page-header__end { order: 4; }
+}
+
+/* The devices and links of the infrastructure: cards while the block is narrower than the table. */
+@container (max-width: 979px) {
+  .infra-devices .infra-cards, .infra-devices .infra-cards > tbody { display: block; }
+  .infra-devices .infra-cards > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .infra-devices .infra-cards > tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; height: auto; padding: var(--ib-2) var(--ib-3); border-bottom: 1px solid var(--ib-line); }
+  .infra-devices .infra-cards > tbody > tr > td { grid-column: 1 / -1; padding: 2px 0; border: 0; white-space: normal; }
+  .infra-devices .infra-cards > tbody > tr > td.infra-name { grid-column: 1; grid-row: 1; }
+  .infra-devices .infra-cards > tbody > tr > td.infra-actions { grid-column: 2; grid-row: 1; }
+  .infra-devices .infra-cards > tbody > tr:has(> td.infra-editor) { padding: 0; }
+  .infra-devices .infra-cards > tbody > tr > td[data-label]::before { content: attr(data-label) " · "; color: var(--ib-dim); }
+}
+@container (max-width: 575px) {
+  .infra-links .infra-cards, .infra-links .infra-cards > tbody { display: block; }
+  .infra-links .infra-cards > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .infra-links .infra-cards > tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; height: auto; padding: var(--ib-2) var(--ib-3); border-bottom: 1px solid var(--ib-line); }
+  .infra-links .infra-cards > tbody > tr > td { grid-column: 1 / -1; padding: 2px 0; border: 0; white-space: normal; }
+  .infra-links .infra-cards > tbody > tr > td.infra-name { grid-column: 1; grid-row: 1; }
+  .infra-links .infra-cards > tbody > tr > td.infra-actions { grid-column: 2; grid-row: 1; }
+  .infra-links .infra-cards > tbody > tr:has(> td.infra-editor) { padding: 0; }
+  .infra-links .infra-cards > tbody > tr > td[data-label]::before { content: attr(data-label) " · "; color: var(--ib-dim); }
+}
+
+/* Variant statistics on a phone: a block per variant, the figures under one another. */
+@media (max-width: 639px) {
+  .variant-stats table, .variant-stats tbody, .variant-stats tr { display: block; }
+  .variant-stats thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .variant-stats tr { height: auto; padding: var(--ib-2) var(--ib-3); border-bottom: 1px solid var(--ib-line); }
+  .variant-stats td { display: flex; justify-content: space-between; gap: var(--ib-3); height: auto; padding: 2px 0; border: 0; white-space: normal; }
+  .variant-stats td[data-label]::before { content: attr(data-label); min-width: 0; text-align: left; color: var(--ib-dim); }
+}
+
+/* A proposal has up to three buttons: below the wide screen they stand on their own row under the title. */
+@media (max-width: 1023px) {
+  .proposal-view .ib-page-header .ib-page-header__top:has(.ib-page-header__actions > :nth-child(2)) { flex-direction: column; align-items: stretch; }
+  .proposal-view .ib-page-header__actions { flex-wrap: wrap; }
+}

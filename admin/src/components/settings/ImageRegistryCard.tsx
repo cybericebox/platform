@@ -166,7 +166,10 @@ export function ImageRegistryCard({ settings, canWrite, onChange }: {
   }
 
   return (
-    <FormCard title={t("admin.imageRegistry.title")} help={t("admin.imageRegistry.note")} actions={canWrite && settings.Configured && <Button type="button" variant="outline" onClick={() => { setDisconnectError(""); setDisconnecting(true) }}>{t("admin.imageRegistry.disconnect")}</Button>}>
+    <FormCard title={t("admin.imageRegistry.title")} help={t("admin.imageRegistry.note")} actions={canWrite && <>
+      {settings.Configured && <Button type="button" variant="outline" onClick={() => { setDisconnectError(""); setDisconnecting(true) }}>{t("admin.imageRegistry.disconnect")}</Button>}
+      <CardActions dirty={dirty} canSave={canSave} busy={saveBusy} saveLabel={t("admin.imageRegistry.save")} onSave={() => void save()} onCancel={cancel} />
+    </>}>
         {settings.SecretsKeyMissing && <Alert variant="warning">{t("admin.imageRegistry.secretsKeyMissing")}</Alert>}
         {settings.Configured && pullToken === "" && !(settings.PullTokenSet && sameAccount && !clearPull) && (
           <Alert variant="warning">{t("admin.imageRegistry.noPullTokenWarning")}</Alert>
@@ -234,10 +237,6 @@ export function ImageRegistryCard({ settings, canWrite, onChange }: {
 
         {error && <Alert variant="destructive">{error}</Alert>}
         {info && <Alert variant="info">{info}</Alert>}
-
-        {canWrite && (
-          <CardActions dirty={dirty} canSave={canSave} busy={saveBusy} saveLabel={t("admin.imageRegistry.save")} onSave={() => void save()} onCancel={cancel} />
-        )}
 
       <ConfirmDialog
         open={disconnecting}

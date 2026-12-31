@@ -25,10 +25,10 @@ const PAGE = 50;
 
 // A searchable, checkable list of a fixed height: loading, empty and error
 // states sit centered in the same block, so it never changes size.
-function PickList({event, label, rows, selected, onToggle, search, onSearch, state, error, onRetry, hasMore, onMore, moreBusy, emptyMessage, loadingLabel, errorMessage}: {
+function PickList({event, label, rows, selected, onToggle, search, onSearch, state, error, onRetry, hasMore, onMore, moreBusy, emptyMessage, kind, loadingLabel, errorMessage}: {
     event: PublicEventInfo; label: string; rows: Row[]; selected: string[]; onToggle: (row: Row, checked: boolean) => void;
     search: string; onSearch: (value: string) => void; state: "loading" | "error" | "empty" | "ready"; error?: unknown; onRetry: () => void;
-    hasMore: boolean; onMore: () => void; moreBusy: boolean; emptyMessage: string; loadingLabel: string; errorMessage: string;
+    hasMore: boolean; onMore: () => void; moreBusy: boolean; emptyMessage: string; loadingLabel: string; errorMessage: string; kind: "team" | "person";
 }) {
     const t = useT()
     return <div className="event-broadcast-picker">
@@ -36,7 +36,7 @@ function PickList({event, label, rows, selected, onToggle, search, onSearch, sta
         <div className="event-broadcast-picker__list" aria-busy={state === "loading"}>
             {state === "loading" ? <EventLoading event={event} label={loadingLabel} compact />
                 : state === "error" ? <EventLoadError message={errorMessage} error={error} onRetry={onRetry} compact />
-                    : state === "empty" ? <EmptyState message={emptyMessage} compact />
+                    : state === "empty" ? <EmptyState message={emptyMessage} compact kind={kind} search={!!search} />
                         : <ul>{rows.map(row => <li key={row.id}>
                             <EventCheckbox checked={selected.includes(row.id)} onCheckedChange={checked => onToggle(row, checked)} label={<span className="event-broadcast-picker__row"><span>{row.title}</span>{row.hint && <small>{row.hint}</small>}</span>} />
                         </li>)}
@@ -106,14 +106,14 @@ export function AudiencePicker({event, value, onChange, disabled = false}: {even
             <PickList event={event} label={t("manage.broadcasts.picker.searchTeams")} rows={teamRows} selected={value.TeamIDs} search={teamSearch} onSearch={setTeamSearch}
                 onToggle={(row, checked) => onChange({...value, TeamIDs: toggled(value.TeamIDs, row.id, checked)})}
                 state={listState(teams, teamRows)} error={teams.error} onRetry={() => void teams.refetch()} hasMore={!!teams.hasNextPage} onMore={() => void teams.fetchNextPage()} moreBusy={teams.isFetchingNextPage}
-                emptyMessage={t("manage.broadcasts.picker.noTeams")} loadingLabel={t("manage.broadcasts.picker.loading")} errorMessage={t("manage.broadcasts.picker.teamsError")} />
+                kind="team" emptyMessage={t("manage.broadcasts.picker.noTeams")} loadingLabel={t("manage.broadcasts.picker.loading")} errorMessage={t("manage.broadcasts.picker.teamsError")} />
         </>}
         {value.Kind === "participants" && <>
             <Picked ids={value.UserIDs} names={names} removeLabel={name => t("manage.broadcasts.picker.remove", {name})} onRemove={id => onChange({...value, UserIDs: toggled(value.UserIDs, id, false)})} />
             <PickList event={event} label={t("manage.broadcasts.picker.searchPeople")} rows={personRows} selected={value.UserIDs} search={personSearch} onSearch={setPersonSearch}
                 onToggle={(row, checked) => onChange({...value, UserIDs: toggled(value.UserIDs, row.id, checked)})}
                 state={listState(people, personRows)} error={people.error} onRetry={() => void people.refetch()} hasMore={!!people.hasNextPage} onMore={() => void people.fetchNextPage()} moreBusy={people.isFetchingNextPage}
-                emptyMessage={t("manage.broadcasts.picker.noPeople")} loadingLabel={t("manage.broadcasts.picker.loading")} errorMessage={t("manage.broadcasts.picker.peopleError")} />
+                kind="person" emptyMessage={t("manage.broadcasts.picker.noPeople")} loadingLabel={t("manage.broadcasts.picker.loading")} errorMessage={t("manage.broadcasts.picker.peopleError")} />
         </>}
     </div>;
 }

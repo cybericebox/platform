@@ -4,6 +4,12 @@ import (
 	"github.com/gofrs/uuid"
 )
 
+// The wide recipients of a module, as the list names and filters them.
+const (
+	OpenToEvents = "events"
+	OpenToNobody = "none"
+)
+
 type CreateExerciseInput struct {
 	Name        string
 	Description string
@@ -12,12 +18,6 @@ type CreateExerciseInput struct {
 	// OwnerEventID: nil creates a catalog exercise, else one owned by that
 	// event.
 	OwnerEventID *uuid.UUID
-}
-
-// ApproveProposalInput: Name overrides the copy's name (empty = source name).
-type ApproveProposalInput struct {
-	Name string
-	Note string
 }
 
 type UpdateExerciseInput struct {
@@ -59,4 +59,6 @@ type ExercisesFilter struct {
 	Infrastructure string
 	// Fits: any of competition or not_for_events (by the published version, by the draft while never published); other values do not filter.
 	Fits []string
+	// OpenTo: wide recipients, any of them (OpenToEvents, OpenToNobody); empty does not filter. Offset pages only.
+	OpenTo []string
 }

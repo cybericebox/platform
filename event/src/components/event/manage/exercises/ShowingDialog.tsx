@@ -1,12 +1,12 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field";
 import { useT } from "@/i18n/useT"
 import {getLocale} from "@/utils/language";
 import {useId, useState, type ReactNode} from "react";
 import {DialogModal} from "@/components/event/DialogModal";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventDateTimePicker} from "@/components/ui/EventDateTimePicker";
-import {EventNumberInput} from "@/components/ui/EventNumberInput";
 import {localDateTime} from "../stagesModel";
 import {useUnsavedGuard} from "../manualDraft";
 import {SHOWING, untilOf, type Showing, type Until} from "./showingModel";
@@ -91,7 +91,7 @@ export function ShowingDialog({initial, subject, several = false, inPart, window
     const minutes = (group: string, label: string, text: string, set: (value: string) => void, active: boolean, problem: string) => {
         const invalid = active && !minutesFit(text);
         const shown = invalid ? t("manage.showing.pick.minutesRange", {max: MAX_MINUTES}) : problem;
-        return {problem: shown, field: <EventNumberInput className="event-manage-input event-showing__number" aria-label={label} aria-invalid={active && !!shown} aria-describedby={active ? described(group, shown) : undefined} value={text} maxLength={6} disabled={busy || !active} onChange={set} />};
+        return {problem: shown, field: <PlainNumberField className="event-manage-input event-showing__number" aria-label={label} aria-invalid={active && !!shown} aria-describedby={active ? described(group, shown) : undefined} value={text} maxLength={6} disabled={busy || !active} onValue={set} />};
     };
     const date = (group: string, label: string, text: string, set: (value: string) => void, active: boolean, problem: string) =>
         <span className="event-showing__date"><EventDateTimePicker ariaLabel={label} value={text} onChange={set} disabled={busy || !active} aria-invalid={active && !!problem} aria-describedby={active ? described(group, problem) : undefined} /></span>;

@@ -51,9 +51,9 @@ describe("guide pages", () => {
   })
 
   it("shows the English text after a language switch, in place", async () => {
-    const uk = await GUIDE_LOADERS.uk.zavdannia()
-    const en = await GUIDE_LOADERS.en.zavdannia()
-    await renderPage("zavdannia")
+    const uk = await GUIDE_LOADERS.uk.module()
+    const en = await GUIDE_LOADERS.en.module()
+    await renderPage("module")
     expect(screen.getByText(uk.lead)).toBeInTheDocument()
     await act(() => switchLanguage("en"))
     expect(await screen.findByText(en.lead)).toBeInTheDocument()
@@ -63,30 +63,30 @@ describe("guide pages", () => {
   })
 
   it("links the pager to the neighbours (overview before the first page, none after the last)", async () => {
-    await renderPage("zavdannia")
+    await renderPage("module")
     const pager = screen.getByRole("navigation", { name: t("exercises.guide.pagerLabel") })
     const hrefs = within(pager).getAllByRole("link").map((link) => link.getAttribute("href")?.replace(/(.)\/$/, "$1"))
     expect(hrefs).toEqual(["/guide", "/guide/variant"])
     cleanup()
-    await renderPage("rekomendatsii")
+    await renderPage("recommendations")
     expect(within(screen.getByRole("navigation", { name: t("exercises.guide.pagerLabel") })).getAllByRole("link")).toHaveLength(1)
   })
 
   it("shows a chapter where it was left, and leaves a link to a section alone", async () => {
     const show = async (slug: GuidePageSlug) => (await renderPage(slug)).view
     const region = () => screen.getByRole("region", { name: t("exercises.guide.textLabel") })
-    let view = await show("merezha")
+    let view = await show("network")
     region().scrollTop = 240
     fireEvent.scroll(region())
     view.unmount()
-    view = await show("obrazy")
+    view = await show("images")
     expect(region().scrollTop).toBe(0)
     view.unmount()
-    view = await show("merezha")
+    view = await show("network")
     expect(region().scrollTop).toBe(240)
     view.unmount()
     window.location.hash = "#internet"
-    await show("merezha")
+    await show("network")
     expect(region().scrollTop).toBe(0)
     window.location.hash = ""
   })
@@ -142,7 +142,7 @@ describe("guide pages", () => {
   })
 
   it("renders the examples component in place of the marker on the archive page", async () => {
-    await renderPage("arkhiv")
+    await renderPage("archive")
     expect(await screen.findByText("schema: y")).toBeInTheDocument()
     expect(document.querySelector("[data-guide-examples]")).toBeNull()
   })

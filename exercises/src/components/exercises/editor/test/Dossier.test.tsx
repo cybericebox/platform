@@ -21,7 +21,7 @@ import type { NormalizedTopology, NormalizedVariant } from "@/api/exercises/vers
 import { cableStatusByConnection, consoleLineText, dossierTopology, humanAttacks } from "@/lib/labConsole"
 import { useDossier, type DossierState } from "@/lib/useDossier"
 import { DossierTab } from "./DossierTab"
-import { LabDock } from "./LabDock"
+import { ConsoleLines } from "./ConsoleLines"
 
 const node = (ID: string, Name: string, extra = {}) => ({ ID, Name, Type: "node", Interfaces: [{ Name: "eth0", IP: { Type: "dhcp", Addresses: [] } }], Access: [], Bootstrap: { Timeout: "", Env: [], Files: [], Script: "", Interpreter: "" }, ...extra })
 const topology = {
@@ -76,8 +76,7 @@ describe("console lines in the test lab", () => {
   })
 
   it("lists the cables with a chip under the devices", () => {
-    render(<LabDock tab="devices" onTab={vi.fn()} topology={topology} status={status} chip={{ kind: "ready" } as never} deployId="d1" tasks={[]} currentTaskId={null} solvedIds={new Set()}
-      expanded={new Set()} onToggleDevice={vi.fn()} actions={{} as never} schemaSelected={null} onSchemaSelect={vi.fn()} onFull={vi.fn()} author={false} onClose={vi.fn()} sheet={false} />)
+    render(<ConsoleLines topology={topology} status={status} />)
     const lines = screen.getByTestId("console-lines")
     expect(within(lines).getAllByRole("listitem").map((item) => item.querySelector("[data-line]")?.getAttribute("data-line"))).toEqual(["up", "down"])
     expect(lines).toHaveTextContent("ed.d.cable.reason.WaitingForDevice")
@@ -85,8 +84,7 @@ describe("console lines in the test lab", () => {
   })
 
   it("a line the lab has not reported yet shows a neutral pending chip", () => {
-    render(<LabDock tab="devices" onTab={vi.fn()} topology={topology} status={{ ...status, ConsoleCables: status.ConsoleCables!.slice(0, 1) }} chip={{ kind: "ready" } as never} deployId="d1" tasks={[]} currentTaskId={null} solvedIds={new Set()}
-      expanded={new Set()} onToggleDevice={vi.fn()} actions={{} as never} schemaSelected={null} onSchemaSelect={vi.fn()} onFull={vi.fn()} author={false} onClose={vi.fn()} sheet={false} />)
+    render(<ConsoleLines topology={topology} status={{ ...status, ConsoleCables: status.ConsoleCables!.slice(0, 1) }} />)
     const chip = within(screen.getByTestId("console-lines")).getByText("ed.d.cable.pending")
     expect(chip).toHaveAttribute("data-line", "pending")
     expect(chip.className).toContain("bg-muted")
@@ -151,31 +149,13 @@ describe("the defender's dossier", () => {
   })
 })
 
-describe("the tabs of the lab panel by role", () => {
-  const dock = (extra: Partial<Parameters<typeof LabDock>[0]>) => render(<LabDock tab="devices" onTab={vi.fn()} topology={topology} status={status} chip={{ kind: "ready" } as never} deployId="d1" tasks={[]}
-    currentTaskId={null} solvedIds={new Set()} expanded={new Set()} onToggleDevice={vi.fn()} actions={{} as never} schemaSelected={null} onSchemaSelect={vi.fn()} onFull={vi.fn()} author={false} onClose={vi.fn()} sheet={false} {...extra} />)
-  const tabs = () => screen.getAllByRole("tab").map((tab) => tab.textContent)
-
-  it("has the dossier tab only when the variant declares a dossier", () => {
-    const { unmount } = dock({ dossier: ready(dossier()) })
-    expect(tabs()).toEqual(["ed.d.dock.tab.devices", "ed.d.dock.tab.schema", "ed.d.dock.tab.dossier"])
-    unmount()
-    const none = dock({ dossier: ready(dossier({ Declared: false })) })
-    expect(tabs()).toEqual(["ed.d.dock.tab.devices", "ed.d.dock.tab.schema"])
-    none.unmount()
-    dock({ dossier: { state: "loading", retry: vi.fn() } })
-    expect(tabs()).toEqual(["ed.d.dock.tab.devices", "ed.d.dock.tab.schema"])
-  })
-
-  it("hides the schema (and the console lines) from a human attacker only, decided from the variant", () => {
+describe("who sees the schema", () => {
+  it("hides it (and the console lines) from a human attacker only, decided from the variant", () => {
     const defended = { Opponents: [{ Role: "defense", Band: 1, Goal: ["a"] }] } as Pick<NormalizedVariant, "Opponents" | "Defender">
     expect(humanAttacks(defended)).toBe(true)
     expect(humanAttacks({ ...defended, Defender: { Seat: "pc" } })).toBe(false)
     expect(humanAttacks({ Opponents: [{ Role: "attack", Band: 1, Goal: ["a"] }] })).toBe(false)
     expect(humanAttacks({})).toBe(false)
-    dock({ schemaHidden: true })
-    expect(tabs()).toEqual(["ed.d.dock.tab.devices"])
-    expect(screen.queryByTestId("console-lines")).not.toBeInTheDocument()
   })
 })
 

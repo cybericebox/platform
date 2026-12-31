@@ -22,9 +22,9 @@ export function displayStatus(event: Event): DisplayStatus {
   return event.Status === "archived" ? "archived" : event.Status === "pending" ? "not_available" : event.LifecycleStatus ?? "not_published"
 }
 
-export function EventStatusBadge({ event, size = "sm" }: { event: Event; size?: "sm" }) {
+export function EventStatusBadge({ size = "sm", ...of }: { size?: "sm" } & ({ event: Event } | { status: DisplayStatus })) {
   const t = useT()
-  const status = displayStatus(event)
+  const status = "status" in of ? of.status : displayStatus(of.event)
   return (
     <HoverTooltip text={t(`admin.events.lifecycle.help.${status}`)}>
       <Badge size={size} tone={STATUS_TONE[status]} tabIndex={0} aria-label={t("admin.common.labelValue", { label: t(`admin.events.lifecycle.${status}`), value: t(`admin.events.lifecycle.help.${status}`) })}>{t(`admin.events.lifecycle.${status}`)}</Badge>

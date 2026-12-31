@@ -73,6 +73,9 @@ type Task struct {
 	// Requires are the keys of tasks of the same variant that must be done before this one opens.
 	// The gating itself is applied where a task is solved (follow-up); this is only the data.
 	Requires []string `json:"requires,omitempty"`
+	// WithPrevious puts the item on the same step of the module as the one above it: a step is a task without it and the
+	// ones that follow with it. Questions of a step are answered in any order; events ignore it.
+	WithPrevious bool `json:"with_previous,omitempty"`
 	// Check is what makes the task done: exactly one of a typed answer or a state of the lab.
 	Check Check `json:"check"`
 
@@ -242,6 +245,8 @@ type ExerciseVersion struct {
 	Label string
 	// Narrative is the cover, the story and the solution text of the version (see Narrative).
 	Narrative Narrative
+	// ExpectedMinutes is the author's estimate of how long the module takes (0: none); see RunLimit.
+	ExpectedMinutes int
 	// Sources is the source code the module was built from (nil: none). Secret-level: see Sources.
 	Sources *Sources
 
@@ -357,6 +362,9 @@ func validateTaskShape(variantIndex int, task, canonical Task) error {
 	}
 	if variantIndex > 0 && task.IsTheory() != canonical.IsTheory() {
 		return forTask(ErrTaskKindInvalid, task).WithPublicContext("field", "kind").Err()
+	}
+	if variantIndex > 0 && task.WithPrevious != canonical.WithPrevious {
+		return forTask(ErrTaskStageInvalid, task).WithPublicContext("field", "with_previous").Err()
 	}
 	if variantIndex > 0 && task.Difficulty != canonical.Difficulty {
 		return forTask(ErrTaskDifficultyMismatch, task).Err()
@@ -504,6 +512,7 @@ func variantPublishFailures(f *failures, variant Variant) {
 	variant.vmFailures(f)
 	variant.imageFailures(f)
 	variant.requireCheckFailures(f)
+	variant.signInFailures(f)
 	delivered := variant.DeliveredTaskKeys()
 	// A substitution that cannot be read hides what it delivers: the delivery rule would then blame a sound task.
 	readable := variant.ValidateSubstitutions() == nil

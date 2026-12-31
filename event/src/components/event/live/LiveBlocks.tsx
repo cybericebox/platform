@@ -25,7 +25,7 @@ export function LivePodium({widget, event, results, metrics, caption}: {widget: 
     const highlight = liveHighlightOf(widget);
     const tone = highlight === "medals" ? " live-podium--medals" : highlight === "none" ? " live-podium--plain" : "";
     const top = (results?.Scoreboard ?? []).slice(0, 3);
-    const empty = <EmptyState compact message={t(event.Participation === 1 ? "live.podium.emptyTeams" : "live.podium.emptyParticipants")} />;
+    const empty = <EmptyState kind={event.Participation === 1 ? "team" : "person"} compact message={t(event.Participation === 1 ? "live.podium.emptyTeams" : "live.podium.emptyParticipants")} />;
     return <div className={`live-podium${tone}`}>
         {caption !== null && <LiveCaption caption={caption} metrics={metrics} />}
         {widget.props.variant === "cards" ? <LivePodiumCards widget={widget} top={top} results={results} metrics={metrics} empty={empty} highlight={highlight} />
@@ -148,7 +148,7 @@ export function LiveStagesBlock({widget, event, stages, now, metrics, caption, s
         stage, status: stage === current ? "now" : stage.ClosesAt && Date.parse(stage.ClosesAt) <= now ? "done" : stage === next ? "next" : "later",
     }));
     const visible = widget.props.showDone === false ? rows.filter(row => row.status !== "done") : rows;
-    return <LiveList caption={caption} rows={Math.max(1, visible.length)} header={false} metrics={metrics} empty={visible.length ? null : t(shown.length ? "live.stages.allDone" : "live.stages.empty")}>
+    return <LiveList caption={caption} rows={Math.max(1, visible.length)} header={false} metrics={metrics} emptyKind="event" empty={visible.length ? null : t(shown.length ? "live.stages.allDone" : "live.stages.empty")}>
         {(geometry, width) => {
             const fit = liveTwoLineRow({rowHeight: geometry.rowHeight, width, chars: liveStageNameChars(visible.map(row => row.stage)), body: metrics.body, caption: metrics.caption});
             return <ol className="live-stages" style={{fontSize: fit.name}}>{visible.map(row => <li key={`${row.stage.Name}-${row.stage.OpensAt}`} className={`is-${row.status}`} style={{height: geometry.rowHeight}}>

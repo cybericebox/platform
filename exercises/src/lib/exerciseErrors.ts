@@ -142,6 +142,8 @@ function consoleErrorText(code: number, context: Record<string, string>): string
   const by = (table: Record<string, string>) => (table[reason] ? t(table[reason], max ? { max } : undefined) : null)
   switch (code) {
     case 20915: return by({ random_not_delivered: "admin.ex.err.flagRandomNotDelivered" })
+    case 23527: return SIGN_IN_REASONS.has(reason) && context.device ? t("ed.c.signIn.server", { device: context.device, problem: t(`ed.c.signIn.err.${reason}`, { max: "—" }) }) : null
+    case 73511: return context.device ? t("ed.d.fail.commandUnknown", { device: context.device }) : null
     case 23701: return by({ name: "ed.c.port.val.consoleName", command: "ed.c.port.err.command", user: "ed.c.val.terminalUser", native: "ed.c.port.err.native", stdio_twice: "ed.c.port.val.stdioTwice" })
     case 23702: return by({ name: "ed.c.port.val.serialName", path: "ed.c.port.val.serialPath" })
     case 23703: return t("ed.c.port.val.nameTaken")
@@ -162,6 +164,8 @@ function consoleErrorText(code: number, context: Record<string, string>): string
     default: return null
   }
 }
+
+const SIGN_IN_REASONS = new Set(["not_node", "name_required", "name_taken", "task_ref", "reference", "answer"])
 
 const SEAT_REASONS = new Set(["seat_unknown", "seat_no_serial", "seat_forbidden", "seat_repeated", "seat_operated", "seat_on_foothold", "seat_no_network", "seat_referenced", "seat_console_end"])
 

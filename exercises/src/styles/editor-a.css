@@ -35,6 +35,7 @@
 /* “General”: the facts panel sits beside the fields from a narrower screen than the old rule (C1: same line as the fields). */
 @container task-screen (min-width:900px) {
   .editor-panel .editor-general { grid-template-columns:minmax(0,1fr) 280px; justify-content:normal; column-gap:24px; }
+  .editor-panel .editor-general.editor-general--view { column-gap:16px; }
 }
 
 /* The details chevron of an import row is the only way to the report: always visible (H13), not only on hover. */

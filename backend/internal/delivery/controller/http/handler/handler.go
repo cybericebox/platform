@@ -32,6 +32,7 @@ import (
 	platformAnalyticsHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/platformAnalytics"
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/platformSettings"
 	resourceCalendarHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/resourceCalendar"
+	resourceRequestsHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/resourceRequests"
 	signalsHandler "github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/signals"
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/handler/user"
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/middleware"
@@ -63,6 +64,7 @@ type (
 		platformAnalyticsHandler.IUseCase
 		infrastructureHandler.IUseCase
 		resourceCalendarHandler.IUseCase
+		resourceRequestsHandler.IUseCase
 		adminAuditHandler.IUseCase
 		clientAddressHandler.IUseCase
 		accessGroupHandler.IUseCase
@@ -153,6 +155,7 @@ func (h *Handler) Init(router *gin.Engine) {
 
 		infrastructureHandler.NewInfrastructureAPIHandler(h.useCase, h.prot).Init(baseAPI)
 		resourceCalendarHandler.NewResourceCalendarAPIHandler(h.useCase, h.prot).Init(baseAPI)
+		resourceRequestsHandler.New(h.useCase, h.prot).Init(baseAPI)
 
 		// Participant routes live on the event's own tenant subdomain, so
 		// they need the Origin-resolved tenant on top of the PermSelf gate;

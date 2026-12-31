@@ -221,13 +221,22 @@ func (u *ResourceCalendarUseCase) SetEventResourceReservation(ctx context.Contex
 				return calModel.ErrNotEnoughReserved.Err()
 			}
 		}
-		view, conflicts, covered, planErr := u.placeAndCheck(ctx, s, r, existing != nil, states, settings.TestPool, now)
+		// What other events run outside their reservations is not free for a window that has already begun.
+		var uncovered Amount
+		if r.Window.Contains(now) {
+			held, heldErr := u.uncoveredHeld(ctx, s, now, eventID)
+			if heldErr != nil {
+				return heldErr
+			}
+			uncovered = held
+		}
+		view, conflicts, covered, planErr := u.placeAndCheck(ctx, s, r, existing != nil, states, settings.TestPool, uncovered, now)
 		if planErr != nil {
 			return planErr
 		}
 		// Held compute is checked against the NEW placement: the old Unplaced of a reservation that is resized to
 		// the real team count must not refuse its own correction.
-		if err = u.requireHeldCoverage(ctx, s, now, r); err != nil {
+		if err = u.requireOwnHeld(ctx, s, now, r); err != nil {
 			return err
 		}
 		view.StartLead = startLead(e, r)
@@ -281,8 +290,8 @@ func (u *ResourceCalendarUseCase) SetEventResourceReservation(ctx context.Contex
 
 // placeAndCheck places r (keeping what already fits when it was placed before) and checks the window by
 // packing; it returns the view, the conflicts that involve r (or the test pool) and whether r is covered.
-func (u *ResourceCalendarUseCase) placeAndCheck(ctx context.Context, s Store, r *calModel.Reservation, keep bool, states []agentState, pool Amount, now time.Time) (ReservationView, []ConflictView, bool, error) {
-	agents := usedAgents(states)
+func (u *ResourceCalendarUseCase) placeAndCheck(ctx context.Context, s Store, r *calModel.Reservation, keep bool, states []agentState, pool, uncovered Amount, now time.Time) (ReservationView, []ConflictView, bool, error) {
+	agents := occupy(usedAgents(states), uncovered)
 	all, err := s.ListInWindow(ctx, r.Window)
 	if err != nil {
 		return ReservationView{}, nil, false, platformErr(err, "Failed to read the reservations of the window")
@@ -384,7 +393,7 @@ func (u *ResourceCalendarUseCase) ReplanResourceReservation(ctx context.Context,
 			return platformErr(setErr, "Failed to read the calendar settings")
 		}
 
-		view, conflicts, covered, planErr := u.placeAndCheck(ctx, s, r, true, states, settings.TestPool, now)
+		view, conflicts, covered, planErr := u.placeAndCheck(ctx, s, r, true, states, settings.TestPool, Amount{}, now)
 		if planErr != nil {
 			return planErr
 		}

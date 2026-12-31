@@ -83,10 +83,16 @@ func (l ArchiveLimits) WithValues(v platformSettingsModel.Values) (ArchiveLimits
 	return l, nil
 }
 
+// DefaultRunLimitFactor is LimitFactor while the setting is not saved: one and a half times.
+const DefaultRunLimitFactor = 15
+
 // TestRunLeases are how long a test deployment lives: Lease on start and each extension, Max at most in total.
+// LimitFactor is how many times the limit of a run is longer than the author's estimate of the module, in tenths
+// (15 is 1.5); see RunLimit.
 type TestRunLeases struct {
-	Lease time.Duration
-	Max   time.Duration
+	Lease       time.Duration
+	Max         time.Duration
+	LimitFactor int
 }
 
 // TestRunLengths are the run lengths an author chooses from when starting a test laboratory; the choice is the
@@ -134,13 +140,15 @@ var TestRunFields = []platformSettingsModel.FieldSpec{
 	// (calModel.MaxBooking, 8h; not imported: resourceCalendar → resources → exercise would cycle).
 	{Key: "Lease", Kind: platformSettingsModel.KindDuration, Min: int64(time.Hour / time.Second), Max: int64(8 * time.Hour / time.Second)},
 	{Key: "LeaseMax", Kind: platformSettingsModel.KindDuration, Min: int64(time.Hour / time.Second), Max: int64(8 * time.Hour / time.Second)},
+	{Key: "LimitFactor", Kind: platformSettingsModel.KindFactor, Min: 10, Max: 50},
 }
 
-// Values are the leases in seconds, keyed as TestRunFields.
+// Values are the leases in seconds and the factor in tenths, keyed as TestRunFields.
 func (l TestRunLeases) Values() platformSettingsModel.Values {
 	return platformSettingsModel.Values{
-		"Lease":    int64(l.Lease / time.Second),
-		"LeaseMax": int64(l.Max / time.Second),
+		"Lease":       int64(l.Lease / time.Second),
+		"LeaseMax":    int64(l.Max / time.Second),
+		"LimitFactor": int64(l.LimitFactor),
 	}
 }
 
@@ -150,7 +158,7 @@ func (l TestRunLeases) WithValues(v platformSettingsModel.Values) (TestRunLeases
 	if err := platformSettingsModel.ValidateValues(TestRunFields, v); err != nil {
 		return TestRunLeases{}, err
 	}
-	l = TestRunLeases{Lease: time.Duration(v["Lease"]) * time.Second, Max: time.Duration(v["LeaseMax"]) * time.Second}
+	l = TestRunLeases{Lease: time.Duration(v["Lease"]) * time.Second, Max: time.Duration(v["LeaseMax"]) * time.Second, LimitFactor: int(v["LimitFactor"])}
 	if l.Max < l.Lease {
 		return TestRunLeases{}, platformSettingsModel.ErrTestLeaseOverMax.WithPublicContext("field", "LeaseMax").Err()
 	}

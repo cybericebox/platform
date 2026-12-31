@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 import { getImageRegistrySettings, type ImageRegistrySettings } from "@/api/imageRegistry/settings"
 import { useRole } from "@/lib/useRole"
 import { ImageRegistryCard } from "@/components/settings/ImageRegistryCard"
+import { useCardPending } from "@/components/settings/cardPending"
 import { FormCard } from "@ui/page/FormPage"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
@@ -26,6 +27,7 @@ export function ImageRegistrySection() {
 
   useEffect(() => { queueMicrotask(() => void load()) }, [load])
 
+  useCardPending(!settings && !loadError)
   if (!settings) return (
     <FormCard title={t("admin.imageRegistry.title")}>
         {loadError ? <LoadError message={t("admin.imageRegistry.loadError")} error={loadError.cause} onRetry={() => void load()} className="flex-1" />

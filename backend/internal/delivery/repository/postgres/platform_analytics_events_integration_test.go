@@ -103,26 +103,3 @@ func TestPlatformAnalytics_Events(t *testing.T) {
 		}
 	}
 }
-
-// Upcoming lists the scheduled events that have not started, nearest first,
-// with the registrations so far; a started event is not upcoming.
-func TestPlatformAnalytics_UpcomingEvents(t *testing.T) {
-	db := testhelpers.SetupTestDB(t)
-	ctx := context.Background()
-	repo := platformAnalyticsRepo.New(db.Queries)
-	f := anSeed(t, db, "paupcoming")
-
-	upcoming, err := repo.UpcomingEvents(ctx, anStart.Add(-2*time.Hour), 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(upcoming) != 1 || upcoming[0].ID != f.event || upcoming[0].Registrations != 1 || !upcoming[0].Published || !upcoming[0].StartAt.Equal(anStart) {
-		t.Fatalf("upcoming = %+v", upcoming)
-	}
-	if started, err := repo.UpcomingEvents(ctx, anStart.Add(time.Minute), 10); err != nil || len(started) != 0 {
-		t.Fatalf("started event listed as upcoming: %+v, %v", started, err)
-	}
-	if limited, err := repo.UpcomingEvents(ctx, anStart.Add(-2*time.Hour), 0); err != nil || len(limited) != 0 {
-		t.Fatalf("limit 0 = %+v, %v", limited, err)
-	}
-}

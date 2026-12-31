@@ -120,7 +120,7 @@ function Templates({ channel }: { channel: TemplateChannel }) {
     <TemplateChannelTabs />
     <IndexTable<Row> bare list={list} columns={columns} identity="name" title={t(`${texts}.title`)} rowId={(row) => row.id} rowLabel={nameOf} defs={defs}
       facets={async (def, others) => localFacets(await load(), def, others, SPEC)}
-      searchLabel={t("admin.notif.list.search")} emptyLabel={t("ui.table.nothingFound")} emptyInitialLabel={t(canCustom || canWrite ? `${texts}.empty` : `${texts}.emptyReadonly`)} errorLabel={t(`${texts}.loadError`)} actionsLabel={t("admin.notif.logs.actions")}
+      searchLabel={t("admin.notif.list.search")} emptyLabel={t("admin.notif.list.notFound")} emptyInitialLabel={t(canCustom || canWrite ? `${texts}.empty` : `${texts}.emptyReadonly`)} errorLabel={t(`${texts}.loadError`)} actionsLabel={t("admin.notif.logs.actions")}
       emptyAction={create && <Button asChild><Link href={create.href}><Plus aria-hidden className="h-4 w-4" />{create.label}</Link></Button>} />
   </div>
 }

@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -119,31 +120,50 @@ func (u *EventUseCase) CleanupQueuedLabGroups(ctx context.Context) error {
 			return err
 		}
 	}
+	// One group the cluster cannot delete must not keep the others waiting.
+	var errs []error
 	for _, group := range groups {
-		held, e := u.retentionHoldsGroup(ctx, group)
-		if e != nil {
-			return e
+		if err = u.cleanupQueuedLabGroup(ctx, group); err != nil {
+			errs = append(errs, err)
 		}
-		if held {
-			continue
+	}
+	return errors.Join(errs...)
+}
+
+// cleanupQueuedLabGroup destroys one queued group. The request stays pending, and the rows keep their held
+// room, until the cluster confirms the group is gone; the next pass tries again.
+func (u *EventUseCase) cleanupQueuedLabGroup(ctx context.Context, group string) error {
+	held, err := u.retentionHoldsGroup(ctx, group)
+	if err != nil || held {
+		return err
+	}
+	agent := u.groupAgent(ctx, group)
+	if err = u.infra.DestroyLabGroup(ctx, group); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to destroy queued laboratory group").Err()
+	}
+	if cluster, ok := u.infra.(interface {
+		LabGroupExists(context.Context, string) (bool, error)
+	}); ok {
+		exists, err := cluster.LabGroupExists(ctx, group)
+		if err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to confirm the deletion of a queued laboratory group").Err()
 		}
-		agent := u.groupAgent(ctx, group)
-		if err := u.infra.DestroyLabGroup(ctx, group); err != nil {
-			return model.ErrPlatform.WithError(err).WithMessage("Failed to destroy queued laboratory group").Err()
+		if exists {
+			return nil
 		}
-		// The rows of a deleted team or event survive it (no foreign key): settle
-		// them with the group, so the lifecycle never chases the gone objects.
-		if err := u.endLifecyclesWithReservation(ctx, group, time.Now().UTC()); err != nil {
-			return model.ErrPlatform.WithError(err).WithMessage("Failed to settle the lifecycle of a queued laboratory group").Err()
-		}
-		u.releaseTeamUnit(ctx, group, agent)
-		affected, markErr := u.labBindings.MarkCleanupRequestDestroyed(ctx, group, time.Now())
-		if markErr != nil {
-			return model.ErrPlatform.WithError(markErr).WithMessage("Failed to mark queued laboratory group cleanup complete").Err()
-		}
-		if affected != 1 {
-			return model.ErrPlatform.WithMessage("Laboratory group cleanup request changed concurrently").Err()
-		}
+	}
+	// The rows of a deleted team or event survive it (no foreign key): settle
+	// them with the group, so the lifecycle never chases the gone objects.
+	if err = u.endLifecyclesWithReservation(ctx, group, time.Now().UTC()); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to settle the lifecycle of a queued laboratory group").Err()
+	}
+	u.releaseTeamUnit(ctx, group, agent)
+	affected, err := u.labBindings.MarkCleanupRequestDestroyed(ctx, group, time.Now())
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to mark queued laboratory group cleanup complete").Err()
+	}
+	if affected != 1 {
+		return model.ErrPlatform.WithMessage("Laboratory group cleanup request changed concurrently").Err()
 	}
 	return nil
 }

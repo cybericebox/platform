@@ -16,6 +16,7 @@
  * the lab proxy turns it into its own cookie on the lab domain, which lasts until the grant ends.
  */
 import { readOnce } from "./readOnce"
+import { labsChanged } from "@/lib/labsChanged"
 import { apiGet, apiPost, apiDelete } from "@/api/client"
 
 const BASE = "/api/exercises"
@@ -172,8 +173,16 @@ export type ConsoleLineReason = "WaitingForDevice" | "PortDown" | "PeerUnreachab
 /** One console line of the lab: its serial end, its console end, whether bytes flow and, while it is down, why ("" while up). */
 export type DeployConsoleCable = { Serial: DeployPortRef; Console: DeployPortRef; LineUp: boolean; Reason: ConsoleLineReason | string }
 
+/** One way to sign in to a machine of the run, as the author gave it; `Find`: the credentials are part of the task. */
+export type DeploySignIn = { Device: string; Name?: string; Address?: string; Port?: number; User?: string; Password?: string; Command?: string; Find: boolean }
+
+/** The last answer the owner of the run put in for one task and whether it was right. */
+export type DeployLastAnswer = { TaskID: string; Value?: string; Options?: string[]; Matches?: { Left: string; Right: string }[]; Correct: boolean }
+
 export type DeployStatus = {
   Phase: DeployPhase | string
+  /** The owner of the run only; absent without entries and after the run. */
+  SignIn?: DeploySignIn[]
   Ready: boolean
   /** Always present; the address of a gateway comes from here by its name. */
   Gateways: DeployGateway[]
@@ -187,6 +196,8 @@ export type DeployStatus = {
   /** Tester page served inside the tunnel by the lab group's VPN pod; absent until known. */
   VPNProbeURL?: string
   SolvedTaskIDs?: string[]
+  /** One per task answered, for the owner of the run only; absent when there is none. */
+  Answers?: DeployLastAnswer[]
   /** Tasks checked by the state of the lab (author only); absent for a variant without such tasks. */
   StateTasks?: DeployStateTask[]
   /** The lab is being removed (Phase is "Removing"). */
@@ -237,19 +248,14 @@ export function deployVariant(exerciseId: string, versionId: string, variantId: 
   return apiPost<DeployResponse>(
     `${BASE}/${exerciseId}/versions/${versionId}/variants/${variantId}/deploy`,
     { ...(leaseMinutes ? { LeaseMinutes: leaseMinutes } : {}), ...(noLab ? { NoLab: true } : {}) }
-  )
+  ).then((result) => { labsChanged(); return result })
 }
 
 /** The run lengths an author may choose, shortest first, and the one taken when none is chosen. */
-export type TestRunLengths = { AllowedMinutes: number[]; DefaultMinutes: number }
+export type TestRunLengths = { AllowedMinutes: number[]; DefaultMinutes: number; MaxMinutes?: number; LimitFactor?: number }
 
 export function getTestRunLengths(): Promise<TestRunLengths> {
   return apiGet<TestRunLengths>(`${BASE}/test-runs/lengths`)
-}
-
-/** Extend a running deploy's lease (its reservation with it); resolves with the deploy and its new end. */
-export function extendDeploy(group: string): Promise<DeployListItem> {
-  return apiPost<DeployListItem>(`${BASE}/deploys/${encodeURIComponent(group)}/extend`, {})
 }
 
 /** Poll a running deploy's status. */
@@ -281,7 +287,7 @@ export function runDeployChecks(group: string, taskId: string): Promise<{ Asked:
 
 /** Tear a test deploy down. */
 export function destroyDeploy(group: string): Promise<void> {
-  return apiDelete<void>(`${BASE}/deploys/${encodeURIComponent(group)}`)
+  return apiDelete<void>(`${BASE}/deploys/${encodeURIComponent(group)}`).then(labsChanged)
 }
 
 /** Ask whether a flag the author found is the one injected for a task. */

@@ -24,7 +24,7 @@ var logoPNG []byte
 // LogoContentType is the MIME type of LogoPNG.
 const LogoContentType = "image/png"
 
-// LogoPNG returns the platform crest (128×125 PNG). Callers must not mutate it.
+// LogoPNG returns the platform crest (256x256 PNG). Callers must not mutate it.
 func LogoPNG() []byte {
 	return logoPNG
 }

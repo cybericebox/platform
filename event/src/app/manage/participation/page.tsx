@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field"
 import {CancelChanges} from "@ui/page/CancelChanges";
 import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
@@ -122,8 +123,8 @@ export default function ParticipationSettingsPage() {
 
     const team = config.Participation === 1;
     const teamSize = <div className="event-format__sizes">
-        <div className="event-manage-field"><ManageFieldLabel htmlFor="min-team-size" title={t("manage.format.min")} help={t("manage.participation.minTeamSizeHelp")} /><input id="min-team-size" aria-invalid={!!minError || undefined} aria-describedby={minError ? "min-team-size-error" : undefined} className="event-manage-input" type="number" min={1} max={config.MaxTeamSize} placeholder={String(Math.min(2, config.MaxTeamSize || 2))} value={config.MinTeamSize ?? ""} onChange={change => update({MinTeamSize: change.target.value ? Number(change.target.value) : null})} disabled={disabled || started} />{minError && <p id="min-team-size-error" className="event-manage-validation" role="alert">{minError}</p>}</div>
-        <div className="event-manage-field"><ManageFieldLabel htmlFor="max-team-size" title={t("manage.format.max")} help={t("manage.participation.maxTeamSizeHelp")} required /><input id="max-team-size" aria-invalid={!!maxError || undefined} aria-describedby={maxError ? "max-team-size-error" : undefined} className="event-manage-input" type="number" min={2} value={config.MaxTeamSize} onChange={change => update({MaxTeamSize: Number(change.target.value)})} disabled={disabled || started} />{maxError && <p id="max-team-size-error" className="event-manage-validation" role="alert">{maxError}{bookMore && <> {t("manage.participation.bookMoreBefore")}<Link href="/manage/resources?request=1">{t("manage.participation.bookMoreLink")}</Link>.</>}</p>}</div>
+        <div className="event-manage-field"><ManageFieldLabel htmlFor="min-team-size" title={t("manage.format.min")} help={t("manage.participation.minTeamSizeHelp")} /><PlainNumberField id="min-team-size" aria-invalid={!!minError || undefined} aria-describedby={minError ? "min-team-size-error" : undefined} className="event-manage-input" min={1} max={config.MaxTeamSize} placeholder={String(Math.min(2, config.MaxTeamSize || 2))} value={config.MinTeamSize ?? ""} onChange={change => update({MinTeamSize: change.target.value ? Number(change.target.value) : null})} disabled={disabled || started} />{minError && <p id="min-team-size-error" className="event-manage-validation" role="alert">{minError}</p>}</div>
+        <div className="event-manage-field"><ManageFieldLabel htmlFor="max-team-size" title={t("manage.format.max")} help={t("manage.participation.maxTeamSizeHelp")} required /><PlainNumberField id="max-team-size" aria-invalid={!!maxError || undefined} aria-describedby={maxError ? "max-team-size-error" : undefined} className="event-manage-input" min={2} value={config.MaxTeamSize} onChange={change => update({MaxTeamSize: Number(change.target.value)})} disabled={disabled || started} />{maxError && <p id="max-team-size-error" className="event-manage-validation" role="alert">{maxError}{bookMore && <> {t("manage.participation.bookMoreBefore")}<Link href="/manage/resources?request=1">{t("manage.participation.bookMoreLink")}</Link>.</>}</p>}</div>
     </div>;
     // Once it cannot change, the sizes are told in words, with why.
     const smallest = config.MinTeamSize ?? Math.min(2, config.MaxTeamSize || 2);

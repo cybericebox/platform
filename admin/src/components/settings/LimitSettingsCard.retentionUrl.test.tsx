@@ -42,6 +42,13 @@ afterEach(() => {
   document.documentElement.removeAttribute("data-cfg-retention-url")
 })
 
+const UNIT = { hours: /^год/, days: /^(день|дні|днів)$/, years: /^(рік|роки|років)$/ } as const
+/** Opens our list by the keyboard and takes the option. */
+const choose = (trigger: HTMLElement, name: string | RegExp) => {
+  fireEvent.keyDown(trigger, { key: "Enter" })
+  fireEvent.click(screen.getByRole("menuitemradio", { name }))
+}
+
 describe("the retention card without or with a retention file", () => {
   it.each([["absent", null], ["empty", ""]])("makes no request and shows no comparison, no error and no spinner when the setting is %s; the field stays editable and saves", async (_, value) => {
     if (value !== null) document.documentElement.setAttribute("data-cfg-retention-url", value)
@@ -54,7 +61,7 @@ describe("the retention card without or with a retention file", () => {
     expect(screen.queryByRole("status")).toBeNull()
     expect(document.querySelector("[data-policy]")).toBeNull()
     save.mockResolvedValue({ ...retention, Custom: true })
-    fireEvent.change(screen.getByLabelText(t("admin.limits.unitLabel", { field: t("admin.limits.field.InactiveAccount") })), { target: { value: "days" } })
+    choose(screen.getByLabelText(t("admin.limits.unitLabel", { field: t("admin.limits.field.InactiveAccount") })), UNIT.days)
     fireEvent.change(input, { target: { value: String(5 * 365) } })
     fireEvent.click(screen.getByRole("button", { name: t("admin.limits.save") }))
     await waitFor(() => expect(save).toHaveBeenCalled())

@@ -95,6 +95,11 @@ export function deviceFieldPath(field: string): Segment[] | null {
     }
     return ["Bootstrap", pascal(String(group))]
   }
+  if (head === "sign_in") {
+    const [index, key] = rest
+    if (typeof index !== "number") return ["SignIn"]
+    return key === undefined ? ["SignIn", index] : ["SignIn", index, pascal(String(key))]
+  }
   if (head === "access") {
     const [index, key] = rest
     if (typeof index !== "number") return ["Access"]

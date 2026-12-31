@@ -57,9 +57,16 @@ function renderRetention(view = retention) {
 }
 
 const label = (key: string) => t(`admin.limits.field.${key}`)
-const unitOf = (key: string) => screen.getByLabelText(t("admin.limits.unitLabel", { field: label(key) })) as HTMLSelectElement
+const unitOf = (key: string) => screen.getByLabelText(t("admin.limits.unitLabel", { field: label(key) })) 
 // While saving, the button is named by the running operation ("Saving").
 const saveButton = () => screen.getByRole("button", { name: new RegExp(`^(${t("admin.limits.save")}|${t("busy.saving")})$`) })
+
+const UNIT = { hours: /^год/, days: /^(день|дні|днів)$/, years: /^(рік|роки|років)$/ } as const
+/** Opens our list by the keyboard and takes the option. */
+const choose = (trigger: HTMLElement, name: string | RegExp) => {
+  fireEvent.keyDown(trigger, { key: "Enter" })
+  fireEvent.click(screen.getByRole("menuitemradio", { name }))
+}
 
 describe("LimitSettingsCard", () => {
   // The installation publishes a retention file (NEXT_PUBLIC_RETENTION_URL); the cases without one are in LimitSettingsCard.retentionUrl.test.tsx.
@@ -74,10 +81,10 @@ describe("LimitSettingsCard", () => {
 
   it("shows each value in the largest unit that divides it exactly", async () => {
     renderLeases()
-    expect(await screen.findByLabelText(starred(label("Lease")))).toHaveValue("36")
-    expect(unitOf("Lease").value).toBe("hours")
-    expect(screen.getByLabelText(starred(label("LeaseMax")))).toHaveValue("3")
-    expect(unitOf("LeaseMax").value).toBe("days")
+    expect(await screen.findByLabelText(starred(label("Lease")))).toHaveValue(36)
+    expect(unitOf("Lease").textContent).toMatch(UNIT.hours)
+    expect(screen.getByLabelText(starred(label("LeaseMax")))).toHaveValue(3)
+    expect(unitOf("LeaseMax").textContent).toMatch(UNIT.days)
     expect(get).toHaveBeenCalledWith("test-runs")
   })
 
@@ -86,7 +93,7 @@ describe("LimitSettingsCard", () => {
     const lease = await screen.findByLabelText(starred(label("Lease")))
     expect(saveButton()).toBeDisabled()
     fireEvent.change(lease, { target: { value: "2" } })
-    fireEvent.change(unitOf("Lease"), { target: { value: "days" } })
+    choose(unitOf("Lease"), UNIT.days)
     fireEvent.change(screen.getByLabelText(starred(label("LeaseMax"))), { target: { value: "7" } })
     save.mockResolvedValue(leases)
     fireEvent.click(saveButton())
@@ -104,7 +111,7 @@ describe("LimitSettingsCard", () => {
   it("shows a value below the minimum inline and sends nothing", async () => {
     renderRetention()
     const inactive = await screen.findByLabelText(starred(label("InactiveAccount")))
-    fireEvent.change(unitOf("InactiveAccount"), { target: { value: "days" } })
+    choose(unitOf("InactiveAccount"), UNIT.days)
     fireEvent.change(inactive, { target: { value: "30" } })
     fireEvent.click(saveButton())
     const block = document.querySelector('[data-field="InactiveAccount"]') as HTMLElement
@@ -115,7 +122,7 @@ describe("LimitSettingsCard", () => {
   it("checks the cross-field rules before saving", async () => {
     renderLeases()
     fireEvent.change(await screen.findByLabelText(starred(label("LeaseMax"))), { target: { value: "1" } })
-    fireEvent.change(unitOf("LeaseMax"), { target: { value: "hours" } })
+    choose(unitOf("LeaseMax"), UNIT.hours)
     fireEvent.click(saveButton())
     const block = document.querySelector('[data-field="LeaseMax"]') as HTMLElement
     expect(within(block).getByRole("alert").textContent).toBe(t("admin.limits.error.atLeast", { field: label("Lease") }))
@@ -163,10 +170,10 @@ describe("LimitSettingsCard", () => {
     reset.mockResolvedValue(defaults)
     fireEvent.click(screen.getByRole("button", { name: t("admin.limits.reset") }))
     fireEvent.click(await screen.findByRole("button", { name: t("admin.limits.resetConfirm") }))
-    await waitFor(() => expect(screen.getByLabelText(starred(label("Lease")))).toHaveValue("2"))
+    await waitFor(() => expect(screen.getByLabelText(starred(label("Lease")))).toHaveValue(2))
     finish({ ...leases, Fields: [{ ...leases.Fields[0], Value: 5 * HOUR }, leases.Fields[1]] })
     await new Promise((r) => setTimeout(r, 0))
-    expect(screen.getByLabelText(starred(label("Lease")))).toHaveValue("2")
+    expect(screen.getByLabelText(starred(label("Lease")))).toHaveValue(2)
   })
 
   it("does not show a server error on a field edited during the save", async () => {
@@ -255,7 +262,7 @@ describe("LimitSettingsCard", () => {
     fireEvent.change(lease, { target: { value: "6" } })
     resolve({ ...leases, Fields: [{ ...leases.Fields[0], Value: 5 * HOUR }, leases.Fields[1]] })
     await waitFor(() => expect(saveButton()).not.toHaveAttribute("aria-busy"))
-    expect(lease).toHaveValue("6")
+    expect(lease).toHaveValue(6)
     expect(saveButton()).toBeEnabled()
   })
 
@@ -267,7 +274,7 @@ describe("LimitSettingsCard", () => {
     reset.mockResolvedValue({ ...leases, Custom: false, Fields: leases.Fields.map((f) => ({ ...f, Value: f.Default })) })
     fireEvent.click(screen.getByRole("button", { name: t("admin.limits.resetConfirm") }))
     await waitFor(() => expect(reset).toHaveBeenCalledWith("test-runs"))
-    await waitFor(() => expect(screen.getByLabelText(starred(label("Lease")))).toHaveValue("2"))
+    await waitFor(() => expect(screen.getByLabelText(starred(label("Lease")))).toHaveValue(2))
     expect(screen.queryByRole("button", { name: t("admin.limits.reset") })).toBeNull()
   })
 
@@ -289,7 +296,7 @@ describe("LimitSettingsCard", () => {
   it("shows the coloured Policy line only when the value mismatches the Policy", async () => {
     renderRetention()
     const input = await screen.findByLabelText(starred(label("InactiveAccount")))
-    fireEvent.change(unitOf("InactiveAccount"), { target: { value: "days" } })
+    choose(unitOf("InactiveAccount"), UNIT.days)
     fireEvent.change(input, { target: { value: String(3 * 365 + 1) } })
     const box = document.querySelector('[data-field="InactiveAccount"]') as HTMLElement
     const line = await within(box).findByText(t("admin.limits.policy.over", { value: "3 років" }))
@@ -301,7 +308,7 @@ describe("LimitSettingsCard", () => {
     renderRetention()
     const input = await screen.findByLabelText(starred(label("InactiveAccount")))
     await waitFor(() => expect(policyGet).toHaveBeenCalled())
-    fireEvent.change(unitOf("InactiveAccount"), { target: { value: "days" } })
+    choose(unitOf("InactiveAccount"), UNIT.days)
     fireEvent.change(input, { target: { value: String(3 * 365 + 1) } })
     const over = await screen.findByText(t("admin.limits.policy.over", { value: "3 років" }))
     expect(over.closest("p")).toHaveClass("text-destructive")
@@ -326,7 +333,7 @@ describe("LimitSettingsCard", () => {
     const input = await screen.findByLabelText(starred(label("InactiveAccount")))
     await waitFor(() => expect(policyGet).toHaveBeenCalled())
     expect(screen.queryByText(/Політиці/)).toBeNull()
-    fireEvent.change(unitOf("InactiveAccount"), { target: { value: "days" } })
+    choose(unitOf("InactiveAccount"), UNIT.days)
     for (const days of [400, 3 * 365 + 1]) {
       fireEvent.change(input, { target: { value: String(days) } })
       const mismatch = await screen.findByText(t(`admin.limits.policy.mismatch.${kind}`, { value: "3 роки" }))
@@ -345,7 +352,7 @@ describe("LimitSettingsCard", () => {
     expect(await screen.findByText(t("admin.limits.policyLoadError"))).toBeTruthy()
     expect(screen.queryByText(/Політиці: до/)).toBeNull()
     save.mockResolvedValue({ ...retention, Custom: true })
-    fireEvent.change(unitOf("InactiveAccount"), { target: { value: "days" } })
+    choose(unitOf("InactiveAccount"), UNIT.days)
     fireEvent.change(input, { target: { value: String(5 * 365) } })
     fireEvent.click(saveButton())
     await waitFor(() => expect(save).toHaveBeenCalled())
@@ -399,6 +406,6 @@ describe("LimitSettingsCard", () => {
     render(<LimitSettingsCard card="test-runs" title="Тестові запуски" groups={[{ keys: ["Lease", "LeaseMax"] }]}
       units={{ Lease: ["hours"], LeaseMax: ["hours"] }} labelKey={(key) => `admin.limits.field.${key}`} />)
     fireEvent.click(await screen.findByRole("button", { name: t("error.load.retry") }))
-    expect(await screen.findByLabelText(starred(label("Lease")))).toHaveValue("36")
+    expect(await screen.findByLabelText(starred(label("Lease")))).toHaveValue(36)
   })
 })

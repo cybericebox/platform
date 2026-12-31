@@ -165,7 +165,7 @@ func TestResetTestRunSettings_DeletesTheKeyAndShowsDefaults(t *testing.T) {
 	got, err := uc.ResetTestRunSettings(context.Background())
 	require.NoError(t, err)
 	assert.False(t, got.Custom)
-	require.Len(t, got.Fields, 2)
+	require.Len(t, got.Fields, 3)
 	assert.Equal(t, int64(7200), got.Fields[0].Value)
 	assert.Equal(t, int64(28800), got.Fields[1].Value)
 }
@@ -229,7 +229,7 @@ func TestArchiveLimitsAndTestRunLeases_Sources(t *testing.T) {
 
 	leases, err := uc.TestRunLeases(context.Background())
 	require.NoError(t, err)
-	assert.Equal(t, exerciseModel.TestRunLeases{Lease: time.Hour, Max: 8 * time.Hour}, leases)
+	assert.Equal(t, exerciseModel.TestRunLeases{Lease: time.Hour, Max: 8 * time.Hour, LimitFactor: 15}, leases)
 }
 
 func TestGenericUpsert_TypedKeyRefused(t *testing.T) {
@@ -248,12 +248,12 @@ func TestTestRunLeases_ZeroDefaultsFallBackTo2hAnd8h(t *testing.T) {
 
 	leases, err := uc.TestRunLeases(context.Background())
 	require.NoError(t, err)
-	assert.Equal(t, exerciseModel.TestRunLeases{Lease: 2 * time.Hour, Max: 8 * time.Hour}, leases)
+	assert.Equal(t, exerciseModel.TestRunLeases{Lease: 2 * time.Hour, Max: 8 * time.Hour, LimitFactor: 15}, leases)
 
 	uc = NewPlatformSettingsUseCase(Dependencies{Repo: repo, RetentionDefaults: retentionModel.DefaultPolicy(), TestRunDefaults: exerciseModel.TestRunLeases{Lease: 3 * time.Hour}})
 	leases, err = uc.TestRunLeases(context.Background())
 	require.NoError(t, err)
-	assert.Equal(t, exerciseModel.TestRunLeases{Lease: 3 * time.Hour, Max: 8 * time.Hour}, leases, "each lease falls back on its own")
+	assert.Equal(t, exerciseModel.TestRunLeases{Lease: 3 * time.Hour, Max: 8 * time.Hour, LimitFactor: 15}, leases, "each lease falls back on its own")
 }
 
 // An env default outside its field bounds is named once at construction; a stored row that only fails because of
@@ -482,8 +482,11 @@ func TestArchiveLimits_EntryDefaultWithinTheMediaLimit(t *testing.T) {
 
 // A saved lease and the longest run never exceed what the calendar can book.
 func TestTestRunLeaseMax_IsTheCalendarBookingLimit(t *testing.T) {
-	require.Len(t, exerciseModel.TestRunFields, 2)
+	require.Len(t, exerciseModel.TestRunFields, 3)
 	for _, spec := range exerciseModel.TestRunFields {
+		if spec.Kind != platformSettingsModel.KindDuration {
+			continue
+		}
 		assert.Equal(t, int64(calModel.MaxBooking/time.Second), spec.Max, spec.Key)
 	}
 }

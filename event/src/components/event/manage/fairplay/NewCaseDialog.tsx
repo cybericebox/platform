@@ -69,13 +69,13 @@ export function NewCaseDialog({tasks, onClose, onAdded}: {tasks: CaseTask[]; onC
             : <form method="post" id={`${id}-form`} className="event-fairplay__form" onSubmit={submit} noValidate>
                 {errors.form && <p className="ib-form__error" role="alert">{errors.form}</p>}
                 <div className={`ib-field${errors.team ? " is-invalid" : ""}`}><span className="ib-field__label">{t("manage.fairplay.col.team")}</span>
-                    <EventSelect searchable ariaLabel={t("manage.fairplay.col.team")} value={teamID} placeholder={t("manage.fairplay.pickTeam")} invalid={!!errors.team} describedBy={errors.team ? `${id}-team-error` : undefined}
+                    <EventSelect searchable kind="team" ariaLabel={t("manage.fairplay.col.team")} value={teamID} placeholder={t("manage.fairplay.pickTeam")} invalid={!!errors.team} describedBy={errors.team ? `${id}-team-error` : undefined}
                         options={teams.data.map(team => ({value: team.ID, label: team.Name}))} onValueChange={value => {setTeamID(value); setErrors({});}} />
                     {errors.team && <p className="ib-field__error" id={`${id}-team-error`} role="alert">{errors.team}</p>}</div>
                 <div className="ib-field"><span className="ib-field__label">{t("manage.fairplay.module")}</span>
-                    <EventSelect searchable ariaLabel={t("manage.fairplay.module")} value={moduleID} options={[{value: anyModule, label: t("manage.fairplay.anyModule")}, ...modules.map(([value, label]) => ({value, label}))]} onValueChange={pickModule} /></div>
+                    <EventSelect searchable kind="task" ariaLabel={t("manage.fairplay.module")} value={moduleID} options={[{value: anyModule, label: t("manage.fairplay.anyModule")}, ...modules.map(([value, label]) => ({value, label}))]} onValueChange={pickModule} /></div>
                 <div className="ib-field"><span className="ib-field__label">{t("manage.fairplay.col.task")}</span>
-                    <EventSelect searchable ariaLabel={t("manage.fairplay.col.task")} value={taskID} options={[{value: noTask, label: t("manage.fairplay.noTask")}, ...listed.map(task => ({value: task.ID, label: task.Name, hint: task.ModuleName || undefined}))]} onValueChange={pickTask} /></div>
+                    <EventSelect searchable kind="task" ariaLabel={t("manage.fairplay.col.task")} value={taskID} options={[{value: noTask, label: t("manage.fairplay.noTask")}, ...listed.map(task => ({value: task.ID, label: task.Name, hint: task.ModuleName || undefined}))]} onValueChange={pickTask} /></div>
                 <div className={`ib-field${errors.note ? " is-invalid" : ""}`}>
                     <label className="ib-field__label" htmlFor={`${id}-note`}>{t("manage.fairplay.what")}</label>
                     <textarea id={`${id}-note`} className="ib-input" rows={3} maxLength={MAX_FAIRPLAY_REASON} value={note} aria-invalid={!!errors.note} aria-describedby={errors.note ? `${id}-note-error` : undefined} onChange={change => {setNote(change.target.value); setErrors({});}} />

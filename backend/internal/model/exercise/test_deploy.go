@@ -16,6 +16,8 @@ type TestDeploy struct {
 	Flags []DeployFlag
 	// Solved are the tasks the author has checked correctly in this deploy.
 	Solved []uuid.UUID
+	// Answers are the last answers the owner put in, by task; only the owner reads them.
+	Answers map[uuid.UUID]TestAnswer
 	// ExerciseID is the exercise of VersionID; filled when deploys are listed, not stored.
 	ExerciseID uuid.UUID
 	// Expired is true when the lease is over but the lab is not removed yet (filled when deploys are listed, not stored).

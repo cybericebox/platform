@@ -18,13 +18,14 @@ const (
 	NodeProfilesKey  = "node_profiles"
 )
 
-// Kind is how a field's integer is read: durations in seconds, sizes in bytes, counts as is.
+// Kind is how a field's integer is read: durations in seconds, sizes in bytes, factors in tenths, counts as is.
 type Kind string
 
 const (
 	KindDuration Kind = "duration"
 	KindSize     Kind = "size"
 	KindCount    Kind = "count"
+	KindFactor   Kind = "factor"
 )
 
 type (

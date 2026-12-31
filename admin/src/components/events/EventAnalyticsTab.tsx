@@ -50,10 +50,11 @@ function Kpis({ eventID, tag }: { eventID: string; tag: string }) {
 }
 
 /** The "Analytics" tab of an event: key figures, VPN and web proxy usage per participant, the integrity evidence table and a way to the event site. Read-only. */
-export function EventAnalyticsTab({ eventID, tag, canOpenJournal }: { eventID: string; tag: string; canOpenJournal: boolean }) {
+export function EventAnalyticsTab({ eventID, tag, canOpenJournal, infrastructure = true }: { eventID: string; tag: string; canOpenJournal: boolean; infrastructure?: boolean }) {
   return <div className="space-y-5">
     <Kpis eventID={eventID} tag={tag} />
-    <EventUsageTable eventID={eventID} />
+    {/* VPN and web access exist only with stands. */}
+    {infrastructure && <EventUsageTable eventID={eventID} />}
     <EventIntegrityTable eventID={eventID} tag={tag} canOpenJournal={canOpenJournal} />
   </div>
 }

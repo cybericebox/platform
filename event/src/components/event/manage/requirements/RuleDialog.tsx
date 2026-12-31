@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field"
 import { useT } from "@/i18n/useT"
 import {useState, type FormEvent} from "react";
 import {useQuery} from "@tanstack/react-query";
@@ -134,7 +135,7 @@ export function RuleDialog({eventID, formID, running, teamEvent, registrationMod
             {select(t("manage.requirements.rule.who"), kind, audienceOptions, audienceChange(setKind), option => t(`manage.requirements.audience.${option}`), !!refused.audience && "rule-audience-error")}
             {refused.audience && <p id="rule-audience-error" className="event-manage-validation" role="alert">{refused.audience}</p>}
             {kind === "teams_below_size" && <div className="event-manage-field"><label htmlFor="rule-below">{t("manage.requirements.rule.belowSize")}</label>
-                <input id="rule-below" className="event-manage-input requirements-narrow" type="number" min={1} step={1} value={Number.isFinite(belowSize) ? belowSize : ""} onChange={event => audienceChange(setBelowSize)(event.target.value === "" ? Number.NaN : Number(event.target.value))}
+                <PlainNumberField id="rule-below" className="event-manage-input requirements-narrow" min={1} step={1} value={Number.isFinite(belowSize) ? belowSize : ""} onChange={event => audienceChange(setBelowSize)(event.target.value === "" ? Number.NaN : Number(event.target.value))}
                     aria-invalid={(touched && !audienceOk) || undefined} aria-describedby={touched && !audienceOk ? "rule-below-error" : undefined} />
                 {touched && !audienceOk && <p id="rule-below-error" className="event-manage-validation" role="alert">{t("manage.requirements.rule.belowSizeInvalid")}</p>}</div>}
             {kind === "by_answer" && <div className="requirements-answer">

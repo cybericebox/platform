@@ -1,0 +1,33 @@
+/* What the player needs besides its colours (player-look.css, made by the designer). */
+/* With a pointer, a copy button shows on its own block or line (and to the keyboard); its place is always kept. A fresh
+   «copied» mark stays. Files follow the same way through row-icons.css. */
+@media (hover: hover) and (pointer: fine) {
+  html[data-player] :is([data-copy-block], [data-copy-row]) [data-copy-button]:not([data-copied]) { opacity: 0; }
+  html[data-player] :is([data-copy-block], [data-copy-row]):is(:hover, :has(:focus-visible)) [data-copy-button],
+  html[data-player] dt:hover + [data-copy-row] [data-copy-button] { opacity: 1; }
+}
+/* the drawn cover stands on the sheet's own tokens */
+html[data-player] .player-sheet .ib-cover.ib-cover { --g: var(--ib-hero); --i: var(--ib-ink); --a: var(--ib-accent); }
+/* the answer's button is small; its width still holds the busy words, so nothing jumps */
+html[data-player] .player-sheet .player-check { padding-inline: 8px; }
+html[data-player] .player-sheet .player-check .ib-btn__face--busy { column-gap: 3px; }
+/* The chosen step or tab looks heavier without getting wider: a stroke leaves the glyphs' widths alone, so no line breaks
+   anew and nothing under it moves. */
+html[data-player] :is(.player-rail [aria-current="step"], .player-tabs [aria-selected="true"], .player-author-tabs [aria-selected="true"]) { -webkit-text-stroke: .4px currentColor; }
+html[data-player] .player-rail [aria-current="step"] .text-xs { -webkit-text-stroke: 0; }
+/* a ready line to copy is one box, not a box inside a box */
+html[data-player] .player-sheet [data-copy-block][data-copy-block] code { background: transparent; }
+/* a fixed set of square tiles: icon above a short word, no wire; ending the run is the red one */
+html[data-player] .player-tile { display: flex; width: 74px; height: 52px; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 8px; font-size: 11px; line-height: 14px; white-space: nowrap; font-weight: 600; color: var(--f-head); }
+html[data-player] .player-tile:hover:not(:disabled) { background: color-mix(in srgb, #FFFFFF 10%, transparent); }
+html[data-player] .player-tile:disabled { opacity: .45; }
+html[data-player] .player-tile-end, html[data-player] .player-tile-end:hover:not(:disabled) { background: var(--f-dangersolid); color: #FFFFFF; }
+html[data-player] .player-tile-end:hover:not(:disabled) { filter: brightness(1.1); }
+/* one step up everywhere: the page must not read as a shrunken one */
+html[data-player][data-player-theme] .player-sheet :is(.text-sm, li span.text-sm, article p) { font-size: 16px; }
+html[data-player][data-player-theme] .player-sheet .text-xs { font-size: 14px; }
+html[data-player][data-player-theme] .player-rail .text-sm { font-size: 15px; }
+html[data-player][data-player-theme] .player-rail .text-xs { font-size: 13px; }
+html[data-player][data-player-theme] .player-tabs [role="tab"] { font-size: 16px; }
+html[data-player][data-player-theme] .player-head .player-time { font-size: 19px; }
+html[data-player][data-player-theme] .player-steps { background: var(--s-task); border-color: var(--s-line); }

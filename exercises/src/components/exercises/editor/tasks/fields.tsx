@@ -1,5 +1,6 @@
 "use client"
 
+import { NumberField } from "@ui/controls/number-field"
 import { useState, type ReactNode } from "react"
 import { Controller, useFormContext } from "react-hook-form"
 import { Input } from "@/components/ui/input"
@@ -44,12 +45,13 @@ export function TextControl({ path, disabled, mono, placeholder, ariaLabel, inpu
 }) {
   const { control } = useFormContext()
   const error = useFieldError(path)
-  return <Controller control={control} name={path} render={({ field }) => (
-    <Input {...fieldProps(path, error)} name={field.name} ref={field.ref} value={(field.value as string | undefined) ?? ""} disabled={disabled}
-      placeholder={placeholder} aria-label={ariaLabel} inputMode={inputMode} maxLength={maxLength} spellCheck={false} autoComplete="off"
+  return <Controller control={control} name={path} render={({ field }) => {
+    const Box = inputMode === "numeric" ? NumberField : Input
+    return <Box {...fieldProps(path, error)} name={field.name} ref={field.ref} value={(field.value as string | undefined) ?? ""} disabled={disabled}
+      placeholder={placeholder} aria-label={ariaLabel} {...(inputMode === "numeric" ? {} : { inputMode })} maxLength={maxLength} spellCheck={false} autoComplete="off"
       className={cn(mono && "font-mono", className)} onBlur={field.onBlur}
       onChange={(event) => { field.onChange(event.target.value); onValue?.(event.target.value) }} />
-  )} />
+  }} />
 }
 
 /** An expected-value field with the token picker (answers and schema variables by name). */

@@ -34,8 +34,8 @@ describe("formatBytes", () => {
 
 describe("agentDisplayName", () => {
   it("shows the translated label for the configured primary agent regardless of stored name", () => {
-    expect(agentDisplayName({ Key: "configured-primary", Name: "" })).toBe("Основний агент")
-    expect(agentDisplayName({ Key: "configured-primary", Name: "Configured primary agent" })).toBe("Основний агент")
+    expect(agentDisplayName({ Key: "configured-primary", Name: "" })).toBe("Основний кластер")
+    expect(agentDisplayName({ Key: "configured-primary", Name: "Configured primary agent" })).toBe("Основний кластер")
   })
   it("falls back from name to key for other agents", () => {
     expect(agentDisplayName({ Key: "a", Name: "Lab A" })).toBe("Lab A")

@@ -132,6 +132,15 @@ func (u *ExerciseUseCase) authorNames(ctx context.Context, authors ...uuid.NullU
 	return names
 }
 
+// PeopleNames are the first and last names of the people; a person without them or unknown is left out.
+func (u *ExerciseUseCase) PeopleNames(ctx context.Context, ids []uuid.UUID) map[uuid.UUID]string {
+	people := make([]uuid.NullUUID, len(ids))
+	for i, id := range ids {
+		people[i] = uuid.NullUUID{UUID: id, Valid: id != uuid.Nil}
+	}
+	return u.authorNames(ctx, people...)
+}
+
 // SpreadWarnPercent is the variant difference above which the editor warns.
 const SpreadWarnPercent = 25
 

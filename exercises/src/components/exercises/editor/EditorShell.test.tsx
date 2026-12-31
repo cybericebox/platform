@@ -64,8 +64,9 @@ describe("editor shell", () => {
   it("choosing a variant selects it and opens its subtasks; «all variants» opens the table", () => {
     render(<Harness />)
     fireEvent.keyDown(screen.getByRole("button", { name: /ed\.shell\.variant\.trigger/ }), { key: "ArrowDown" })
+    // chosen where one is: the tab stays, the variant holds for every tab
     fireEvent.click(screen.getAllByRole("menuitemradio")[2])
-    expect(screen.getByTestId("pos")).toHaveTextContent("tasks:2")
+    expect(screen.getByTestId("pos")).toHaveTextContent("general:2")
     fireEvent.keyDown(screen.getByRole("button", { name: /ed\.shell\.variant\.trigger/ }), { key: "ArrowDown" })
     fireEvent.click(screen.getByRole("menuitem", { name: /ed\.shell\.variant\.all/ }))
     expect(screen.getByTestId("pos")).toHaveTextContent("variants:")

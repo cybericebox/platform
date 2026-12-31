@@ -93,10 +93,50 @@ func (u *EventUseCase) AttachExercise(ctx context.Context, eventID uuid.UUID, in
 // with infrastructure only when the event allows it, and without a task checked by the state of
 // the lab (that kind belongs to the Academy: an attach, an update to a newer version and a revert all refuse it).
 func (u *EventUseCase) attachableVersion(ctx context.Context, eventID, versionID, by uuid.UUID, currentOnly bool) (exerciseModel.ExerciseVersion, exerciseModel.Exercise, error) {
-	// Who connects a module, or a version of it, uses it and so needs the use of it.
-	return u.loadVersion(ctx, eventID, versionID, currentOnly, true, func(entry exerciseModel.Exercise) (bool, error) {
-		return u.exercises.UsableBy(ctx, entry.ID, by, eventID)
+	// Who connects a module, or a version of it, uses it and so needs the use of it. Through "all events" that is the
+	// accepted version and no other (also when a later one is published); a version the event used already stays.
+	accepted := false
+	version, entry, err := u.loadVersion(ctx, eventID, versionID, false, true, func(entry exerciseModel.Exercise) (bool, error) {
+		may, directly, mayErr := u.exercises.VersionForEvent(ctx, entry.ID, by, eventID)
+		if mayErr != nil || directly {
+			return directly, mayErr
+		}
+		if may == uuid.Nil {
+			return false, nil
+		}
+		if may == versionID {
+			accepted = true
+			return true, nil
+		}
+		return u.eventExercises.PinsVersion(ctx, eventID, entry.ID, versionID)
 	})
+	if err == nil && currentOnly && !accepted && version.Status != exerciseModel.VersionStatusPublished {
+		err = eventExerciseModel.ErrEventExerciseVersionNotPublished.Err()
+	}
+	if err != nil {
+		return exerciseModel.ExerciseVersion{}, exerciseModel.Exercise{}, err
+	}
+	return version, entry, nil
+}
+
+// latestFor is the version the attachment would move to for this person: the latest published one, or the accepted one
+// when they have the module only through "all events".
+func (u *EventUseCase) latestFor(ctx context.Context, eventID, exerciseID, by uuid.UUID) (uuid.UUID, error) {
+	entry, err := u.exercises.GetByID(ctx, exerciseID)
+	if err != nil {
+		return uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get exercise").Err()
+	}
+	if !entry.PublishedVersionID.Valid {
+		return uuid.Nil, eventExerciseModel.ErrEventExerciseVersionNotPublished.Err()
+	}
+	may, _, err := u.exercises.VersionForEvent(ctx, exerciseID, by, eventID)
+	if err != nil {
+		return uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
+	}
+	if may == uuid.Nil {
+		return uuid.Nil, eventExerciseModel.ErrEventExerciseNotAvailable.Err()
+	}
+	return may, nil
 }
 
 // shownVersion is attachableVersion without the state-task rule, for what only shows a version (a preview of a catalog
@@ -125,7 +165,11 @@ func (u *EventUseCase) pinnedOrUsable(ctx context.Context, eventID uuid.UUID, en
 	if err != nil || pinned {
 		return pinned, err
 	}
-	return u.exercises.UsableBy(ctx, entry.ID, viewerOf(ctx), eventID)
+	may, directly, err := u.exercises.VersionForEvent(ctx, entry.ID, viewerOf(ctx), eventID)
+	if err != nil {
+		return false, err
+	}
+	return directly || may == versionID, nil
 }
 
 func (u *EventUseCase) loadVersion(ctx context.Context, eventID, versionID uuid.UUID, currentOnly, forbidStateTasks bool, allowed func(exerciseModel.Exercise) (bool, error)) (exerciseModel.ExerciseVersion, exerciseModel.Exercise, error) {
@@ -409,15 +453,8 @@ func (u *EventUseCase) UpdateEventExercise(ctx context.Context, eventID, eventEx
 	target := uuid.Nil
 	if versionID != nil {
 		target = *versionID
-	} else {
-		entry, getErr := u.exercises.GetByID(ctx, link.ExerciseID)
-		if getErr != nil {
-			return EventExerciseView{}, model.ErrPlatform.WithError(getErr).WithMessage("Failed to get exercise").Err()
-		}
-		if !entry.PublishedVersionID.Valid {
-			return EventExerciseView{}, eventExerciseModel.ErrEventExerciseVersionNotPublished.Err()
-		}
-		target = entry.PublishedVersionID.UUID
+	} else if target, err = u.latestFor(ctx, eventID, link.ExerciseID, by); err != nil {
+		return EventExerciseView{}, err
 	}
 	version, entry, err := u.attachableVersion(ctx, eventID, target, by, true)
 	if err != nil {
@@ -488,7 +525,7 @@ func (u *EventUseCase) ForkEventExercise(ctx context.Context, eventID, eventExer
 	}
 	version := exerciseModel.ExerciseVersion{ID: uuid.Must(uuid.NewV7()), ExerciseID: fork.ID, Status: exerciseModel.VersionStatusPublished,
 		Name: fork.Name, Description: fork.Description, Tags: fork.Tags,
-		AdminNote: pinned.AdminNote, Narrative: pinned.Narrative, Sources: pinned.Sources, Variants: pinned.Variants, CreatedAt: now, CreatedBy: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}, PublishedAt: &now}
+		AdminNote: pinned.AdminNote, Narrative: pinned.Narrative, ExpectedMinutes: pinned.ExpectedMinutes, Sources: pinned.Sources, Variants: pinned.Variants, CreatedAt: now, CreatedBy: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}, PublishedAt: &now}
 	// The copy carries the pinned topology, so it asks for what the task asks for now; the gate still looks.
 	if err = u.requireReservedForChange(ctx, eventID, link, version, now); err != nil {
 		return EventExerciseView{}, err

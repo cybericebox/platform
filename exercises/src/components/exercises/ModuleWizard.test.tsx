@@ -35,6 +35,31 @@ beforeEach(() => {
   vi.mocked(saveDraft).mockResolvedValue({} as never)
 })
 
+describe("ModuleWizard: the ways", () => {
+  const show = (onImport = vi.fn()) => render(<ModuleWizard access={access} eventId={null} userId="u1" brain canImport onImport={onImport} onClose={vi.fn()} />)
+  const way = (name: string) => screen.getByRole("button", { name: new RegExp(`^exercises\\.create\\.way\\.${name}`) })
+
+  it("goes on at a press, with no «Next» and nothing chosen before", () => {
+    const onImport = vi.fn()
+    show(onImport)
+    expect(screen.queryByRole("button", { name: "ui.wizard.next" })).toBeNull()
+    expect(screen.queryByRole("radio")).toBeNull()
+    fireEvent.click(way("archive"))
+    expect(onImport).toHaveBeenCalled()
+  })
+
+  it("walks the rows with the arrows and comes back to them from the first step", () => {
+    show()
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "ArrowDown" })
+    expect(document.activeElement).toBe(way("own"))
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "ArrowUp" })
+    expect(document.activeElement).toBe(way("archive"))
+    fireEvent.click(way("own"))
+    fireEvent.click(screen.getByRole("button", { name: "ui.wizard.back" }))
+    expect(way("own")).toBeInTheDocument()
+  })
+})
+
 describe("ModuleWizard: the first task", () => {
   it("is saved with its text and flag, and the module opens for editing", async () => {
     toTask()

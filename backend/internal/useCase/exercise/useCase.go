@@ -113,6 +113,9 @@ func (u *ExerciseUseCase) SetVPNConfigAudit(a IVPNConfigAudit) {
 type IProposalInbox interface {
 	ProposalSubmitted(ctx context.Context, p inboxUseCase.Proposal) error
 	ProposalDecided(ctx context.Context, p inboxUseCase.Proposal, approved bool, by uuid.UUID) error
+	ProposalReturned(ctx context.Context, p inboxUseCase.Proposal, by uuid.UUID) error
+	ProposalWithdrawn(ctx context.Context, proposalID uuid.UUID) error
+	SharingClosed(ctx context.Context, p inboxUseCase.Proposal, author uuid.UUID) error
 }
 
 // IImportInbox tells the user who started a background task import how it ended (satisfied by

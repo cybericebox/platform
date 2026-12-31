@@ -128,7 +128,7 @@ func (u *ExerciseUseCase) insertCopyDraft(ctx context.Context, copyOf exerciseMo
 	version := exerciseModel.ExerciseVersion{
 		ID: uuid.Must(uuid.NewV7()), ExerciseID: copyOf.ID, Status: exerciseModel.VersionStatusDraft,
 		Name: copyOf.Name, Description: copyOf.Description, Tags: copyOf.Tags,
-		AdminNote: content.AdminNote, Narrative: content.Narrative, Sources: sources, Variants: variants, CreatedAt: time.Now(),
+		AdminNote: content.AdminNote, Narrative: content.Narrative, ExpectedMinutes: content.ExpectedMinutes, Sources: sources, Variants: variants, CreatedAt: time.Now(),
 		CreatedBy: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil},
 	}
 	if _, err := u.exercises.InsertImportedVersion(ctx, version); err != nil {

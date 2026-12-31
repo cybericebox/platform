@@ -1,7 +1,7 @@
 import type { LimitKind } from "@/api/platformLimits"
 
-/** Display units of typed limits: durations are stored in seconds, sizes in bytes. */
-export type Unit = "hours" | "days" | "years" | "MiB" | "GiB"
+/** Display units of typed limits: durations are stored in seconds, sizes in bytes, factors in tenths. */
+export type Unit = "hours" | "days" | "years" | "MiB" | "GiB" | "times"
 
 const HOUR = 3600
 const DAY = 24 * HOUR
@@ -12,9 +12,10 @@ export const UNIT_FACTOR: Record<Unit, number> = {
   years: 365 * DAY,
   MiB: 1024 * 1024,
   GiB: 1024 * 1024 * 1024,
+  times: 10,
 }
 
-const UNIT_KIND: Record<Unit, LimitKind> = { hours: "duration", days: "duration", years: "duration", MiB: "size", GiB: "size" }
+const UNIT_KIND: Record<Unit, LimitKind> = { hours: "duration", days: "duration", years: "duration", MiB: "size", GiB: "size", times: "factor" }
 
 /** The largest allowed unit that divides the value exactly, else the smallest one; none for counts. */
 export function bestUnit(kind: LimitKind, value: number, allowed: Unit[]): Unit | undefined {
@@ -24,7 +25,10 @@ export function bestUnit(kind: LimitKind, value: number, allowed: Unit[]): Unit 
 }
 
 export function toBase(amount: number, unit: Unit | undefined): number {
-  return unit ? amount * UNIT_FACTOR[unit] : amount
+  const base = unit ? amount * UNIT_FACTOR[unit] : amount
+  // A decimal amount (1.1 times) is a whole base value up to the noise of binary fractions.
+  const whole = Math.round(base)
+  return Math.abs(base - whole) < 1e-9 ? whole : base
 }
 
 export function fromBase(value: number, unit: Unit | undefined): number {

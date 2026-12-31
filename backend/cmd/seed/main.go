@@ -43,6 +43,8 @@ func run() error {
 		keep         = flag.Bool("keep-passwords", false, "leave the passwords of the accounts that exist and write no credentials file")
 		people       = flag.Bool("catalog-people", false, "only add to a seeded database what the catalog is looked at with: Cyber Brain for an ordinary author, proposals, readers of a module with a stand")
 		peopleAccess = flag.Bool("catalog-access", false, "with --catalog-people: give those people their rights; without it the rights are taken back")
+		proposals    = flag.Bool("proposals", false, "only add to a seeded database the offers of modules to all events, one of every state; no right is given to anybody")
+		steps        = flag.Bool("steps", false, "only add to a seeded database the module \"[seed] Stages\" (steps with several questions)")
 		allowRemote  = flag.Bool("allow-remote", false, "allow a database that is not on this machine")
 	)
 	flag.StringVar(&lab.endpoint, "lab-endpoint", "", "connect the laboratory agent at host:port first (with --lab-ca and --lab-token-file)")
@@ -118,8 +120,21 @@ func run() error {
 	}
 	ctx := context.Background()
 
+	if *steps {
+		return seeder.SeedSteps(ctx, os.Stdout)
+	}
+
+	if *proposals {
+		names, seedErr := seeder.SeedProposals(ctx, os.Stdout)
+		if seedErr != nil {
+			return seedErr
+		}
+		fmt.Printf("\nAuthor: %s.\n", names.Author)
+		return nil
+	}
+
 	if *people {
-		names, seedErr := seeder.SeedCatalogPeople(ctx, []string{opts.EventTag, seed.StandEventTag}, *peopleAccess, os.Stdout)
+		names, seedErr := seeder.SeedCatalogPeople(ctx, *peopleAccess, os.Stdout)
 		if seedErr != nil {
 			return seedErr
 		}

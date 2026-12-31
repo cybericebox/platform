@@ -35,7 +35,7 @@ export function errorTitle(title: string): string {
   return known ? t(known[1]) : text || title
 }
 
-export const errorGroupHref = (id: string, ref?: string) => `/errors/?group=${encodeURIComponent(id)}${ref ? `&ref=${encodeURIComponent(ref)}` : ""}`
+export const errorGroupHref = (id: string, ref?: string) => `/logs/errors/?group=${encodeURIComponent(id)}${ref ? `&ref=${encodeURIComponent(ref)}` : ""}`
 
 export const STATUS_TONE: Record<ErrorStatus, string> = {
   open: "bg-[var(--ib-danger-bg)] text-[var(--ib-danger)]",

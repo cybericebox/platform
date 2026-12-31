@@ -28,6 +28,15 @@ func (f *fakeProposalInbox) ProposalDecided(_ context.Context, p inboxUseCase.Pr
 	f.decided, f.approved, f.by = append(f.decided, p), append(f.approved, approved), append(f.by, by)
 	return f.err
 }
+func (f *fakeProposalInbox) ProposalReturned(_ context.Context, p inboxUseCase.Proposal, by uuid.UUID) error {
+	f.decided, f.by = append(f.decided, p), append(f.by, by)
+	return f.err
+}
+func (f *fakeProposalInbox) ProposalWithdrawn(context.Context, uuid.UUID) error { return f.err }
+
+func (f *fakeProposalInbox) SharingClosed(context.Context, inboxUseCase.Proposal, uuid.UUID) error {
+	return f.err
+}
 
 // TestRejectProposal_ReportsDecisionToInbox: the rejection reaches the inbox
 // (resolving the admins' request, telling the proposer); an inbox failure
@@ -43,6 +52,7 @@ func TestRejectProposal_ReportsDecisionToInbox(t *testing.T) {
 		}, nil)
 		q.EXPECT().DecideExerciseProposal(gomock.Any(), gomock.Any()).Return(int64(1), nil)
 		q.EXPECT().GetExerciseByID(gomock.Any(), exerciseID).Return(postgres.Exercise{ID: exerciseID, Name: "Web"}, nil)
+		q.EXPECT().ListExerciseProposals(gomock.Any(), gomock.Any()).Return([]postgres.ListExerciseProposalsRow{{ID: proposalID, ExerciseID: exerciseID, Status: 2}}, nil)
 		inbox := &fakeProposalInbox{err: inboxErr}
 		uc := exercise.NewExerciseUseCase(exercise.Dependencies{Rights: everyRight(), Repo: q, Media: newFakeMedia()})
 		uc.SetProposalInbox(inbox)

@@ -142,31 +142,29 @@ func (s *vsSeed) solve(t *testing.T, teamChallengeID uuid.UUID) {
 func (s *vsSeed) counters(t *testing.T) map[string]int64 {
 	t.Helper()
 	ctx := context.Background()
-	issued, err := s.db.Queries.ListExerciseVariantIssues(ctx, s.exerciseID)
+	marks, err := s.db.Queries.ListExerciseVariantMarks(ctx, postgres.ListExerciseVariantMarksParams{
+		ExerciseID: s.exerciseID, AllEvents: true, VisibleEvents: []uuid.UUID{},
+	})
 	if err != nil {
-		t.Fatalf("list variant issues: %v", err)
-	}
-	tasks, err := s.db.Queries.ListExerciseVariantTaskSolves(ctx, s.exerciseID)
-	if err != nil {
-		t.Fatalf("list variant task solves: %v", err)
-	}
-	depths, err := s.db.Queries.ListExerciseVariantSolveDepths(ctx, s.exerciseID)
-	if err != nil {
-		t.Fatalf("list variant solve depths: %v", err)
+		t.Fatalf("list variant marks: %v", err)
 	}
 	out := map[string]int64{}
-	for _, row := range issued {
-		key := vsName(row.ExerciseVersionID) + "/" + vsName(row.VariantID)
-		out[key+" issued"] = row.Issued
-		out[key+" solved"] += 0
-	}
-	for _, row := range depths {
-		if row.SolvedTasks >= 2 {
-			out[vsName(row.ExerciseVersionID)+"/"+vsName(row.VariantID)+" solved"] += row.Teams
+	solvedTasks := map[string]map[uuid.UUID]int{}
+	for _, mark := range marks {
+		key := vsName(mark.ExerciseVersionID) + "/" + vsName(mark.VariantID)
+		if mark.TaskID == uuid.Nil {
+			out[key+" issued"]++
+			out[key+" solved"] += 0
+			continue
 		}
-	}
-	for _, row := range tasks {
-		out[vsName(row.ExerciseVersionID)+"/"+vsName(row.VariantID)+"/"+vsName(row.TaskID)+" solved"] = row.Solved
+		out[key+"/"+vsName(mark.TaskID)+" solved"]++
+		if solvedTasks[key] == nil {
+			solvedTasks[key] = map[uuid.UUID]int{}
+		}
+		solvedTasks[key][mark.EventTeamID]++
+		if solvedTasks[key][mark.EventTeamID] == 2 {
+			out[key+" solved"]++
+		}
 	}
 	return out
 }

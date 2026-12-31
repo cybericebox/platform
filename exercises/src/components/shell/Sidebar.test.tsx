@@ -9,6 +9,8 @@ const state = vi.hoisted(() => ({ path: "/", admin: true, segment: null as strin
 vi.mock("next/navigation", () => ({ usePathname: () => state.path, useSelectedLayoutSegment: () => state.segment }))
 vi.mock("./AccessContext", () => ({ useExerciseAccess: () => ({ access: { IsAdmin: state.admin } }) }))
 vi.mock("@/lib/useBackLink", () => ({ useBackLink: () => null }))
+const labs = vi.hoisted(() => ({ may: false, count: 0, open: vi.fn() }))
+vi.mock("./MyLabs", () => ({ useMyLabs: () => ({ ...labs, items: [] }) }))
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 
 function Drawer() {
@@ -18,7 +20,20 @@ function Drawer() {
 }
 
 describe("catalog sidebar", () => {
-  beforeEach(() => { state.path = "/"; state.admin = true; state.segment = null })
+  beforeEach(() => { state.path = "/"; state.admin = true; state.segment = null; labs.may = false; labs.count = 0 })
+
+  it("has «My stands» after the catalog for who may test, with the count, and opens the list without leaving the page", () => {
+    labs.may = true
+    labs.count = 2
+    const onNavigate = vi.fn()
+    render(<Sidebar onNavigate={onNavigate} />)
+    const item = screen.getByRole("button", { name: /exercises\.nav\.stands/ })
+    expect(item).toHaveTextContent("2")
+    expect(screen.getByRole("navigation").children[1].contains(item) || screen.getByRole("navigation").children[1] === item).toBe(true)
+    fireEvent.click(item)
+    expect(labs.open).toHaveBeenCalledOnce()
+    expect(onNavigate).toHaveBeenCalledOnce()
+  })
 
   it("links catalog, guide and proposals with the active section and navigation callback", () => {
     const onNavigate = vi.fn()
@@ -31,7 +46,7 @@ describe("catalog sidebar", () => {
   })
 
   it("marks the guide item active on /guide pages and the catalog item inactive", () => {
-    state.path = "/guide/prapory/"
+    state.path = "/guide/answers/"
     render(<Sidebar />)
     expect(screen.getByRole("link", { name: "exercises.nav.guide" })).toHaveAttribute("aria-current", "page")
     expect(screen.getByRole("link", { name: "exercises.nav.catalog" })).not.toHaveAttribute("aria-current")

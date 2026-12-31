@@ -9,7 +9,7 @@
    Markup:
      <div class="ib-service-down" data-ib-service-down>
        <div class="ib-service-down__card" role="alertdialog" aria-modal="true" aria-labelledby="sd-t" aria-describedby="sd-d" tabindex="-1">
-         <img class="ib-service-down__crest" src="assets/crest-64.png" width="36" height="36" alt="">
+         <img class="ib-service-down__crest" src="assets/crest.webp" width="36" height="36" alt="">
          <h2 class="ib-service-down__title" id="sd-t">Сервер тимчасово недоступний</h2>
          <p class="ib-service-down__text" id="sd-d">Сторінка оновиться сама, щойно сервер відповість.</p>
          <p class="ib-service-down__status" role="status" aria-live="polite">Наступна спроба через 12 с</p>

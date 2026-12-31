@@ -76,7 +76,7 @@ export function DossierTab({ dossier, topology, status, selected, onSelect }: {
     <p className="text-sm text-muted-foreground">{t("ed.d.dossier.intro")}</p>
     <Section id="dossier-links" title={t("ed.d.dossier.links")}>
       {data.Links.length === 0
-        ? <EmptyState compact message={t("ed.d.dossier.noLinks")} />
+        ? <EmptyState kind="link" compact message={t("ed.d.dossier.noLinks")} />
         : <ol className="min-w-0 space-y-2">{data.Links.map((link) => {
           const line = lineFor(link)
           const command = t("ed.d.dossier.command", { path: link.Path })
@@ -95,7 +95,7 @@ export function DossierTab({ dossier, topology, status, selected, onSelect }: {
     </Section>
     <Section id="dossier-forbidden" title={t("ed.d.dossier.forbidden")}>
       {data.Forbidden.length === 0
-        ? <EmptyState compact message={t("ed.d.dossier.noForbidden")} />
+        ? <EmptyState kind="forbidden" compact message={t("ed.d.dossier.noForbidden")} />
         : <ul className="flex flex-wrap gap-2">{data.Forbidden.map((name) => <li key={name} data-forbidden={name}
           className="inline-flex h-7 items-center gap-1.5 rounded-sm border border-border px-2 text-sm text-foreground">
           <Ban aria-hidden="true" className="h-4 w-4 text-destructive" /><span>{t("ed.d.dossier.forbiddenDevice", { device: name })}</span>
@@ -103,7 +103,7 @@ export function DossierTab({ dossier, topology, status, selected, onSelect }: {
     </Section>
     <Section id="dossier-credentials" title={t("ed.d.dossier.credentials")}>
       {data.Credentials.length === 0
-        ? <EmptyState compact message={t("ed.d.dossier.noCredentials")} />
+        ? <EmptyState kind="key" compact message={t("ed.d.dossier.noCredentials")} />
         : <ul className="min-w-0 space-y-2">{data.Credentials.map((credential, index) => {
           const where = credential.Port ? t("ed.d.dossier.at", { device: credential.Device, port: credential.Port }) : credential.Device
           return <li key={index} data-dossier-credential={index} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-lg border border-border p-3">

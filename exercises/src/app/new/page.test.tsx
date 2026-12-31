@@ -91,7 +91,8 @@ describe("new exercise page", () => {
     expect(toast.success).toHaveBeenCalledWith("admin.exPage.toast.created")
     expect(screen.getByRole("heading", { name: "Buffer overflow" })).toBeInTheDocument()
     expect(screen.getByText("admin.exPage.save.saved")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "admin.exPage.action.save" })).toBeInTheDocument()
+    // Once made, it saves itself like any draft: the button only leaves editing.
+    expect(screen.getByRole("button", { name: "admin.exPage.action.done" })).toBeInTheDocument()
     fireEvent.keyDown(screen.getByRole("button", { name:"admin.exPage.action.more" }), { key:"ArrowDown" })
     expect(screen.getByRole("menuitem", { name:"admin.exPage.action.history" })).toBeInTheDocument()
   })
@@ -261,6 +262,6 @@ describe("new exercise page", () => {
   it("refuses without exercises.write", () => {
     h.perms = new Set(["exercises.read"])
     render(<NewExercisePage />)
-    expect(screen.getByRole("alert")).toHaveTextContent("admin.ex.create.forbidden")
+    expect(screen.getByRole("status")).toHaveTextContent("admin.ex.create.forbidden")
   })
 })

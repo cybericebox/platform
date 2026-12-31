@@ -58,6 +58,7 @@ func (g *eventPreviewGate) ExtendEventTestLab(context.Context, uuid.UUID, uuid.U
 // A preview lab started before previews ran on the author's lease keeps its event path until it ends.
 func TestLegacyEventPreviewCleanupNeverTouchesAuthorsOtherGroup(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().SetExerciseTestDeployEndingAt(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
 	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, eventID, id := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	preview := postgres.ExerciseTestDeployment{ID: id, CreatedBy: owner, EventID: uuid.NullUUID{UUID: eventID, Valid: true}, GroupName: legacyPreviewGroup(eventID, owner), LabName: "preview", ExpiresAt: time.Now().Add(time.Hour)}

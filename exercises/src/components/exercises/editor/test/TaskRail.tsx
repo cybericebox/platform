@@ -1,7 +1,7 @@
 "use client"
 
 import { useT } from "@/i18n/useT"
-import { BookOpen, Check, ChevronLeft, ChevronRight, Lock, PanelLeftClose, PanelLeftOpen } from "lucide-react"
+import { BookOpen, Check, Lock, PanelLeftClose, PanelLeftOpen } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
@@ -76,23 +76,4 @@ export function TaskRail({ tasks, intro, selectedId, onSelect, compact = false, 
       })}
     </nav>
   </aside>
-}
-
-/** Below the medium width the rail becomes "1 of 3 · Name" with arrows. */
-export function TaskSwitcher({ tasks, intro, selectedId, onSelect }: { tasks: RailTask[]; intro?: boolean; selectedId: string | null; onSelect: (id: string) => void }) {
-  const t = useT()
-  const ids = [...(intro ? [INTRO] : []), ...tasks.map((task) => task.id)]
-  const at = Math.max(0, ids.indexOf(selectedId ?? ""))
-  const index = tasks.findIndex((task) => task.id === ids[at])
-  const task = tasks[index]
-  if (!ids.length) return null
-  return <nav aria-label={t("ed.d.rail.nav")} className="flex items-center gap-2 border-b border-border px-3 py-2 md:hidden">
-    <HoverTooltip text={t("ed.d.rail.prev")}>
-      <Button type="button" variant="ghost" size="icon" aria-label={t("ed.d.rail.prev")} disabled={at === 0} onClick={() => onSelect(ids[at - 1])}><ChevronLeft aria-hidden="true" size={18} /></Button>
-    </HoverTooltip>
-    <p className="min-w-0 flex-1 truncate text-center text-sm">{task && <><span className="text-muted-foreground">{t("ed.d.rail.position", { n: index + 1, total: tasks.length })}</span> · </>}<span className="font-medium text-foreground">{task ? task.name : t("ed.d.intro.title")}</span></p>
-    <HoverTooltip text={t("ed.d.rail.next")}>
-      <Button type="button" variant="ghost" size="icon" aria-label={t("ed.d.rail.next")} disabled={at === ids.length - 1} onClick={() => onSelect(ids[at + 1])}><ChevronRight aria-hidden="true" size={18} /></Button>
-    </HoverTooltip>
-  </nav>
 }

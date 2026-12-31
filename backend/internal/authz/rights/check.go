@@ -273,6 +273,16 @@ func (c *Checker) Appointed(ctx context.Context, userID uuid.UUID, want []Right)
 	return events, false, nil
 }
 
+// FullAccess reports whether the person holds the built-in role of full access on everything.
+func (c *Checker) FullAccess(ctx context.Context, userID uuid.UUID) (bool, error) {
+	g, err := c.grants(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	now := c.now()
+	return slices.ContainsFunc(g.All, func(grant Grant) bool { return grant.Full && grant.live(now) }), nil
+}
+
 // RoleSet is what a stored role gives: its rights, or every right for the built-in role of full access.
 func RoleSet(builtin bool, names []string) Set {
 	if builtin {

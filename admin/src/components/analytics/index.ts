@@ -1,6 +1,5 @@
 export { AnalyticsBlock } from "./AnalyticsBlock"
 export { AnalyticsChart } from "./AnalyticsChart"
-export { AutoRefresh } from "./AutoRefresh"
 export { CsvExportButton } from "./CsvExportButton"
 export { DataTable, type Column } from "./DataTable"
 export { KpiTile } from "./KpiTile"

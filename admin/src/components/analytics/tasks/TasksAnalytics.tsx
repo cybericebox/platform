@@ -7,11 +7,12 @@ import { AnalyticsChart, KpiTile, barOption, hBarOption, useAnalyticsResource } 
 import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
 import { formatCount, formatPercent } from "@/components/analytics/events/format"
 import type { TasksAnalytics as TasksReport } from "@/api/platformAnalyticsCatalog"
+import { CatalogSummary } from "./CatalogSummary"
 import { TaskUsageTable, levelLabel } from "./TaskUsageTable"
 
 
 /**
- * Body of the "Exercise catalog" section: KPIs, usage by category, solve rate by level, the usage and
+ * Body of the "Catalog" section: the state of the catalogue, then KPIs of its use in events, usage by category, solve rate by level, the usage and
  * calibration table and the never-solved table.
  */
 export function TasksAnalytics() {
@@ -23,7 +24,8 @@ export function TasksAnalytics() {
   const noRows = !loading && !failed && !!data && data.TasksTotal === 0
 
   return <div className="space-y-6">
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <CatalogSummary />
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       <KpiTile label={t("admin.platformAnalytics.tasks.kpi.used")} hint={t("admin.platformAnalytics.tasks.kpi.usedHint")}
         value={formatCount(data?.Totals.TasksUsed)} delta={compareDelta(data?.Totals.TasksUsed, previous?.Totals.TasksUsed)} loading={loading} empty={failed} />
       <KpiTile label={t("admin.platformAnalytics.tasks.kpi.uses")} hint={t("admin.platformAnalytics.tasks.kpi.usesHint")}

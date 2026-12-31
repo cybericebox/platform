@@ -13,7 +13,7 @@ const SIZE = { single: "max-h-[calc(100dvh-2rem)] max-w-xl", wide: "h-[calc(100d
 /** A click beside the dialog does not close it, so what is typed is not lost. */
 export function WizardFrame({ title, nav, size, busy, onClose, children }: { title: string; nav: ReactNode; size: keyof typeof SIZE; busy: boolean; onClose: () => void; children: ReactNode }) {
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose() }}>
-    <DialogContent aria-describedby={undefined} onInteractOutside={(event) => event.preventDefault()} className={cn("flex flex-col gap-0 overflow-hidden !p-0", SIZE[size])}>
+    <DialogContent aria-describedby={undefined} onInteractOutside={(event) => event.preventDefault()} className={cn("flex flex-col gap-0 overflow-hidden !p-0 [scrollbar-gutter:auto]", SIZE[size])}>
       <DialogHeader className="shrink-0 space-y-3 border-b border-border px-6 pb-4 pt-5">
         <DialogTitle>{title}</DialogTitle>
         {nav}

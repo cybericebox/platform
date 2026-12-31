@@ -11,7 +11,7 @@ func TestResourceRequestsLinkToTheAdminResourcesPage(t *testing.T) {
 				continue
 			}
 			found++
-			if tpl.Link != "{{.admin_url}}resources/" {
+			if tpl.Link != "{{.admin_url}}laboratory/resources/" {
 				t.Errorf("%s %s: link %q", lang, tpl.Type, tpl.Link)
 			}
 		}

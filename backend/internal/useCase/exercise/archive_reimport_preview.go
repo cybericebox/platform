@@ -176,7 +176,7 @@ func (u *ExerciseUseCase) PreviewArchiveImport(ctx context.Context, actor Actor,
 					return ArchiveImportPreview{}, importItemError(failure, parsed.ItemKey, "")
 				}
 				source = parsed.Versions[selected]
-				if item.Report, err = u.importReport(ctx, &targetEntity, source, diff, warnings, false); err != nil {
+				if item.Report, err = u.importReport(ctx, &targetEntity, source, diff, warnings, false, actor.UserID); err != nil {
 					return ArchiveImportPreview{}, importItemError(err, parsed.ItemKey, "")
 				}
 			}
@@ -191,7 +191,7 @@ func (u *ExerciseUseCase) PreviewArchiveImport(ctx context.Context, actor Actor,
 			}
 		}
 		if item.Target.Mode != "update" && selected >= 0 {
-			if item.Report, err = u.importReport(ctx, nil, source, newImportDiff(source), nil, parsed.SourceExerciseID == uuid.Nil); err != nil {
+			if item.Report, err = u.importReport(ctx, nil, source, newImportDiff(source), nil, parsed.SourceExerciseID == uuid.Nil, actor.UserID); err != nil {
 				return ArchiveImportPreview{}, importItemError(err, parsed.ItemKey, "")
 			}
 		}

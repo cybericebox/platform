@@ -3,6 +3,9 @@
 .exercise-general-screen { --ctl:32px; display:flex; flex:1 0 auto; flex-direction:column; gap:12px; min-width:0; container:task-screen / inline-size; }
 @media(pointer:coarse){ .exercise-general-screen { --ctl:44px; } }
 .general-shared-header { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-height:var(--ctl); }
+/* While editing the header stays in sight, so «Збережено» is seen from any depth of the page (the main area scrolls
+   and has 16px above its content, which the header takes over). */
+.general-shared-header:has(.general-context [role=status]) { position:sticky; top:-16px; z-index:20; margin-block:-16px -6px; padding-block:16px 6px; background:var(--background); }
 .general-back { display:inline-flex; width:var(--ctl); height:var(--ctl); flex:none; align-items:center; justify-content:center; border-radius:6px; color:var(--ib-dim); }
 .general-back:hover { background:var(--ib-hover); color:var(--ib-ink); }
 .general-back:focus-visible { outline:2px solid var(--ib-action); outline-offset:2px; }
@@ -54,26 +57,40 @@
 .editor-general { display:grid; grid-template-columns:minmax(0,1fr); gap:24px; align-items:start; }
 @container task-screen (min-width:1100px) { .editor-general { grid-template-columns:minmax(0,1fr) minmax(260px,320px); } }
 /* Reading: the texts, what the module holds and its facts stand side by side. */
-.editor-general--view>.exercise-general-fields:empty { display:none; }
+.editor-general--view .exercise-general-fields:empty { display:none; }
 .general-contents { display:flex; flex-direction:column; gap:16px; min-width:0; }
 .general-contents-variant { margin-left:8px; font-weight:400; color:var(--ib-dim); }
 .general-rows { display:flex; flex-direction:column; }
 .general-rows>li+li { border-top:1px solid var(--ib-line); }
-.general-rows button { display:flex; width:100%; min-height:var(--ctl); align-items:center; gap:8px; padding:6px 4px; border-radius:6px; text-align:left; font-size:13px; color:var(--ib-ink); }
+.general-rows button { display:flex; width:calc(100% + 8px); margin:0 -4px; min-height:var(--ctl); align-items:center; gap:8px; padding:6px 4px; border-radius:6px; text-align:left; font-size:13px; color:var(--ib-ink); }
 .general-rows button:hover { background:var(--ib-hover); }
 .general-rows button:focus-visible { outline:2px solid var(--ib-action); outline-offset:-2px; }
 .general-rows svg { width:16px; height:16px; flex:none; color:var(--ib-faint); }
 .general-row-n { width:20px; flex:none; font-variant-numeric:tabular-nums; color:var(--ib-dim); }
+/* An item of the step above it: no number of its own, set in under the step. */
+.general-rows li[data-joined] .general-row-name { padding-left:16px; }
 .general-row-name { flex:1; min-width:0; overflow-wrap:anywhere; }
 .general-row-meta { max-width:45%; font-size:12px; color:var(--ib-dim); text-align:right; overflow-wrap:anywhere; }
-.editor-general--view .general-aside>:not(.general-facts) { max-width:240px; }
-@container task-screen (min-width:900px) { .editor-panel .editor-general.editor-general--view { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } .editor-panel .editor-general.editor-general--view>.general-aside { grid-column:1 / -1; flex-direction:row; flex-wrap:wrap; align-items:flex-start; } .editor-panel .editor-general.editor-general--view>.general-aside>.general-facts { flex:1; } }
-@container task-screen (min-width:1100px) { .editor-panel .editor-general.editor-general--view { grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) 260px; } .editor-panel .editor-general.editor-general--view>.general-aside { grid-column:3; grid-row:1; flex-direction:column; } .editor-panel .editor-general.editor-general--view>.general-aside>.general-facts { flex:none; align-self:stretch; } }
+/* Reading: the cover card is as wide as the facts above it, the picture inside one height whatever it is. */
+.editor-general--view .general-cover-box,.editor-general--view .general-cover-drawn { max-width:none; }
+.editor-general--view .general-cover-box { height:160px; aspect-ratio:auto; }
+.editor-general--view .general-cover-drawn .ib-cover { width:100%; height:160px; aspect-ratio:auto; }
+/* The content in one box, the cards in one column beside it: «Доступ» stands at the top of that column. */
+.general-main { display:grid; grid-template-columns:minmax(0,1fr); gap:24px; align-items:start; min-width:0; }
+.editor-general--view>.general-main { gap:16px; }
+.general-main>.module-stats, .general-main>.general-main-wide { grid-column:1 / -1; }
+@container task-screen (min-width:900px) { .editor-panel .editor-general.editor-general--view { grid-template-columns:minmax(0,1fr) 260px; } }
+@container task-screen (min-width:1100px) { .editor-panel .editor-general--view>.general-main { grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); } }
+/* One column of the page (a phone, a narrow window): the card of who has access comes first of all. */
+@container task-screen (max-width:899.98px) { .editor-general>.general-aside { display:contents; } .general-access-card[data-saved] { order:-1; } }
 @media(max-width:767px) {
   /* Phone: the main actions in a bar fixed at the bottom, within thumb reach; the page keeps room for it. */
   .exercise-general-screen:has(.general-primary-actions) { padding-bottom:72px; }
   .general-primary-actions { position:fixed; left:0; right:0; bottom:0; z-index:30; padding:10px 12px max(10px, env(safe-area-inset-bottom)); border-top:1px solid var(--ib-line); background:var(--ib-surface); }
   .general-primary-actions>* { flex:1; }
+  /* a button with a reason sits in the tooltip's box */
+  .general-primary-actions>span:not(.general-direct-test) { display:flex; }
+  .general-primary-actions>span:not(.general-direct-test)>* { flex:1; }
   /* The test button is an icon beside the main actions on a phone (the label stays for screen readers). */
   .general-direct-test { flex:none; }
   .general-direct-test .general-test-label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
@@ -140,7 +157,7 @@
 .subtasks-rail-head { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:var(--ctl); padding:0 0 6px 8px; margin-bottom:4px; border-bottom:1px solid var(--ib-line); }
 .subtasks-rail-head h3 { font-size:12px; font-weight:500; color:var(--ib-dim); }
 .subtasks-item { position:relative; display:flex; align-items:center; border-radius:6px; }
-.subtasks-item>span:last-child { position:absolute; right:0; }
+.subtasks-item>span:last-child:not(.subtasks-tip) { position:absolute; right:0; }
 .subtasks-item>button { display:flex; flex:1; min-width:0; align-items:center; gap:8px; min-height:var(--ctl); padding:0 8px; border-radius:6px; text-align:left; font-size:13px; color:var(--ib-body); }
 .subtasks-item[draggable=true] { cursor:grab; }
 .subtasks-item[data-drop] { outline:2px dashed var(--ib-action); outline-offset:-2px; }
@@ -149,9 +166,9 @@
 .subtasks-item>button:focus-visible { outline:2px solid var(--ib-action); outline-offset:-2px; }
 .subtasks-num { display:grid; width:20px; height:20px; flex:none; place-items:center; border-radius:4px; background:var(--ib-hero); font-size:11.5px; font-variant-numeric:tabular-nums; color:var(--ib-dim); }
 .subtasks-item>button[aria-current=page] .subtasks-num { background:var(--ib-action); color:var(--ib-on-action); }
-.subtasks-remove { visibility:hidden; }
-.subtasks-item:hover .subtasks-remove,.subtasks-item:focus-within .subtasks-remove { visibility:visible; }
-@media(pointer:coarse) { .subtasks-remove { visibility:visible; } }
+/* The grip sits in the row's left padding: it takes no room and the numbers stay on one line with the heading. */
+.subtasks-grip { position:absolute; left:-7px; top:50%; transform:translateY(-50%); display:inline-flex; color:var(--ib-faint); cursor:grab; pointer-events:none; }
+@media(pointer:coarse) { .subtasks-grip { display:none; } }
 .subtasks-pane { min-width:0; }
 .subtask-form { position:relative; display:flex; flex-direction:column; gap:12px; min-width:0; }
 .subtask-fields { display:flex; flex-direction:column; gap:12px; }
@@ -180,9 +197,7 @@
 .hint-row-level-field { display:flex; flex:1; min-width:0; align-items:center; gap:8px; cursor:default; }
 /* On a phone the level goes to its own line under «⌃ 1.» and the actions, so nothing overlaps. */
 @media (max-width:639px) { .hint-row-level-field { order:3; flex-basis:100%; padding:0 8px 8px; } .hint-row-level-field>:last-child { flex:1; width:auto; } }
-.hint-row-actions { display:flex; align-items:center; gap:2px; margin-left:auto; opacity:0; transition:opacity .15s; cursor:default; }
-.hint-row:hover .hint-row-actions,.hint-row-head:focus-within .hint-row-actions { opacity:1; }
-@media (hover:none) { .hint-row-actions { opacity:1; } }
+.hint-row-actions { display:flex; align-items:center; gap:2px; margin-left:auto; cursor:default; }
 @media (pointer:coarse) { .hint-row-head,.hint-row-toggle { min-height:44px; } }
 @media (prefers-reduced-motion:reduce) { .hint-row-chevron,.hint-row-actions { transition:none; } }
 .hint-row-panel { display:flex; flex-direction:column; gap:12px; padding:12px; border-top:1px solid var(--ib-line); }
@@ -198,9 +213,7 @@
 .subtask-file-name:focus-visible { outline:2px solid var(--ib-action); outline-offset:-2px; }
 .subtask-file-input { width:100%; height:30px; padding:0 12px; border:0; border-radius:6px; background:transparent; color:var(--ib-ink); outline:none; }
 .subtask-file-input[aria-invalid=true] { border-color:var(--ib-danger); }
-.subtask-file-actions { display:flex; align-items:center; gap:2px; opacity:0; transition:opacity .15s; }
-.subtask-filebar.group:hover .subtask-file-actions,.subtask-filebar.group:focus-within .subtask-file-actions { opacity:1; }
-@media (hover:none) { .subtask-file-actions { opacity:1; } }
+.subtask-file-actions { display:flex; align-items:center; gap:2px; }
 @media (prefers-reduced-motion:reduce) { .subtask-file-actions { transition:none; } }
 /* Files dropped anywhere over the block go to this subtask. */
 .subtask-files-dropping { border-radius:8px; outline:2px dashed var(--ib-action); outline-offset:6px; background:var(--ib-soft); }
@@ -235,3 +248,12 @@ button.subtask-drop:focus-visible { outline:2px solid var(--ib-action); outline-
 .topology-connect-hint { position:absolute; top:12px; left:12px; z-index:15; display:flex; align-items:center; gap:10px; padding:4px 4px 4px 12px; border:1px solid var(--ib-line); border-radius:8px; background:var(--ib-surface); font-size:13px; color:var(--ib-dim); }
 .resources-popover [data-resources-panel] { margin:0; padding:0; border:0; }
 
+/* «Access»: who and in which role, one line each. */
+.general-access-card { gap:8px; }
+.general-sharing { display:flex; flex-direction:column; gap:8px; padding-top:12px; border-top:1px solid var(--ib-line); }
+.general-sharing:empty { display:none; }
+.general-sharing-row { display:flex; align-items:center; gap:10px; min-width:0; }
+.general-sharing-icon { display:inline-flex; width:28px; height:28px; flex:none; align-items:center; justify-content:center; border-radius:6px; background:var(--ib-soft); color:var(--ib-action); }
+.general-sharing-note { display:flex; flex-direction:column; gap:4px; padding:8px 12px; border:1px solid var(--ib-line); border-radius:8px; background:var(--ib-paper); font-size:13px; overflow-wrap:anywhere; }
+.general-people { display:flex; flex-direction:column; gap:4px; font-size:13px; }
+.general-people>li { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:0 8px; min-width:0; }

@@ -108,7 +108,7 @@ export function NodePanel({ variantIndex, nodeKey, readOnly, readOnlyReason, onC
       ...(standContent ? [{ key: "init", label: t("ed.c.panel.init"), onSelect: open("init"), value: init.length ? lines(init) : muted(t("ed.c.panel.none")) }] : []),
       // whose stand it is not sees no command; the names of the variables stay
       ...(standContent || device.Bootstrap.Env.length ? [{ key: "service", label: t("ed.c.panel.service"), onSelect: open("service"), value: lines(standContent ? service : service.slice(1)) }] : []),
-      { key: "access", label: t("ed.c.panel.access"), onSelect: open("access"), value: access.length ? lines(access) : muted(t("ed.c.panel.none")) },
+      { key: "access", label: t("ed.c.panel.access"), onSelect: open("access"), value: access.length || device.SignIn?.length ? lines([...access, ...(device.SignIn ?? []).map((entry) => t("ed.c.panel.signIn", { name: entry.Name || "—" }))]) : muted(t("ed.c.panel.none")) },
       { key: "tasks", label: t("ed.c.panel.tasks"), value: related.length
         ? <>{related.map((item) => <span key={item.index} className="block"><button type="button" className="text-left text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
           aria-label={t("ed.c.panel.openTask", { name: item.name })} onClick={() => goTo({ tab: "tasks", variant: variantIndex, task: item.index })}>{item.name}</button> <span className="text-muted-foreground">{item.parts.join(", ")}</span></span>)}</>

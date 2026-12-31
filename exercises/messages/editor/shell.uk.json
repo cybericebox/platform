@@ -34,6 +34,7 @@
   "ed.shell.variant.group": "Варіант {n} і його розділи",
   "ed.shell.variant.main": "Основний",
   "ed.shell.variant.menu": "Варіанти",
+  "ed.shell.variant.of": "{n} з {count}",
   "ed.shell.variant.option": "Варіант {n} · {kind}",
   "ed.shell.variant.separate": "Окремий",
   "ed.shell.variant.trigger": "Варіант {n}, {kind}. Змінити варіант",

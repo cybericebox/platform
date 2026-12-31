@@ -7,6 +7,8 @@ export function publishWarningText(warning: PublishWarning): string {
   switch (warning.Code) {
     case "attachments_in_some_variants":
       return t(pluralKey("ed.a.import.warn.attachmentsInSomeVariants", warning.WithoutFiles.length), { task: warning.Task, variants: warning.WithoutFiles.join(", ") })
+    case "sign_in_value_unused":
+      return t("ed.c.signIn.unused", { device: warning.Device ?? "", name: warning.Entry ?? "", n: warning.Variant ?? 1 })
     default:
       return t("ed.a.import.warn.other", { code: warning.Code })
   }

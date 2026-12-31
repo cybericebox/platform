@@ -7,10 +7,9 @@ import { AnalyticsChart, CsvExportButton, KpiTile, donutOption, lineOption, useA
 import { AnalyticsBlock } from "@/components/analytics/AnalyticsBlock"
 import type { EventsAnalytics as EventsReport } from "@/api/platformAnalyticsCatalog"
 import { EventsTable } from "./EventsTable"
-import { UpcomingEventsTable } from "./UpcomingEventsTable"
 import { formatCount } from "./format"
 
-/** Body of the "Events" section: KPIs, events and registrations over time, events by status, the per-event table and the upcoming events. */
+/** Body of the "Events" section: KPIs, events and registrations over time, events by status and the per-event table. */
 export function EventsAnalytics() {
   const t = useT()
   const resource = useAnalyticsResource<EventsReport>("events", {}, { defaults: EMPTY_EVENTS })
@@ -23,7 +22,7 @@ export function EventsAnalytics() {
     { name: t("admin.platformAnalytics.events.series.registrations"), data: data.Series.map((d) => [d.Day, d.Registrations]) },
   ], { theme }) : undefined
   return <div className="space-y-6">
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       <KpiTile label={t("admin.platformAnalytics.events.kpi.events")} hint={t("admin.platformAnalytics.events.kpi.eventsHint")} href="/events"
         value={formatCount(data?.Totals.Events)} delta={compareDelta(data?.Totals.Events, previous?.Totals.Events)} loading={loading} empty={!!error} />
       <KpiTile label={t("admin.platformAnalytics.events.kpi.created")} hint={t("admin.platformAnalytics.events.kpi.createdHint")}
@@ -45,6 +44,5 @@ export function EventsAnalytics() {
       </AnalyticsBlock>
     </div>
     <EventsTable />
-    <UpcomingEventsTable rows={data?.Upcoming} loading={loading} error={error} onRetry={reload} />
   </div>
 }

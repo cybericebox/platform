@@ -198,6 +198,16 @@ func (u *ExerciseUseCase) AuthorizeExercise(ctx context.Context, actor Actor, id
 	return Access{}, nil
 }
 
+// PublishedFor is the published version the person may read (uuid.Nil: none): the latest one, or the accepted one for
+// who reaches the module only through "all events".
+func (u *ExerciseUseCase) PublishedFor(ctx context.Context, actor Actor, id uuid.UUID) (uuid.UUID, error) {
+	versionID, _, err := u.exercises.ViewerVersion(ctx, id, actor.UserID)
+	if err != nil {
+		return uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
+	}
+	return versionID, nil
+}
+
 // WithoutFlags is the version with every solution taken out (the answer values and the state conditions of each
 // task), for a reader who sees the content but never the flags (an event viewer). The view's own variants
 // are never mutated.
@@ -225,9 +235,25 @@ func WithoutNotes(v VersionView) VersionView {
 		variants[i].Note = ""
 		variants[i].Opponents = nil
 		variants[i].Defender = nil
+		variants[i].Topology = withoutSignInSecrets(variants[i].Topology)
 	}
 	v.AdminNote, v.Variants = "", variants
 	return v
+}
+
+// withoutSignInSecrets keeps what a sign-in entry is called and where it listens, and takes the account, the
+// command (it may spell the account) and the author's note: they are hidden author data, like the answers. The
+// given topology is not mutated.
+func withoutSignInSecrets(t exerciseModel.Topology) exerciseModel.Topology {
+	t.Devices = slices.Clone(t.Devices)
+	for d := range t.Devices {
+		list := slices.Clone(t.Devices[d].SignIn)
+		for i := range list {
+			list[i].User, list[i].Password, list[i].Command, list[i].Note = "", "", "", ""
+		}
+		t.Devices[d].SignIn = list
+	}
+	return t
 }
 
 // AccessEvent is one event the caller works with in the exercises app.
@@ -348,15 +374,29 @@ func (u *ExerciseUseCase) permissionsFor(ctx context.Context, actor Actor, e exe
 	if err != nil {
 		return ExercisePermissions{}, model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
 	}
-	// Access to a catalog module is given by its author alone.
-	author := false
+	// Access to a catalog module is given by its author, and by who the author lets give it (see useCase/access).
+	author, shares := false, false
 	if !e.IsEventScoped() && (held.Active.Has(rights.ModuleAccessGrant) || held.Inactive.Has(rights.ModuleAccessGrant)) {
 		if author, err = u.exercises.IsAuthor(ctx, e.ID, actor.UserID); err != nil {
 			return ExercisePermissions{}, model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
 		}
+		if !author {
+			if shares, _, err = u.exercises.Shares(ctx, e.ID, actor.UserID); err != nil {
+				return ExercisePermissions{}, model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
+			}
+		}
 	}
-	// A module of an event is proposed to the catalog once published.
-	proposable := e.IsEventScoped() && e.OwnerEventID.Valid && e.PublishedVersionID.Valid && e.ArchivedAt == nil
+	// The list of who has access is read by who gives it and by who edits; an archived module is read only.
+	out.CanViewAccess = !e.IsEventScoped() && (author || shares || held.Active.Has(rights.ModuleEdit))
+	// The author offers a published module of the catalog to all events.
+	proposable := false
+	if !e.IsEventScoped() && e.PublishedVersionID.Valid && e.ArchivedAt == nil && (held.Active.Has(rights.ModulePropose) || held.Inactive.Has(rights.ModulePropose)) {
+		if author {
+			proposable = true
+		} else if proposable, err = u.exercises.IsAuthor(ctx, e.ID, actor.UserID); err != nil {
+			return ExercisePermissions{}, model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
+		}
+	}
 	for _, item := range []struct {
 		name  string
 		right rights.Right
@@ -370,7 +410,7 @@ func (u *ExerciseUseCase) permissionsFor(ctx context.Context, actor Actor, e exe
 		{"CanPublish", rights.ModulePublish, &out.CanPublish, true},
 		{"CanDelete", rights.ModuleDelete, &out.CanDelete, true},
 		{"CanExport", rights.ModuleExport, &out.CanExport, true},
-		{"CanManageAccess", rights.ModuleAccessGrant, &out.CanManageAccess, author},
+		{"CanManageAccess", rights.ModuleAccessGrant, &out.CanManageAccess, (author || shares) && e.ArchivedAt == nil},
 		{"CanPropose", rights.ModulePropose, &out.CanPropose, proposable},
 		{"CanViewFlags", rights.ModuleFlagsView, &out.CanViewFlags, true},
 		{"CanCopy", rights.ModuleCopy, &out.CanCopy, held.Active.Has(rights.ModuleFlagsView) && where.Active.Has(rights.ModuleCreate)},
@@ -389,7 +429,39 @@ func (u *ExerciseUseCase) permissionsFor(ctx context.Context, actor Actor, e exe
 			out.Inactive = append(out.Inactive, item.name)
 		}
 	}
+	out.CanShareAccess = author && out.CanManageAccess
+	out.CanHandOver = author && out.CanManageAccess && held.Active.Has(rights.ModuleOwnerReplace)
 	return out, nil
+}
+
+// accessCard adds what only the page of one module tells about its access: the end of the caller's own right to give
+// it, and whether they may name the author of a module left without one.
+func (u *ExerciseUseCase) accessCard(ctx context.Context, actor Actor, e exerciseModel.Exercise, p *ExercisePermissions) error {
+	if e.IsEventScoped() || e.ArchivedAt != nil {
+		return nil
+	}
+	fail := func(err error) error { return model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err() }
+	if p.CanManageAccess && !p.CanShareAccess {
+		_, until, err := u.exercises.Shares(ctx, e.ID, actor.UserID)
+		if err != nil {
+			return fail(err)
+		}
+		p.AccessUntil = until
+	}
+	ctx, checker := u.checker(ctx)
+	if checker == nil || actor.UserID == uuid.Nil || p.CanShareAccess {
+		return nil
+	}
+	held, err := checker.Access(ctx, actor.UserID, moduleOf(e))
+	if err != nil {
+		return fail(err)
+	}
+	if held.Active.Has(rights.ModuleOwnerReplace) {
+		if p.CanNameAuthor, err = u.exercises.HasNoAuthor(ctx, e.ID); err != nil {
+			return fail(err)
+		}
+	}
+	return nil
 }
 
 // requireCreateScope checks who may create where: module.create on everything for the catalog, at the event for a
@@ -515,8 +587,16 @@ func (u *ExerciseUseCase) AuthorizeFileDownload(ctx context.Context, actor Actor
 		if access.Full {
 			return nil
 		}
-		// Who sees the published version only downloads what it names; a file of a draft or an older copy is as absent.
-		published, err := u.exercises.FileInPublished(ctx, id, file.ID, mediaModel.RefTypeExerciseVersion)
+		// Who sees the published version only downloads what it names; a file of a draft or another copy is as absent.
+		// Through "all events" the published version is the accepted one.
+		versionID, _, err := u.exercises.ViewerVersion(ctx, id, actor.UserID)
+		if err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
+		}
+		if versionID == uuid.Nil {
+			continue
+		}
+		published, err := u.exercises.FileInVersion(ctx, id, versionID, file.ID, mediaModel.RefTypeExerciseVersion)
 		if err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to get file references").Err()
 		}

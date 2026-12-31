@@ -95,7 +95,7 @@ export function ChallengeSolvesTab({eventID, challengeID, moderators, enabled, p
         const code = query.error instanceof ParticipantChallengeError ? query.error.code : undefined;
         const denied = code !== undefined ? deniedMessages[code] : undefined;
         body = denied
-            ? <EmptyState compact message={t(denied)} />
+            ? <EmptyState kind="task" compact message={t(denied)} />
             : <EventLoadError compact message={t("challenges.solves.unavailableTitle")} error={query.error} onRetry={() => void query.refetch()} />;
     } else if (!rows.length && query.data.pages[0]?.Total) {
         // The event tells how many solved the task, not who.

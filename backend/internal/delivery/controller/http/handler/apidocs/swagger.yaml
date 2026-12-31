@@ -116,6 +116,10 @@ definitions:
       ExpiresAt:
         description: 'ExpiresAt: absent leaves the end, null removes it.'
         type: string
+      MayShare:
+        description: MayShare adds or takes «May give access» beside «Editor»; absent
+          leaves it (the author alone).
+        type: boolean
       Role:
         type: string
     type: object
@@ -128,6 +132,10 @@ definitions:
         type: string
       ExpiresAt:
         type: string
+      MayShare:
+        description: 'MayShare, with «Editor» on a module: may give access too (the
+          author alone).'
+        type: boolean
       Reason:
         type: string
       Role:
@@ -149,14 +157,27 @@ definitions:
         description: 'AttachedEvents, on a module: in how many events the module is
           connected by this person or a member of this group.'
         type: integer
+      CanChange:
+        type: boolean
+      CanRemove:
+        type: boolean
+      CanShare:
+        type: boolean
       ExpiresAt:
         type: string
       GrantedAt:
         type: string
       GrantedBy:
         type: string
+      GrantedByName:
+        type: string
       ID:
         type: string
+      MayShare:
+        description: |-
+          On a module: MayShare says «May give access» stands beside this editor grant; CanChange, CanRemove and CanShare
+          say what the caller may do with the row.
+        type: boolean
       Reason:
         type: string
       Role:
@@ -1181,9 +1202,24 @@ definitions:
         type: string
       Revision:
         type: string
+      RoleGroups:
+        items:
+          $ref: '#/definitions/brain.roleGroupResponse'
+        type: array
+      RoleList:
+        description: RoleList and RoleGroups describe the roles in the order to show
+          them.
+        items:
+          $ref: '#/definitions/brain.roleDescriptionResponse'
+        type: array
       RoleModels:
         additionalProperties:
           type: string
+        type: object
+      RoleServers:
+        additionalProperties:
+          $ref: '#/definitions/brain.roleServerResponse'
+        description: RoleServers are the roles with a server of their own.
         type: object
       Roles:
         items:
@@ -1209,7 +1245,188 @@ definitions:
       Problem:
         description: |-
           Problem: "" (the model answered), unreachable, certificate, key_refused, model_unknown, limit, not_understood,
-          server_failed or failed.
+          server_failed, no_pictures (the role needs a model that takes pictures) or failed.
+        type: string
+      Role:
+        description: Role names the role the model was tried for, "" for no single
+          one.
+        type: string
+    type: object
+  brain.modelUsageResponse:
+    properties:
+      Incomplete:
+        type: boolean
+      ReadAt:
+        type: string
+      Rows:
+        items:
+          $ref: '#/definitions/brain.modelUsageRowResponse'
+        type: array
+    type: object
+  brain.modelUsageRowResponse:
+    properties:
+      CachedInputTokens:
+        type: integer
+      Calls:
+        type: integer
+      CallsWithoutTokens:
+        type: integer
+      Cost:
+        type: number
+      CostedCalls:
+        type: integer
+      Endpoint:
+        type: string
+      FailedCalls:
+        type: integer
+      InputTokens:
+        type: integer
+      Model:
+        type: string
+      OutputTokens:
+        type: integer
+      Role:
+        type: string
+    type: object
+  brain.roleDescriptionResponse:
+    properties:
+      About:
+        additionalProperties:
+          type: string
+        type: object
+      Group:
+        type: string
+      Key:
+        type: string
+      NeedsPictures:
+        type: boolean
+      NotInUse:
+        type: boolean
+      StandIn:
+        enum:
+        - main_model
+        - other_role
+        - left_out
+        type: string
+      StandInRole:
+        type: string
+      Title:
+        additionalProperties:
+          type: string
+        type: object
+    type: object
+  brain.roleGroupResponse:
+    properties:
+      Key:
+        type: string
+      Title:
+        additionalProperties:
+          type: string
+        type: object
+    type: object
+  brain.roleRequest:
+    properties:
+      AccessKey:
+        type: string
+      BaseURL:
+        type: string
+      Model:
+        type: string
+      Protocol:
+        type: string
+      Revision:
+        description: Revision is the one the change was made on.
+        type: string
+    type: object
+  brain.roleServerResponse:
+    properties:
+      BaseURL:
+        type: string
+      KeySet:
+        type: boolean
+      Model:
+        type: string
+      Protocol:
+        enum:
+        - openai
+        - anthropic
+        type: string
+    type: object
+  brain.stateLimitsResponse:
+    properties:
+      Awake:
+        type: integer
+      AwakePerSubject:
+        type: integer
+      ChatsPerSubject:
+        type: integer
+      DiskBytes:
+        type: integer
+      DiskBytesPerChat:
+        type: integer
+      RemoveAfterSeconds:
+        type: integer
+      SleepAfterSeconds:
+        type: integer
+      StatisticsKeptSeconds:
+        type: integer
+    type: object
+  brain.stateResponse:
+    properties:
+      Limits:
+        $ref: '#/definitions/brain.stateLimitsResponse'
+      Supported:
+        description: 'Supported is false when the connected cyber-brain tells nothing
+          of its state: the page shows no such block.'
+        type: boolean
+      Usage:
+        $ref: '#/definitions/brain.stateUsageResponse'
+      Version:
+        type: string
+    type: object
+  brain.stateUsageResponse:
+    properties:
+      ChatsAsleep:
+        type: integer
+      ChatsAwake:
+        type: integer
+      DiskBytes:
+        type: integer
+    type: object
+  brain.usageFailureResponse:
+    properties:
+      Code:
+        type: integer
+      Count:
+        type: integer
+    type: object
+  brain.usageResponse:
+    properties:
+      All:
+        description: 'All: no lower bound was asked for.'
+        type: boolean
+      Authors:
+        type: integer
+      ChatsSince:
+        description: ChatsSince is set when new chats are only known from this moment
+          on.
+        type: string
+      From:
+        type: string
+      Models:
+        allOf:
+        - $ref: '#/definitions/brain.modelUsageResponse'
+        description: Models is what the models were used for; null while the connected
+          cyber-brain tells nothing of it.
+      NewChats:
+        type: integer
+      NotSaved:
+        items:
+          $ref: '#/definitions/brain.usageFailureResponse'
+        type: array
+      Saved:
+        type: integer
+      To:
         type: string
     type: object
   catalog.typeResponse:
@@ -1312,6 +1529,14 @@ definitions:
         type: string
       FinishAt:
         type: string
+      LifecycleStatus:
+        enum:
+        - not_published
+        - published
+        - started
+        - finished
+        - withdrawn
+        type: string
       Name:
         type: string
       Participants:
@@ -1323,6 +1548,13 @@ definitions:
       StandsTotal:
         type: integer
       StartAt:
+        type: string
+      Status:
+        description: 'Status ("pending": not available yet, else "active") and LifecycleStatus
+          are those of the events list.'
+        enum:
+        - pending
+        - active
         type: string
       Tag:
         type: string
@@ -1338,46 +1570,6 @@ definitions:
       CurrentAndUpcoming:
         items:
           $ref: '#/definitions/dashboard.currentEventResponse'
-        type: array
-      Infrastructure:
-        $ref: '#/definitions/dashboard.infrastructureResponse'
-      Trends7d:
-        $ref: '#/definitions/dashboard.trendsResponse'
-    type: object
-  dashboard.infrastructureResponse:
-    properties:
-      ActiveStands:
-        type: integer
-      Agents:
-        type: integer
-      CPUAllocatableMillicores:
-        type: integer
-      CPUReservedMillicores:
-        type: integer
-      FailedStands:
-        type: integer
-      MemoryAllocatableBytes:
-        type: integer
-      MemoryReservedBytes:
-        type: integer
-    type: object
-  dashboard.trendsResponse:
-    properties:
-      ActiveUsers:
-        items:
-          type: integer
-        type: array
-      Days:
-        items:
-          type: string
-        type: array
-      Registrations:
-        items:
-          type: integer
-        type: array
-      Solves:
-        items:
-          type: integer
         type: array
     type: object
   dispatchModel.ApplicationFunnel:
@@ -10975,6 +11167,23 @@ definitions:
       IsAdmin:
         type: boolean
     type: object
+  exercise.allEventsResponse:
+    properties:
+      AcceptedAt:
+        type: string
+      Behind:
+        type: boolean
+      LatestVersion:
+        type: integer
+      LatestVersionAt:
+        type: string
+      Version:
+        type: integer
+      VersionAt:
+        type: string
+      VersionID:
+        type: string
+    type: object
   exercise.answerCheckRequest:
     properties:
       Accept:
@@ -11075,16 +11284,6 @@ definitions:
     type: object
   exercise.approveProposalRequest:
     properties:
-      AccessLevel:
-        description: 'AccessLevel and EventIDs are accepted and not used: events hold
-          no access to modules.'
-        type: string
-      EventIDs:
-        items:
-          type: string
-        type: array
-      Name:
-        type: string
       Note:
         type: string
     type: object
@@ -11555,6 +11754,30 @@ definitions:
       Text:
         type: string
     type: object
+  exercise.deployLastAnswerMatch:
+    properties:
+      Left:
+        type: string
+      Right:
+        type: string
+    type: object
+  exercise.deployLastAnswerResponse:
+    properties:
+      Correct:
+        type: boolean
+      Matches:
+        items:
+          $ref: '#/definitions/exercise.deployLastAnswerMatch'
+        type: array
+      Options:
+        items:
+          type: string
+        type: array
+      TaskID:
+        type: string
+      Value:
+        type: string
+    type: object
   exercise.deployLinkRequest:
     properties:
       Access:
@@ -11701,6 +11924,12 @@ definitions:
         items:
           $ref: '#/definitions/exercise.deployAccessResponse'
         type: array
+      Answers:
+        description: Answers are the last answers the caller put in, one per task
+          answered; only the owner of the run has them.
+        items:
+          $ref: '#/definitions/exercise.deployLastAnswerResponse'
+        type: array
       ConsoleCables:
         description: |-
           ConsoleCables are the console lines of the lab, one per console cable the laboratory made (devices by their topology
@@ -11749,6 +11978,13 @@ definitions:
         description: 'Removing: the lab is being removed (Phase is "Removing"); the
           answer stays 200 until it is gone, then 404.'
         type: boolean
+      SignIn:
+        description: |-
+          SignIn is how to sign in to the machines of this run, in the module's order; absent without entries or once
+          the run ended. An entry with Find has no User, Password or Command: the learner finds them.
+        items:
+          $ref: '#/definitions/exerciseModel.LabSignIn'
+        type: array
       SolvedTaskIDs:
         description: SolvedTaskIDs are the tasks the author has already checked correctly,
           and the state tasks whose checks pass.
@@ -11901,6 +12137,12 @@ definitions:
       SerialPorts:
         items:
           $ref: '#/definitions/exercise.serialPortDTO'
+        type: array
+      SignIn:
+        description: 'SignIn (a node only; at most 8): what a learner needs to connect
+          to the device.'
+        items:
+          $ref: '#/definitions/exercise.signInDTO'
         type: array
       StartAfter:
         description: 'StartAfter (a node only; at most 8): ids of the nodes of the
@@ -12217,6 +12459,18 @@ definitions:
         type: boolean
       Name:
         type: string
+      OpenTo:
+        description: 'OpenTo: the wide recipients the module is open to now; a waiting
+          offer is not counted.'
+        items:
+          enum:
+          - events
+          type: string
+        type: array
+      OpenToAllEvents:
+        description: 'OpenToAllEvents: all events have the module (told to who sees
+          the whole of it).'
+        type: boolean
       OriginEventID:
         type: string
       OwnerEvent:
@@ -12294,6 +12548,8 @@ definitions:
     type: object
   exercise.exercisePermissionsResponse:
     properties:
+      AccessUntil:
+        type: string
       CanArchive:
         type: boolean
       CanCopy:
@@ -12308,7 +12564,11 @@ definitions:
         type: boolean
       CanExport:
         type: boolean
+      CanHandOver:
+        type: boolean
       CanManageAccess:
+        type: boolean
+      CanNameAuthor:
         type: boolean
       CanPropose:
         type: boolean
@@ -12318,10 +12578,17 @@ definitions:
         type: boolean
       CanRequestResources:
         type: boolean
+      CanShareAccess:
+        type: boolean
       CanTest:
         description: 'CanTest: test labs and checks.'
         type: boolean
       CanUse:
+        type: boolean
+      CanViewAccess:
+        description: |-
+          The access of a catalog module: see the list, switch «May give access», hand the module over, name an author for
+          one left without; AccessUntil is the latest end the caller may give (null: no limit).
         type: boolean
       CanViewDraft:
         description: 'CanViewDraft: the working copy of the module and its real status
@@ -12394,6 +12661,18 @@ definitions:
         type: boolean
       Name:
         type: string
+      OpenTo:
+        description: 'OpenTo: the wide recipients the module is open to now; a waiting
+          offer is not counted.'
+        items:
+          enum:
+          - events
+          type: string
+        type: array
+      OpenToAllEvents:
+        description: 'OpenToAllEvents: all events have the module (told to who sees
+          the whole of it).'
+        type: boolean
       OriginEventID:
         type: string
       OwnerEvent:
@@ -12474,6 +12753,9 @@ definitions:
         items:
           $ref: '#/definitions/exercise.exerciseUsageEventResponse'
         type: array
+      OtherEvents:
+        description: OtherEvents use it too; the caller may not see them.
+        type: integer
     type: object
   exercise.exportExercisesRequest:
     properties:
@@ -12717,12 +12999,20 @@ definitions:
     properties:
       Code:
         type: string
+      Device:
+        description: Device, Entry and Variant place a warning about a sign-in entry
+          (WarnSignInUnused).
+        type: string
+      Entry:
+        type: string
       ExerciseID:
         type: string
       ItemKey:
         type: string
       Task:
         type: string
+      Variant:
+        type: integer
       WithFiles:
         items:
           type: integer
@@ -12919,6 +13209,57 @@ definitions:
       Variant:
         type: integer
     type: object
+  exercise.moduleStatisticsEventResponse:
+    properties:
+      ID:
+        type: string
+      Name:
+        type: string
+      StartAt:
+        type: string
+    type: object
+  exercise.moduleStatisticsResponse:
+    properties:
+      EventList:
+        items:
+          $ref: '#/definitions/exercise.moduleStatisticsEventResponse'
+        type: array
+      Events:
+        type: integer
+      LastUsedAt:
+        type: string
+      OtherEvents:
+        type: integer
+      SolvedAll:
+        type: integer
+      SolvedAllOf:
+        type: integer
+      Tasks:
+        items:
+          $ref: '#/definitions/exercise.moduleTaskStatisticsResponse'
+        type: array
+      Teams:
+        type: integer
+    type: object
+  exercise.moduleTaskStatisticsResponse:
+    properties:
+      Attempts:
+        type: integer
+      Hinted:
+        type: integer
+      Level:
+        type: string
+      MedianSolveSeconds:
+        type: integer
+      Name:
+        type: string
+      Shown:
+        type: boolean
+      Solved:
+        type: integer
+      Teams:
+        type: integer
+    type: object
   exercise.narrativeDTO:
     properties:
       CoverFileID:
@@ -12983,6 +13324,21 @@ definitions:
           a human defender sits at; a bot run takes it.
         type: string
       StartAfter:
+        type: string
+    type: object
+  exercise.partChangeResponse:
+    properties:
+      Change:
+        enum:
+        - added
+        - removed
+        - changed
+        type: string
+      Fields:
+        items:
+          type: string
+        type: array
+      Name:
         type: string
     type: object
   exercise.pendingElevationCountResponse:
@@ -13082,15 +13438,13 @@ definitions:
     type: object
   exercise.proposalResponse:
     properties:
-      CatalogExerciseID:
-        type: string
+      CanAccept:
+        type: boolean
       DecidedAt:
         type: string
+      DecidedByName:
+        type: string
       DecisionNote:
-        type: string
-      EventID:
-        type: string
-      EventName:
         type: string
       ExerciseID:
         type: string
@@ -13106,7 +13460,23 @@ definitions:
         type: string
       ProposedByName:
         type: string
+      Recipient:
+        enum:
+        - all_events
+        type: string
       Status:
+        enum:
+        - pending
+        - approved
+        - returned
+        - rejected
+        - withdrawn
+        type: string
+      Version:
+        type: integer
+      VersionAt:
+        type: string
+      VersionID:
         type: string
     type: object
   exercise.proposeRequest:
@@ -13139,6 +13509,10 @@ definitions:
           never had one.
       ExerciseID:
         type: string
+      ExpectedMinutes:
+        description: 'ExpectedMinutes is the author''s estimate of the time the module
+          takes (0: none).'
+        type: integer
       HasMissingSecrets:
         type: boolean
       ID:
@@ -13325,6 +13699,12 @@ definitions:
     properties:
       AdminNote:
         type: string
+      ExpectedMinutes:
+        description: 'ExpectedMinutes is optional: absent keeps the estimate of the
+          working copy, 0 clears it.'
+        maximum: 480
+        minimum: 0
+        type: integer
       Narrative:
         allOf:
         - $ref: '#/definitions/exercise.narrativeDTO'
@@ -13348,6 +13728,49 @@ definitions:
         type: string
       Path:
         type: string
+    type: object
+  exercise.sharingResponse:
+    properties:
+      AllEvents:
+        $ref: '#/definitions/exercise.allEventsResponse'
+      CanPropose:
+        type: boolean
+      CanTakeBack:
+        type: boolean
+      CanWithdraw:
+        type: boolean
+      History:
+        items:
+          $ref: '#/definitions/exercise.proposalResponse'
+        type: array
+      Open:
+        $ref: '#/definitions/exercise.proposalResponse'
+    type: object
+  exercise.signInDTO:
+    properties:
+      Command:
+        type: string
+      Find:
+        type: boolean
+      Name:
+        type: string
+      Note:
+        type: string
+      Password:
+        type: string
+      Port:
+        type: integer
+      User:
+        type: string
+    type: object
+  exercise.standChangesResponse:
+    properties:
+      Changed:
+        type: boolean
+      Devices:
+        items:
+          $ref: '#/definitions/exercise.partChangeResponse'
+        type: array
     type: object
   exercise.startUploadRequest:
     properties:
@@ -13387,6 +13810,11 @@ definitions:
         enum:
         - once
         - continuous
+        type: string
+    type: object
+  exercise.takeBackRequest:
+    properties:
+      Note:
         type: string
     type: object
   exercise.taskDTO:
@@ -13442,6 +13870,10 @@ definitions:
         items:
           type: string
         type: array
+      WithPrevious:
+        description: WithPrevious puts the item on the same step as the one above
+          it.
+        type: boolean
     type: object
   exercise.taskReadingResponse:
     properties:
@@ -13503,6 +13935,14 @@ definitions:
       DefaultMinutes:
         description: DefaultMinutes is the length taken when none is chosen (the lease
           in force).
+        type: integer
+      LimitFactor:
+        description: LimitFactor is how many times that limit is longer than the estimate,
+          in tenths.
+        type: integer
+      MaxMinutes:
+        description: 'MaxMinutes is the longest a test laboratory may run: the cap
+          of the limit computed from a module''s estimate.'
         type: integer
     type: object
   exercise.topologyDTO:
@@ -13645,6 +14085,8 @@ definitions:
         type: integer
       Number:
         type: integer
+      Shown:
+        type: boolean
       Solved:
         type: integer
       Tasks:
@@ -13653,6 +14095,23 @@ definitions:
         type: array
       VariantID:
         type: string
+    type: object
+  exercise.versionChangesResponse:
+    properties:
+      Base:
+        $ref: '#/definitions/exercise.versionRefResponse'
+      Card:
+        items:
+          type: string
+        type: array
+      Proposed:
+        $ref: '#/definitions/exercise.versionRefResponse'
+      Stand:
+        $ref: '#/definitions/exercise.standChangesResponse'
+      Tasks:
+        items:
+          $ref: '#/definitions/exercise.partChangeResponse'
+        type: array
     type: object
   exercise.versionListItemResponse:
     properties:
@@ -13683,6 +14142,13 @@ definitions:
         type: array
       variantCount:
         type: integer
+    type: object
+  exercise.versionRefResponse:
+    properties:
+      Version:
+        type: integer
+      VersionID:
+        type: string
     type: object
   exercise.versionResourcesResponse:
     properties:
@@ -13733,6 +14199,10 @@ definitions:
           never had one.
       ExerciseID:
         type: string
+      ExpectedMinutes:
+        description: 'ExpectedMinutes is the author''s estimate of the time the module
+          takes (0: none).'
+        type: integer
       HasMissingSecrets:
         type: boolean
       ID:
@@ -13847,8 +14317,16 @@ definitions:
     properties:
       Code:
         type: string
+      Device:
+        description: Device, Entry and Variant place a warning about a sign-in entry
+          (WarnSignInUnused).
+        type: string
+      Entry:
+        type: string
       Task:
         type: string
+      Variant:
+        type: integer
       WithFiles:
         items:
           type: integer
@@ -14035,6 +14513,10 @@ definitions:
         items:
           $ref: '#/definitions/exerciseModel.ImportUsageEvent'
         type: array
+      OtherEvents:
+        description: OtherEvents use the exercise too; the person who imports may
+          not see them.
+        type: integer
       TestDeploys:
         description: TestDeploys are the test labs of the exercise that are leased
           now (any author).
@@ -14159,6 +14641,12 @@ definitions:
         items:
           $ref: '#/definitions/exerciseModel.LabAccess'
         type: array
+      answers:
+        description: Answers are the last answers of the run's owner, ordered by task;
+          filled by the use case for the owner only.
+        items:
+          $ref: '#/definitions/exerciseModel.TestAnswer'
+        type: array
       consoleCables:
         description: ConsoleCables are the console lines of the lab (the laboratory's
           status.console_cables, contract 3.1), one per cable it made.
@@ -14225,6 +14713,12 @@ definitions:
         description: 'Removing: the lab is being removed (its lease is over); the
           row goes once the agent no longer has it.'
         type: boolean
+      signIn:
+        description: SignIn is how to sign in to the machines of the run (the lab's
+          owner only).
+        items:
+          $ref: '#/definitions/exerciseModel.LabSignIn'
+        type: array
       solvedTasks:
         description: |-
           SolvedTasks are the tasks the author has already checked correctly, and the state tasks whose checks pass (see
@@ -14371,6 +14865,25 @@ definitions:
       waitingSince:
         type: string
     type: object
+  exerciseModel.LabSignIn:
+    properties:
+      Address:
+        type: string
+      Command:
+        type: string
+      Device:
+        type: string
+      Find:
+        type: boolean
+      Name:
+        type: string
+      Password:
+        type: string
+      Port:
+        type: integer
+      User:
+        type: string
+    type: object
   exerciseModel.Placeholder:
     properties:
       access:
@@ -14497,6 +15010,28 @@ definitions:
       solvedAt:
         type: string
       taskID:
+        type: string
+    type: object
+  exerciseModel.TestAnswer:
+    properties:
+      correct:
+        type: boolean
+      matches:
+        items:
+          $ref: '#/definitions/exerciseModel.TestAnswerMatch'
+        type: array
+      options:
+        items:
+          type: string
+        type: array
+      value:
+        type: string
+    type: object
+  exerciseModel.TestAnswerMatch:
+    properties:
+      left:
+        type: string
+      right:
         type: string
     type: object
   exerciseModel.VersionStatus:
@@ -16546,20 +17081,61 @@ definitions:
       Total:
         type: integer
     type: object
-  platformAnalytics.capacityPointResponse:
+  platformAnalytics.catalogAuthorsResponse:
     properties:
-      Agents:
+      Active:
         type: integer
-      AllocatableCPUMillicores:
+      ModulesFirstPublished:
         type: integer
-      AllocatableMemoryBytes:
+      Publishing:
         type: integer
-      At:
+      VersionsPublished:
+        type: integer
+    type: object
+  platformAnalytics.catalogModulesResponse:
+    properties:
+      Archived:
+        type: integer
+      Draft:
+        type: integer
+      NeverUsed:
+        type: integer
+      Published:
+        type: integer
+      Total:
+        type: integer
+    type: object
+  platformAnalytics.catalogProposalsResponse:
+    properties:
+      Accepted:
+        type: integer
+      Declined:
+        type: integer
+      MedianDecisionSeconds:
+        type: integer
+      MedianWaitingSeconds:
+        type: integer
+      Offered:
+        type: integer
+      OldestWaitingSince:
         type: string
-      RequestedCPUMillicores:
+      Returned:
         type: integer
-      RequestedMemoryBytes:
+      Waiting:
         type: integer
+      Withdrawn:
+        type: integer
+    type: object
+  platformAnalytics.catalogResponse:
+    properties:
+      Authors:
+        $ref: '#/definitions/platformAnalytics.catalogAuthorsResponse'
+      Modules:
+        $ref: '#/definitions/platformAnalytics.catalogModulesResponse'
+      Period:
+        $ref: '#/definitions/platformAnalytics.periodResponse'
+      Proposals:
+        $ref: '#/definitions/platformAnalytics.catalogProposalsResponse'
     type: object
   platformAnalytics.categoryUsageResponse:
     properties:
@@ -16586,6 +17162,9 @@ definitions:
       CompletionRate:
         type: number
       DurationSeconds:
+        type: integer
+      FairPlayFindings:
+        description: FairPlayFindings is null for who may not see fair play findings.
         type: integer
       FinishAt:
         type: string
@@ -16638,10 +17217,6 @@ definitions:
         type: array
       Totals:
         $ref: '#/definitions/platformAnalytics.eventsTotalsResponse'
-      Upcoming:
-        items:
-          $ref: '#/definitions/platformAnalytics.upcomingEventResponse'
-        type: array
     type: object
   platformAnalytics.eventsTotalsResponse:
     properties:
@@ -16681,13 +17256,6 @@ definitions:
         description: 'Bucket is the granularity of Peaks: hour (periods up to 14 days)
           or day.'
         type: string
-      Capacity:
-        items:
-          $ref: '#/definitions/platformAnalytics.capacityPointResponse'
-        type: array
-      CapacityStepSeconds:
-        description: CapacityStepSeconds is the width of one capacity point.
-        type: integer
       FailedLabs:
         type: integer
       FailedStands:
@@ -17193,21 +17761,6 @@ definitions:
       Expired:
         type: integer
     type: object
-  platformAnalytics.upcomingEventResponse:
-    properties:
-      ID:
-        type: string
-      Name:
-        type: string
-      Published:
-        type: boolean
-      Registrations:
-        type: integer
-      StartAt:
-        type: string
-      Tag:
-        type: string
-    type: object
   platformAnalytics.usersActiveDayResponse:
     properties:
       DAU:
@@ -17255,10 +17808,6 @@ definitions:
         type: number
       Blocked:
         type: integer
-      ByRole:
-        items:
-          $ref: '#/definitions/platformAnalytics.usersRoleResponse'
-        type: array
       Methods:
         items:
           $ref: '#/definitions/platformAnalytics.usersMethodResponse'
@@ -17286,13 +17835,6 @@ definitions:
         type: integer
       Two:
         type: integer
-    type: object
-  platformAnalytics.usersRoleResponse:
-    properties:
-      Count:
-        type: integer
-      Role:
-        type: string
     type: object
   platformSettings.nodeProfilesResponse:
     properties:
@@ -18113,6 +18655,22 @@ definitions:
         description: 'NearestFrom is the start of the nearest free window when not
           available (null: none within the horizon).'
         type: string
+      Never:
+        description: |-
+          Never says why the laboratory can never start, so that no window can be booked for it: cluster (none runs
+          laboratories), device (a machine too large) or total (the whole is too large). Empty otherwise.
+        enum:
+        - cluster
+        - device
+        - total
+        type: string
+      Starts:
+        description: |-
+          Starts are the quarter hours within the booking horizon from which the laboratory fits for its whole length, when
+          there is no room now.
+        items:
+          type: string
+        type: array
       Via:
         description: 'Via says how it is admitted: booking, pool or free.'
         enum:
@@ -18190,6 +18748,195 @@ definitions:
         type: string
       PhysicalStorageBytesAvailable:
         type: boolean
+    type: object
+  resourceRequests.amountResponse:
+    properties:
+      CPUMillicores:
+        type: integer
+      MemoryBytes:
+        type: integer
+    type: object
+  resourceRequests.cardResponse:
+    properties:
+      AskedCPUMillicores:
+        type: integer
+      AskedMemoryBytes:
+        type: integer
+      Change:
+        $ref: '#/definitions/resourceRequests.changeResponse'
+      DatesAsked:
+        description: 'DatesAsked: the change asks a new start or end; false for machines.'
+        type: boolean
+      DecidedAt:
+        type: string
+      DecidedByName:
+        type: string
+      DecisionNote:
+        type: string
+      Fits:
+        type: boolean
+      From:
+        type: string
+      ID:
+        type: string
+      Kind:
+        enum:
+        - reservation_change
+        - machines
+        type: string
+      Machines:
+        $ref: '#/definitions/resourceRequests.machinesResponse'
+      Reason:
+        type: string
+      RequestedAt:
+        type: string
+      RequestedByName:
+        type: string
+      Resources:
+        $ref: '#/definitions/resourceRequests.roomResponse'
+      Status:
+        enum:
+        - pending
+        - approved
+        - rejected
+        type: string
+      SubjectID:
+        type: string
+      SubjectName:
+        type: string
+      SubjectType:
+        enum:
+        - event
+        - module
+        type: string
+      To:
+        type: string
+    type: object
+  resourceRequests.changeResponse:
+    properties:
+      CurrentFrom:
+        type: string
+      CurrentSize:
+        $ref: '#/definitions/resourceRequests.amountResponse'
+      CurrentTo:
+        type: string
+      Dynamic:
+        $ref: '#/definitions/resourceRequests.amountResponse'
+      Size:
+        $ref: '#/definitions/resourceRequests.amountResponse'
+      WindowEnd:
+        type: string
+      WindowStart:
+        type: string
+    type: object
+  resourceRequests.deviceResponse:
+    properties:
+      Blocks:
+        type: integer
+      CPUMillicores:
+        type: integer
+      DeviceID:
+        type: string
+      MemoryBytes:
+        type: integer
+      Name:
+        type: string
+    type: object
+  resourceRequests.itemResponse:
+    properties:
+      AskedCPUMillicores:
+        type: integer
+      AskedMemoryBytes:
+        type: integer
+      DatesAsked:
+        description: 'DatesAsked: the change asks a new start or end; false for machines.'
+        type: boolean
+      Fits:
+        type: boolean
+      From:
+        type: string
+      ID:
+        type: string
+      Kind:
+        enum:
+        - reservation_change
+        - machines
+        type: string
+      RequestedAt:
+        type: string
+      RequestedByName:
+        type: string
+      Status:
+        enum:
+        - pending
+        - approved
+        - rejected
+        type: string
+      SubjectID:
+        type: string
+      SubjectName:
+        type: string
+      SubjectType:
+        enum:
+        - event
+        - module
+        type: string
+      To:
+        type: string
+    type: object
+  resourceRequests.machinesResponse:
+    properties:
+      Approved:
+        items:
+          $ref: '#/definitions/resourceRequests.deviceResponse'
+        type: array
+      Requested:
+        items:
+          $ref: '#/definitions/resourceRequests.deviceResponse'
+        type: array
+    type: object
+  resourceRequests.overlapResponse:
+    properties:
+      CPUMillicores:
+        type: integer
+      EventID:
+        type: string
+      EventName:
+        type: string
+      From:
+        type: string
+      MemoryBytes:
+        type: integer
+      To:
+        type: string
+    type: object
+  resourceRequests.pageResponse:
+    properties:
+      Items:
+        items:
+          $ref: '#/definitions/resourceRequests.itemResponse'
+        type: array
+      Total:
+        type: integer
+    type: object
+  resourceRequests.roomResponse:
+    properties:
+      Fits:
+        type: boolean
+      From:
+        type: string
+      MissingCPUMillicores:
+        type: integer
+      MissingMemoryBytes:
+        type: integer
+      Overlaps:
+        items:
+          $ref: '#/definitions/resourceRequests.overlapResponse'
+        type: array
+      To:
+        type: string
+      UnplacedTeams:
+        type: integer
     type: object
   response.Response:
     properties:
@@ -20218,10 +20965,8 @@ paths:
   /admin/dashboard:
     get:
       description: 'One answer with the blocks the caller may see: Attention (what
-        needs the admin, with where to fix it), CurrentAndUpcoming (running events
-        and those starting within 7 days), Trends7d (sign-ups, active users, solves)
-        and Infrastructure (cluster CPU and memory, active stands). A block without
-        the permission is null.'
+        needs the admin, with where to fix it), and CurrentAndUpcoming (running events
+        and those starting within 7 days). A block without the permission is null.'
       produces:
       - application/json
       responses:
@@ -20625,12 +21370,34 @@ paths:
       summary: The addresses behind one fair play finding
       tags:
       - admin
+  /analytics/catalog:
+    get:
+      parameters:
+      - description: RFC 3339; missing means all time
+        in: query
+        name: from
+        type: string
+      - description: RFC 3339; missing means now
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/platformAnalytics.catalogResponse'
+      summary: 'Catalog summary: modules by state, authors and offers to all events
+        (counts only)'
+      tags:
+      - platform-analytics
   /analytics/events:
     get:
       description: Events created and started and registrations per day of the period,
         events by lifecycle status, the newest events of the period with participants,
         teams, solves, completion rate and duration (at most EventsLimit; EventsTotal
-        is the full count), and the next scheduled events. Aggregates only, the moderators
+        is the full count), and the the newest events. Aggregates only, the moderators
         team is not counted.
       parameters:
       - description: period start (RFC 3339); omitted means all time
@@ -20658,10 +21425,9 @@ paths:
       - platform-analytics
   /analytics/events/export.csv:
     get:
-      description: table=events (the per-event table), table=series (per day) or table=upcoming
-        (next scheduled events).
+      description: table=events (the per-event table) or table=series (per day).
       parameters:
-      - description: events, series or upcoming
+      - description: events or series
         in: query
         name: table
         required: true
@@ -20755,11 +21521,10 @@ paths:
     get:
       description: Stand-hours per event and by lab kind (event teams, the moderators
         team, catalog test labs), peaks of concurrently active stands and test labs
-        (per hour up to 14 days, else per day), failures by reason code and the cluster
-        capacity over time. A stand is active while creating or ready; a test lab
-        from its creation to its removal. Stands, TotalHours and Peaks count team
-        stands only; test labs are reported next to them. Failures of test labs are
-        not recorded. Aggregates only.
+        (per hour up to 14 days, else per day) and failures by reason code. A stand
+        is active while creating or ready; a test lab from its creation to its removal.
+        Stands, TotalHours and Peaks count team stands only; test labs are reported
+        next to them. Failures of test labs are not recorded. Aggregates only.
       parameters:
       - description: period start (RFC 3339); absent = all time
         in: query
@@ -20787,7 +21552,7 @@ paths:
   /analytics/infrastructure/export.csv:
     get:
       parameters:
-      - description: stand_hours | kinds | failures | capacity | peaks
+      - description: stand_hours | kinds | failures | peaks
         in: query
         name: table
         required: true
@@ -23024,6 +23789,159 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: Try a change out without keeping it; may take a minute
+      tags:
+      - brain
+  /brain/inference/roles/{role}:
+    delete:
+      parameters:
+      - description: role
+        in: path
+        name: role
+        required: true
+        type: string
+      - description: the revision the page shows
+        in: query
+        name: revision
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/brain.inferenceResponse'
+              type: object
+        "409":
+          description: changed by somebody else, or not supported
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Take the model and the server of one role away; its stored key is removed
+      tags:
+      - brain
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: a role the brain lists
+        in: path
+        name: role
+        required: true
+        type: string
+      - description: the role as it is to be and the revision it was made on
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/brain.roleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/brain.inferenceResponse'
+              type: object
+        "400":
+          description: refused (Context.field, Context.reason, Context.role)
+          schema:
+            $ref: '#/definitions/response.Response'
+        "409":
+          description: changed by somebody else, or not supported
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Give one role its model; the other roles are not touched
+      tags:
+      - brain
+  /brain/inference/roles/{role}/check:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: role
+        in: path
+        name: role
+        required: true
+        type: string
+      - description: the role to try
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/brain.roleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/brain.inferenceCheckResponse'
+              type: object
+        "400":
+          description: refused (Context.field, Context.reason, Context.role)
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Try the change of one role out without keeping it; may take a minute
+      tags:
+      - brain
+  /brain/state:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/brain.stateResponse'
+              type: object
+      summary: The version of cyber-brain, the limits of its installation and their
+        use (read only)
+      tags:
+      - brain
+  /brain/usage:
+    get:
+      parameters:
+      - description: 'RFC 3339; absent: all time'
+        in: query
+        name: from
+        type: string
+      - description: 'RFC 3339; absent: now'
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/brain.usageResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: 'Counts of the use of the assistant in a period: new chats, tasks saved
+        from them, failed saves by reason'
       tags:
       - brain
   /events:
@@ -35486,11 +36404,19 @@ paths:
           type: string
         name: status
         type: array
-      - description: name, tags, status, author, difficulty, subtasks, variants or
-          updated (offset pages only)
+      - description: name, tags, status, author, difficulty, subtasks, variants, openTo
+          or updated (offset pages only)
         in: query
         name: sortBy
         type: string
+      - collectionFormat: multi
+        description: 'events (open to all events) or none, repeated or comma-separated:
+          any of them (offset pages only)'
+        in: query
+        items:
+          type: string
+        name: openTo
+        type: array
       - description: asc or desc (offset pages only)
         in: query
         name: sortDir
@@ -36464,7 +37390,7 @@ paths:
                 data:
                   $ref: '#/definitions/exercise.proposalResponse'
               type: object
-      summary: Propose a published event exercise to the platform catalog
+      summary: Offer the published version of an own module to all events
       tags:
       - exercises
   /exercises/{id}/publish:
@@ -36525,6 +37451,85 @@ paths:
       summary: The roles that can be given on a module
       tags:
       - access
+  /exercises/{id}/sharing:
+    get:
+      parameters:
+      - description: exercise ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/exercise.sharingResponse'
+              type: object
+      summary: Whether all events have the module, and the history of the proposals
+        (author and who decides)
+      tags:
+      - exercises
+  /exercises/{id}/sharing/all-events:
+    delete:
+      parameters:
+      - description: exercise ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 'why: required from who is not the author'
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/exercise.takeBackRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Take the module back from all events (author or who decides)
+      tags:
+      - exercises
+  /exercises/{id}/statistics:
+    get:
+      parameters:
+      - description: exercise ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/exercise.moduleStatisticsResponse'
+              type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: 'What the events made of the module: its tasks (figures from 5 counted
+        teams) and the events the caller may see'
+      tags:
+      - exercises
   /exercises/{id}/unarchive:
     post:
       parameters:
@@ -38292,7 +39297,7 @@ paths:
   /exercises/proposals:
     get:
       parameters:
-      - description: pending | approved | rejected
+      - description: pending | approved | returned | rejected | withdrawn
         in: query
         name: status
         type: string
@@ -38323,7 +39328,7 @@ paths:
         name: proposalID
         required: true
         type: string
-      - description: name, access level, events
+      - description: note
         in: body
         name: body
         required: true
@@ -38341,7 +39346,30 @@ paths:
                 data:
                   $ref: '#/definitions/exercise.proposalResponse'
               type: object
-      summary: 'Approve a proposal: copy the exercise into the catalog'
+      summary: 'Accept a proposal: all events get the offered version'
+      tags:
+      - exercises
+  /exercises/proposals/{proposalID}/changes:
+    get:
+      parameters:
+      - description: proposal ID
+        in: path
+        name: proposalID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/exercise.versionChangesResponse'
+              type: object
+      summary: What the offered version changes against the one all events have
       tags:
       - exercises
   /exercises/proposals/{proposalID}/reject:
@@ -38372,6 +39400,60 @@ paths:
                   $ref: '#/definitions/exercise.proposalResponse'
               type: object
       summary: Reject a proposal
+      tags:
+      - exercises
+  /exercises/proposals/{proposalID}/return:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: proposal ID
+        in: path
+        name: proposalID
+        required: true
+        type: string
+      - description: remarks (required)
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/exercise.rejectProposalRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/exercise.proposalResponse'
+              type: object
+      summary: Return a proposal with remarks
+      tags:
+      - exercises
+  /exercises/proposals/{proposalID}/withdraw:
+    post:
+      parameters:
+      - description: proposal ID
+        in: path
+        name: proposalID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/exercise.proposalResponse'
+              type: object
+      summary: Withdraw an own open proposal
       tags:
       - exercises
   /exercises/tags:
@@ -42297,6 +43379,82 @@ paths:
         only)
       tags:
       - render
+  /resource-requests:
+    get:
+      parameters:
+      - description: 'reservation_change or machines; absent: both'
+        in: query
+        name: kind
+        type: string
+      - description: 'pending, approved or rejected; absent: all'
+        in: query
+        name: status
+        type: string
+      - description: requestedAt (default), subject, requester, kind, status, asked
+          or fits
+        in: query
+        name: sortBy
+        type: string
+      - description: asc or desc (default)
+        in: query
+        name: sortDir
+        type: string
+      - description: 1-based
+        in: query
+        name: page
+        type: integer
+      - description: default 50, max 200
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/resourceRequests.pageResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: The requests for resources of the kinds the caller may decide
+      tags:
+      - resource-requests
+  /resource-requests/{kind}/{requestID}:
+    get:
+      parameters:
+      - description: reservation_change or machines
+        in: path
+        name: kind
+        required: true
+        type: string
+      - description: request ID
+        in: path
+        name: requestID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/resourceRequests.cardResponse'
+              type: object
+      summary: One request for resources with whether there is room for it; it is
+        decided on the routes of its kind
+      tags:
+      - resource-requests
   /settings:
     get:
       produces:
@@ -42760,7 +43918,7 @@ paths:
       consumes:
       - application/json
       parameters:
-      - description: Lease and LeaseMax, integer seconds
+      - description: Lease and LeaseMax, integer seconds; LimitFactor, tenths
         in: body
         name: body
         required: true
@@ -42782,7 +43940,7 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/response.Response'
-      summary: Save both test run leases; a missing or unknown field, a value out
+      summary: Save the test run settings; a missing or unknown field, a value out
         of bounds or a longest run under one lease is a 400 (Context.field)
       tags:
       - settings

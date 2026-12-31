@@ -166,6 +166,8 @@ type (
 		// Access lists the ways a participant reaches the device in the browser, without VPN: at most one entry per
 		// kind (http, terminal, vnc, rdp). It replaces the former external and terminal keys.
 		Access []Access `json:"access,omitempty"`
+		// SignIn is what a learner needs to connect to the device (see sign_in.go).
+		SignIn []SignIn `json:"sign_in,omitempty"`
 		// Command and Args replace the entrypoint and arguments of the image (empty = the image's own).
 		Command []string `json:"command,omitempty"`
 		Args    []string `json:"args,omitempty"`
@@ -396,6 +398,9 @@ func deviceShapeFailure(d Device) error {
 		return ErrDeviceTypeInvalid.WithPublicContext("device", d.Name).Err()
 	}
 	if err := validateDevicePorts(d); err != nil {
+		return err
+	}
+	if err := signInShapeFailure(d); err != nil {
 		return err
 	}
 	if d.Profile != "" && (!d.Type.IsNode() || !d.Profile.Valid()) {

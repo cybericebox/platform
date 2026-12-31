@@ -25,6 +25,12 @@ export type ExercisePermissions = {
   CanPublish: boolean
   CanDelete: boolean
   CanManageAccess: boolean
+  /** The access of a catalog module: see the list, switch «May give access», hand over, name an author; absent from an older API. */
+  CanViewAccess?: boolean
+  CanShareAccess?: boolean
+  CanHandOver?: boolean
+  CanNameAuthor?: boolean
+  AccessUntil?: string | null
   /** What the person holds on this module. */
   CanViewFlags: boolean
   CanCopy: boolean
@@ -42,8 +48,8 @@ export type ExercisePermissions = {
   CanExport: boolean
 }
 
-/** What the published version is fit for: «mixed» has some tasks without a flag; "" while nothing is published. */
-export type Suitability = "competition" | "mixed" | "not_for_events" | ""
+/** The mark of a module; "" for one that carries none. */
+export type Suitability = "competition" | "not_for_events" | ""
 export type SuitabilityFilter = Suitability
 
 /** Ownership / scope fields shared by the list item and the card. */
@@ -61,9 +67,11 @@ export type ExerciseOwnership = {
   ResourceHeavy: boolean
   /** Absent from an older API. */
   Suitability?: Suitability
-  /** The first task of the published version checked by state, by name. */
+  /** The first task checked by state, by name. */
   StateTask?: string
   PendingProposalID: string | null
+  /** The wide recipients the module is open to now ("events"); a waiting offer is not one. */
+  OpenTo?: string[] | null
   /** null when the server sent none (older API) — callers fall back to RBAC. */
   Permissions: ExercisePermissions | null
   /** The source code the module keeps; sent only to whoever may edit it. */
@@ -168,6 +176,8 @@ export type ExercisesPageFilter = {
   statuses?: string[]
   authors?: string[]
   scope?: ScopeFilter
+  /** "events" (all events have the module), "none" (no wide recipient). */
+  openTo?: string[]
   /** Up to 100 events: catalog scope = available to any, event scope = owned by any, "" = union. */
   events?: string[]
   infrastructure?: InfrastructureFilter
@@ -246,6 +256,7 @@ export async function listExercisesPage(filter: ExercisesPageFilter): Promise<Of
   for (const status of filter.statuses ?? []) p.append("status", status)
   for (const author of filter.authors ?? []) p.append("author", author)
   if (filter.scope) p.set("scope", filter.scope)
+  for (const recipient of filter.openTo ?? []) p.append("openTo", recipient)
   for (const event of filter.events ?? []) p.append("event", event)
   if (filter.infrastructure) p.set("infrastructure", filter.infrastructure)
   for (const level of filter.difficulties ?? []) p.append("difficulty", String(level))
@@ -306,11 +317,12 @@ export async function unarchiveExercise(id: string): Promise<Exercise> {
 }
 
 export type ExerciseUsageEvent = { ID: string; Name: string; Archived: boolean }
-export type ExerciseUsage = { Events: ExerciseUsageEvent[] }
+/** Events: only those the reader may see; the others are counted in OtherEvents. */
+export type ExerciseUsage = { Events: ExerciseUsageEvent[]; OtherEvents?: number }
 
 /** GET /api/exercises/:id/usage — distinct events where any version is attached. */
 export async function getExerciseUsage(id: string): Promise<ExerciseUsage> {
-  const raw = await apiGet<{ Events: ExerciseUsageEvent[] | null } | null>(`${BASE}/${id}/usage`)
-  return { Events: raw?.Events ?? [] }
+  const raw = await apiGet<{ Events: ExerciseUsageEvent[] | null; OtherEvents?: number } | null>(`${BASE}/${id}/usage`)
+  return { Events: raw?.Events ?? [], OtherEvents: raw?.OtherEvents ?? 0 }
 }
 

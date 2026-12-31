@@ -15,9 +15,12 @@ function safeDecimal(value: string): number | null {
 
 export function decimalCpu(value: string): string {
   const number = safeDecimal(value)
-  // The familiar vCPU formatter shows two decimals. Keep exact mCPU if it would round.
-  if (number !== null && (number < 1000 || number % 10 === 0)) return formatCpu(number)
-  return t("admin.labs.resources.exactMcpu", { value: BigInt(value).toLocaleString(getLocale()) })
+  // The familiar formatter shows two decimals. Keep every digit if that would round.
+  if (number !== null && (number < 10 || number % 10 === 0)) return formatCpu(number)
+  const exact = BigInt(value), thousand = BigInt(1000)
+  const point = (1.1).toLocaleString(getLocale()).charAt(1)
+  const rest = String(exact % thousand).padStart(3, "0").replace(/0+$/, "")
+  return t("admin.labs.unit.vcpu", { value: `${(exact / thousand).toLocaleString(getLocale())}${rest && point + rest}` })
 }
 
 export function decimalMemory(value: string): string {

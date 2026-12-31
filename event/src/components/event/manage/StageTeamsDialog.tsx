@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field";
 import {useId, useState, type FormEvent} from "react";
 import {keepPreviousData, useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
@@ -15,7 +16,6 @@ import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventCheckbox} from "@/components/ui/EventCheckbox";
-import {EventNumberInput} from "@/components/ui/EventNumberInput";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {useT} from "@/i18n/useT";
 import {t} from "@/i18n/t";
@@ -191,8 +191,8 @@ export function StageTeamsDialog({eventID, stage, others, current, onClose}: {ev
                         options={[{value: "top", label: t("manage.stages.rating.top")}, {value: "min", label: t("manage.stages.rating.min")}]} /></div>
                 <div className="event-manage-field"><label className="event-stage__label" htmlFor={`${id}-number`}>{t(rule === "top" ? "manage.stages.rating.topLabel" : "manage.stages.rating.minLabel")}</label>
                     <span className="event-stage__unit">
-                        <EventNumberInput id={`${id}-number`} decimal={rule === "min"} className="event-manage-input event-stage__number" value={rule === "top" ? top : minimum}
-                            onChange={next => condition(() => (rule === "top" ? setTop : setMinimum)(next))} onBlur={() => {if (rule === "top" ? !top : !minimum) condition(() => (rule === "top" ? setTop("10") : setMinimum("50")));}}
+                        <PlainNumberField id={`${id}-number`} decimal={rule === "min"} className="event-manage-input event-stage__number" value={rule === "top" ? top : minimum}
+                            onValue={next => condition(() => (rule === "top" ? setTop : setMinimum)(next))} onBlur={() => {if (rule === "top" ? !top : !minimum) condition(() => (rule === "top" ? setTop("10") : setMinimum("50")));}}
                             aria-invalid={!!numberError || undefined} aria-describedby={numberError ? `${id}-number-error` : undefined} />
                         <span>{t(rule === "top" ? "manage.stages.rating.topUnit" : "manage.stages.rating.minUnit")}</span>
                     </span>
@@ -218,8 +218,8 @@ export function StageTeamsDialog({eventID, stage, others, current, onClose}: {ev
                 <div className="event-stage__team-box" aria-invalid={listError || undefined}>
                     {reading ? <EventLoading compact />
                         : list.isError ? <EventLoadError compact message={t("manage.stages.teams.listFailed")} error={list.error} onRetry={() => void list.refetch()} />
-                        : all.length === 0 ? <EmptyState compact message={t("manage.stages.teams.none")} />
-                        : rows.length === 0 ? <EmptyState compact message={t("manage.stages.teams.noMatch")} />
+                        : all.length === 0 ? <EmptyState kind="team" compact message={t("manage.stages.teams.none")} />
+                        : rows.length === 0 ? <EmptyState kind="team" search compact message={t("manage.stages.teams.noMatch")} />
                         : <ul className="event-stage__team-list" aria-label={t("manage.stages.teams.list")}>{rows.map(team => {
                             const place = places.get(team.ID);
                             return <li key={team.ID}>

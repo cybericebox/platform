@@ -6,7 +6,7 @@ import { Sidebar } from "./Sidebar"
 
 const nav = vi.hoisted(() => ({ path: "/events" }))
 const pendingElevations = vi.hoisted(() => ({ count: 0 }))
-vi.mock("@/lib/usePendingElevations", () => ({ usePendingElevations: () => pendingElevations.count }))
+vi.mock("@/lib/usePendingRequests", () => ({ usePendingRequests: () => pendingElevations.count }))
 vi.mock("next/navigation", () => ({ usePathname: () => nav.path }))
 const rights = vi.hoisted(() => ({ infrastructure: true, settings: false, denied: new Set<string>() }))
 vi.mock("@/lib/useRole", () => ({ useRole: () => ({ can: (permission: string) => (permission !== "platform.settings.read" || rights.settings) && !rights.denied.has(permission) && (permission !== "infrastructure.read" || rights.infrastructure) }) }))
@@ -22,27 +22,27 @@ describe("admin sidebar", () => {
     render(<Sidebar />)
     expect(screen.getByRole("link", { name: "admin.nav.events" })).toHaveAttribute("href", "/events")
     fireEvent.click(screen.getByRole("button", { name: "admin.nav.section.labs" }))
-    expect(screen.getByRole("link", { name: "admin.nav.labs" })).toHaveAttribute("href", "/labs")
-    fireEvent.click(screen.getByRole("button", { name: "admin.nav.section.system" }))
-    expect(screen.getByRole("link", { name: "admin.nav.audit" })).toHaveAttribute("href", "/audit")
+    expect(screen.getByRole("link", { name: "admin.nav.labs" })).toHaveAttribute("href", "/laboratory/stands")
+    fireEvent.click(screen.getByRole("button", { name: "admin.nav.section.logs" }))
+    expect(screen.getByRole("link", { name: "admin.nav.audit" })).toHaveAttribute("href", "/logs/audit")
     const exercises = screen.getByRole("link", { name: /admin\.nav\.exercises/ })
     // The catalog opens with return_to, so it can offer the way back here.
     expect(exercises).toHaveAttribute("href", `https://exercises.cybericebox.local?return_to=${encodeURIComponent(window.location.href)}`)
     expect(exercises).not.toHaveAttribute("aria-current")
     fireEvent.click(screen.getByRole("button", { name: "admin.nav.analytics" }))
-    const analytics = ["Overview:/analytics", "Users:/analytics/users", "Events:/analytics/events", "Tasks:/analytics/tasks", "Infrastructure:/analytics/infrastructure", "Notifications:/analytics/notifications"]
+    const analytics = ["Users:/analytics/users", "Events:/analytics/events", "Tasks:/analytics/catalog", "Infrastructure:/analytics/infrastructure", "Notifications:/analytics/notifications"]
     for (const entry of analytics) {
       const [name, href] = entry.split(":")
       expect(screen.getByRole("link", { name: `admin.nav.analytics${name}` })).toHaveAttribute("href", href)
     }
-    expect(screen.queryByRole("link", { name: "admin.settings.tab.tasks" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "admin.nav.settingsTasks" })).not.toBeInTheDocument()
     expect(screen.getByRole("link", { name: "admin.nav.events" })).toHaveAttribute("aria-current", "page")
   })
 
   it("opens the group of the current page at mount and follows navigation, keeping a group the reader opened", () => {
-    nav.path = "/audit/"
+    nav.path = "/logs/audit/"
     const { rerender } = render(<Sidebar />)
-    expect(screen.getByRole("button", { name: "admin.nav.section.system" })).toHaveAttribute("aria-expanded", "true")
+    expect(screen.getByRole("button", { name: "admin.nav.section.logs" })).toHaveAttribute("aria-expanded", "true")
     expect(screen.getByRole("button", { name: "admin.nav.analytics" })).toHaveAttribute("aria-expanded", "false")
 
     nav.path = "/analytics/users/"
@@ -68,7 +68,7 @@ describe("admin sidebar", () => {
     const nav = container.querySelector("nav")!
     const rows = Array.from(nav.querySelectorAll<HTMLElement>(":scope > a, :scope > section > button"))
     // Overview, Events, Catalog + the groups People and access / Analytics / Notifications / Platform.
-    expect(rows.map((row) => row.textContent)).toEqual(["admin.nav.dashboard", "admin.nav.events", "admin.nav.exercisesui.link.newTab", "admin.nav.usersAndAccess", "admin.nav.section.labs", "admin.nav.analytics", "ui.notif.menu", "admin.nav.section.system"])
+    expect(rows.map((row) => row.textContent)).toEqual(["admin.nav.dashboard", "admin.nav.events", "admin.nav.exercisesui.link.newTab", "admin.nav.usersAndAccess", "admin.nav.section.labs", "admin.nav.analytics", "ui.notif.menu", "admin.nav.section.logs"])
     for (const row of rows) {
       expect(row).toHaveClass("ib-admin-side__item")
       expect(row.querySelector("svg")).toBeTruthy()
@@ -104,7 +104,7 @@ describe("admin sidebar", () => {
     rights.infrastructure = true
     render(<Sidebar />)
     fireEvent.click(screen.getByRole("button", { name: "admin.nav.section.labs" }))
-    expect(screen.getByRole("link", { name: "admin.nav.labs" })).toHaveAttribute("href", "/labs")
+    expect(screen.getByRole("link", { name: "admin.nav.labs" })).toHaveAttribute("href", "/laboratory/stands")
     rights.infrastructure = original
   })
 
@@ -144,11 +144,15 @@ describe("admin sidebar", () => {
     accessRights.held = new Set([BRAIN_RIGHT])
     const { container } = render(<Sidebar />)
     const top = Array.from(container.querySelectorAll("nav > a, nav > section > button"), (row) => row.textContent?.replace("ui.link.newTab", ""))
-    expect(top).toEqual(["admin.nav.dashboard", "admin.nav.events", "admin.nav.exercises", "admin.nav.usersAndAccess", "admin.nav.section.labs", "admin.nav.brain", "admin.nav.analytics", "ui.notif.menu", "admin.nav.section.system"])
-    for (const name of ["admin.nav.section.labs", "admin.nav.section.system"]) {
+    expect(top).toEqual(["admin.nav.dashboard", "admin.nav.events", "admin.nav.exercises", "admin.nav.usersAndAccess", "admin.nav.section.labs", "admin.nav.brain", "admin.nav.analytics", "ui.notif.menu", "admin.nav.section.settings", "admin.nav.section.logs"])
+    for (const name of ["admin.nav.section.labs", "admin.nav.section.settings", "admin.nav.section.logs"]) {
       fireEvent.click(screen.getByRole("button", { name }))
       const id = name.split(".").pop()
-      expect(Array.from(container.querySelector(`#admin-group-${id}`)!.children, (el) => el.textContent)).toEqual(id === "labs" ? ["admin.nav.labs", "admin.nav.agents", "admin.nav.resources", "admin.nav.elevations"] : ["admin.nav.errors", "admin.nav.audit", "admin.nav.settings"])
+      expect(Array.from(container.querySelector(`#admin-group-${id}`)!.children, (el) => el.textContent)).toEqual({
+        labs: ["admin.nav.clusters", "admin.nav.labs", "admin.nav.resources", "admin.nav.elevations"],
+        settings: ["admin.nav.settingsMail", "admin.nav.settingsTasks", "admin.nav.settingsRetention"],
+        logs: ["admin.nav.errors", "admin.nav.audit"],
+      }[id!])
     }
   })
 
@@ -161,22 +165,22 @@ describe("admin sidebar", () => {
   it("shows the audit log only with platform.audit.read", () => {
     rights.denied = new Set(["platform.audit.read"])
     render(<Sidebar />)
-    fireEvent.click(screen.getByRole("button", { name: "admin.nav.section.system" }))
+    fireEvent.click(screen.getByRole("button", { name: "admin.nav.section.logs" }))
     expect(screen.queryByRole("link", { name: "admin.nav.audit" })).not.toBeInTheDocument()
   })
   it("shows the system errors only with platform.errors.read", () => {
     render(<Sidebar />)
-    fireEvent.click(screen.getByRole("button", { name: "admin.nav.section.system" }))
-    expect(screen.getByRole("link", { name: "admin.nav.errors" })).toHaveAttribute("href", "/errors")
+    fireEvent.click(screen.getByRole("button", { name: "admin.nav.section.logs" }))
+    expect(screen.getByRole("link", { name: "admin.nav.errors" })).toHaveAttribute("href", "/logs/errors")
     cleanup()
     rights.denied = new Set(["platform.errors.read"])
     render(<Sidebar />)
-    fireEvent.click(screen.getByRole("button", { name: "admin.nav.section.system" }))
+    fireEvent.click(screen.getByRole("button", { name: "admin.nav.section.logs" }))
     expect(screen.queryByRole("link", { name: "admin.nav.errors" })).not.toBeInTheDocument()
   })
   it("does not show the platform infrastructure section without its permission", () => {
     rights.infrastructure = false
-    rights.denied = new Set(["platform.audit.read", "platform.errors.read", "exercises.elevations.read"])
+    rights.denied = new Set(["platform.audit.read", "platform.errors.read", "exercises.elevations.read", "infrastructure.write"])
     render(<Sidebar />)
     expect(screen.queryByRole("link", { name: "admin.nav.labs" })).not.toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "admin.nav.elevations" })).not.toBeInTheDocument()
@@ -184,9 +188,9 @@ describe("admin sidebar", () => {
   })
 
   it("shows resource requests with the review permission", () => {
-    nav.path = "/elevations"
+    nav.path = "/laboratory/requests"
     render(<Sidebar />)
-    expect(screen.getByRole("link", { name: "admin.nav.elevations" })).toHaveAttribute("href", "/elevations")
+    expect(screen.getByRole("link", { name: "admin.nav.elevations" })).toHaveAttribute("href", "/laboratory/requests")
   })
 
   it("hides the whole analytics group without analytics.read, even with users.read (the pages need analytics.read)", () => {
@@ -221,10 +225,11 @@ describe("admin sidebar", () => {
     expect(screen.getByRole("link", { name: "admin.nav.groups" })).toHaveAttribute("aria-current", "page")
   })
 
-  it("marks Overview current only on /analytics itself", () => {
+  it("marks the current page of the analytics group alone", () => {
     nav.path = "/analytics/events"
     render(<Sidebar />)
-    expect(screen.getByRole("link", { name: "admin.nav.analyticsOverview" })).not.toHaveAttribute("aria-current")
+    expect(screen.getByRole("link", { name: "admin.nav.analyticsUsers" })).not.toHaveAttribute("aria-current")
+    expect(screen.queryByRole("link", { name: "admin.nav.analyticsOverview" })).not.toBeInTheDocument()
     expect(screen.getByRole("link", { name: "admin.nav.analyticsEvents" })).toHaveAttribute("aria-current", "page")
   })
 

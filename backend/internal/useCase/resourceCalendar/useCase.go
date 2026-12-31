@@ -339,11 +339,20 @@ func (u *ResourceCalendarUseCase) largestBlock(limit Amount) Amount {
 	if probe.MemoryBytes <= 0 {
 		probe.MemoryBytes = ceiling.MemoryBytes
 	}
-	preset, ok := u.policy.Largest(probe)
-	if !ok {
+	// Virtual machines have sizes of their own, with more cores for the same memory: the largest of either that fits.
+	var largest Amount
+	if preset, ok := u.policy.Largest(probe); ok {
+		largest = preset.Amount
+	}
+	for _, preset := range u.policy.VM.Presets {
+		if preset.Amount.Within(probe) {
+			largest = largest.Max(preset.Amount)
+		}
+	}
+	if largest == (Amount{}) {
 		return limit
 	}
-	return Amount{CPUMillicores: preset.CPUMillicores, MemoryBytes: preset.MemoryBytes}
+	return largest
 }
 
 // tighter is the smaller of two device maxima per resource, where zero means no limit.

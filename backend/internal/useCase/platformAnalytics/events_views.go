@@ -22,7 +22,6 @@ type (
 		Events      []EventRowView
 		EventsTotal int64
 		EventsLimit int
-		Upcoming    []UpcomingEventView
 	}
 
 	// EventsTotals: Events is the number of events of the period (their
@@ -55,13 +54,7 @@ type (
 		Participants, Teams, Solves int64
 		TeamsSolved                 int64
 		CompletionRate              float64
-	}
-
-	UpcomingEventView struct {
-		ID            uuid.UUID
-		Tag, Name     string
-		StartAt       time.Time
-		Published     bool
-		Registrations int64
+		// FairPlayFindings is how many fair play findings the event has; nil for who may not see them.
+		FairPlayFindings *int64
 	}
 )

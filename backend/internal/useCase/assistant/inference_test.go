@@ -36,7 +36,7 @@ func TestInferenceIsPassedThroughAndTheKeyIsKeptNowhere(t *testing.T) {
 	const secret = "sk-very-secret-value"
 	key := cbclient.AccessKey(secret)
 	text := func(v string) *string { return &v }
-	in := assistant.InferenceInput{Protocol: text("anthropic"), BaseURL: text(" https://models.example.org "), AccessKey: &key, Model: text("big"), RoleModels: map[string]string{"machines": "small"}}
+	in := assistant.InferenceInput{Protocol: text("anthropic"), BaseURL: text(" https://models.example.org "), AccessKey: &key, Model: text("big"), RoleModels: map[string]string{"second": "small"}}
 
 	now, err := r.uc.Inference(ctx)
 	require.NoError(t, err)

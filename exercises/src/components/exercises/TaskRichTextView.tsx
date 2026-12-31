@@ -2,7 +2,9 @@
 
 import { useT } from "@/i18n/useT"
 import { CopyBlock, copyBlockUrl } from "./CopyBlock"
-import type { CSSProperties, ReactNode } from "react"
+import { useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { Check, Copy } from "lucide-react"
+import { CopyActionTooltip } from "./CopyActionTooltip"
 
 import type { ExternalTarget } from "@/lib/placeholderResolve"
 import { cn } from "@/utils/cn"
@@ -10,6 +12,25 @@ import { cn } from "@/utils/cn"
 type Node = Record<string, unknown>
 
 const asNode = (value: unknown): Node | null => value && typeof value === "object" && !Array.isArray(value) ? value as Node : null
+
+/**
+ * A block of code or of a log: real text, with one button that copies it whole. What is copied is read from the rendered
+ * block, so it is exactly what is shown: a node the renderer leaves out never reaches the clipboard.
+ */
+function CodeText({ children }: { children: ReactNode }) {
+  const t = useT()
+  const code = useRef<HTMLElement>(null)
+  const [copied, setCopied] = useState(false)
+  return <div data-copy-row className="relative my-2">
+    <pre className="whitespace-pre-wrap rounded bg-secondary/40 p-3 pr-12 font-mono text-sm"><code ref={code}>{children}</code></pre>
+    <span className="absolute right-1 top-1"><CopyActionTooltip text={t(copied ? "admin.exCopy.copied" : "admin.exCopy.copy")}>
+      <button type="button" data-copy-button data-copied={copied || undefined} aria-label={t(copied ? "admin.exCopy.copied" : "admin.exCopy.copy")} className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+        onClick={() => { void navigator.clipboard?.writeText(code.current?.textContent ?? "").then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1500) }).catch(() => undefined) }}>
+        {copied ? <Check aria-hidden="true" size={14} /> : <Copy aria-hidden="true" size={14} />}
+      </button>
+    </CopyActionTooltip></span>
+  </div>
+}
 
 function safeHref(href: unknown): string | null {
   if (typeof href !== "string" || !href || /[\\\r\n\t]/.test(href) || href.startsWith("//")) return null
@@ -134,7 +155,7 @@ export function TaskRichTextView({ value, variables = {}, links = {}, external =
         return <Heading key={key} className={HEADING[tag]} style={alignment(node)}>{children}</Heading>
       }
       case "quote": return <blockquote key={key} className="my-2 rounded-md bg-[var(--ib-soft)] px-4 py-2 italic text-muted-foreground" style={alignment(node)}>{children}</blockquote>
-      case "code": return <pre key={key} className="my-2 whitespace-pre-wrap rounded bg-secondary/40 p-3 font-mono text-sm"><code>{children}</code></pre>
+      case "code": return <CodeText key={key}>{children}</CodeText>
       case "list": return node.listType === "number" ? <ol key={key} className="my-1 list-inside list-decimal">{children}</ol>
         : node.listType === "bullet" ? <ul key={key} className="my-1 list-inside list-disc">{children}</ul> : null
       case "listitem": return <li key={key} className="my-0.5">{children}</li>

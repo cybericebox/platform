@@ -384,6 +384,7 @@ func TestExampleArchive_EveryKeyHasEndOfLineComment(t *testing.T) {
 var requiredKeyErrors = map[string]string{
 	"versions[1].variants[1].topology.devices[6].dhcp_ranges[1].end":    "dhcp ranges or the dns address of a gateway are invalid",
 	"versions[1].variants[1].topology.devices[6].dhcp_ranges[1].start":  "dhcp ranges or the dns address of a gateway are invalid",
+	"versions[1].variants[1].topology.devices[1].sign_in[1].name":       "sign-in entry",
 	"versions[1].variants[1].tasks[5].name":                             "task name must be 3-50 characters",
 	"versions[1].variants[1].tasks[5].kind":                             "task difficulty is invalid",
 	"versions[1].variants[1].tasks[5].content":                          "content of the theory task is invalid",

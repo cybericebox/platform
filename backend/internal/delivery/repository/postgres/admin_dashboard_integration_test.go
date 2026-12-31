@@ -67,14 +67,14 @@ func TestAdminDashboardQueries(t *testing.T) {
 	require.EqualValues(t, 1, current[0].StandsTotal)
 	require.EqualValues(t, 0, current[0].StandsReady)
 
-	days, err := repo.Trends(ctx, now.Add(-6*24*time.Hour), 7)
-	require.NoError(t, err)
-	require.Len(t, days, 7, "a point for every day, empty days included")
-
 	total, oldest, err := repo.PendingElevations(ctx)
 	require.NoError(t, err)
 	require.Zero(t, total)
 	require.Nil(t, oldest)
+	waiting, since, err := repo.WaitingProposals(ctx)
+	require.NoError(t, err)
+	require.Zero(t, waiting)
+	require.Nil(t, since)
 	errors, err := repo.OpenErrors(ctx, 5)
 	require.NoError(t, err)
 	require.Zero(t, errors.Total)

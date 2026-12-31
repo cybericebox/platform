@@ -118,7 +118,7 @@ describe("DeviceImageField", () => {
     expect(input.parentElement).toContainElement(upload) // one bordered control, not a second box below the input
     expect(upload).not.toHaveTextContent(/\S/) // an icon, no text label
     expect(screen.queryByText("exercises.image.hint")).not.toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "admin.exGuide.obrazy" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "admin.exGuide.images" })).toBeInTheDocument()
     expect(screen.getAllByTestId("image-drop-zone")).toHaveLength(1)
     // The limit and the command live in the label's help.
     expect(helpButton(/^admin\.exTopo\.imageHelp /)).toBeInTheDocument()

@@ -5,6 +5,11 @@ export function exerciseHref(id: string, versionId?: string | null): string {
   return `/detail?${params}`
 }
 
+/** The module page with the start dialog open: where a test refused for want of room goes back to. */
+export function testRefusedHref(exerciseId: string, variantId: string): string {
+  return `${exerciseHref(exerciseId)}&${new URLSearchParams({ test: variantId })}`
+}
+
 /** /test?exercise=…&deploy=… — the testing page of a running test deploy. */
 export function testLabHref(exerciseId: string, deployId: string): string {
   return `/test?${new URLSearchParams({ exercise: exerciseId, deploy: deployId })}`

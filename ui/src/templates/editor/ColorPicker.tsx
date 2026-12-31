@@ -1,5 +1,6 @@
 "use client";
 
+import {NumberField} from "@ui/controls/number-field"
 import { useT } from "@host/i18n/useT"
 import { Button } from "@host/components/ui/button"
 import { Input } from "@host/components/ui/input"
@@ -326,8 +327,7 @@ export function ColorPicker({ value, onChange, label, help, brand = DEFAULT_BRAN
                 <span className="text-[12px] font-semibold uppercase text-(--ib-dim)">
                   {ch}
                 </span>
-                <Input
-                  type="number"
+                <NumberField
                   min={0}
                   max={255}
                   value={Math.round(rgb[ch])}

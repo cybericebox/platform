@@ -20,7 +20,7 @@ ${ul([
   "In a linked variant the answer values do not repeat those of the main variant and of its other linked variants.",
 ])}
 <h2>Choosing a variant in the editor</h2>
-<p>A variant is chosen in the “Variant N · Main” list in the row of tabs.</p>
+<p>A variant is chosen in the “Variant N · Main” list at the right of the row of tabs. It stands there on “Tasks” and “Infrastructure” when there are several variants; with one variant its place holds the “Add variant” button.</p>
 ${ul([
   "The kind of variant in the label is “Main”, “Separate” or “based on N”.",
   "The list shows the weight of every variant.",
@@ -72,14 +72,14 @@ ${ul([
 ])}
 <h2>Variant fields</h2>
 ${fieldTable([
-  [field("Variant N", "The “Variant N” list; “Add variant”"), c("versions[].variants[]"), "One variant.", lines("A published version needs at least one.", "The order in the list is the order in the file.")],
+  [field("Variant N", "“Tasks” or “Infrastructure”: the “Variant N” list; “Add variant”"), c("versions[].variants[]"), "One variant.", lines("A published version needs at least one.", "The order in the list is the order in the file.")],
   [fileOnly, c("index"), "Ignored: the number of a variant is its position.", lines("Only in the file, an integer.", "The order of the variants gives their numbers.")],
-  [field("Note for authors", "“All variants”, the expanded row of a variant"), c("note"), "An internal note on the variant. More on the “<a href=\"/guide/notatky/\">Notes</a>” page.", "Optional. Not shown to participants."],
+  [field("Note for authors", "“All variants”, the expanded row of a variant"), c("note"), "An internal note on the variant. More on the “<a href=\"/guide/notes/\">Notes</a>” page.", "Optional. Not shown to participants."],
   [field("Weight", "“All variants”, column “Weight”"), c("weight"), "How often the variant is given out compared with the others: weight 2 is twice as often as 1.", lines("An integer from 1 to 100; if absent, 1.", "Outside the range is an error.", "A linked variant has its own weight.")],
   [field("based on N", "Variant list; the “Add a variant” wizard"), c("linked_to"), "Makes the variant linked to a main one.", lines("The position of the main variant, starting from 1.", "The main variant cannot itself be linked.")],
   [field("Image", "Linked variant: device setup, “Basic”"), c("device_images"), "Own images of a linked variant for devices of the main one. The rest of the device is taken from the main variant.", items("Only in a linked variant.", "The key is the name of a device of the main variant.", "The value is an image reference or " + c("{file: images/db-2.tar}") + ".")],
-  [field("Task", "“Tasks” tab"), c("tasks"), "More on the “<a href=\"/guide/pidzavdannia/\">Task</a>” page.", "The same number and order in all variants."],
-  [field("Infrastructure", "“Infrastructure” tab"), c("topology"), "More on the “<a href=\"/guide/infrastruktura/\">Infrastructure</a>” page.", "Optional. A linked variant takes it from the main one."],
+  [field("Task", "“Tasks” tab"), c("tasks"), "More on the “<a href=\"/guide/task/\">Task</a>” page.", "The same number and order in all variants."],
+  [field("Infrastructure", "“Infrastructure” tab"), c("topology"), "More on the “<a href=\"/guide/infrastructure/\">Infrastructure</a>” page.", "Optional. A linked variant takes it from the main one."],
 ])}
 <h3>Example: weight and an own image</h3>
 <p>The main variant is given out twice as often as the linked one. The linked one has its own answer and starts the db device from another image.</p>

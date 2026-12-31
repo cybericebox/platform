@@ -1,5 +1,6 @@
 "use client"
 
+import {NumberField} from "@ui/controls/number-field"
 import { useT } from "@/i18n/useT"
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react"
 import { createPortal } from "react-dom"
@@ -934,7 +935,7 @@ export function TopologyDiagram({ topology, onPositionChange, onPositionsPin, ar
               className="justify-start px-2 tabular-nums" onClick={() => setZoomPercent(percent)}>{percent}%</Button>)}
           </div>
           <form method="post" className="mt-2 flex gap-1 border-t border-border pt-2" onSubmit={(event) => { event.preventDefault(); setZoomPercent(Number(zoomDraft)) }}>
-            <Input type="number" min={50} max={250} step={1} aria-label={t("admin.exTopo.zoomCustom")}
+            <NumberField min={50} max={250} step={1} aria-label={t("admin.exTopo.zoomCustom")}
               value={zoomDraft} onChange={(event) => setZoomDraft(event.target.value)} className="h-8 min-w-0 flex-1 px-2 text-xs" />
             <Button type="submit" className="h-8 px-2 text-xs">{t("admin.exTopo.zoomApply")}</Button>
           </form>

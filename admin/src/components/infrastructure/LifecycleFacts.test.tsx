@@ -15,7 +15,7 @@ describe("operator lifecycle facts", () => {
     expect(fact("Фактичний стан")).toHaveTextContent("Зупинка не завершилась")
     expect(screen.getByText("Знімок не створено")).toBeInTheDocument()
     expect(screen.getByText("Спостереження застаріле або відсутнє")).toBeInTheDocument()
-    expect(fact("Утримані ресурси")).toHaveTextContent("250 мілі-ядер · 100 МіБ")
+    expect(fact("Утримані ресурси")).toHaveTextContent("0,25 vCPU · 100 МіБ")
     expect(fact("Фізичне сховище")).toHaveTextContent("Невідомо")
     expect(fact("Фізичне сховище")).not.toHaveTextContent("0 Б")
     expect(screen.getByText("snapshot capture failed")).toBeInTheDocument()
@@ -28,7 +28,7 @@ describe("operator lifecycle facts", () => {
   it("displays confirmed compute release independently from retained snapshot quota", () => {
     render(<LifecycleFacts lab={{ ...managedLab, ObservedRevision: "12", ActualState: "Stopped", SnapshotState: "Succeeded", FailureCode: "", FailureMessage: "", ActualStoppedAt: "2026-10-08T12:02:00Z", Resources: { ...allocation, RuntimeState: "Released", AllocatedRequests: { CPUMillicores: "0", MemoryBytes: "0" }, ReleasedRequests: { CPUMillicores: "250", MemoryBytes: "104857600" }, ReleasedAt: "2026-10-08T12:02:00Z" } }} />)
     expect(screen.getByText("Спостереження актуальне")).toBeInTheDocument()
-    expect(fact("Підтверджено звільнено")).toHaveTextContent("250 мілі-ядер · 100 МіБ")
+    expect(fact("Підтверджено звільнено")).toHaveTextContent("0,25 vCPU · 100 МіБ")
     expect(fact("Утримана квота знімків")).toHaveTextContent("9 007 199 254 740 993 Б")
     expect(screen.getByText("Збережено")).toBeInTheDocument()
     expect(screen.getByText("Зберігається файловий стан, а не памʼять процесів чи незаписані мережеві зміни.")).toBeInTheDocument()
@@ -50,7 +50,7 @@ describe("operator lifecycle facts", () => {
     expect(fact("Звільнення ресурсів виконання")).toHaveTextContent("Невідомо")
     expect(fact("Фізичне сховище")).toHaveTextContent("Невідомо")
     expect(fact("Збереження сховища")).toHaveTextContent("Невідомо")
-    expect(fact("Утримані ресурси")).toHaveTextContent("250 мілі-ядер · 100 МіБ")
+    expect(fact("Утримані ресурси")).toHaveTextContent("0,25 vCPU · 100 МіБ")
     expect(fact("Утримана квота знімків")).toHaveTextContent("9 007 199 254 740 993 Б")
   })
 
@@ -69,7 +69,7 @@ describe("retained group and prewarm observations", () => {
     const child = { ...managedLab, ObservedRevision: managedLab.Revision, ActualState: "Stopped" as const, SnapshotState: "Succeeded" as const, SnapshotPolicy: "required" as const }
     const { container, rerender } = render(<><GroupLifecycleFacts group={paused} /><LifecycleFacts lab={child} /></>)
     const groupNode = container.querySelector(`[data-group-name="${paused.Name}"]`)! as HTMLElement
-    expect(within(groupNode).getByText("Підтверджено звільнено").closest("div")).toHaveTextContent("50 мілі-ядер · 16 МіБ")
+    expect(within(groupNode).getByText("Підтверджено звільнено").closest("div")).toHaveTextContent("0,05 vCPU · 16 МіБ")
     expect(container.querySelector(`[data-lab-id="${child.ID}"]`)).toHaveTextContent("Збережено")
     expect(within(groupNode).getByText("Готовність сервісів групи не підтверджено")).toBeInTheDocument()
     rerender(<><GroupLifecycleFacts group={{ ...paused, DesiredState: "Running", ActualState: "Starting", Ready: false, Resources: allocation }} /><LifecycleFacts lab={child} /></>)
@@ -84,7 +84,7 @@ describe("retained group and prewarm observations", () => {
     const { container } = render(<GroupLifecycleFacts group={{ ...managedGroup, DesiredState: "Stopped", ActualState: "StopFailed", FailureCode: "PauseFailed", FailureMessage: "group overhead held" }} />)
     const node = container.querySelector(`[data-group-name="${managedGroup.Name}"]`)! as HTMLElement
     expect(within(node).queryByText("Сервіси групи готові")).not.toBeInTheDocument()
-    expect(within(node).getByText("Утримані ресурси").closest("div")).toHaveTextContent("250 мілі-ядер · 100 МіБ")
+    expect(within(node).getByText("Утримані ресурси").closest("div")).toHaveTextContent("0,25 vCPU · 100 МіБ")
     expect(within(node).getByText("Підтверджено звільнено").closest("div")).toHaveTextContent("Невідомо")
     expect(within(node).getByText("group overhead held")).toBeInTheDocument()
   })
@@ -108,7 +108,7 @@ it("shows producer Unknown group fallback zero allocations as unknown, preservin
   expect(fact("Утримані ресурси")).not.toHaveTextContent("0 vCPU")
   expect(fact("Утримана квота знімків")).toHaveTextContent("Невідомо")
   rerender(<GroupLifecycleFacts group={{ ...unknown, Resources: { ...unknown.Resources, AllocatedRequests: allocation.AllocatedRequests, SnapshotQuotaBytes: allocation.SnapshotQuotaBytes, StorageState: "Retained" } }} />)
-  expect(fact("Утримані ресурси")).toHaveTextContent("250 мілі-ядер · 100 МіБ")
+  expect(fact("Утримані ресурси")).toHaveTextContent("0,25 vCPU · 100 МіБ")
   expect(fact("Утримана квота знімків")).toHaveTextContent("9 007 199 254 740 993 Б")
   expect(fact("Збереження сховища")).toHaveTextContent("Збережено")
 })

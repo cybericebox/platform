@@ -6,15 +6,6 @@ export type KindHours = { Kind: LabKind; Hours: number; Labs: number }
 export type StandHoursEvent = { EventID: string; EventName: string; Hours: number; Stands: number }
 export type PeakPoint = { At: string; Peak: number }
 export type FailureReason = { Code: string; Labs: number; Stands: number; Events: number; LastAt: string }
-export type CapacityPoint = {
-  At: string
-  AllocatableCPUMillicores: number
-  RequestedCPUMillicores: number
-  AllocatableMemoryBytes: number
-  RequestedMemoryBytes: number
-  Agents: number
-}
-
 export type InfrastructureData = {
   Period: { From: string; To: string; All: boolean }
   /** Granularity of Peaks. */
@@ -38,8 +29,6 @@ export type InfrastructureData = {
   Failures: FailureReason[]
   FailedLabs: number
   FailedStands: number
-  Capacity: CapacityPoint[]
-  CapacityStepSeconds: number
 }
 
 /** What every block of the page receives from the single resource. */

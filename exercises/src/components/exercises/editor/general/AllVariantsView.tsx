@@ -1,5 +1,6 @@
 "use client"
 
+import {NumberField} from "@ui/controls/number-field"
 import { useT } from "@/i18n/useT"
 import { hasPinnedValues } from "@/lib/editor/schemas/task"
 import { checkChoiceOf } from "../tasks/taskShared"
@@ -25,6 +26,7 @@ import { cn } from "@/utils/cn"
 import { VariantStatsDialog } from "../../VariantStatsDialog"
 import { ModuleReadsContext } from "../../ModuleReadsContext"
 import { ExpandableRow, FieldError, FieldLabel, ViewToolbar, fieldProps, useEditor, useFieldError, type HelpContent } from "../kit"
+import { stepNumbers } from "@/lib/editor/steps"
 import { nodeDevices, generatedFlag } from "./wizardModel"
 import { baseIndexOf, detachVariantAt, duplicateVariantAt, needlessVariants, removeVariantAt, variantSummary, weightShares } from "./variantsModel"
 
@@ -51,7 +53,7 @@ function WeightField({ index, value, share, disabled }: { index: number; value: 
   const error = isValidWeight(typed) ? formError : t("ed.a.variants.weightError", { max: MAX_VARIANT_WEIGHT })
   return <div className="flex min-w-0 flex-col gap-1">
     <div className="flex items-center gap-2">
-      <Input {...fieldProps(path, error)} type="number" inputMode="numeric" min={MIN_VARIANT_WEIGHT} max={MAX_VARIANT_WEIGHT} step={1} className="w-[76px] text-right" disabled={disabled}
+      <NumberField {...fieldProps(path, error)} min={MIN_VARIANT_WEIGHT} max={MAX_VARIANT_WEIGHT} step={1} className="w-[76px] text-right" disabled={disabled}
         aria-label={t("ed.a.variants.weightOf", { n: index + 1 })} value={text}
         onChange={(event) => {
           setText(event.target.value)
@@ -180,16 +182,22 @@ function SectionTitle({ children }: { children: string }) {
   return <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{children}</h3>
 }
 
+/** The number of a step on its first task; a task joined to it is set in under it, without one. */
+function StepNumber({ number }: { number: number | null }) {
+  return number === null ? <span aria-hidden="true" className="ml-3 inline-block h-5 min-w-5" /> : <span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-muted px-1 text-xs tabular-nums text-muted-foreground">{number}</span>
+}
+
 /** What a variant without a base has: every subtask with its answers and files, every device with its image. */
 function BaseDetails({ variant, index }: { variant: VariantFormValues; index: number }) {
   const t = useT()
   const { goTo } = useEditor()
   const devices = nodeDevices(variant)
+  const numbers = stepNumbers(variant.Tasks)
   return <div className="flex flex-col gap-3">
     <div><SectionTitle>{t("ed.a.variants.tasks")}</SectionTitle>
       {variant.Tasks.length === 0 ? <p className="text-sm text-muted-foreground">{t("ed.a.variants.noTasks")}</p> : <ul className="flex flex-col">
         {variant.Tasks.map((task, position) => <li key={position} className="ea-detail-row">
-          <span className="flex min-w-0 items-center gap-2"><span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-muted px-1 text-xs tabular-nums text-muted-foreground">{position + 1}</span><span className="truncate">{task.Name || t("ed.a.variants.taskN", { n: position + 1 })}</span></span>
+          <span className="flex min-w-0 items-center gap-2"><StepNumber number={numbers[position]} /><span className="truncate">{task.Name || t("ed.a.variants.taskN", { n: position + 1 })}</span></span>
           <span className="flex min-w-0 flex-wrap items-center gap-1.5">
             {task.Kind === "theory"
               ? <span className="text-sm text-muted-foreground">{t("ed.b.kind.theory")}</span>
@@ -222,6 +230,7 @@ function LinkedDetails({ variant, index, baseIndex, disabled }: { variant: Varia
   const { form } = useEditor()
   const base = form.getValues(`Variants.${baseIndex}`)
   const devices = nodeDevices(base)
+  const numbers = stepNumbers(base.Tasks)
   const shared = base.Tasks.filter((task, position) => task.Check.Kind !== "answer" && task.Attachments.length === 0 && (variant.Tasks[position]?.Attachments.length ?? 0) === 0).length
   return <div className="flex flex-col gap-3">
     <div><SectionTitle>{t("ed.a.variants.tasks")}</SectionTitle>
@@ -229,7 +238,7 @@ function LinkedDetails({ variant, index, baseIndex, disabled }: { variant: Varia
         {base.Tasks.map((task, position) => {
           if (task.Check.Kind !== "answer" && task.Attachments.length === 0 && (variant.Tasks[position]?.Attachments.length ?? 0) === 0) return null
           return <li key={position} className="ea-detail-row ea-detail-row-form">
-            <span className="flex min-w-0 items-center gap-2"><span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-muted px-1 text-xs tabular-nums text-muted-foreground">{position + 1}</span><span className="truncate">{task.Name || t("ed.a.variants.taskN", { n: position + 1 })}</span></span>
+            <span className="flex min-w-0 items-center gap-2"><StepNumber number={numbers[position]} /><span className="truncate">{task.Name || t("ed.a.variants.taskN", { n: position + 1 })}</span></span>
             <div className="flex min-w-0 flex-col gap-2">
               {hasPinnedValues(task.Check) ? <OwnAnswer variantIndex={index} position={position} base={base} disabled={disabled} />
                 : <span className="text-sm text-muted-foreground">{task.Kind === "theory" ? t("ed.b.kind.theory") : task.Check.Kind === "state" ? t("ed.a.variants.stateCheck") : t("ed.a.variants.ownInTask")}</span>}

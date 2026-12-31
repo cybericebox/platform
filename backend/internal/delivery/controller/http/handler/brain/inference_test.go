@@ -22,7 +22,13 @@ import (
 
 type inferenceUC struct {
 	brain.IUseCase
-	got assistantUseCase.InferenceInput
+	got  assistantUseCase.InferenceInput
+	role assistantUseCase.RoleInput
+}
+
+func (u *inferenceUC) SetInferenceRole(_ context.Context, _ string, in assistantUseCase.RoleInput, _ string) (assistantUseCase.InferenceView, error) {
+	u.role = in
+	return assistantUseCase.InferenceView{Supported: true}, nil
 }
 
 func (u *inferenceUC) SetInference(_ context.Context, in assistantUseCase.InferenceInput, _ string) (assistantUseCase.InferenceView, error) {
@@ -40,6 +46,29 @@ func (p openProt) Route(authz.Decl, gin.HandlerFunc) gin.HandlerFunc {
 		raw, _ := json.Marshal(audit.Changes(ctx))
 		*p.changes = append(*p.changes, string(raw))
 	}
+}
+
+// The key of one role goes through the same way.
+func TestInferenceKeyOfARoleIsNeverRepeated(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	const secret = "sk-very-secret-role"
+	uc := &inferenceUC{}
+	var journal []string
+	router := gin.New()
+	router.Use(response.WithErrorHandler)
+	brain.New(uc, openProt{changes: &journal}).Init(router.Group("api"))
+	send := func(body string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(http.MethodPut, "/api/brain/inference/roles/first", strings.NewReader(body)))
+		return w
+	}
+
+	ok := send(`{"AccessKey":"` + secret + `","Model":"small","Revision":"1"}`)
+	require.Equal(t, http.StatusOK, ok.Code)
+	require.Equal(t, secret, string(*uc.role.AccessKey))
+	require.NotContains(t, ok.Body.String(), secret)
+	require.Equal(t, `[{"Field":"Role.first","Redacted":true},{"Field":"AccessKey","Redacted":true},{"Field":"Model","Redacted":true}]`, journal[0])
+	require.NotContains(t, send(`{"AccessKey":"`+secret+`",`).Body.String(), secret)
 }
 
 // The access key goes through: no answer, no journal entry and no parse error repeats it.

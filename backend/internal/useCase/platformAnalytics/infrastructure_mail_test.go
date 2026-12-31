@@ -10,7 +10,6 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/platformAnalyticsRepo"
 	labMonitoringModel "github.com/cybericebox/platform/backend/internal/model/labMonitoring"
 	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
-	platformAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/platformAnalytics"
 )
 
 // infraMailStore serves the infrastructure and mail ports and records what
@@ -37,7 +36,6 @@ type infraMailStore struct {
 	hours    platformAnalyticsRepo.InfraStandHoursReport
 	peaks    []platformAnalyticsRepo.InfraPeak
 	failures []platformAnalyticsRepo.InfraFailure
-	capacity []platformAnalyticsRepo.InfraCapacity
 
 	summary platformAnalyticsRepo.MailSummary
 	errs    []platformAnalyticsRepo.MailError
@@ -78,11 +76,6 @@ func (s *infraMailStore) InfraPeaks(_ context.Context, _, _, _ time.Time, bucket
 
 func (s *infraMailStore) InfraFailures(context.Context, time.Time, time.Time) ([]platformAnalyticsRepo.InfraFailure, error) {
 	return s.failures, s.err
-}
-
-func (s *infraMailStore) InfraCapacity(_ context.Context, _, _ time.Time, step float64) ([]platformAnalyticsRepo.InfraCapacity, error) {
-	s.step = step
-	return s.capacity, s.err
 }
 
 func (s *infraMailStore) MailSummary(_ context.Context, _, _ time.Time, f platformAnalyticsRepo.MailFilter) (platformAnalyticsRepo.MailSummary, error) {
@@ -146,7 +139,6 @@ func TestInfrastructureBuildsTheReport(t *testing.T) {
 			{Code: "image_pull", Labs: 3, Stands: 1, Events: 1},
 			{Code: "deploy_timeout", Labs: 2, Stands: 2, Events: 2},
 		},
-		capacity: []platformAnalyticsRepo.InfraCapacity{{At: imNow, AllocatableCPUMillis: 8000, RequestedCPUMillis: 2000, Agents: 2}},
 		resEvent: labMonitoringModel.Resources{Known: true, Available: true, CPUMillicores: 900, MemoryBytes: 4096},
 		kinds:    platformAnalyticsRepo.InfraKindCounts{Moderators: platformAnalyticsRepo.InfraStandCounts{Creating: 1, Ready: 1}, TestActive: 3, TestExpired: 1},
 		// Only the test kind has time; the order of the rows is fixed by the use case.
@@ -189,9 +181,6 @@ func TestInfrastructureBuildsTheReport(t *testing.T) {
 	if got.FailedLabs != 5 || got.FailedStands != 3 || len(got.Failures) != 2 {
 		t.Fatalf("failures = %+v", got)
 	}
-	if len(got.Capacity) != 1 || got.Capacity[0].Agents != 2 {
-		t.Fatalf("capacity = %+v", got.Capacity)
-	}
 }
 
 func TestInfrastructureFailureIsWrappedAndNotCached(t *testing.T) {
@@ -225,33 +214,6 @@ func TestInfrastructureReportIsCachedPerPeriod(t *testing.T) {
 	}
 	if store.calls != 2 {
 		t.Fatalf("a different period must load again, loads = %d", store.calls)
-	}
-}
-
-func TestCapacityStepKeepsAtMostAboutThreeHundredPoints(t *testing.T) {
-	day := platformAnalyticsModel.Day
-	for _, tc := range []struct {
-		span time.Duration
-		want time.Duration
-	}{
-		{day, 5 * time.Minute},
-		{7 * day, 34 * time.Minute},
-		{30 * day, 144 * time.Minute},
-		{365 * day, 1752 * time.Minute},
-	} {
-		period := platformAnalyticsModel.Period{From: imNow.Add(-tc.span), To: imNow}
-		step := capacityStep(period, imNow.Add(time.Hour))
-		if step != tc.want {
-			t.Fatalf("span %v: step = %v, want %v", tc.span, step, tc.want)
-		}
-		if points := tc.span / step; points > capacityMaxPoints {
-			t.Fatalf("span %v: %d points", tc.span, points)
-		}
-	}
-	// A period reaching into the future is measured up to now.
-	period := platformAnalyticsModel.Period{From: imNow.Add(-day), To: imNow.Add(30 * day)}
-	if step := capacityStep(period, imNow); step != 5*time.Minute {
-		t.Fatalf("future end: step = %v", step)
 	}
 }
 

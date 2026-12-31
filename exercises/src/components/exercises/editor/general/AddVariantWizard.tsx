@@ -1,5 +1,6 @@
 "use client"
 
+import {NumberField} from "@ui/controls/number-field"
 import { useT } from "@/i18n/useT"
 import { hasPinnedValues } from "@/lib/editor/schemas/task"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -226,11 +227,11 @@ export function AddVariantWizard({ onClose }: { onClose: () => void }) {
         <SelectMenu id="wz-base" ariaLabel={t("ed.a.wizard.base")} className="w-full" value={String(base)} onChange={(value) => chooseBase(Number(value))}
           options={candidates.map((index) => ({ value: String(index), label: t("ed.a.wizard.variantN", { n: index + 1 }), description: variants[index].Note || undefined }))} /></div>
       <div className="w-[190px] max-w-full"><FieldLabel text={t("ed.a.wizard.count")} required htmlFor="wz-count" help={fieldHelp("count")} />
-        <Input id="wz-count" type="number" inputMode="numeric" min={1} max={WIZARD_MAX_COUNT} value={countText} aria-invalid={countError ? true : undefined} aria-describedby={countError ? "wz-count-error" : undefined}
+        <NumberField id="wz-count" min={1} max={WIZARD_MAX_COUNT} value={countText} aria-invalid={countError ? true : undefined} aria-describedby={countError ? "wz-count-error" : undefined}
           onChange={(event) => { setCountText(event.target.value); const parsed = parseCount(event.target.value); if (parsed !== null) setFills((current) => syncFill(baseVariant, own, parsed, current).map((fill, index) => ({ ...fill, weight: current[index]?.weight }))) }} />
         {countError && <p id="wz-count-error" role="alert" className="mt-1 text-xs text-destructive">{countError}</p>}</div>
       <div className="w-[190px] max-w-full"><FieldLabel text={t("ed.a.wizard.weight")} required htmlFor="wz-weight" help={{ intro: t("ed.a.wizard.help.weight.intro"), items: [{ term: t("ed.a.wizard.help.weight.allowed"), text: t("ed.a.wizard.help.weight.allowedText") }], default: t("ed.a.wizard.help.weight.default") }} />
-        <Input id="wz-weight" type="number" inputMode="numeric" min={1} max={100} value={weightText} aria-invalid={weightError ? true : undefined} aria-describedby={weightError ? "wz-weight-error" : undefined}
+        <NumberField id="wz-weight" min={1} max={100} value={weightText} aria-invalid={weightError ? true : undefined} aria-describedby={weightError ? "wz-weight-error" : undefined}
           onChange={(event) => setWeightText(event.target.value)} />
         {weightError && <p id="wz-weight-error" role="alert" className="mt-1 text-xs text-destructive">{weightError}</p>}</div>
     </div>}{answersNotice && <div className="ed-wz-dep">{answersNotice}</div>}</>

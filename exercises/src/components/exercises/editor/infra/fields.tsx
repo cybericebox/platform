@@ -1,5 +1,7 @@
 "use client"
 
+import type { ChangeEvent } from "react"
+import { NumberField } from "@ui/controls/number-field"
 import type { ReactNode } from "react"
 import { Controller, useFormContext, type FieldPath } from "react-hook-form"
 import { Input } from "@/components/ui/input"
@@ -22,12 +24,13 @@ export const devicePath = (variantIndex: number, deviceIndex: number) => `${topo
 type LabelProps = { label: string; required?: boolean; help?: HelpContent; helpText?: string }
 
 /** A text control bound to a form path: label (asterisk, «?»), the control, and its error beside it. */
-export function InputField({ name, label, required, help, helpText, placeholder, disabled, mono, type = "text", className, maxLength, inputMode, onValue, autoComplete = "off" }: LabelProps & {
+export function InputField({ name, label, required, help, helpText, placeholder, disabled, mono, number = false, className, maxLength, inputMode, onValue, autoComplete = "off" }: LabelProps & {
   name: FormPath
   placeholder?: string
   disabled?: boolean
   mono?: boolean
-  type?: "text" | "number"
+  /** A number: the shared number field. */
+  number?: boolean
   className?: string
   maxLength?: number
   inputMode?: "numeric" | "text"
@@ -40,9 +43,11 @@ export function InputField({ name, label, required, help, helpText, placeholder,
   const props = fieldProps(name, error)
   return <div className={cn("min-w-0", className)}>
     <FieldLabel text={label} required={required} htmlFor={props.id} help={help} helpText={helpText} className="mb-1" />
-    <Controller control={control} name={asPath(name)} render={({ field }) => <Input {...props} ref={field.ref} name={field.name} value={String(field.value ?? "")} disabled={disabled} placeholder={placeholder} maxLength={maxLength}
-      inputMode={inputMode} type={type} autoComplete={autoComplete} spellCheck={false} className={cn(mono && "font-mono text-[13px]")}
-      onBlur={field.onBlur} onChange={(event) => { field.onChange(event.target.value); onValue?.(event.target.value) }} />} />
+    <Controller control={control} name={asPath(name)} render={({ field }) => {
+      const shared = { ...props, ref: field.ref, name: field.name, value: String(field.value ?? ""), disabled, placeholder, maxLength, className: cn(mono && "font-mono text-[13px]"),
+        onBlur: field.onBlur, onChange: (event: ChangeEvent<HTMLInputElement>) => { field.onChange(event.target.value); onValue?.(event.target.value) } }
+      return number ? <NumberField {...shared} /> : <Input {...shared} inputMode={inputMode} type="text" autoComplete={autoComplete} spellCheck={false} />
+    }} />
     <FieldError path={name} />
   </div>
 }

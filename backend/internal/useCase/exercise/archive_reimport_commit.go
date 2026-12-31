@@ -236,7 +236,7 @@ func (u *ExerciseUseCase) commitArchiveRead(ctx context.Context, actor Actor, in
 				failure := model.ErrPlatform.WithError(matchErr).WithMessage("Failed to match the import with the exercise").Err()
 				return ArchiveImportStart{}, importItemError(failure, staged[i].ItemKey, "")
 			}
-			if report, err = u.importReport(ctx, &target, staged[i].Versions[0], diff, warnings, false); err != nil {
+			if report, err = u.importReport(ctx, &target, staged[i].Versions[0], diff, warnings, false, actor.UserID); err != nil {
 				return ArchiveImportStart{}, importItemError(err, staged[i].ItemKey, "")
 			}
 			if in.RestoreKeptSecrets {
@@ -257,7 +257,7 @@ func (u *ExerciseUseCase) commitArchiveRead(ctx context.Context, actor Actor, in
 					return ArchiveImportStart{}, importItemError(err, staged[i].ItemKey, "")
 				}
 			}
-		} else if report, err = u.importReport(ctx, nil, staged[i].Versions[0], newImportDiff(staged[i].Versions[0]), nil, staged[i].SourceExerciseID == uuid.Nil); err != nil {
+		} else if report, err = u.importReport(ctx, nil, staged[i].Versions[0], newImportDiff(staged[i].Versions[0]), nil, staged[i].SourceExerciseID == uuid.Nil, actor.UserID); err != nil {
 			return ArchiveImportStart{}, importItemError(err, staged[i].ItemKey, "")
 		}
 		reports[staged[i].ItemKey] = report

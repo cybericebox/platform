@@ -6,14 +6,13 @@
   "src/styles/ds/tabs.css": "f493e8183f6a0d963138f456bd4124f233ef67b7779ff156c0cc3663b3484c20",
   "src/styles/ds/segmented.css": "8c9eebb5ab961d3486c835146ad7e2f596f2f63891edc3a2c49faade45c21528",
   "src/styles/ds/tag.css": "c826fe9a474ff3aa03d6fbe482f7a1ef918cf4340483be070bf1b8942438a85c",
-  "src/styles/ds/table.css": "cb7da0f72fd3f72765c652c9cba3cf2a09ebf32f9cd2d05925d89b5510755612",
-  "src/styles/ds/empty-state.css": "fdc39b592ba733c7b89426b7af2fd8a5129e464f3c6d08100329683ca6003557",
+  "src/styles/ds/table.css": "1adbc79f49a27ca96ca41de52a7d962bc332a1451e5bf3e9e38fbf5b54fe4f9f",
+  "src/styles/ds/empty-state.css": "108e3138470301e3dcdf91d8e6f46e7b24717205a5e9fcd6baa17d4aee6774c7",
   "src/styles/ds/pagination.css": "f28bd1ae881f7458eb85b81c515a1553fcec7a356e49eb4fd9a8e90a49cd5cdf",
   "src/styles/ds/page-header.css": "b3e79d3f89b60130fee9f275ee6efbd9c7b5daf03f4e4cbd3ddafcea0cca60d7",
-  "src/styles/ds/error-page.css": "1afdf6594613b22c79f9f54d283e4e6da79746118edb97f18d4035d64203834b",
-  "src/styles/ds/service-down.css": "4933539d02d2e81b8521d388008140830942e6f600074ecfade5030c09f88615",
+  "src/styles/ds/error-page.css": "f340f475095221fb925d3035c6c0f15c7313b3da62c0687043ca34dd42ff566b",
+  "src/styles/ds/service-down.css": "77b5e118c94f4955e1ae4b962b125d011d1fb5771f42b990585f1f05d64d89a5",
   "src/styles/ds/chart-theme.js": "fd49e70cec9b7b3e00e20ab8921f60f76a1880baad213e17b97c9dd6b50b0159",
   "src/styles/ds/chart-theme.d.ts": "e022e53c2d3581e09e6ac109d8fdcfea87b5e38b3e08b19b00df030ff4412cda",
-  "public/crest-64.png": "744691c67475cf5245167651b762fd099b118605e3014877295f3032555029d1",
-  "public/crest-128.png": "7ee06ebc72cbb7afdf656ead0b86fcac60a23142750971f8156cb23bde74271a"
+  "public/crest.webp": "ad1dd486306628f3449569e27660590df48dbc287a6e991a63cf1a589fcea182"
 }

@@ -592,7 +592,7 @@ func (h *Handler) testLabRoom(ctx *gin.Context) {
 		return
 	}
 	ctx.Header("Cache-Control", "no-store")
-	response.AbortWithData(ctx, testLabRoomDTO{Available: room.Available, Via: room.Via, NearestFrom: room.NearestFrom})
+	response.AbortWithData(ctx, testLabRoomDTO{Available: room.Available, Via: room.Via, NearestFrom: room.NearestFrom, Never: room.Never, Starts: room.Starts})
 }
 
 // listBookings godoc

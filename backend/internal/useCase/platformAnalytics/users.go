@@ -19,7 +19,6 @@ const UsersPeopleLimit = 100
 // and active counts are the same statements the admin user stats and the
 // overview use.
 type UsersStore interface {
-	UsersByRole(ctx context.Context) ([]platformAnalyticsRepo.UsersRoleCount, error)
 	UsersBlocked(ctx context.Context, status string) (int64, error)
 	OverviewUsers(ctx context.Context, w platformAnalyticsRepo.OverviewWindow) (platformAnalyticsRepo.OverviewUsers, error)
 	ActiveUsers(ctx context.Context, w platformAnalyticsRepo.OverviewWindow) (platformAnalyticsRepo.OverviewActiveUsers, error)
@@ -51,7 +50,6 @@ func (u *PlatformAnalyticsUseCase) GetUsers(ctx context.Context, from, to *time.
 func (u *PlatformAnalyticsUseCase) loadUsers(ctx context.Context, p platformAnalyticsModel.Period) (UsersView, error) {
 	w := overviewPeriodWindow(p)
 	var (
-		byRole        []platformAnalyticsRepo.UsersRoleCount
 		blocked       int64
 		users         platformAnalyticsRepo.OverviewUsers
 		active        platformAnalyticsRepo.OverviewActiveUsers
@@ -69,7 +67,6 @@ func (u *PlatformAnalyticsUseCase) loadUsers(ctx context.Context, p platformAnal
 			return nil
 		})
 	}
-	run("Failed to count users by role", func(c context.Context) (err error) { byRole, err = u.store.UsersByRole(c); return })
 	run("Failed to count blocked users", func(c context.Context) (err error) {
 		blocked, err = u.store.UsersBlocked(c, string(userModel.UserStatusBlocked))
 		return
@@ -96,7 +93,6 @@ func (u *PlatformAnalyticsUseCase) loadUsers(ctx context.Context, p platformAnal
 		Blocked: blocked,
 		New:     overviewMetricOf(p, users.New, users.NewPrev),
 		Active:  overviewMetricOf(p, active.Active, active.ActivePrev),
-		ByRole:  make([]UsersRoleView, 0, len(byRole)),
 		Methods: []UsersMethodView{
 			{Method: UsersMethodPassword, Total: methods.PasswordOnly, New: methods.PasswordOnlyNew},
 			{Method: UsersMethodGoogle, Total: methods.ProviderOnly, New: methods.ProviderOnlyNew},
@@ -104,9 +100,6 @@ func (u *PlatformAnalyticsUseCase) loadUsers(ctx context.Context, p platformAnal
 			{Method: UsersMethodNone, Total: methods.None, New: methods.NoneNew},
 		},
 		Retention: UsersRetentionView{One: retention.One, Two: retention.Two, ThreePlus: retention.ThreePlus, Never: retention.Never},
-	}
-	for _, r := range byRole {
-		view.ByRole = append(view.ByRole, UsersRoleView{Role: r.Role, Count: r.Count})
 	}
 	view.Registrations = make([]OverviewDayNewView, 0, len(registrations))
 	for _, d := range overviewTrimLeading(p, registrations, func(d platformAnalyticsRepo.OverviewUsersDay) bool { return d.New == 0 }) {

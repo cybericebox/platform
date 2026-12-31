@@ -14,7 +14,10 @@ export type Amount = { CPUMillicores: number; MemoryBytes: number }
 /** Where room for a test lab comes from: the author's booking, the always-on pool or unplanned free capacity. */
 export type RoomVia = "booking" | "pool" | "free" | ""
 
-export type Room = { Available: boolean; Via: RoomVia; NearestFrom: string | null }
+/** Why a lab can never start, so that no window can be booked: no cluster, a machine too large, or all of it too large. */
+export type NeverFits = "cluster" | "device" | "total"
+
+export type Room = { Available: boolean; Via: RoomVia; NearestFrom: string | null; Never?: NeverFits; /** With no room now: the quarter hours a booking may start at. */ Starts?: string[] | null }
 
 export type Booking = { ID: string; From: string; To: string; Size: Amount }
 
