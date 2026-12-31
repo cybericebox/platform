@@ -1,8 +1,8 @@
 "use client";
 
+import {SelectMenu} from "@ui/controls/select-menu";
 import { useT } from "@/i18n/useT"
 import type {FocusEventHandler, ReactNode} from "react";
-import {ChevronDown} from "lucide-react";
 
 // The one required mark: the star is decoration, the screen reader hears “Required question”.
 export function RequiredMark() {
@@ -44,20 +44,15 @@ export function questionControlProps(id: string, required: boolean, help?: strin
     };
 }
 
-// Native select in the DS look: `.ib-select` over `select.ib-input` with the chevron.
+// One of the organizer's options, from our own list; the empty one takes the answer back.
 export function QuestionSelect({value, onChange, options, ...rest}: {
     value: string;
     onChange: (value: string) => void;
     options: readonly string[];
 } & ReturnType<typeof questionControlProps>) {
     const t = useT()
-    return <span className="ib-select">
-        <select {...rest} className="ib-input" value={value} onChange={event => onChange(event.target.value)}>
-            <option value="">{t("common.chooseOption")}</option>
-            {options.map(option => <option value={option} key={option}>{option}</option>)}
-        </select>
-        <ChevronDown aria-hidden="true" />
-    </span>;
+    return <SelectMenu {...rest} value={value} onChange={onChange} className="event-select w-full" menuClassName="event-select__menu"
+        options={[{value: "", label: t("common.chooseOption")}, ...options.map(option => ({value: option, label: option}))]} />;
 }
 
 // After a failed submit focus goes to the first question that shows an error.

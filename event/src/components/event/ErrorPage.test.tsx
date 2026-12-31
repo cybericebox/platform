@@ -22,7 +22,7 @@ describe("ErrorPage", () => {
         expect(html).toContain("ib-error--block");
         expect(html).toContain("<h2");
         expect(html).not.toContain("ib-error__footer");
-        expect(html).not.toContain("crest-128");
+        expect(html).not.toContain("crest.webp");
     });
 
     it("shows the code line only for an error with a platform code", () => {
@@ -37,9 +37,9 @@ describe("ErrorPage", () => {
         const html = renderToStaticMarkup(known);
         expect(html).toContain("logo.png");
         expect(html).toContain("Кубок CTF");
-        expect(html).not.toContain("crest-128");
+        expect(html).not.toContain("crest.webp");
         const forced = renderToStaticMarkup(<EventBrandProvider logoURL="https://cdn.example/logo.png" name="Кубок CTF"><ErrorPage mode="page" code={404} title="x" platformBrand /></EventBrandProvider>);
-        expect(forced).toContain("crest-128");
+        expect(forced).toContain("crest.webp");
         expect(forced).not.toContain("Кубок CTF");
         expect(forced).not.toContain("logo.png");
     });

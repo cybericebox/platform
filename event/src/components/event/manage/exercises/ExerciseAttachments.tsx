@@ -253,7 +253,7 @@ export function ExerciseAttachments({statsOpen = false, onCloseStats}: {statsOpe
                 {attachment.Fork?.SourceUpdateAvailable && <div className="event-exercise-set__notice">
                     <span><strong>{t("manage.exercises.sourceUpdateAvailable", {number: attachment.Fork.SourceLatestVersionNumber})}</strong> {t("manage.exercises.copyNotUpdated")}</span>
                 </div>}
-                {challenges.length === 0 ? <EmptyState compact message={t("manage.exercises.setEmpty")} /> : <ul className="event-task-list">
+                {challenges.length === 0 ? <EmptyState kind="task" compact message={t("manage.exercises.setEmpty")} /> : <ul className="event-task-list">
                     {challenges.map(challenge => <TaskRow key={challenge.ID} eventID={eventID} attachment={attachment} challenge={challenge}
                         scoring={scoringQuery.data} lifecycle={lifecycleQuery.data} stand={attachment.Infrastructure ? standReadiness(challenge.ID, labsQuery.data) : null}
                         canManage={canManage} eventAttempts={configQuery.data.MaxFlagAttempts} onSaved={board.refreshSets} onHintsEnabled={(challengeID, enabled) => mutations.setHintsEnabled(attachment.ID, challengeID, enabled)}

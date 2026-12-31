@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field";
 import {savedToast} from "@/components/ui/feedback";
 import { useT } from "@/i18n/useT"
 import {useId, useState} from "react";
@@ -7,7 +8,6 @@ import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {ApiErrorCode, errorDetailCode} from "@/api/apiErrors";
 import {ManageApiError} from "@/api/manage";
 import {getManageStages, updateManageStage, type ManageStage} from "@/api/manageStages";
-import {EventNumberInput} from "@/components/ui/EventNumberInput";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
 import {partLabel} from "@/utils/partLabel";
@@ -55,8 +55,8 @@ function WeightRow({eventID, stage, name, disabled}: {eventID: string; stage: Ma
     }
     return <li>
         <label htmlFor={inputID}>{name}</label>
-        <EventNumberInput id={inputID} value={shown} disabled={disabled} className="event-manage-input event-live-weights__input" aria-invalid={!!error || undefined} aria-describedby={error ? `${inputID}-error` : undefined}
-            onChange={setDraft} onBlur={commit} onKeyDown={event => {if (event.key === "Enter") {event.preventDefault(); commit();}}} />
+        <PlainNumberField id={inputID} value={shown} disabled={disabled} className="event-manage-input event-live-weights__input" aria-invalid={!!error || undefined} aria-describedby={error ? `${inputID}-error` : undefined}
+            onValue={setDraft} onBlur={commit} onKeyDown={event => {if (event.key === "Enter") {event.preventDefault(); commit();}}} />
         {error && <small id={`${inputID}-error`} className="event-manage-validation" role="alert">{error}</small>}
         <ConfirmDialog open={asking !== null} onCancel={() => {setAsking(null); setDraft(null);}} title={t("manage.live.rating.confirmTitle")} subject={name}
             description={t("manage.live.rating.confirmBody")} confirmLabel={t("manage.live.rating.confirm")} busyLabel={t("common.busy.saving")} busy={save.isPending}

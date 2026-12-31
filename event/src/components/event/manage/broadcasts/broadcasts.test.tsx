@@ -64,7 +64,8 @@ describe("Broadcast history", () => {
         expect(within(table).getByText("Лише схвалені учасники")).toBeTruthy();
         expect(within(table).getByRole("link", {name: "Заголовок 2"})).toBeTruthy();
         expect(within(table).getByText("Обрані команди: 2")).toBeTruthy();
-        expect(within(table).getAllByText("Олена Коваленко")).toHaveLength(2);
+        // The panel of an event keeps the author column off.
+        expect(within(table).queryByText("Олена Коваленко")).toBeNull();
         expect(within(table).getByRole("link", {name: "Тема 1"}).getAttribute("href")).toBe(`/manage/notifications/broadcasts/${uuid(1)}`);
         expect(screen.getByRole("link", {name: "Надіслати повідомлення"}).getAttribute("href")).toBe("/manage/notifications/broadcasts/new");
         expect(calls.some(call => call.path.includes("page=1") && call.path.includes("sortBy=created"))).toBe(true);

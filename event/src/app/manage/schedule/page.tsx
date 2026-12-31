@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field"
 import {CancelChanges} from "@ui/page/CancelChanges";
 import {safetyPollMs} from "@/utils/participantSignals";
 import {Fragment, useEffect, useRef, useState, type FormEvent} from "react";
@@ -258,7 +259,7 @@ export default function ManageSchedulePage() {
                     </div>
                     {finishShown && minutesApply(countdown) && <div className="event-manage-field">
                         <label htmlFor="countdown-finish-minutes">{t("manage.schedule.countdown.minutes")}</label>
-                        <input id="countdown-finish-minutes" className="event-manage-input event-time__minutes" type="number" inputMode="numeric" min={1} max={1440} value={countdown.Minutes} disabled={!canManage} aria-invalid={!minutesValid} aria-describedby={!minutesValid ? "countdown-finish-minutes-error" : undefined} onChange={input => setCountdown({...countdown, Minutes: Number(input.target.value)})} />
+                        <PlainNumberField id="countdown-finish-minutes" className="event-manage-input event-time__minutes" min={1} max={1440} value={countdown.Minutes} disabled={!canManage} aria-invalid={!minutesValid} aria-describedby={!minutesValid ? "countdown-finish-minutes-error" : undefined} onChange={input => setCountdown({...countdown, Minutes: Number(input.target.value)})} />
                         {!minutesValid && <p id="countdown-finish-minutes-error" className="event-manage-validation" role="alert">{t("manage.schedule.countdown.minutesRange")}</p>}
                     </div>}
                 </div>

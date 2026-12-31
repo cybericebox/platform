@@ -56,7 +56,7 @@ describe("error pages", () => {
         expect(html).toContain("ib-navbar");
         expect(html).toContain("<h1");
         expect(html).not.toContain("ib-error__footer");
-        expect(html).toContain("crest-128");
+        expect(html).toContain("crest.webp");
         expect(html).toContain('href="mailto:')
         expect(html).not.toContain("secret stack detail");
     });
@@ -65,7 +65,7 @@ describe("error pages", () => {
         const client = new QueryClient();
         const html = renderToStaticMarkup(<QueryClientProvider client={client}><AppShell event={null} unavailable><p>page</p></AppShell></QueryClientProvider>);
         expect(html).toContain("ib-navbar");
-        expect(html).toContain("crest-128");
+        expect(html).toContain("crest.webp");
         expect(html).toContain('role="alertdialog"');
         expect(html).toContain(uk["shell.unavailable.title"]);
         expect(html).toContain(uk["shell.unavailable.body"]);

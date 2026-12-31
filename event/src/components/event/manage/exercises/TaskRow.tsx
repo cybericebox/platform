@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field"
 import {CancelChanges} from "@ui/page/CancelChanges";
 import {savedToast} from "@/components/ui/feedback";
 import { useT } from "@/i18n/useT"
@@ -52,7 +53,7 @@ export function RequiredNumber({id, title, help, value, min, max, error, disable
 }) {
     return <div className="event-manage-field event-task__number">
         <ManageFieldLabel htmlFor={id} title={title} help={help} required />
-        <input id={id} className="event-manage-input" type="number" inputMode="numeric" min={min} max={max} step={1} required value={Number.isNaN(Number(value)) ? "" : value}
+        <PlainNumberField id={id} className="event-manage-input" min={min} max={max} step={1} required value={Number.isNaN(Number(value)) ? "" : value}
             aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} onChange={changeEvent => onChange(changeEvent.target.value)} disabled={disabled} />
         {error && <p className="event-manage-validation" id={`${id}-error`} role="alert">{error}</p>}
     </div>;
@@ -201,7 +202,7 @@ function TaskHints({eventID, attachmentID, challenge, priced, disabled, onSaved,
                 {text ? <EventTooltip content={text} className="event-exercise-hints__tip" truncated>{() => <span className="event-exercise-hints__text">{text}</span>}</EventTooltip> : <span className="event-exercise-hints__text">{t("manage.exercises.hints.noText")}</span>}
                 {priced && <label className="event-exercise-hints__cost">
                     <span className="event-manage-visually-hidden">{t("manage.exercises.hints.costLabel", {number: index + 1})}</span>
-                    <input className="event-manage-input" type="number" inputMode="numeric" min={0} max={10000} step={1} value={value} placeholder="0"
+                    <PlainNumberField className="event-manage-input" min={0} max={10000} step={1} value={value} placeholder="0"
                         aria-invalid={invalid} aria-describedby={invalid ? `hint-cost-${hint.ID}-error` : undefined} disabled={disabled}
                         onChange={changeEvent => setDrafts(current => ({...current, [hint.ID]: changeEvent.target.value}))} onBlur={() => commit(hint)}
                         onKeyDown={keyEvent => {

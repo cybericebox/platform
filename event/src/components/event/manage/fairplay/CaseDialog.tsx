@@ -100,7 +100,7 @@ export function CaseDetails({caseID, taskNames, canDecide, onClose}: {caseID: st
                 <div className="event-fairplay__cause"><b>{ruleLabel(data.Rule)}</b>{about && <span className="event-fairplay__meta">{about}</span>}</div>
                 {data.Rule === "report" && <section aria-labelledby="fp-report"><h3 id="fp-report">{t("manage.fairplay.caseReport")}</h3>
                     {reports.isPending ? <EventLoading event={event} /> : reports.isError ? <EventLoadError message={t("manage.fairplay.caseReportFailed")} error={reports.error} onRetry={() => void reports.refetch()} />
-                        : reports.data.length === 0 ? <div className="event-fairplay__empty"><EmptyState message={t("manage.fairplay.caseReportNone")} compact /></div>
+                        : reports.data.length === 0 ? <div className="event-fairplay__empty"><EmptyState kind="form" message={t("manage.fairplay.caseReportNone")} compact /></div>
                         : reports.data.map(report => <p key={report.ID} className="event-fairplay__body">{report.Body || t("fairplay.textErased")}</p>)}
                 </section>}
                 <ul className="event-fairplay__facts" aria-label={t("manage.fairplay.facts")}>{caseMoments(data, {team: teamName, task}).map((item, index) => <li key={index}><time dateTime={item.at}>{momentText(item.at)}</time><span>{item.text}</span></li>)}</ul>

@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field"
 import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import type {ManageEmailTemplateInput} from "@/api/manageEmailTemplates";
@@ -59,7 +60,7 @@ export function EmailStylingEditor({styling, onChange, disabled, brand}: {
     };
     const number = ([key, title, fallback, min, max, unit]: readonly [string, string, string, number, number, string]) => <div className="event-manage-field" key={key}>
         <ManageFieldLabel title={t(title)} help={t("manage.email.styling.numberHelp", {min, max, unit: unit || t("manage.email.styling.noUnit")})} htmlFor={`event-email-styling-${key}`} />
-        <input className="event-manage-input" id={`event-email-styling-${key}`} type="number" min={min} max={max} step={unit ? 1 : 0.1} disabled={disabled} value={parseFloat(String(styling[key] ?? fallback))}
+        <PlainNumberField className="event-manage-input" id={`event-email-styling-${key}`} min={min} max={max} step={unit ? 1 : 0.1} disabled={disabled} value={parseFloat(String(styling[key] ?? fallback))}
             onChange={event => change(key, `${event.target.value}${unit}`, fallback)} />
     </div>;
     return <section className="event-email-styling">

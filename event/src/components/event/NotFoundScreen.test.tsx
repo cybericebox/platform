@@ -19,7 +19,7 @@ describe("NotFoundScreen", () => {
         const html = renderToStaticMarkup(<EventBrandProvider logoURL="https://cdn.example/logo.png" name="Кубок CTF"><NotFoundScreen /></EventBrandProvider>);
         expect(html).toContain('src="https://cdn.example/logo.png"');
         expect(html).toContain("Кубок CTF");
-        expect(html).not.toContain("crest-128");
+        expect(html).not.toContain("crest.webp");
         expect(html).toContain("Сторінку не знайдено");
         expect(html).toContain(uk["error.notFoundDescription"]);
         expect(html).toContain('href="/"');
@@ -31,7 +31,7 @@ describe("NotFoundScreen", () => {
 
     it("falls back to the crest and the wordmark when the event is unknown", () => {
         const html = renderToStaticMarkup(<NotFoundScreen />);
-        expect(html).toContain("crest-128");
+        expect(html).toContain("crest.webp");
         expect(html).toContain("Cyber\u00A0ICE\u00A0Box");
         expect(html).toContain(">Назад<");
     });

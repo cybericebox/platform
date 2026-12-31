@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field"
 import {CancelChanges} from "@ui/page/CancelChanges";
 import { useT } from "@/i18n/useT"
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
@@ -110,7 +111,7 @@ export function RegistrationSettings({actions, children}: {actions?: ReactNode; 
         <Seg label={t("manage.registration.joinPeriod")} value={String(joinPolicy)} disabled={locked || !lifecycle.Configured} onChange={value => update({joinPolicy: value === "1" ? 1 : 0})}
             options={[{value: "0", label: t("manage.registration.beforeStart")}, {value: "1", label: t("manage.registration.duringEvent")}]} />
         {!lifecycle.Configured && <small className="event-split__muted">{scheduleHint[0]}<Link href="/manage/schedule">{t("manage.registration.scheduleLink")}</Link>{scheduleHint[1]}</small>}
-        {config.Participation === 1 && <div className="event-manage-field"><ManageFieldLabel htmlFor="max-teams" title={t("manage.registration.maxTeams")} help={t("manage.registration.maxTeamsHelp")} /><input id="max-teams" aria-invalid={!!maxTeamsError || undefined} aria-describedby={maxTeamsError ? "max-teams-error" : undefined} className="event-manage-input" type="number" min={1} value={maxTeams ?? ""} onChange={change => update({maxTeams: change.target.value ? Number(change.target.value) : null})} disabled={locked} placeholder={t("manage.registration.noLimit")} />{maxTeamsError && <p id="max-teams-error" className="event-manage-validation" role="alert">{maxTeamsError}</p>}</div>}
+        {config.Participation === 1 && <div className="event-manage-field"><ManageFieldLabel htmlFor="max-teams" title={t("manage.registration.maxTeams")} help={t("manage.registration.maxTeamsHelp")} /><PlainNumberField id="max-teams" aria-invalid={!!maxTeamsError || undefined} aria-describedby={maxTeamsError ? "max-teams-error" : undefined} className="event-manage-input" min={1} value={maxTeams ?? ""} onChange={change => update({maxTeams: change.target.value ? Number(change.target.value) : null})} disabled={locked} placeholder={t("manage.registration.noLimit")} />{maxTeamsError && <p id="max-teams-error" className="event-manage-validation" role="alert">{maxTeamsError}</p>}</div>}
     </div>;
     const switchRow = (label: string, help: string, checked: boolean, onChange: (value: boolean) => void) => <div className="registration-switch">
         <EventSwitch className="event-manage-form__switch" checked={checked} onCheckedChange={onChange} disabled={locked} label={label} />

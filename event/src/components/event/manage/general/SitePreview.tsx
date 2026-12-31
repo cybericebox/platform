@@ -4,7 +4,7 @@ import {Lock} from "lucide-react";
 import type {CSSProperties} from "react";
 import {useScaledWindow} from "./useScaledWindow";
 import {useT} from "@/i18n/useT";
-import crest from "@/styles/assets/crest-128.png";
+import crest from "@/styles/assets/crest.webp";
 import {EventRichTextView} from "@/components/event/content/EventRichTextView";
 import {richTextHasContent, type ContentRichText} from "@/components/event/content/richTextState";
 import {PlatformCredit} from "@/components/event/PlatformCredit";

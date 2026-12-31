@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field"
 import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {useUnsavedGuard} from "./manualDraft";
@@ -25,7 +26,7 @@ export function LabPolicyNumberField({id, title, value, min, max, nullable, plac
     }
     return <div className="event-manage-field">
         <ManageFieldLabel htmlFor={id} title={title} />
-        <input id={id} className="event-manage-input" type="number" inputMode="numeric" min={min} max={max} step={1}
+        <PlainNumberField id={id} className="event-manage-input" min={min} max={max} step={1}
             value={text} placeholder={placeholder} disabled={disabled} aria-invalid={invalid} aria-describedby={invalid ? `${id}-error` : undefined}
             onChange={event => setDraft(event.target.value)} onBlur={commit} onKeyDown={event => {
                 if (event.key === "Enter") {event.preventDefault(); commit();}

@@ -78,6 +78,6 @@ export function BroadcastMessagePreview({event, value}: {event: PublicEventInfo;
         </div>}
         <NotificationPreview email={value.email ? {event, input: livePreview, valid: !emailInvalid, invalidMessage: emailMissing} : undefined}
             inApp={value.inApp ? {template: inAppPreviewInput(shown), values: broadcastSampleValues(event.Name)} : undefined} />
-        {!value.email && !value.inApp && <EmptyState compact message={t("manage.broadcasts.validation.channels")} />}
+        {!value.email && !value.inApp && <EmptyState kind="notification" compact message={t("manage.broadcasts.validation.channels")} />}
     </>;
 }

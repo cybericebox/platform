@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field"
 import { useT } from "@/i18n/useT"
 import {useId} from "react";
 import type {ContentBlock} from "@/types/eventContent";
@@ -18,7 +19,7 @@ export function BlockLayoutControls({block, disabled, errors, onUpdate}: Props) 
         const error = problems[field];
         const errorId = `${id}-${field}-error`;
         return <label className="event-manage-field" key={field}><span>{label}</span>
-            <input className="event-manage-input" type="number" min={width ? 320 : 0} max={width ? 1920 : 160} step={1} value={value ?? ""} placeholder={t("manage.blocks.layoutSettings.inherit")} disabled={disabled} aria-label={label} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} onChange={event => onChange(event.target.value === "" ? undefined : Number(event.target.value))} />
+            <PlainNumberField className="event-manage-input" min={width ? 320 : 0} max={width ? 1920 : 160} step={1} value={value ?? ""} placeholder={t("manage.blocks.layoutSettings.inherit")} disabled={disabled} aria-label={label} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} onChange={event => onChange(event.target.value === "" ? undefined : Number(event.target.value))} />
             {error && <span id={errorId} className="event-content-editor__field-error" role="alert">{error}</span>}
         </label>;
     }

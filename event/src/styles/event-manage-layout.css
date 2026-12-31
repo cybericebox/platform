@@ -23,8 +23,8 @@
 /* No divider line above action buttons: save bars, form and dialog footers keep their spacing only. */
 .event-manage-savebar,.event-manage-section__actions,.event-content-editor__footer,.ib-modal__foot,.event-date-picker__footer{border-top:0}
 /* Number fields: no native stepper arrows; ArrowUp/ArrowDown still step the value. */
-input[type="number"]{-moz-appearance:textfield;appearance:textfield}
-input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input[type="number"]:not(.ib-number){-moz-appearance:textfield;appearance:textfield}
+input[type="number"]:not(.ib-number)::-webkit-inner-spin-button,input[type="number"]:not(.ib-number)::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 /* Overview: read-only status lines that link to the tab owning each setting. */
 
 /* Nested grids and toolbars shrink inside the page; tables retain local scrolling. */

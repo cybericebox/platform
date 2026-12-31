@@ -40,13 +40,13 @@ function renderPanel() {
 describe("Event mail: SMTP limits", () => {
     afterEach(cleanup);
 
-    it("shows both limit fields as plain number fields without spinners", async () => {
+    it("shows both limit fields as number fields", async () => {
         mockApi(settings());
         renderPanel();
         const perSecond = await screen.findByLabelText("Максимум листів за секунду") as HTMLInputElement;
         const daily = screen.getByLabelText("Ліміт листів на добу") as HTMLInputElement;
-        expect(perSecond.type).toBe("text");
-        expect(daily.type).toBe("text");
+        expect(perSecond.type).toBe("number");
+        expect(daily.type).toBe("number");
         expect(perSecond.value).toBe("");
         expect(perSecond.placeholder).toBe("Без обмеження");
     });
@@ -65,7 +65,7 @@ describe("Event mail: SMTP limits", () => {
     it("saves the typed limits, a fractional rate included", async () => {
         const puts = mockApi(settings());
         renderPanel();
-        fireEvent.change(await screen.findByLabelText("Максимум листів за секунду"), {target: {value: "0,5"}});
+        fireEvent.change(await screen.findByLabelText("Максимум листів за секунду"), {target: {value: "0.5"}});
         fireEvent.change(screen.getByLabelText("Ліміт листів на добу"), {target: {value: "50000"}});
         const smtpForm = screen.getByLabelText("Максимум листів за секунду").closest("form")!;
         fireEvent.submit(smtpForm);

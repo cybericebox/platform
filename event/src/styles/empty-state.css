@@ -1,13 +1,13 @@
 /* Block states — empty, loading, load error, no access. One fixed combination each, always centred (horizontally and
    vertically) inside the same block that shows the data, and the block keeps its size across loading → empty / error → data.
-   - empty     .ib-empty            ONE fixed icon (the tray, i-tray) + a message. Only the message changes with context. No per-context icons, no bare text, no tile under the icon.
+   - empty     .ib-empty            the sign of what is empty (ui/controls/empty-sign) + a message; never a tray.
    - loading   .ib-empty--loading   the crest loader (on event sites the event logo) + an optional line for one specific stage. Nothing else.
    - error     .ib-empty--error     LoadError: warning icon (i-warn) + title (the context message) + ONE help line + «Спробувати ще раз».
    - no access .ib-empty--lock      NoAccess: lock icon (i-lock) + «Немає доступу» + one line. One look for every permission fallback.
    Markup:
-     <div class="ib-empty" role="status"><span class="ib-empty__icon"><svg aria-hidden="true"><use href="assets/icons.svg#i-tray"/></svg></span>
+     <div class="ib-empty" role="status"><span class="ib-empty__icon"><svg aria-hidden="true"><use href="assets/icons.svg#i-user"/></svg></span>
        <p class="ib-empty__text">Подій ще немає</p><div class="ib-empty__action">…one button…</div></div>
-     <div class="ib-empty ib-empty--loading" role="status" aria-live="polite"><img class="ib-crest" src="assets/crest-64.png" width="48" height="47" alt=""><p class="ib-empty__text">Шукаємо завдання</p></div>
+     <div class="ib-empty ib-empty--loading" role="status" aria-live="polite"><img class="ib-crest" src="assets/crest.webp" width="48" height="47" alt=""><p class="ib-empty__text">Шукаємо завдання</p></div>
      <div class="ib-empty ib-empty--error" role="alert"><span class="ib-empty__icon"><svg aria-hidden="true"><use href="assets/icons.svg#i-warn"/></svg></span>
        <p class="ib-empty__text">Не вдалося завантажити список</p><p class="ib-empty__help">Перевірте зʼєднання й повторіть.</p>
        <div class="ib-empty__action"><button type="button" class="ib-btn ib-btn--sm">Спробувати ще раз</button></div></div>
@@ -20,7 +20,8 @@
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ib-3);
   min-height:var(--ib-state-h,200px);padding:var(--ib-8) var(--ib-6);text-align:center;color:var(--ib-dim);
 }
-.ib-empty svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* not the sign of what is empty: it sizes its own drawing and its magnifier (ui/controls/empty-sign) */
+.ib-empty svg:not([data-empty-sign] *){width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ib-empty__icon{display:flex;color:var(--ib-faint)}
 .ib-empty__text{max-width:40ch;color:var(--ib-ink);font-size:var(--ib-fs-15);font-weight:var(--ib-w-medium);line-height:var(--ib-lh-ui);text-wrap:balance}
 .ib-empty__text q,.ib-empty__query{font-family:var(--ib-mono);font-weight:var(--ib-w-regular);quotes:"«" "»"}

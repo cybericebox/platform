@@ -1,5 +1,6 @@
 "use client";
 
+import {SelectMenu} from "@ui/controls/select-menu";
 import { useLang, useT } from "@/i18n/useT"
 import {partLabel} from "@/utils/partLabel";
 import {Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type PointerEvent} from "react";
@@ -30,7 +31,7 @@ import {liveBlockColors, liveFillColor, liveHex, liveHighlightOf, liveMarkerOf, 
 import {LivePlaceMark} from "./LiveMarks";
 import {resolveEventLogoURL} from "@/utils/eventLogoURL";
 import {clockLabel} from "@/utils/resultsFreeze";
-import crest from "@/styles/assets/crest-128.png";
+import crest from "@/styles/assets/crest.webp";
 import "./live.css";
 import {t, tRich} from "@/i18n/t";
 
@@ -130,7 +131,7 @@ function LiveChart({widget, event, results, now, theme, sample, metrics, suffix}
         {caption !== null && <h2>{caption}</h2>}
         <div className="live-chart__plot" ref={ref}>
             <span className="live-chart__probe live-chart__time" ref={labelRef} aria-hidden="true">00:00</span>
-            {!hasData ? <EmptyState compact message={t(event.Participation === 1 ? "live.chart.empty" : "live.chart.emptyParticipants")} /> : size.width > 0 && <>
+            {!hasData ? <EmptyState kind={event.Participation === 1 ? "team" : "person"} compact message={t(event.Participation === 1 ? "live.chart.empty" : "live.chart.emptyParticipants")} /> : size.width > 0 && <>
                 <svg width={size.width} height={size.height} role="img" aria-label={event.Participation === 1 ? t("live.chart.teamsAria") : t("live.chart.participantsAria")}>
                     {[0, 0.25, 0.5, 0.75, 1].map(step => <line key={step} className="live-chart__grid" x1={box.left} x2={box.left + box.width} y1={box.top + box.height * (1 - step)} y2={box.top + box.height * (1 - step)} />)}
                     {cutX !== null && <line className="live-chart__freeze" x1={cutX} x2={cutX} y1={box.top} y2={box.top + box.height} />}
@@ -484,10 +485,8 @@ function LiveTable({widget, event, results, now, metrics, edit, suffix, legend, 
     const range = t("live.table.range", {from: view.from + offset, to: view.to + offset, total: offset + source.length});
     const caption = title === null ? null : <>
         <span>{title}</span>
-        {ratingOn && manual && rating && rating.Scopes.length > 1 && <select className="live-list__scope" aria-label={t("live.table.ratingFor")} value={scope} onChange={event => {setScope(event.target.value); setPicked(null); setTurned(0);}}>
-            <option value={liveRatingEvent}>{t("live.table.ratingEvent")}</option>
-            {rating.Scopes.map(item => <option key={item.PartID} value={item.PartID}>{partLabel(item, rating.Scopes)}</option>)}
-        </select>}
+        {ratingOn && manual && rating && rating.Scopes.length > 1 && <SelectMenu className="live-list__scope" ariaLabel={t("live.table.ratingFor")} value={scope} onChange={next => {setScope(next); setPicked(null); setTurned(0);}}
+            options={[{value: liveRatingEvent, label: t("live.table.ratingEvent")}, ...rating.Scopes.map(item => ({value: item.PartID, label: partLabel(item, rating.Scopes)}))]} />}
         {paged && (manual && !wholeList
             ? <span className="live-list__pager">
                 <button type="button" aria-label={t("live.table.prev")} disabled={page <= 0} onClick={() => setTurned(page - 1)}><ChevronLeft aria-hidden="true" /></button>
@@ -510,7 +509,7 @@ function LiveTable({widget, event, results, now, metrics, edit, suffix, legend, 
         initials: widget.props.showInitials === true,
         tasks: widget.props.showTasks !== true ? [] : sampleTasks ? liveSampleBigTasks(teams[0]?.TeamID ?? null) : results?.BigTasks ?? [],
     };
-    return <LiveList caption={caption} rows={pageSize + panelRows} header metrics={metrics} empty={source.length ? null : ratingOn ? t("live.table.ratingEmpty") : t(liveTableEmptyKey(event.Participation === 1, teams.length > 0))} progress={paged && !edit && !manual ? {page, seconds: pageSeconds, elapsed} : null}>
+    return <LiveList caption={caption} rows={pageSize + panelRows} header metrics={metrics} emptyKind={event.Participation === 1 ? "team" : "person"} empty={source.length ? null : ratingOn ? t("live.table.ratingEmpty") : t(liveTableEmptyKey(event.Participation === 1, teams.length > 0))} progress={paged && !edit && !manual ? {page, seconds: pageSeconds, elapsed} : null}>
         {(geometry, width) => {
             const gap = columns > 1 ? metrics.body * 1.2 : 0;
             const columnWidth = (width - gap * (columns - 1)) / columns;
@@ -550,7 +549,7 @@ function LiveSolves({widget, results, metrics, suffix, participation}: {widget: 
     const first = widget.props.mode === "first";
     const items = liveSolveItems(results?.Timeline ?? [], widget.props.mode, rows);
     const caption = captionOf(widget, t(first ? "live.solves.firstTitle" : "live.solves.title", {suffix}));
-    return <LiveList caption={caption} rows={rows} header={false} metrics={metrics} empty={items.length ? null : t("live.solves.empty")}>
+    return <LiveList caption={caption} rows={rows} header={false} metrics={metrics} emptyKind="task" empty={items.length ? null : t("live.solves.empty")}>
         {(geometry, width) => <ol className="live-solves" style={{fontSize: liveSolvesFont(Math.min(geometry.rowFont, onPage ? metrics.body : geometry.rowFont), width, metrics.body)}}>{items.map((item, index) => <li key={`${item.EventTeamID}-${item.EventChallengeID}-${index}`} style={{height: geometry.rowHeight}}>
             <span>{tRich("live.solves.row", {team: <strong>{names.get(item.EventTeamID) ?? (participation === 1 ? t("live.table.team") : t("live.table.participant"))}</strong>, task: <em>{item.ChallengeName}</em>})}</span>
             {/* First solves are about the task: no points, the room goes to its name. */}

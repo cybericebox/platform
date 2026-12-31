@@ -108,7 +108,7 @@ export function BlockPicker({open, types, landing, variables, coverImage, previe
                         {group.types.map(type => <button key={type} type="button" role="option" data-block-type={type} aria-selected={type === current} tabIndex={type === current ? 0 : -1}
                             onFocus={() => setChosen(type)} onClick={() => {setChosen(type); setOpened(true);}} onDoubleClick={add}>{labels.get(type)}</button>)}
                     </div>)}
-                    {!order.length && <EmptyState compact message={t("manage.blocks.picker.nothing")}/>}
+                    {!order.length && <EmptyState kind="page" search compact message={t("manage.blocks.picker.nothing")}/>}
                 </div>
             </div>
             {current && <div className="event-block-picker__view">

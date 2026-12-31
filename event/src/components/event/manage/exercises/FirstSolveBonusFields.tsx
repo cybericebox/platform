@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field"
 import { useT } from "@/i18n/useT"
 import type {ManageScoring, ManageScoringInput} from "@/api/manage";
 import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
@@ -38,7 +39,7 @@ export function FirstSolveBonusFields({draft, onChange, disabled}: {draft: Bonus
             const invalid = !percentValid(value);
             const field = `score-bonus-${place + 1}`;
             return <div className="event-manage-field" key={label}><ManageFieldLabel htmlFor={field} title={t(label)} required />
-                <input id={field} className="event-manage-input" type="number" inputMode="numeric" min={0} max={100} step={1} required value={Number.isNaN(value) ? "" : value} aria-invalid={invalid} aria-describedby={invalid ? `${field}-error` : undefined}
+                <PlainNumberField id={field} className="event-manage-input" min={0} max={100} step={1} required value={Number.isNaN(value) ? "" : value} aria-invalid={invalid} aria-describedby={invalid ? `${field}-error` : undefined}
                     onChange={changeEvent => onChange({...draft, percents: draft.percents.map((percent, i) => i === place ? numberOf(changeEvent.target.value) : percent) as Percents})} disabled={disabled} />
                 {invalid && <p className="event-manage-validation" id={`${field}-error`} role="alert">{t("manage.challenges.scoring.bonusInvalid")}</p>}</div>;
         })}

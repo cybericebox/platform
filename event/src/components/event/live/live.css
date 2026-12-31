@@ -18,8 +18,7 @@
    a thin bar that fills over the page time. */
 .live-list h2{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:.8em}
 .live-list h2>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.live-list__scope{flex:0 1 auto;min-width:0;max-width:45%;margin-left:auto;padding:.1em .4em;border:1px solid var(--live-line);border-radius:.35em;background:transparent;color:var(--live-ink);font:inherit;font-size:.85em}
-.live-list__scope option{color:#16152B}
+.live-list__scope{height:auto;flex:0 1 auto;min-width:0;max-width:45%;margin-left:auto;padding:.1em .4em;border:1px solid var(--live-line);border-radius:.35em;background:transparent;color:var(--live-ink);font:inherit;font-size:.85em}
 .live-list__scope:focus-visible,.live-table__pick:focus-visible{outline:2px solid var(--live-accent);outline-offset:1px}
 .live-list__range{flex:none;color:var(--live-dim);font-family:var(--font-geist-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums}
 .live-list__progress{position:absolute;left:0;bottom:calc(var(--live-fs-caption) * .3);width:100%;height:2px;background:var(--live-accent);opacity:.7;transform-origin:0 50%;animation:live-page-progress linear forwards}
@@ -98,7 +97,7 @@
 .live-chart .event-block-state,.live-list .event-block-state,.live-podium .event-block-state{--event-block-state-h:0px;flex:1;min-height:0;padding:var(--ib-4)}
 .live-chart__plot>.event-block-state{position:absolute;inset:0}
 .live-chart .ib-empty__text,.live-list .ib-empty__text,.live-podium .ib-empty__text{max-width:28ch;font-size:var(--live-fs-body)}
-.live-chart .ib-empty svg,.live-list .ib-empty svg,.live-podium .ib-empty svg{width:1.6em;height:1.6em;font-size:var(--live-fs-body)}
+.live-chart .ib-empty svg:not([data-empty-sign] *),.live-list .ib-empty svg:not([data-empty-sign] *),.live-podium .ib-empty svg:not([data-empty-sign] *){width:1.6em;height:1.6em;font-size:var(--live-fs-body)}
 .live-widget p{margin:0;color:var(--live-faint);font-size:var(--live-fs-caption)}
 .live-chart__plot{position:relative;flex:1;min-height:0;font-size:var(--live-fs-caption)}
 .live-chart__plot>svg{position:absolute;inset:0;overflow:visible}

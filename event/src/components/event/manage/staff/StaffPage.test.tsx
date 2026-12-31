@@ -197,7 +197,8 @@ describe("StaffPage", () => {
         fireEvent.click(screen.getByRole("button", {name: "Додати"}));
         const dialog = await screen.findByRole("dialog");
         fireEvent.change(within(dialog).getByRole("textbox", {name: /^Людина/}), {target: {value: "Іва"}});
-        fireEvent.click(await within(dialog).findByRole("button", {name: /Іван Франко/}));
+        // the results lie over the dialog, outside its box
+        fireEvent.click(await screen.findByRole("button", {name: /Іван Франко/}));
         fireEvent.click(within(dialog).getByRole("button", {name: "Додати"}));
         await waitFor(() => expect(api.add).toHaveBeenCalledWith("e1", {UserID: "u-7", Role: "event_moderator", Until: null}));
     });

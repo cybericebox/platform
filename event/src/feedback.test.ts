@@ -112,7 +112,9 @@ describe("every action answers", () => {
     });
 
     it("answers wherever a file is handed to the browser", () => {
-        const mute = [...sources].filter(([path, text]) => !isApi(path) && !path.startsWith("host/") && /\bsaveCsv\(|\.download = /.test(text) && !answered(path)).map(([path]) => path);
+        // A task's attachment is seen in the browser's downloads: only its failure is told.
+        const seen = "components/event/challenges/AttachmentDownload.tsx";
+        const mute = [...sources].filter(([path, text]) => !isApi(path) && !path.startsWith("host/") && path !== seen && /\bsaveCsv\(|\.download = /.test(text) && !answered(path)).map(([path]) => path);
         expect(mute).toEqual([]);
     });
 });

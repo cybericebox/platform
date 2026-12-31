@@ -1,5 +1,6 @@
 "use client";
 
+import {PlainNumberField} from "@ui/controls/number-field"
 import { useT } from "@/i18n/useT"
 import {useState} from "react";
 import {useUnsavedGuard} from "./manualDraft";
@@ -29,7 +30,7 @@ export function AttemptLimitField({id, title, help, value, placeholder, disabled
 
     return <div className="event-manage-field">
         <ManageFieldLabel htmlFor={id} title={title} help={help} />
-        <input id={id} className="event-manage-input" type="number" inputMode="numeric" min={1} max={MAX_FLAG_ATTEMPTS} step={1} value={text} placeholder={placeholder}
+        <PlainNumberField id={id} className="event-manage-input" min={1} max={MAX_FLAG_ATTEMPTS} step={1} value={text} placeholder={placeholder}
             aria-invalid={!parsed.valid} aria-describedby={parsed.valid ? undefined : `${id}-error`} disabled={disabled}
             onChange={changeEvent => setDraft(changeEvent.target.value)} onBlur={commit}
             onKeyDown={keyEvent => {
