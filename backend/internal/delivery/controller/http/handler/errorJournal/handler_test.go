@@ -167,6 +167,9 @@ func TestListParsesFiltersAndReturnsGroups(t *testing.T) {
 
 	assert.Equal(t, 400, call(r, http.MethodGet, "/api/admin/errors?from=yesterday", "").Code)
 	assert.Equal(t, 400, call(r, http.MethodGet, "/api/admin/errors?limit=abc", "").Code)
+	for _, query := range []string{"errors?offset=2147483648", "errors/settings/candidates?page=2147483648", "errors/settings/candidates?pageSize=-2147483649", "errors/settings/candidates?page=99999999999999999999"} {
+		assert.Equal(t, 400, call(r, http.MethodGet, "/api/admin/"+query, "").Code, query)
+	}
 }
 
 func TestDetailShowsSamplesAndMissingGroupIs404(t *testing.T) {

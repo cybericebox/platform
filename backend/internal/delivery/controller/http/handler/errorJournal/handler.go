@@ -615,15 +615,16 @@ func timeParam(c *gin.Context, name string) (*time.Time, bool) {
 	return &parsed, true
 }
 
+// intParam reads a whole number of 32 bits, the most the database takes in a page; a larger one is a bad request.
 func intParam(c *gin.Context, name string) (int, bool) {
 	value := c.Query(name)
 	if value == "" {
 		return 0, true
 	}
-	n, err := strconv.Atoi(value)
+	n, err := strconv.ParseInt(value, 10, 32)
 	if err != nil {
 		response.AbortWithBadRequest(c, err)
 		return 0, false
 	}
-	return n, true
+	return int(n), true
 }
