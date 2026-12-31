@@ -9,7 +9,7 @@ import "@/components/event/challenges/stateScene.css";
 export function NoTeamScene({title, note, facts, children}: {title?: string; note: string; facts?: string; children?: ReactNode}) {
     const t = useT()
     const heading = title ?? t("participation.noTeam.title");
-    return <section className="event-scene" aria-label={heading}>
+    return <section className="event-scene ib-page-racks" aria-label={heading}>
         <EmptyPicture kind="list" />
         <h2>{heading}</h2>
         <p className="event-scene__note">{note}</p>

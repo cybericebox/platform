@@ -5,7 +5,7 @@
 .general-shared-header { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-height:var(--ctl); }
 /* While editing the header stays in sight, so «Збережено» is seen from any depth of the page (the main area scrolls
    and has 16px above its content, which the header takes over). */
-.general-shared-header:has(.general-context [role=status]) { position:sticky; top:-16px; z-index:20; margin-block:-16px -6px; padding-block:16px 6px; background:var(--background); }
+.general-shared-header:has(.general-context [role=status]) { position:sticky; top:-16px; z-index:20; margin-block:-16px -6px; padding-block:16px 6px; background:var(--ib-ground); }
 .general-back { display:inline-flex; width:var(--ctl); height:var(--ctl); flex:none; align-items:center; justify-content:center; border-radius:6px; color:var(--ib-dim); }
 .general-back:hover { background:var(--ib-hover); color:var(--ib-ink); }
 .general-back:focus-visible { outline:2px solid var(--ib-action); outline-offset:2px; }

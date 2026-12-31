@@ -214,9 +214,7 @@
 .event-pp-table__free td>span{margin-right:var(--ib-3)}
 
 /* «Моя участь»: grey page, white cards; who and the numbers on top, then two columns. */
-.event-participant-shell .ib-admin-shell__main:has(.event-participation){background:var(--ib-paper)}
 /* «Результати» stands on the same ground; its chart and table are white sheets of their own. */
-.event-participant-shell .ib-admin-shell__main:has(.event-results-head),.event-guest-shell:has(.event-results-head){background:var(--ib-paper)}
 .event-participation>.event-pp.is-board{width:100%;gap:var(--ib-4)}
 .event-participation .event-pp.is-board .event-pp-card{padding:var(--ib-4) var(--ib-5);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface)}
 .event-pp.is-board .event-pp-card__head{align-items:center;min-height:var(--ib-control-h)}

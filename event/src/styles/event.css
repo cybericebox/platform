@@ -6,13 +6,15 @@
 /* Screen-reader text sits at its containing block's left edge: at its static place inside a wide table it widened the
    whole page (the scroll box around the table is not its containing block). */
 .ib-sr{left:0}
-html{background:var(--ib-paper)!important;scroll-padding-top:calc(var(--event-navbar-h) + var(--ib-4))}
+html{background:var(--ib-ground)!important;scroll-padding-top:calc(var(--event-navbar-h) + var(--ib-4))}
 .event-page-content .ib-block-doc .ib-toc{--ib-toc-top:calc(var(--event-navbar-h) + var(--ib-4))}
 .event-page-content .ib-block-prose h2,.event-page-content .ib-block-prose h3{scroll-margin-top:calc(var(--event-navbar-h) + var(--ib-4))}
-body.event-root{display:block;min-height:100dvh;background:var(--ib-paper)!important;color:var(--ib-body)}
+body.event-root{display:block;min-height:100dvh;background:transparent!important;color:var(--ib-body)}
 /* Fullscreen Live owns its overflow, including the tiny burn-in shift. */
 body.event-root main:not(.live-fullscreen){overflow-x:visible}
-.event-guest-shell{display:flex;min-height:100dvh;flex-direction:column;background:var(--ib-surface)}
+.event-guest-shell{display:flex;min-height:100dvh;flex-direction:column}
+/* An organizer's own page stays as it was made. */
+.event-guest-shell:has(.ib-block:not(.ib-block-results)){background:var(--ib-surface)}
 .event-guest-main{flex:1;min-width:0}
 .event-navbar .ib-navbar__bar{max-width:1280px;gap:var(--ib-3);padding-inline:var(--ib-6)}
 /* A long event name gives way to the sections: it is cut with an ellipsis, the sections stay in the bar. */
@@ -142,7 +144,7 @@ fieldset.event-join-question>legend{margin-bottom:6px;padding:0}
 .event-forms-page__waits p{color:var(--ib-dim);font-size:var(--ib-fs-14)}
 .event-forms-page__back{justify-self:start;padding:0;border:0;background:none;color:var(--ib-dim);font:inherit;font-size:var(--ib-fs-14);text-decoration:underline;cursor:pointer}
 @media(max-width:720px){.event-forms-page__layout{grid-template-columns:minmax(0,1fr)}}
-.event-shell-state{display:flex;min-height:100dvh;flex-direction:column;align-items:center;justify-content:center;gap:var(--ib-4);padding:var(--ib-6);background:var(--ib-paper);color:var(--ib-body);text-align:center}
+.event-shell-state{display:flex;min-height:100dvh;flex-direction:column;align-items:center;justify-content:center;gap:var(--ib-4);padding:var(--ib-6);background:var(--ib-ground);color:var(--ib-body);text-align:center}
 .event-shell-state h1{max-width:40ch}
 .event-shell-state p{max-width:52ch}
 /* Loading and empty states share one centered box so a block keeps its size. */

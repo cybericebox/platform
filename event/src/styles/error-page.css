@@ -50,5 +50,4 @@
 }
 @media (max-width:560px){.ib-error__code{font-size:56px}}
 /* Inside the event a «not found» stands on the ground of the other pages, in the middle of all the room there is. */
-.event-participant-shell .ib-admin-shell__main:has(.ib-error--block),.event-manage-shell .ib-admin-shell__main:has(.ib-error--block){background:var(--ib-paper)}
 .event-participant-shell .event-page-content>.ib-error--block,.event-participant-shell .event-challenges>.ib-error--block{flex:1 0 auto;justify-content:center}

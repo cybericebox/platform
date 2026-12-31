@@ -17,7 +17,7 @@ import "./stateScene.css";
 
 // A state that is alone in its area: its picture, its name and what stands under it, in the exact centre.
 export function StateScene({kind, title, share, clock, reached, children}: {kind: EventState; title: string; share?: number | null; clock?: ReactNode; reached?: boolean; children?: ReactNode}) {
-    return <section className="event-scene" data-kind={kind} aria-label={title}>
+    return <section className="event-scene ib-page-racks" data-kind={kind} aria-label={title}>
         <EventStatePicture state={kind} share={share} clock={clock} reached={reached} />
         <h2>{title}</h2>
         {children}

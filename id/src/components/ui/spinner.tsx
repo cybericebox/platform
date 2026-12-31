@@ -61,7 +61,7 @@ export function LoadingArea({ label, message, className }: { label?: string; mes
 export function PageLoader({ label, message }: { label?: string; message?: string }) {
   const t = useT()
   return (
-    <div className="loading-area loading-area-page fixed inset-0 z-[var(--z-popover)] bg-paper">
+    <div className="loading-area loading-area-page fixed inset-0 z-[var(--z-popover)] bg-(--ib-ground)">
       <Spinner size="lg" label={label ?? message ?? t("common.loading")} />
       {message && <span className="loading-area-label" aria-hidden="true">{message}</span>}
     </div>

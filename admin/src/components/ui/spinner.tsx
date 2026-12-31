@@ -49,7 +49,7 @@ export function LoadingArea({ label, message, compact = false, className }: { la
 export function PageLoader({ label, message }: { label?: string; message?: string }) {
   const t = useT()
   return (
-    <div className="loading-area loading-area-page fixed inset-0 z-50 bg-background">
+    <div className="loading-area loading-area-page fixed inset-0 z-50 bg-(--ib-ground)">
       <Spinner size="auto" label={label ?? message ?? t("admin.loading")} />
       {message && <span className="loading-area-label" aria-hidden="true">{message}</span>}
     </div>

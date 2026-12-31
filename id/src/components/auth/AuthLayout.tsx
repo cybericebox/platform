@@ -41,7 +41,7 @@ export function AuthLayout({
           lg:order-* only places them on the screen (the panel side alternates per page). */}
       <div
         className={cn(
-          "flex min-w-0 flex-col bg-paper",
+          "flex min-w-0 flex-col",
           reversed ? "lg:order-2" : "lg:order-1"
         )}
       >

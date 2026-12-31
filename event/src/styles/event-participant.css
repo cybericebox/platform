@@ -18,7 +18,6 @@
 .event-participant-shell .event-board .ib-board__cat{top:0}
 .ib-board__infra{width:14px;height:14px;flex:none;align-self:center;color:var(--ib-dim)}
 .event-board{flex:1 1 auto}
-.event-participant-shell .event-board.ib-board,.event-participant-shell .event-board .ib-board__cat{background:var(--ib-surface)}
 .event-board .ib-board__body{display:flex;flex:1 1 auto;flex-direction:column;gap:var(--ib-6);overflow:visible}
 /* The page already keeps its distance from the foot: a second one only makes a short board scroll. */
 .event-participant-shell .ib-board__body{padding-bottom:0}

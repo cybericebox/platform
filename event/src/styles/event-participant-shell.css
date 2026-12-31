@@ -9,7 +9,6 @@
   html .event-participant-shell .ib-admin-side .ib-admin-side__under{display:none}}
 :is(.event-side-head,.ib-admin-side__row) :is(.ib-admin-side__title,.event-manage-brand){min-width:0;overflow:hidden}
 /* The team on its own line, the points under it: the fold button leaves the name little room otherwise. */
-.event-participant-shell .ib-admin-shell__main{background:var(--ib-surface)}
 /* Numbers in running text use the text face; only their widths line up. */
 .event-participant-shell .ib-num{font-family:inherit}
 .event-side-head__clock{font:var(--ib-w-semibold) var(--ib-fs-20,20px)/1.2 var(--ib-mono);font-variant-numeric:tabular-nums}
