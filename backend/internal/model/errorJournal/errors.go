@@ -5,8 +5,10 @@ import (
 	"github.com/cybericebox/platform/backend/pkg/err"
 )
 
-// ErrorJournalObjectCode — next free detail code: 10
+// ErrorJournalObjectCode — next free detail code: 11
 var (
+	ErrRecipientNoRight = err.ErrInvalidData.WithObjectCode(model.ErrorJournalObjectCode).
+				WithMessage("The person has no right to view errors").WithDetailCode(10)
 	ErrRecipientUnavailable = err.ErrInvalidData.WithObjectCode(model.ErrorJournalObjectCode).
 				WithMessage("Invite the recipient to the platform before adding their address; blocked accounts cannot receive notifications").WithDetailCode(9)
 	ErrGroupNotFound = err.ErrObjectNotFound.WithObjectCode(model.ErrorJournalObjectCode).

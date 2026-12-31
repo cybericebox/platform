@@ -6,6 +6,7 @@ import (
 
 	errorJournal "github.com/cybericebox/platform/backend/internal/model/errorJournal"
 	"github.com/gofrs/uuid"
+	"github.com/rs/zerolog/log"
 )
 
 // RecipientUser is notification-settings metadata, not an authentication claim.
@@ -19,12 +20,36 @@ type RecipientUser struct {
 	Status         string
 	EmailConfirmed bool
 	Eligible       bool
-	// ManagesErrors: the person holds errors.manage, the right of those the journal writes to.
-	ManagesErrors bool
+	// SeesErrors: the person holds errors.view (or full access); only such a person gets the alerts.
+	SeesErrors bool
+}
+
+// RecipientCandidate is a person who may be added: a name and an address, nothing more.
+type RecipientCandidate struct {
+	UserID    uuid.UUID
+	FirstName string
+	LastName  string
+	Email     string
+}
+
+// Page sizes of the candidate search.
+const (
+	defaultCandidates = 10
+	maxCandidates     = 50
+)
+
+// ListErrorRecipientCandidates searches the people who may be added: active, confirmed, with the right to see errors.
+func (j *Journal) ListErrorRecipientCandidates(ctx context.Context, search string, page, pageSize int) ([]RecipientCandidate, int64, error) {
+	if pageSize <= 0 {
+		pageSize = defaultCandidates
+	}
+	pageSize = min(pageSize, maxCandidates)
+	page = max(page, 1)
+	return j.repo.RecipientCandidates(ctx, strings.TrimSpace(search), pageSize, (page-1)*pageSize)
 }
 
 func recipientEligible(u RecipientUser) bool {
-	return u.ManagesErrors && u.Status == "active" && u.EmailConfirmed
+	return u.SeesErrors && u.Status == "active" && u.EmailConfirmed
 }
 
 func (j *Journal) recipientMetadata(ctx context.Context, emails []string) ([]RecipientUser, error) {
@@ -50,14 +75,23 @@ func (j *Journal) recipientMetadata(ctx context.Context, emails []string) ([]Rec
 	return out, nil
 }
 
-func (j *Journal) validateRecipientUsers(ctx context.Context, emails []string) error {
+// validateRecipientUsers checks the list to be saved. The right is asked of an added address only: somebody on the
+// list who lost it must not block saving the rest; they are shown without the right and get nothing.
+func (j *Journal) validateRecipientUsers(ctx context.Context, emails, stored []string) error {
 	users, err := j.recipientMetadata(ctx, emails)
 	if err != nil {
 		return err
 	}
+	kept := map[string]bool{}
+	for _, email := range stored {
+		kept[strings.ToLower(email)] = true
+	}
 	for _, u := range users {
 		if u.Status != "active" && u.Status != "incomplete" {
 			return errorJournal.ErrRecipientUnavailable.Err()
+		}
+		if !u.SeesErrors && !kept[u.Email] {
+			return errorJournal.ErrRecipientNoRight.Err()
 		}
 	}
 	return nil
@@ -75,6 +109,16 @@ func (j *Journal) recipientsEligible(ctx context.Context, s errorJournal.Setting
 	users, err := j.recipientMetadata(ctx, emails)
 	if err != nil {
 		return nil, err
+	}
+	skipped := 0
+	for _, u := range users {
+		if !u.Eligible {
+			skipped++
+		}
+	}
+	if skipped > 0 {
+		// Counts only: no address goes into the log.
+		log.Warn().Int("skipped", skipped).Msg("Error alerts are not sent to recipients who are blocked, not yet confirmed or without the right to view errors")
 	}
 	seen := map[string]bool{}
 	out := []string{}

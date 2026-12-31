@@ -93,6 +93,7 @@ type Repository interface {
 	SetChatFailing(ctx context.Context, chatID string, failing bool, reason string, now time.Time) error
 	ErrorManagerEmails(ctx context.Context) ([]string, error)
 	RecipientUsers(ctx context.Context, emails []string) ([]RecipientUser, error)
+	RecipientCandidates(ctx context.Context, search string, limit, offset int) ([]RecipientCandidate, int64, error)
 	// LatestChange is the newest seq of the change log (0: empty); a new stream starts after it.
 	LatestChange(ctx context.Context) (int64, error)
 	// ChangesAfter reads up to limit changes with a seq above after, oldest first.

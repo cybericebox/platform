@@ -32,6 +32,7 @@ POST /admin/errors/bulk/resolve | errors.manage | all: super_admin,sysadmin
 GET /admin/errors/not-found | errors.view | all: admin_viewer,super_admin,sysadmin
 GET /admin/errors/settings | errors.view | all: admin_viewer,super_admin,sysadmin
 PUT /admin/errors/settings | errors.manage | all: super_admin,sysadmin
+GET /admin/errors/settings/candidates | errors.manage | all: super_admin,sysadmin
 POST /admin/errors/settings/test | errors.manage | all: super_admin,sysadmin
 GET /admin/errors/stream | errors.view | all: admin_viewer,super_admin,sysadmin
 GET /admin/fairplay/findings | audit.addresses | all: super_admin | 2fa

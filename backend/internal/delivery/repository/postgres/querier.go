@@ -212,6 +212,7 @@ type Querier interface {
 	CountEmailDeliveredSince(ctx context.Context, arg CountEmailDeliveredSinceParams) (int64, error)
 	// Refusals (403, 429) are not errors: listed when their kind is asked for, or when a request is looked up.
 	CountErrorGroups(ctx context.Context, arg CountErrorGroupsParams) (int64, error)
+	CountErrorRecipientCandidates(ctx context.Context, arg CountErrorRecipientCandidatesParams) (int64, error)
 	// Accepted solves per board challenge by admitted, non-hidden teams, plus the
 	// caller's own team even when it is hidden or not admitted. A cutoff (freeze)
 	// keeps every team's solves before it, including the caller's team.
@@ -1418,6 +1419,8 @@ type Querier interface {
 	ListErrorGroups(ctx context.Context, arg ListErrorGroupsParams) ([]ErrorGroup, error)
 	ListErrorNotFound(ctx context.Context, arg ListErrorNotFoundParams) ([]ErrorNotFoundDaily, error)
 	ListErrorNotificationDeliveries(ctx context.Context, groupID uuid.UUID) ([]ErrorNotificationDelivery, error)
+	// People who may get the error alerts: active, confirmed accounts holding the right on everything.
+	ListErrorRecipientCandidates(ctx context.Context, arg ListErrorRecipientCandidatesParams) ([]ListErrorRecipientCandidatesRow, error)
 	ListErrorSamples(ctx context.Context, arg ListErrorSamplesParams) ([]ErrorSample, error)
 	ListErrorTelegramChats(ctx context.Context) ([]ErrorJournalTelegramChat, error)
 	// The event-wide 5-minute series in [from_at, to_at), of the competing teams.

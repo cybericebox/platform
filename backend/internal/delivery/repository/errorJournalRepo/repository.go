@@ -29,6 +29,8 @@ import (
 type Queries interface {
 	ListPlatformSMTPProviders(context.Context) ([]postgres.MailSmtpConfig, error)
 	GetUserByEmail(context.Context, string) (postgres.User, error)
+	ListErrorRecipientCandidates(context.Context, postgres.ListErrorRecipientCandidatesParams) ([]postgres.ListErrorRecipientCandidatesRow, error)
+	CountErrorRecipientCandidates(context.Context, postgres.CountErrorRecipientCandidatesParams) (int64, error)
 	ListUserRolesOf(context.Context, []uuid.UUID) ([]postgres.ListUserRolesOfRow, error)
 	GetErrorNotification(context.Context, uuid.UUID) (postgres.ErrorNotificationDelivery, error)
 	StartErrorNotification(context.Context, postgres.StartErrorNotificationParams) error

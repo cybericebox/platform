@@ -81,7 +81,7 @@ func (j *Journal) ProcessJournalDelivery(ctx context.Context, id uuid.UUID) erro
 		if !eligible {
 			now := j.now()
 			d.CancelledAt = &now
-			return j.completeDelivery(ctx, d, TestResult{Error: "recipient is no longer active, confirmed, or configured"})
+			return j.completeDelivery(ctx, d, TestResult{Error: "recipient is blocked, unconfirmed, without the right to view errors, or removed"})
 		}
 		if j.mail == nil {
 			result.Error = "Email transport unavailable"

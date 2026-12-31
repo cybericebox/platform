@@ -35,6 +35,7 @@ POST /api/admin/errors/bulk/resolve | refused
 GET /api/admin/errors/not-found | refused
 GET /api/admin/errors/settings | refused
 PUT /api/admin/errors/settings | refused
+GET /api/admin/errors/settings/candidates | refused
 POST /api/admin/errors/settings/test | refused
 GET /api/admin/errors/stream | refused
 GET /api/admin/fairplay/findings | refused

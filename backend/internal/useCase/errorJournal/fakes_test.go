@@ -247,6 +247,10 @@ func (r *fakeRepo) SetChatFailing(_ context.Context, id string, failing bool, re
 
 func (r *fakeRepo) ErrorManagerEmails(context.Context) ([]string, error) { return r.admins, nil }
 
+func (r *fakeRepo) RecipientCandidates(context.Context, string, int, int) ([]RecipientCandidate, int64, error) {
+	return nil, 0, nil
+}
+
 func (r *fakeRepo) QueueStats(context.Context, time.Time) (QueueStats, error) { return r.queue, nil }
 
 type fakeTelegram struct {

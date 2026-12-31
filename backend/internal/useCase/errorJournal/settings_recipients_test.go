@@ -12,7 +12,7 @@ import (
 func (r *fakeRepo) RecipientUsers(_ context.Context, emails []string) ([]RecipientUser, error) {
 	out := make([]RecipientUser, 0, len(emails))
 	for _, email := range emails {
-		out = append(out, RecipientUser{Email: email, Role: "super_admin", ManagesErrors: true, Status: "active", EmailConfirmed: true})
+		out = append(out, RecipientUser{Email: email, Role: "super_admin", SeesErrors: true, Status: "active", EmailConfirmed: true})
 	}
 	return out, nil
 }
@@ -30,10 +30,10 @@ func (r *recipientRepo) RecipientUsers(context.Context, []string) ([]RecipientUs
 func TestRecipientEligibilityRequiresActiveAndConfirmed(t *testing.T) {
 	h := newHarness(DefaultConfig())
 	r := &recipientRepo{fakeRepo: h.repo, users: []RecipientUser{
-		{Email: "ok@example.org", Role: "super_admin", ManagesErrors: true, Status: "active", EmailConfirmed: true},
+		{Email: "ok@example.org", Role: "super_admin", SeesErrors: true, Status: "active", EmailConfirmed: true},
 		{Email: "invited@example.org", Status: "incomplete", EmailConfirmed: true},
-		{Email: "unconfirmed@example.org", Role: "super_admin", ManagesErrors: true, Status: "active"},
-		{Email: "blocked@example.org", Role: "super_admin", ManagesErrors: true, Status: "blocked", EmailConfirmed: true},
+		{Email: "unconfirmed@example.org", Role: "super_admin", SeesErrors: true, Status: "active"},
+		{Email: "blocked@example.org", Role: "super_admin", SeesErrors: true, Status: "blocked", EmailConfirmed: true},
 		{Email: "ordinary@example.org", Role: "user", Status: "active", EmailConfirmed: true},
 	}}
 	h.j.repo = r
@@ -55,7 +55,10 @@ func TestSettingsRejectUnknownAndBlockedButKeepPending(t *testing.T) {
 	}{
 		{"unknown", nil, true},
 		{"blocked", []RecipientUser{{Email: "new@example.org", Status: "blocked", EmailConfirmed: true}}, true},
-		{"invited", []RecipientUser{{Email: "new@example.org", Status: "incomplete", EmailConfirmed: true}}, false},
+		{"invited with the right", []RecipientUser{{Email: "new@example.org", SeesErrors: true, Status: "incomplete", EmailConfirmed: true}}, false},
+		{"invited without the right", []RecipientUser{{Email: "new@example.org", Status: "incomplete", EmailConfirmed: true}}, true},
+		{"active without the right", []RecipientUser{{Email: "new@example.org", Status: "active", EmailConfirmed: true}}, true},
+		{"sees errors only", []RecipientUser{{Email: "new@example.org", SeesErrors: true, Status: "active", EmailConfirmed: true}}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(DefaultConfig())
@@ -64,8 +67,8 @@ func TestSettingsRejectUnknownAndBlockedButKeepPending(t *testing.T) {
 			if (err != nil) != tc.reject {
 				t.Fatalf("err=%v reject=%v", err, tc.reject)
 			}
-			if !tc.reject && (len(got.EmailRecipients) != 1 || got.EmailRecipients[0].Eligible) {
-				t.Fatalf("pending metadata=%+v", got.EmailRecipients)
+			if !tc.reject && (len(got.EmailRecipients) != 1 || got.EmailRecipients[0].Eligible != (tc.users[0].Status == "active")) {
+				t.Fatalf("metadata=%+v", got.EmailRecipients)
 			}
 		})
 	}
@@ -73,21 +76,37 @@ func TestSettingsRejectUnknownAndBlockedButKeepPending(t *testing.T) {
 
 func TestQueuedRecipientRechecksRoleAtDeliveryTime(t *testing.T) {
 	h := newHarness(DefaultConfig())
-	r := &recipientRepo{fakeRepo: h.repo, users: []RecipientUser{{Email: "ops@example.org", Role: "super_admin", ManagesErrors: true, Status: "active", EmailConfirmed: true}}}
+	r := &recipientRepo{fakeRepo: h.repo, users: []RecipientUser{{Email: "ops@example.org", Role: "super_admin", SeesErrors: true, Status: "active", EmailConfirmed: true}}}
 	h.j.repo = r
 	eligible, err := h.j.deliveryEmailEligible(context.Background(), "ops@example.org")
 	if err != nil || !eligible {
 		t.Fatalf("initial recipient eligible=%v err=%v", eligible, err)
 	}
-	r.users[0].ManagesErrors = false
+	r.users[0].SeesErrors = false
 	eligible, err = h.j.deliveryEmailEligible(context.Background(), "ops@example.org")
 	if err != nil || eligible {
 		t.Fatalf("demoted recipient eligible=%v err=%v", eligible, err)
 	}
-	r.users[0].ManagesErrors = true
+	r.users[0].SeesErrors = true
 	r.users[0].Status = "incomplete"
 	eligible, err = h.j.deliveryEmailEligible(context.Background(), "ops@example.org")
 	if err != nil || eligible {
 		t.Fatalf("unaccepted invitation eligible=%v err=%v", eligible, err)
+	}
+}
+
+// Somebody already on the list who lost the right does not block saving the rest; they are shown and get nothing.
+func TestSavedRecipientWithoutTheRightStaysListedAndGetsNothing(t *testing.T) {
+	h := newHarness(DefaultConfig())
+	r := &recipientRepo{fakeRepo: h.repo, users: []RecipientUser{{Email: "gone@example.org", Status: "active", EmailConfirmed: true}}}
+	h.j.repo = r
+	h.repo.settings.Emails = []string{"gone@example.org"}
+	got, err := h.j.SaveErrorJournalSettings(context.Background(), SettingsInput{Emails: []string{"gone@example.org"}})
+	if err != nil || len(got.EmailRecipients) != 1 || got.EmailRecipients[0].SeesErrors || got.EmailRecipients[0].Eligible {
+		t.Fatalf("metadata=%+v err=%v", got.EmailRecipients, err)
+	}
+	eligible, err := h.j.deliveryEmailEligible(context.Background(), "gone@example.org")
+	if err != nil || eligible {
+		t.Fatalf("eligible=%v err=%v", eligible, err)
 	}
 }

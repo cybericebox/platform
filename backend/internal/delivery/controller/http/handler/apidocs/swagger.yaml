@@ -1647,6 +1647,26 @@ definitions:
           $ref: '#/definitions/errorJournal.bulkGroupResultResponse'
         type: array
     type: object
+  errorJournal.candidateResponse:
+    properties:
+      Email:
+        type: string
+      FirstName:
+        type: string
+      LastName:
+        type: string
+      UserID:
+        type: string
+    type: object
+  errorJournal.candidatesResponse:
+    properties:
+      Items:
+        items:
+          $ref: '#/definitions/errorJournal.candidateResponse'
+        type: array
+      Total:
+        type: integer
+    type: object
   errorJournal.chatRequest:
     properties:
       ChatID:
@@ -1706,6 +1726,10 @@ definitions:
         type: string
       Role:
         type: string
+      SeesErrors:
+        description: 'SeesErrors is false for somebody who has lost the right to view
+          errors: they get nothing.'
+        type: boolean
       Status:
         type: string
       UserID:
@@ -21271,6 +21295,38 @@ paths:
                   $ref: '#/definitions/errorJournal.settingsResponse'
               type: object
       summary: Replace the notification settings (super admin)
+      tags:
+      - error-journal
+  /admin/errors/settings/candidates:
+    get:
+      description: Active, confirmed accounts with the right to view errors, by a
+        part of the name or the address.
+      parameters:
+      - description: part of the name or the address
+        in: query
+        name: search
+        type: string
+      - description: page, from 1
+        in: query
+        name: page
+        type: integer
+      - description: 10 by default, at most 50
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/errorJournal.candidatesResponse'
+              type: object
+      summary: People who may be added to the error alerts
       tags:
       - error-journal
   /admin/errors/settings/test:

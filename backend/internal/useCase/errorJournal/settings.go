@@ -69,7 +69,11 @@ func (j *Journal) SaveErrorJournalSettings(ctx context.Context, in SettingsInput
 	if err != nil {
 		return SettingsView{}, err
 	}
-	if err := j.validateRecipientUsers(ctx, emails); err != nil {
+	current, err := j.repo.GetSettings(ctx)
+	if err != nil {
+		return SettingsView{}, err
+	}
+	if err := j.validateRecipientUsers(ctx, emails, current.Emails); err != nil {
 		return SettingsView{}, err
 	}
 	chats, err := j.mergeChats(ctx, in.TelegramChats)

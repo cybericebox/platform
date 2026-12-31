@@ -73,6 +73,34 @@ func (q *Queries) CountErrorGroups(ctx context.Context, arg CountErrorGroupsPara
 	return column_1, err
 }
 
+const countErrorRecipientCandidates = `-- name: CountErrorRecipientCandidates :one
+SELECT count(*)
+FROM users u
+WHERE u.deleted_at IS NULL
+  AND u.status = 'active'
+  AND u.email_confirmed
+  AND u.email <> ''
+  AND ($1::text = '' OR u.email ILIKE '%' || $1::text || '%'
+    OR (u.first_name || ' ' || u.last_name) ILIKE '%' || $1::text || '%')
+  AND EXISTS (SELECT 1
+              FROM access_holdings h
+              WHERE h.user_id = u.id
+                AND h.event_id IS NULL
+                AND access_role_has(h.role_key, $2))
+`
+
+type CountErrorRecipientCandidatesParams struct {
+	Search   string `json:"search"`
+	RightKey string `json:"right_key"`
+}
+
+func (q *Queries) CountErrorRecipientCandidates(ctx context.Context, arg CountErrorRecipientCandidatesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countErrorRecipientCandidates, arg.Search, arg.RightKey)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteErrorTelegramChatsNotIn = `-- name: DeleteErrorTelegramChatsNotIn :exec
 DELETE
 FROM error_journal_telegram_chats
@@ -273,6 +301,69 @@ func (q *Queries) ListErrorNotFound(ctx context.Context, arg ListErrorNotFoundPa
 	for rows.Next() {
 		var i ErrorNotFoundDaily
 		if err := rows.Scan(&i.Day, &i.Route, &i.Hits); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listErrorRecipientCandidates = `-- name: ListErrorRecipientCandidates :many
+SELECT u.id, u.first_name, u.last_name, u.email
+FROM users u
+WHERE u.deleted_at IS NULL
+  AND u.status = 'active'
+  AND u.email_confirmed
+  AND u.email <> ''
+  AND ($1::text = '' OR u.email ILIKE '%' || $1::text || '%'
+    OR (u.first_name || ' ' || u.last_name) ILIKE '%' || $1::text || '%')
+  AND EXISTS (SELECT 1
+              FROM access_holdings h
+              WHERE h.user_id = u.id
+                AND h.event_id IS NULL
+                AND access_role_has(h.role_key, $2))
+ORDER BY lower(u.first_name), lower(u.last_name), u.email
+LIMIT $4::int OFFSET $3::int
+`
+
+type ListErrorRecipientCandidatesParams struct {
+	Search    string `json:"search"`
+	RightKey  string `json:"right_key"`
+	OffsetVal int32  `json:"offset_val"`
+	LimitVal  int32  `json:"limit_val"`
+}
+
+type ListErrorRecipientCandidatesRow struct {
+	ID        uuid.UUID `json:"id"`
+	FirstName string    `json:"first_name"`
+	LastName  string    `json:"last_name"`
+	Email     string    `json:"email"`
+}
+
+// People who may get the error alerts: active, confirmed accounts holding the right on everything.
+func (q *Queries) ListErrorRecipientCandidates(ctx context.Context, arg ListErrorRecipientCandidatesParams) ([]ListErrorRecipientCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, listErrorRecipientCandidates,
+		arg.Search,
+		arg.RightKey,
+		arg.OffsetVal,
+		arg.LimitVal,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListErrorRecipientCandidatesRow{}
+	for rows.Next() {
+		var i ListErrorRecipientCandidatesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FirstName,
+			&i.LastName,
+			&i.Email,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

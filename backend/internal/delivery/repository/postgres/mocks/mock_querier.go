@@ -1536,6 +1536,21 @@ func (mr *MockQuerierMockRecorder) CountErrorGroups(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountErrorGroups", reflect.TypeOf((*MockQuerier)(nil).CountErrorGroups), ctx, arg)
 }
 
+// CountErrorRecipientCandidates mocks base method.
+func (m *MockQuerier) CountErrorRecipientCandidates(ctx context.Context, arg postgres.CountErrorRecipientCandidatesParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountErrorRecipientCandidates", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountErrorRecipientCandidates indicates an expected call of CountErrorRecipientCandidates.
+func (mr *MockQuerierMockRecorder) CountErrorRecipientCandidates(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountErrorRecipientCandidates", reflect.TypeOf((*MockQuerier)(nil).CountErrorRecipientCandidates), ctx, arg)
+}
+
 // CountEventChallengeSolves mocks base method.
 func (m *MockQuerier) CountEventChallengeSolves(ctx context.Context, arg postgres.CountEventChallengeSolvesParams) ([]postgres.CountEventChallengeSolvesRow, error) {
 	m.ctrl.T.Helper()
@@ -11316,6 +11331,21 @@ func (m *MockQuerier) ListErrorNotificationDeliveries(ctx context.Context, group
 func (mr *MockQuerierMockRecorder) ListErrorNotificationDeliveries(ctx, groupID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListErrorNotificationDeliveries", reflect.TypeOf((*MockQuerier)(nil).ListErrorNotificationDeliveries), ctx, groupID)
+}
+
+// ListErrorRecipientCandidates mocks base method.
+func (m *MockQuerier) ListErrorRecipientCandidates(ctx context.Context, arg postgres.ListErrorRecipientCandidatesParams) ([]postgres.ListErrorRecipientCandidatesRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListErrorRecipientCandidates", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListErrorRecipientCandidatesRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListErrorRecipientCandidates indicates an expected call of ListErrorRecipientCandidates.
+func (mr *MockQuerierMockRecorder) ListErrorRecipientCandidates(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListErrorRecipientCandidates", reflect.TypeOf((*MockQuerier)(nil).ListErrorRecipientCandidates), ctx, arg)
 }
 
 // ListErrorSamples mocks base method.

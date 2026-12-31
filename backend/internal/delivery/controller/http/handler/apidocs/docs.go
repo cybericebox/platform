@@ -1710,6 +1710,58 @@ const docTemplate = `{
                 }
             }
         },
+        "/admin/errors/settings/candidates": {
+            "get": {
+                "description": "Active, confirmed accounts with the right to view errors, by a part of the name or the address.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "error-journal"
+                ],
+                "summary": "People who may be added to the error alerts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "part of the name or the address",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page, from 1",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "10 by default, at most 50",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/errorJournal.candidatesResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/admin/errors/settings/test": {
             "post": {
                 "description": "Reports each target. A chat that answers is no longer marked failing; one the bot may not write to is marked failing.",
@@ -40711,6 +40763,37 @@ const docTemplate = `{
                 }
             }
         },
+        "errorJournal.candidateResponse": {
+            "type": "object",
+            "properties": {
+                "Email": {
+                    "type": "string"
+                },
+                "FirstName": {
+                    "type": "string"
+                },
+                "LastName": {
+                    "type": "string"
+                },
+                "UserID": {
+                    "type": "string"
+                }
+            }
+        },
+        "errorJournal.candidatesResponse": {
+            "type": "object",
+            "properties": {
+                "Items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/errorJournal.candidateResponse"
+                    }
+                },
+                "Total": {
+                    "type": "integer"
+                }
+            }
+        },
         "errorJournal.chatRequest": {
             "type": "object",
             "properties": {
@@ -40800,6 +40883,10 @@ const docTemplate = `{
                 },
                 "Role": {
                     "type": "string"
+                },
+                "SeesErrors": {
+                    "description": "SeesErrors is false for somebody who has lost the right to view errors: they get nothing.",
+                    "type": "boolean"
                 },
                 "Status": {
                     "type": "string"

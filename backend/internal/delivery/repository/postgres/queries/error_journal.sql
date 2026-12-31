@@ -185,3 +185,36 @@ SELECT EXISTS (SELECT 1
                WHERE h.user_id = sqlc.arg(user_id)::uuid
                  AND h.event_id IS NULL
                  AND access_role_has(h.role_key, sqlc.arg(right_key)))::boolean AS holds;
+
+-- name: ListErrorRecipientCandidates :many
+-- People who may get the error alerts: active, confirmed accounts holding the right on everything.
+SELECT u.id, u.first_name, u.last_name, u.email
+FROM users u
+WHERE u.deleted_at IS NULL
+  AND u.status = 'active'
+  AND u.email_confirmed
+  AND u.email <> ''
+  AND (sqlc.arg(search)::text = '' OR u.email ILIKE '%' || sqlc.arg(search)::text || '%'
+    OR (u.first_name || ' ' || u.last_name) ILIKE '%' || sqlc.arg(search)::text || '%')
+  AND EXISTS (SELECT 1
+              FROM access_holdings h
+              WHERE h.user_id = u.id
+                AND h.event_id IS NULL
+                AND access_role_has(h.role_key, sqlc.arg(right_key)))
+ORDER BY lower(u.first_name), lower(u.last_name), u.email
+LIMIT sqlc.arg(limit_val)::int OFFSET sqlc.arg(offset_val)::int;
+
+-- name: CountErrorRecipientCandidates :one
+SELECT count(*)
+FROM users u
+WHERE u.deleted_at IS NULL
+  AND u.status = 'active'
+  AND u.email_confirmed
+  AND u.email <> ''
+  AND (sqlc.arg(search)::text = '' OR u.email ILIKE '%' || sqlc.arg(search)::text || '%'
+    OR (u.first_name || ' ' || u.last_name) ILIKE '%' || sqlc.arg(search)::text || '%')
+  AND EXISTS (SELECT 1
+              FROM access_holdings h
+              WHERE h.user_id = u.id
+                AND h.event_id IS NULL
+                AND access_role_has(h.role_key, sqlc.arg(right_key)));

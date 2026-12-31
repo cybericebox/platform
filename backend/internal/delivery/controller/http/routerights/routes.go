@@ -65,6 +65,7 @@ var routes = map[string]Need{
 	"POST /admin/errors/bulk/resolve":                                                    oneOf(rights.ErrorsManage),
 	"GET /admin/errors/not-found":                                                        oneOf(rights.ErrorsView),
 	"GET /admin/errors/settings":                                                         oneOf(rights.ErrorsView),
+	"GET /admin/errors/settings/candidates":                                              oneOf(rights.ErrorsManage),
 	"PUT /admin/errors/settings":                                                         oneOf(rights.ErrorsManage),
 	"POST /admin/errors/settings/test":                                                   oneOf(rights.ErrorsManage),
 	"GET /admin/errors/stream":                                                           oneOf(rights.ErrorsView),

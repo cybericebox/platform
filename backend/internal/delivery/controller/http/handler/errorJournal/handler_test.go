@@ -65,6 +65,10 @@ func (f *fakeUseCase) SaveErrorJournalSettings(ctx context.Context, in errorJour
 	f.saved = in
 	return f.GetErrorJournalSettings(ctx)
 }
+func (f *fakeUseCase) ListErrorRecipientCandidates(context.Context, string, int, int) ([]errorJournalUseCase.RecipientCandidate, int64, error) {
+	return []errorJournalUseCase.RecipientCandidate{{FirstName: "Olena", LastName: "K", Email: "olena@example.test"}}, 1, nil
+}
+
 func (f *fakeUseCase) SendErrorJournalTest(context.Context) ([]errorJournalUseCase.TestResult, error) {
 	return []errorJournalUseCase.TestResult{{Channel: "telegram", Target: "1", OK: false, Error: "blocked"}}, nil
 }
