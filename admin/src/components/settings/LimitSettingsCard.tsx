@@ -364,8 +364,9 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
   }
 
   const actions = canWrite && <>
-    {settings?.Custom && !loadError && <Button type="button" variant="outline" onClick={() => { setResetError(""); setResetting(true) }}>{t("admin.limits.reset")}</Button>}
+    {/* The kept place of the hidden "Cancel" and "Save" is on the left, so "Reset" stands at the edge. */}
     {settings && !loadError && <CardActions dirty={dirty} busy={saveBusy} saveLabel={t("admin.limits.save")} onSave={() => void save()} onCancel={cancel} />}
+    {settings?.Custom && !loadError && <Button type="button" variant="outline" onClick={() => { setResetError(""); setResetting(true) }}>{t("admin.limits.reset")}</Button>}
   </>
 
   const confirm = <ConfirmDialog

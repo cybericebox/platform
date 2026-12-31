@@ -3,7 +3,7 @@
 .event-scene>*{margin:0}
 .event-scene>.event-state{flex:none}
 /* With content under it (the tiles) the state says its words only. */
-.event-scene:has(~*)>.event-state{display:none}
+.event-scene:has(~*)>:is(.event-state,.state-pic){display:none}
 .event-scene h2{font-size:var(--ib-fs-20)}
 .event-scene__note{min-height:1.5em;color:var(--ib-dim);font-size:var(--ib-fs-14);line-height:1.5}
 /* A form the state asks for stands under its words, in a narrow column. */

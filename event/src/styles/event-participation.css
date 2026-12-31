@@ -181,9 +181,6 @@
 .event-pp.is-page .event-pp-head__score dd{order:-1;margin:0;color:var(--ib-ink);font-size:22px;font-weight:var(--ib-w-bold)}
 .event-pp.is-page .event-pp-head__score dt{color:var(--ib-dim);font-size:var(--ib-fs-13)}
 .event-pp.is-page .event-pp-head__score dd.event-pp-head__rate{order:1;color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-regular)}
-.event-pp-section{display:flex;flex-direction:column;gap:var(--ib-3);min-width:0}
-.event-pp-section>h2{margin:0;color:var(--ib-ink);font-size:var(--ib-fs-16);font-weight:var(--ib-w-semibold)}
-.event-pp.is-page .event-pp-section .event-pp-card__head{display:none}
 .event-pp-formation{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ib-3)}
 .event-pp-formation p{display:flex;align-items:center;gap:6px;margin:0;color:var(--ib-ink)}
 .event-pp.is-page .event-pp-create{display:grid;justify-items:start;gap:var(--ib-3);margin:0;padding-top:var(--ib-5);border-top:1px solid var(--ib-line)}

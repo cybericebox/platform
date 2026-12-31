@@ -8,7 +8,6 @@ import type {ParticipationMember, ParticipationSolve} from "@/api/participationS
 import {pointsLabel} from "@/components/event/challenges/hintModel";
 import {HeadNumbers, SolvesTable} from "./participationBlocks";
 import {MembersCard} from "./TeamMembers";
-import {Section} from "./Section";
 
 // What a participant's page looks like, for somebody of the staff who takes no part: every number here is made up
 // in the browser, nothing is read from the server and nothing can be changed.
@@ -36,7 +35,7 @@ export function SampleParticipation({event, section}: {event: PublicEventInfo; s
         {team
             ? <>
                 <MembersCard event={event} roster={roster} onRetry={() => undefined} stats={[share(roster[0], 500, 2), share(roster[1], 300, 1)]} actions={() => null} count={2} />
-                <Section title={t("participation.solves.teamFold", {count: solves.length})}><SolvesTable event={event} state="ready" solves={solves} now={now} showSolver title={t("participation.solves.teamTitle")} /></Section>
+                <SolvesTable event={event} state="ready" solves={solves} now={now} showSolver title={t("participation.my.whoSolved")} />
             </>
             : <SolvesTable event={event} state="ready" solves={solves.slice(0, 2)} now={now} showSolver={false} title={t("participation.solves.title")} />}
     </div>;

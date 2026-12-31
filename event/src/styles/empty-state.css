@@ -20,8 +20,8 @@
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ib-3);
   min-height:var(--ib-state-h,200px);padding:var(--ib-8) var(--ib-6);text-align:center;color:var(--ib-dim);
 }
-/* not the sign of what is empty: it sizes its own drawing and its magnifier (ui/controls/empty-sign) */
-.ib-empty svg:not([data-empty-sign] *){width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* not the sign of what is empty nor a state picture: both size their own drawings (ui/controls/empty-sign, ui/state-pictures) */
+.ib-empty svg:not([data-empty-sign] *,.state-pic *){width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ib-empty__icon{display:flex;color:var(--ib-faint)}
 .ib-empty__text{max-width:40ch;color:var(--ib-ink);font-size:var(--ib-fs-15);font-weight:var(--ib-w-medium);line-height:var(--ib-lh-ui);text-wrap:balance}
 .ib-empty__text q,.ib-empty__query{font-family:var(--ib-mono);font-weight:var(--ib-w-regular);quotes:"«" "»"}
