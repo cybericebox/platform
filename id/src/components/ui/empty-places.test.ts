@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
 import { describe, expect, it } from "vitest"
 
-// A block that takes the place of a section shows a picture when it is empty. The small tray icon
-// (EmptyState compact or tray) is only for dropdowns, popovers, menus and narrow side blocks: a file gets
+// A block that takes the place of a section shows a picture when it is empty. The small sign
+// (EmptyState with a kind) is only for dropdowns, popovers, menus and narrow side blocks: a file gets
 // into this list only when its block is one of those.
 const SMALL_PLACES: string[] = [
 ]
@@ -14,10 +14,10 @@ const sources = (dir: string): string[] => readdirSync(dir, { withFileTypes: tru
   if (entry.isDirectory()) return sources(path)
   return /\.tsx$/.test(entry.name) && !/\.test\.tsx$/.test(entry.name) ? [path] : []
 })
-const usesTray = (source: string) => /<EmptyState\s[^>]*?\b(compact|tray)\b/.test(source)
+const usesSign = (source: string) => /<EmptyState\s[^>]*?\bkind=/.test(source)
 
-describe("the tray icon stays in small places", () => {
-  const found = sources(root).filter((path) => usesTray(readFileSync(path, "utf8"))).map((path) => relative(root, path).replaceAll("\\", "/")).sort()
+describe("the small sign stays in small places", () => {
+  const found = sources(root).filter((path) => usesSign(readFileSync(path, "utf8"))).map((path) => relative(root, path).replaceAll("\\", "/")).sort()
 
   it("is used by no other file than the listed small places", () => {
     expect(found).toEqual([...SMALL_PLACES].sort())
