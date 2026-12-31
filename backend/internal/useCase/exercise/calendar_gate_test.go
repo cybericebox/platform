@@ -129,7 +129,8 @@ func TestDeployTestDefaultLengthFromSettings(t *testing.T) {
 	if len(gate.admitted) != 1 || gate.admitted[0].Lease != uc.TestLabLease(context.Background()) {
 		t.Fatalf("admitted %+v, want the lease in force", gate.admitted)
 	}
-	allowed, def := uc.TestRunLengths(context.Background())
+	allowed, inForce := uc.TestRunLengths(context.Background())
+	def := int(inForce.Lease / time.Minute)
 	if len(allowed) == 0 || def != int(uc.TestLabLease(context.Background())/time.Minute) {
 		t.Fatalf("lengths %v default %d", allowed, def)
 	}

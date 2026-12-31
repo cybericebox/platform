@@ -111,9 +111,8 @@ func TestInfrastructureMapsTheReportAndPassesThePeriod(t *testing.T) {
 		Peaks:    []platformAnalyticsUseCase.PeakPointView{{At: imDay, Peak: 3}},
 		PeakMax:  3,
 		Failures: []platformAnalyticsUseCase.FailureReasonView{{Code: "image_pull", Labs: 2, Stands: 1, Events: 1, LastAt: imDay}},
-		Capacity: []platformAnalyticsUseCase.CapacityPointView{{At: imDay, AllocatableCPUMillicores: 8000, Agents: 2}},
 
-		FailedLabs: 2, FailedStands: 1, CapacityStepSeconds: 300,
+		FailedLabs: 2, FailedStands: 1,
 	}}
 	w := imServe(t, uc, imStaff(), "/api/analytics/infrastructure?from=2026-09-29T00:00:00Z&to=2026-09-30T00:00:00Z")
 	if w.Code != http.StatusOK {
@@ -130,10 +129,10 @@ func TestInfrastructureMapsTheReportAndPassesThePeriod(t *testing.T) {
 	}
 	d := body.Data
 	if d.Bucket != "hour" || d.Stands.Active != 7 || d.StandHours.Events[0].EventName != "Cup" || d.PeakMax != 3 ||
-		d.Failures[0].Code != "image_pull" || d.Capacity[0].Agents != 2 || d.CapacityStepSeconds != 300 || d.FailedLabs != 2 {
+		d.Failures[0].Code != "image_pull" || d.FailedLabs != 2 {
 		t.Fatalf("body = %+v", d)
 	}
-	for _, key := range []string{`"StandHours"`, `"EventName"`, `"AllocatableCPUMillicores"`, `"CapacityStepSeconds"`} {
+	for _, key := range []string{`"StandHours"`, `"EventName"`} {
 		if !strings.Contains(w.Body.String(), key) {
 			t.Fatalf("response lacks the PascalCase key %s", key)
 		}
@@ -155,14 +154,12 @@ func TestInfrastructureCSVTables(t *testing.T) {
 		TestLabPeaks: []platformAnalyticsUseCase.PeakPointView{{At: imDay, Peak: 2}},
 		AllPeaks:     []platformAnalyticsUseCase.PeakPointView{{At: imDay, Peak: 5}},
 		Failures:     []platformAnalyticsUseCase.FailureReasonView{{Code: "crash_loop", Labs: 3, Stands: 1, Events: 2, LastAt: imDay}},
-		Capacity:     []platformAnalyticsUseCase.CapacityPointView{{At: imDay, AllocatableCPUMillicores: 8000, RequestedCPUMillicores: 2000, AllocatableMemoryBytes: 100, RequestedMemoryBytes: 50, Agents: 1}},
 	}}
 	for table, want := range map[string]string{
 		"stand_hours": "Захід,Стенд-годин,Стендів\n'=SUM(A1),1.50,2",
 		"peaks":       "Час,Пік активних стендів,Пік тестових лабораторій,Пік усіх лабораторій\n2026-09-29T00:00:00Z,4,2,5",
 		"kinds":       "Тип,Годин,Лабораторій\nevent,1.50,2\nmoderators,0.00,0\ntest,0.25,1",
 		"failures":    "crash_loop,3,1,2,2026-09-29T00:00:00Z",
-		"capacity":    "2026-09-29T00:00:00Z,8000,2000,100,50,1",
 	} {
 		w := imServe(t, uc, imStaff(), "/api/analytics/infrastructure/export.csv?table="+table)
 		if w.Code != http.StatusOK || !strings.HasPrefix(w.Body.String(), "\xef\xbb\xbf") || !strings.Contains(w.Body.String(), want) {

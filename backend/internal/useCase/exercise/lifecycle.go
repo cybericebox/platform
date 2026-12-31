@@ -22,6 +22,8 @@ type SaveDraftInput struct {
 	// Narrative is the cover and the story of the version; nil keeps what the working copy (or, without
 	// one, the published version) has, so a client that does not know them never erases them.
 	Narrative *exerciseModel.Narrative
+	// ExpectedMinutes is the author's estimate of the time the module takes (0 clears it); nil keeps it, like Narrative.
+	ExpectedMinutes *int
 	// CopyOf[i] (aligned with Variants by index, request only, never stored): the variant that Variants[i]
 	// was copied from, so a secret kept blank in the copy takes that variant's value.
 	CopyOf  []uuid.NullUUID
@@ -126,6 +128,12 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 		if err = version.Narrative.ValidateRichText(); err != nil {
 			return VersionView{}, err
 		}
+	}
+	switch {
+	case in.ExpectedMinutes != nil:
+		version.ExpectedMinutes = *in.ExpectedMinutes
+	case mergeSource != nil:
+		version.ExpectedMinutes = mergeSource.ExpectedMinutes
 	}
 	// The editor never sends the sources: a save keeps them.
 	if mergeSource != nil {

@@ -50,7 +50,7 @@ type (
 
 // NeedsTheorySchema reports a task or an answer that cib-exercise/1.0 cannot say.
 func (t archiveTaskV2) NeedsTheorySchema() bool {
-	if t.Kind != "" || len(t.Content) > 0 {
+	if t.Kind != "" || len(t.Content) > 0 || t.WithPrevious {
 		return true
 	}
 	if t.Check == nil || t.Check.Answer == nil {

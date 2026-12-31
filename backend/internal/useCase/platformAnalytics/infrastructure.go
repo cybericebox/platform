@@ -2,12 +2,10 @@ package platformAnalytics
 
 import (
 	"context"
-	"math"
 	"time"
 
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/platformAnalyticsRepo"
 	labMonitoringModel "github.com/cybericebox/platform/backend/internal/model/labMonitoring"
-	platformAnalyticsModel "github.com/cybericebox/platform/backend/internal/model/platformAnalytics"
 )
 
 const (
@@ -15,11 +13,6 @@ const (
 	hourlyMaxDays = 14
 	// standHoursTop is how many events the stand-hours ranking holds.
 	standHoursTop = 20
-	// capacityMaxPoints bounds the capacity series of one period.
-	capacityMaxPoints = 300
-	// capacityMinStep is the finest capacity bucket (the agents report about
-	// every 30 s, so a minute is already a fair sample).
-	capacityMinStep = time.Minute
 )
 
 // InfrastructureStore is the read port of the infrastructure section.
@@ -27,7 +20,6 @@ type InfrastructureStore interface {
 	InfraStandHours(ctx context.Context, from, to, now time.Time, limit int32) (platformAnalyticsRepo.InfraStandHoursReport, error)
 	InfraPeaks(ctx context.Context, from, to, now time.Time, bucket string) ([]platformAnalyticsRepo.InfraPeak, error)
 	InfraFailures(ctx context.Context, from, to time.Time) ([]platformAnalyticsRepo.InfraFailure, error)
-	InfraCapacity(ctx context.Context, from, to time.Time, stepSeconds float64) ([]platformAnalyticsRepo.InfraCapacity, error)
 	InfraStandCounts(ctx context.Context) (platformAnalyticsRepo.InfraStandCounts, error)
 }
 
@@ -139,19 +131,6 @@ func (u *PlatformAnalyticsUseCase) GetInfrastructure(ctx context.Context, from, 
 			view.FailedStands += f.Stands
 		}
 
-		step := capacityStep(period, now)
-		capacity, err := u.store.InfraCapacity(ctx, period.From, period.To, step.Seconds())
-		if err != nil {
-			return InfrastructureView{}, fail(err, "Failed to read cluster capacity")
-		}
-		view.CapacityStepSeconds = int64(step.Seconds())
-		view.Capacity = make([]CapacityPointView, 0, len(capacity))
-		for _, c := range capacity {
-			view.Capacity = append(view.Capacity, CapacityPointView{
-				At: c.At, AllocatableCPUMillicores: c.AllocatableCPUMillis, RequestedCPUMillicores: c.RequestedCPUMillis,
-				AllocatableMemoryBytes: c.AllocatableMemory, RequestedMemoryBytes: c.RequestedMemory, Agents: c.Agents,
-			})
-		}
 		return view, nil
 	})
 }
@@ -184,16 +163,4 @@ func kindHoursViews(rows []platformAnalyticsRepo.InfraKindHours) []StandHoursKin
 		out = append(out, StandHoursKindView{Kind: kind, Hours: byKind[kind].Hours, Labs: byKind[kind].Labs})
 	}
 	return out
-}
-
-// capacityStep picks the capacity bucket so the period has at most
-// capacityMaxPoints points, in whole minutes.
-func capacityStep(period platformAnalyticsModel.Period, now time.Time) time.Duration {
-	end := period.To
-	if now.Before(end) {
-		end = now
-	}
-	span := end.Sub(period.From)
-	step := time.Duration(math.Ceil(span.Seconds()/capacityMaxPoints/60)) * time.Minute
-	return max(step, capacityMinStep)
 }

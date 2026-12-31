@@ -36,9 +36,6 @@ type (
 		Failures     []FailureReasonView
 		FailedLabs   int64
 		FailedStands int64
-		// Capacity is the cluster capacity over time (all agents summed).
-		Capacity            []CapacityPointView
-		CapacityStepSeconds int64
 	}
 
 	// StandCountsView counts stands by their current status.
@@ -99,15 +96,5 @@ type (
 		Stands int64
 		Events int64
 		LastAt time.Time
-	}
-
-	// CapacityPointView is the cluster capacity at one bucket.
-	CapacityPointView struct {
-		At                       time.Time
-		AllocatableCPUMillicores int64
-		RequestedCPUMillicores   int64
-		AllocatableMemoryBytes   int64
-		RequestedMemoryBytes     int64
-		Agents                   int64
 	}
 )

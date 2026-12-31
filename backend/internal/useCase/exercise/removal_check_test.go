@@ -30,6 +30,7 @@ func removalFixture(t *testing.T, groupExists bool) (*exercise.ExerciseUseCase, 
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
 	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	q.EXPECT().SetExerciseTestDeployEndingAt(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
 	owner := fixedID(3)
 	id := fixedID(5)
 	row := postgres.ExerciseTestDeployment{ID: id, GroupName: "tu-x", LabName: "l-x", CreatedBy: owner, ExpiresAt: now.Add(-time.Minute)}

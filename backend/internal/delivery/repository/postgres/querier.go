@@ -32,6 +32,8 @@ type Querier interface {
 	AccountRoleExists(ctx context.Context, key string) (bool, error)
 	AddAccessGroupMember(ctx context.Context, arg AddAccessGroupMemberParams) (int64, error)
 	AddAccessRoleRights(ctx context.Context, arg AddAccessRoleRightsParams) error
+	AddAssistantModelUsage(ctx context.Context, arg AddAssistantModelUsageParams) error
+	AddAssistantModelUsageGap(ctx context.Context, day pgtype.Date) error
 	AddErrorNotFound(ctx context.Context, arg AddErrorNotFoundParams) error
 	AddErrorNotificationTarget(ctx context.Context, arg AddErrorNotificationTargetParams) (int64, error)
 	// Only teams of the event, never the moderators' own team; the rows written are counted, so the caller sees teams it asked for
@@ -138,6 +140,7 @@ type Querier interface {
 	// Decides how the run ends; the teardown follows and then FinishAssistantRun. Only the first decision counts.
 	CloseAssistantRun(ctx context.Context, arg CloseAssistantRunParams) (int64, error)
 	CloseHeadInvitations(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
+	CloseModuleToAllEvents(ctx context.Context, exerciseID uuid.UUID) (int64, error)
 	CloseStaffInvitation(ctx context.Context, arg CloseStaffInvitationParams) (int64, error)
 	// When, in which lab group, the live telemetry (raw rows and current state) of the events gave which IP to the client
 	// (under its real name or its pseudonym): the first and the last observation.
@@ -191,6 +194,12 @@ type Querier interface {
 	// scan_limit matching entries are counted, so the cost does not grow with the journal.
 	CountAdminAuditLogFacet(ctx context.Context, arg CountAdminAuditLogFacetParams) ([]CountAdminAuditLogFacetRow, error)
 	CountApprovedEventTeams(ctx context.Context, eventID uuid.UUID) (int64, error)
+	CountAssistantModelUsageGaps(ctx context.Context, arg CountAssistantModelUsageGapsParams) (int64, error)
+	// The tasks saved from a chat and how many people saved them.
+	CountAssistantSaved(ctx context.Context, arg CountAssistantSavedParams) (CountAssistantSavedRow, error)
+	// What the platform's own tables say about the use of the assistant in [from_at, to_at): counts only, no names.
+	// The places of old sessions are forgotten, so a period that starts earlier than they are kept counts only the rest.
+	CountAssistantSessionsCreated(ctx context.Context, arg CountAssistantSessionsCreatedParams) (int64, error)
 	CountBroadcastDeliveries(ctx context.Context, arg CountBroadcastDeliveriesParams) (int64, error)
 	CountDispatches(ctx context.Context, arg CountDispatchesParams) (int64, error)
 	CountDispatchesByStatusSince(ctx context.Context, createdAt time.Time) ([]CountDispatchesByStatusSinceRow, error)
@@ -261,6 +270,8 @@ type Querier interface {
 	// standing only when none is left.
 	CountFairPlayDecisionsInForce(ctx context.Context, arg CountFairPlayDecisionsInForceParams) (int32, error)
 	CountFairPlayReportsPage(ctx context.Context, arg CountFairPlayReportsPageParams) (int64, error)
+	// How many findings each of the events has; an event without one has no row.
+	CountFairplayFindingsByEvents(ctx context.Context, eventIds []uuid.UUID) ([]CountFairplayFindingsByEventsRow, error)
 	// Counts one check of the mailed code and returns how many were made; zero rows: no attempts are left.
 	CountGoogleLinkTicketCodeAttempt(ctx context.Context, arg CountGoogleLinkTicketCodeAttemptParams) (int32, error)
 	// Tab badges. An item needs attention while it is an open request (whether
@@ -469,8 +480,8 @@ type Querier interface {
 	DashboardOpenErrors(ctx context.Context, rowLimit int32) ([]DashboardOpenErrorsRow, error)
 	// oldest_at is 'epoch' without a pending request.
 	DashboardPendingElevations(ctx context.Context) (DashboardPendingElevationsRow, error)
-	// Three daily series for the days from the given day on (UTC days): sign-ups, users with a session, solved tasks.
-	DashboardTrends(ctx context.Context, arg DashboardTrendsParams) ([]DashboardTrendsRow, error)
+	// Offers to all events that wait for a decision; oldest_at is 'epoch' without one.
+	DashboardWaitingProposals(ctx context.Context) (DashboardWaitingProposalsRow, error)
 	DecideExerciseProposal(ctx context.Context, arg DecideExerciseProposalParams) (int64, error)
 	// Only a pending request can be decided; 0 rows: it was decided meanwhile.
 	DecideExerciseResourceElevation(ctx context.Context, arg DecideExerciseResourceElevationParams) (int64, error)
@@ -754,6 +765,8 @@ type Querier interface {
 	GetActiveEventLiveScreenLink(ctx context.Context, arg GetActiveEventLiveScreenLinkParams) (EventLiveScreenLink, error)
 	// The lab kept for an outbox request (a request seen again finds its lab instead of making another).
 	GetAssistantLabByRequest(ctx context.Context, requestID string) (AssistantRun, error)
+	// The use of the models, summed per day.
+	GetAssistantModelUsageMark(ctx context.Context) (GetAssistantModelUsageMarkRow, error)
 	GetAssistantRun(ctx context.Context, id uuid.UUID) (AssistantRun, error)
 	GetAssistantRunAnswer(ctx context.Context, arg GetAssistantRunAnswerParams) (GetAssistantRunAnswerRow, error)
 	// The save of this session by this author: its state, the task (empty until done), the import job, whether the brain
@@ -973,7 +986,14 @@ type Querier interface {
 	GetExerciseInfrastructure(ctx context.Context, exerciseID uuid.UUID) (bool, error)
 	GetExerciseProposal(ctx context.Context, id uuid.UUID) (ExerciseProposal, error)
 	GetExerciseResourceElevation(ctx context.Context, id uuid.UUID) (ExerciseResourceElevation, error)
+	// The teams that solved every practical task of the module their event published, and out of how many. The events
+	// the caller may not see count only when they hold at least min_teams teams together.
+	GetExerciseStatisticsSolvedAll(ctx context.Context, arg GetExerciseStatisticsSolvedAllParams) (GetExerciseStatisticsSolvedAllRow, error)
 	GetExerciseVersionByID(ctx context.Context, id uuid.UUID) (ExerciseVersion, error)
+	GetExerciseVersionNumber(ctx context.Context, versionID uuid.UUID) (int32, error)
+	// Which published version the person sees of the module (none: nothing published for them), and whether they reach it
+	// only through "all events".
+	GetExerciseViewerVersion(ctx context.Context, arg GetExerciseViewerVersionParams) (GetExerciseViewerVersionRow, error)
 	GetFairPlayCase(ctx context.Context, arg GetFairPlayCaseParams) (GetFairPlayCaseRow, error)
 	// The case of one key: the engine opens a key once, so a decided one stays as it is.
 	GetFairPlayCaseByKey(ctx context.Context, arg GetFairPlayCaseByKeyParams) (GetFairPlayCaseByKeyRow, error)
@@ -1046,6 +1066,11 @@ type Querier interface {
 	GetMailFunnels(ctx context.Context, arg GetMailFunnelsParams) (GetMailFunnelsRow, error)
 	GetMediaUpload(ctx context.Context, id uuid.UUID) (MediaUpload, error)
 	GetModeratorsTeam(ctx context.Context, eventID uuid.UUID) (EventTeam, error)
+	// What "all events" has of the module, and the latest published version beside it.
+	GetModuleOpenToAllEvents(ctx context.Context, exerciseID uuid.UUID) (GetModuleOpenToAllEventsRow, error)
+	// The version of the module the person may connect to the event now (none: they may not), and whether they have it by
+	// their own grounds, with every published version.
+	GetModuleVersionForEvent(ctx context.Context, arg GetModuleVersionForEventParams) (GetModuleVersionForEventRow, error)
 	GetNotificationBroadcast(ctx context.Context, id uuid.UUID) (GetNotificationBroadcastRow, error)
 	GetNotificationBroadcastTemplate(ctx context.Context, arg GetNotificationBroadcastTemplateParams) (GetNotificationBroadcastTemplateRow, error)
 	GetNotificationSetting(ctx context.Context, arg GetNotificationSettingParams) (NotificationSetting, error)
@@ -1066,6 +1091,12 @@ type Querier interface {
 	// seen (session or account last_seen); expired sessions are purged, so older
 	// windows are thinner than recent ones.
 	GetPlatformActiveUsers(ctx context.Context, arg GetPlatformActiveUsersParams) (GetPlatformActiveUsersRow, error)
+	// Platform analytics "Catalog summary": the state of the catalog modules now, and who wrote, published and offered
+	// in the period [from_at, to_at). Only counts: no module and no person is named. The catalog is exercises of scope 0.
+	// Modules and waiting offers are as of now; the rest belongs to the period. never_used are the published modules no
+	// event has ever taken. An author is a person who created or changed a version in the period. waiting_oldest_at is
+	// 'epoch' without a waiting offer; the medians are seconds, -1 without a sample.
+	GetPlatformAnalyticsCatalog(ctx context.Context, arg GetPlatformAnalyticsCatalogParams) (GetPlatformAnalyticsCatalogRow, error)
 	GetPlatformLabCapacityObservationByAgentSequence(ctx context.Context, arg GetPlatformLabCapacityObservationByAgentSequenceParams) (PlatformLabCapacityObservation, error)
 	GetPlatformLabCapacityObservationCursor(ctx context.Context, id uuid.UUID) (GetPlatformLabCapacityObservationCursorRow, error)
 	GetPlatformLabObservationCursor(ctx context.Context, id uuid.UUID) (GetPlatformLabObservationCursorRow, error)
@@ -1241,6 +1272,9 @@ type Querier interface {
 	IsHiddenTeamMember(ctx context.Context, arg IsHiddenTeamMemberParams) (bool, error)
 	// Whether the person is the author of the module: the one who holds its ownership.
 	IsModuleAuthor(ctx context.Context, arg IsModuleAuthorParams) (bool, error)
+	// Whether the person writes this module: its author, or whoever the module itself (or a group of theirs) gives the right
+	// to change it. A role on all modules does not count.
+	IsModuleWriter(ctx context.Context, arg IsModuleWriterParams) (bool, error)
 	IsOwnedRetainedLabGroup(ctx context.Context, labGroupName string) (bool, error)
 	IsOwnedRetainedLabReference(ctx context.Context, arg IsOwnedRetainedLabReferenceParams) (bool, error)
 	IsUserInEventTeam(ctx context.Context, arg IsUserInEventTeamParams) (bool, error)
@@ -1304,6 +1338,8 @@ type Querier interface {
 	ListAssistantRunEvents(ctx context.Context, arg ListAssistantRunEventsParams) ([]ListAssistantRunEventsRow, error)
 	// The grader runs of a variant, newest first (the labs the brain asked for are not runs).
 	ListAssistantRunsOfVariant(ctx context.Context, arg ListAssistantRunsOfVariantParams) ([]AssistantRun, error)
+	// The saves that failed, by the code of the reason.
+	ListAssistantSaveFailures(ctx context.Context, arg ListAssistantSaveFailuresParams) ([]ListAssistantSaveFailuresRow, error)
 	// The platform default mode of every source that has one set (the others are off).
 	ListAssistantStatsDefaults(ctx context.Context) ([]ListAssistantStatsDefaultsRow, error)
 	// The tasks (exercise and pinned version) of the events whose collection is on (final or continuous), whether or not
@@ -1512,6 +1548,8 @@ type Querier interface {
 	// The event's attachments with everything the manage list shows, in one
 	// query: names, scope, catalog version numbers (ordinal among published
 	// versions), newer versions, fork source, infrastructure, counts.
+	// What whoever connected the module (and its source) may take now. Without that person only the event's own module
+	// follows its latest version; a module of the catalog moves to the accepted one of "all events", if it has one.
 	ListEventExerciseDetails(ctx context.Context, eventID uuid.UUID) ([]ListEventExerciseDetailsRow, error)
 	// The active attachments of an event with the distinct device images of their
 	// pinned version (every variant's topology; forwarding devices carry no
@@ -1860,7 +1898,7 @@ type Querier interface {
 	ListExerciseAuthors(ctx context.Context, arg ListExerciseAuthorsParams) ([]ListExerciseAuthorsRow, error)
 	// Card decorations for a page of exercises in one query: owner event name,
 	// fork source name, infrastructure, a pending proposal and the sources of the working copy (shown to editors only).
-	ListExerciseCardExtras(ctx context.Context, ids []uuid.UUID) ([]ListExerciseCardExtrasRow, error)
+	ListExerciseCardExtras(ctx context.Context, arg ListExerciseCardExtrasParams) ([]ListExerciseCardExtrasRow, error)
 	// Recorded answers per board challenge of the active attachments of an exercise: every attempt, and the teams that
 	// solved it (a correct attempt).
 	ListExerciseChallengeAnswerCounts(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseChallengeAnswerCountsRow, error)
@@ -1868,9 +1906,20 @@ type Querier interface {
 	ListExerciseEventsByIDs(ctx context.Context, ids []uuid.UUID) ([]ListExerciseEventsByIDsRow, error)
 	// Which of the files the task stores as its copy of a content (a co-author's upload found by the hash lookup).
 	ListExerciseHeldFiles(ctx context.Context, arg ListExerciseHeldFilesParams) ([]uuid.UUID, error)
-	ListExerciseProposals(ctx context.Context, status pgtype.Int2) ([]ListExerciseProposalsRow, error)
+	// The proposals, newest first: of one status, of one module, or one alone. The versions are numbered as published ones.
+	ListExerciseProposals(ctx context.Context, arg ListExerciseProposalsParams) ([]ListExerciseProposalsRow, error)
 	// Newest first; status, exercise and author narrow the list (a null argument does not filter).
 	ListExerciseResourceElevations(ctx context.Context, arg ListExerciseResourceElevationsParams) ([]ListExerciseResourceElevationsRow, error)
+	// What the events made of one catalog module. The definitions are those of the platform task analytics
+	// (platform_analytics_tasks.sql): competing teams only (not hidden, not the moderators team, admitted). The
+	// demonstration writes no team data, so it never appears. A copy of an event is an event of its own.
+	// The configured events that have the module now, newest first.
+	ListExerciseStatisticsEvents(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseStatisticsEventsRow, error)
+	// One row per task of the module that an event published. The figures of a task take the events the caller may not
+	// see only when those hold at least min_teams teams of the task together: fewer could be read by taking one's own
+	// events away from the total. all_teams is the plain number of teams over all tasks. median_solve_secs is -1 while
+	// nobody solved it.
+	ListExerciseStatisticsTasks(ctx context.Context, arg ListExerciseStatisticsTasksParams) ([]ListExerciseStatisticsTasksRow, error)
 	// Tags of existing exercises by use; an empty prefix returns the most used.
 	// Prefix matching is literal (%, _ are not LIKE wildcards) and
 	// case-insensitive. viewer_id set = count only exercises the viewer may read.
@@ -1880,13 +1929,10 @@ type Querier interface {
 	// internal name (falls back to the public one). Archived uses the same rule
 	// as the events list: the archive instant has passed.
 	ListExerciseUsageEvents(ctx context.Context, arg ListExerciseUsageEventsParams) ([]ListExerciseUsageEventsRow, error)
-	// Teams each variant of every version of the exercise was issued to (grow-only marks).
-	ListExerciseVariantIssues(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseVariantIssuesRow, error)
-	// Per variant: how many teams solved how many distinct subtasks of it (the use case compares with the variant's
-	// subtask count to get the teams that solved it fully).
-	ListExerciseVariantSolveDepths(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseVariantSolveDepthsRow, error)
-	// Teams that solved each subtask of each variant of every version of the exercise.
-	ListExerciseVariantTaskSolves(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseVariantTaskSolvesRow, error)
+	// The grow-only marks of every version of the exercise, one row per team and fact: a variant issued (task_id is the
+	// nil uuid) or a subtask of it solved. Hidden teams and the moderators team are left out. visible says whether the
+	// caller may see the results of the team's event; the team of a deleted event is visible only with all_events.
+	ListExerciseVariantMarks(ctx context.Context, arg ListExerciseVariantMarksParams) ([]ListExerciseVariantMarksRow, error)
 	ListExerciseVersionIDs(ctx context.Context, exerciseID uuid.UUID) ([]uuid.UUID, error)
 	ListExerciseVersions(ctx context.Context, exerciseID uuid.UUID) ([]ExerciseVersion, error)
 	// Shared list filters (keep the four list/count queries in sync):
@@ -2170,21 +2216,10 @@ type Querier interface {
 	// The categories (exercise tags) of the catalog tasks used in the period:
 	// the options of the category filter.
 	ListPlatformAnalyticsTaskCategories(ctx context.Context, arg ListPlatformAnalyticsTaskCategoriesParams) ([]string, error)
-	// The next events by start date (scheduled, not started and not withdrawn),
-	// with the registrations so far. Not bound to the period.
-	ListPlatformAnalyticsUpcomingEvents(ctx context.Context, arg ListPlatformAnalyticsUpcomingEventsParams) ([]ListPlatformAnalyticsUpcomingEventsRow, error)
 	// kind: all | roles | users | filter. Only active, non-deleted accounts with an email. A filter narrows by every field
 	// that is set; the values of one field are alternatives.
 	ListPlatformBroadcastAudience(ctx context.Context, arg ListPlatformBroadcastAudienceParams) ([]ListPlatformBroadcastAudienceRow, error)
 	ListPlatformGroupAllocations(ctx context.Context) ([]EventTeamGroupAllocation, error)
-	// Capacity over time from the agents' capacity observations, downsampled to buckets of
-	// step_seconds (the caller picks the step so a period has at most about 300 points). Inside a bucket
-	// every agent contributes its average; the agents are then summed. An agent reports the platform's
-	// own tenant view: the quota is the capacity and what its pods request is the reservation
-	// (cpuQuotaMillicores / cpuReservedMillicores, memoryQuotaBytes / memoryReservedBytes); samples
-	// recorded before tenancy carry allocatable* / requested* and are read as before. The payload
-	// carries int64 values as JSON numbers or numeric strings, both are read.
-	ListPlatformInfraCapacity(ctx context.Context, arg ListPlatformInfraCapacityParams) ([]ListPlatformInfraCapacityRow, error)
 	// Failed laboratories and stands in the period grouped by a reason code. The
 	// code is derived from the stored failure text (eventStand.Classify and the
 	// deploy engine write a fixed set of prefixes); the raw text never leaves the
@@ -2647,6 +2682,13 @@ type Querier interface {
 	// boundary-derived policy change allocates exactly one more revision before RPC.
 	MaterializeEventLabAccessPolicy(ctx context.Context, arg MaterializeEventLabAccessPolicyParams) (EventLabAccessSync, error)
 	MaxEventChallengeOrder(ctx context.Context, eventExerciseID uuid.UUID) (int32, error)
+	// archived: the module is read only; authorless: no account in use is its author.
+	ModuleAccessState(ctx context.Context, moduleID uuid.UUID) (ModuleAccessStateRow, error)
+	// Whether the person may give access to the module without being its author: «May give access» beside a live «Editor»,
+	// held themself or through a group. endless: no end; otherwise until is the latest end of theirs.
+	ModuleShare(ctx context.Context, arg ModuleShareParams) (ModuleShareRow, error)
+	// Moves the mark only from where it was read: a second reader of the same events changes nothing.
+	MoveAssistantModelUsageMark(ctx context.Context, arg MoveAssistantModelUsageMarkParams) (int64, error)
 	// A moderator moves a non-captain member from the exact current team to another one.
 	MoveEventParticipantTeam(ctx context.Context, arg MoveEventParticipantTeamParams) (int64, error)
 	// Archive of the raw lab observations (docs/LAB-TRAFFIC-ACCOUNTING.md): the
@@ -2666,6 +2708,8 @@ type Querier interface {
 	// active) matches no row; the caller reads it then.
 	OpenEventExercise(ctx context.Context, arg OpenEventExerciseParams) (EventExercise, error)
 	OpenEventStandRollout(ctx context.Context, arg OpenEventStandRolloutParams) error
+	// The accepted version goes into the one "all events" line of the module's list of recipients.
+	OpenModuleToAllEvents(ctx context.Context, arg OpenModuleToAllEventsParams) error
 	OpenReadyEventLabRevealBarriers(ctx context.Context, arg OpenReadyEventLabRevealBarriersParams) (int64, error)
 	// The reveal timeout of an all_ready barrier that still waits: timeout_seconds after it would have opened (the latest
 	// of the event start, the opening of the task's stage and the freeze of the cohort) it opens anyway. Opening it shows
@@ -2865,6 +2909,9 @@ type Querier interface {
 	RecordEventTeamLabInitialReadiness(ctx context.Context, arg RecordEventTeamLabInitialReadinessParams) (int64, error)
 	// Deliberate narrow write: only physical observation fields, exactly fenced.
 	RecordEventTeamLabObservation(ctx context.Context, arg RecordEventTeamLabObservationParams) (int64, error)
+	// Keeps the last answer put in for a task and, when it is right, marks the task solved: one statement, so the two never
+	// differ. A wrong answer never replaces a right one.
+	RecordExerciseTestDeployAnswer(ctx context.Context, arg RecordExerciseTestDeployAnswerParams) (int64, error)
 	// A recreated Lab moves to the next generation under a new name, so the
 	// asynchronously deleted previous Lab never collides, and deploys again. Every
 	// binding of the exercise is moved to the same name and generation.
@@ -3208,6 +3255,8 @@ type Querier interface {
 	StartUserTOTP(ctx context.Context, arg StartUserTOTPParams) (int64, error)
 	// An answer that waits for the organizer: it still holds what the form blocks.
 	SubmitEventFormDelivery(ctx context.Context, arg SubmitEventFormDeliveryParams) (int64, error)
+	// The sums of [from_day, to_day) by address, role and model, the most used first.
+	SumAssistantModelUsage(ctx context.Context, arg SumAssistantModelUsageParams) ([]SumAssistantModelUsageRow, error)
 	// What a user (or, with a nil user, anybody in the team) did against one task
 	// before a moment. Keep lab-only rows separate from participant observations:
 	// their packets cannot supply missing participant response evidence.

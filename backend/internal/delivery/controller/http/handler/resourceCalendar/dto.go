@@ -521,6 +521,12 @@ type testLabRoomDTO struct {
 	Via string `json:"Via" enums:"booking,pool,free,"`
 	// NearestFrom is the start of the nearest free window when not available (null: none within the horizon).
 	NearestFrom *time.Time `json:"NearestFrom"`
+	// Never says why the laboratory can never start, so that no window can be booked for it: cluster (none runs
+	// laboratories), device (a machine too large) or total (the whole is too large). Empty otherwise.
+	Never string `json:"Never,omitempty" enums:"cluster,device,total"`
+	// Starts are the quarter hours within the booking horizon from which the laboratory fits for its whole length, when
+	// there is no room now.
+	Starts []time.Time `json:"Starts,omitempty"`
 }
 
 type bookingDTO struct {

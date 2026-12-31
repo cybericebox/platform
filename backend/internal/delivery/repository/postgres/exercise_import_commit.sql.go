@@ -115,6 +115,7 @@ WITH ex AS (SELECT id, draft_version_id, published_version_id
            AND d.tags = $5::text[] AND d.admin_note = $6
            AND d.variants = $7::jsonb
            AND d.narrative = $8::jsonb
+            AND d.expected_minutes = $9
          FOR UPDATE OF d
      ),
      demoted AS (
@@ -126,7 +127,7 @@ WITH ex AS (SELECT id, draft_version_id, published_version_id
      promoted AS (
          UPDATE exercise_versions
              SET status = 'published',
-                 published_at = $9
+                 published_at = $10
              WHERE exercise_versions.id = (SELECT id FROM validated)
                  AND status = 'draft'
                  -- Forces Postgres to execute ` + "`" + `demoted` + "`" + ` to completion (including
@@ -136,7 +137,7 @@ WITH ex AS (SELECT id, draft_version_id, published_version_id
                  -- index "one published per exercise" in the same instant,
                  -- raising a spurious 23505 even though the end state is valid.
                  AND (SELECT count(*) FROM demoted) IS NOT NULL
-             RETURNING exercise_versions.id, exercise_versions.exercise_id, exercise_versions.status, exercise_versions.admin_note, exercise_versions.variants, exercise_versions.created_at, exercise_versions.created_by, exercise_versions.published_at, exercise_versions.label, exercise_versions.name, exercise_versions.description, exercise_versions.tags, exercise_versions.updated_at, exercise_versions.updated_by, exercise_versions.narrative, exercise_versions.avg_difficulty, exercise_versions.sources),
+             RETURNING exercise_versions.id, exercise_versions.exercise_id, exercise_versions.status, exercise_versions.admin_note, exercise_versions.variants, exercise_versions.created_at, exercise_versions.created_by, exercise_versions.published_at, exercise_versions.label, exercise_versions.name, exercise_versions.description, exercise_versions.tags, exercise_versions.updated_at, exercise_versions.updated_by, exercise_versions.narrative, exercise_versions.avg_difficulty, exercise_versions.sources, exercise_versions.expected_minutes),
      pointers AS (
          UPDATE exercises
              SET published_version_id = (SELECT promoted.id FROM promoted),
@@ -146,7 +147,7 @@ WITH ex AS (SELECT id, draft_version_id, published_version_id
                  tags = (SELECT promoted.tags FROM promoted)
              WHERE exercises.id = (SELECT ex.id FROM ex)
                  AND EXISTS (SELECT 1 FROM promoted))
-SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, name, description, tags, updated_at, updated_by, narrative, avg_difficulty, sources FROM promoted
+SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, name, description, tags, updated_at, updated_by, narrative, avg_difficulty, sources, expected_minutes FROM promoted
 `
 
 type PublishValidatedExerciseDraftParams struct {
@@ -158,27 +159,29 @@ type PublishValidatedExerciseDraftParams struct {
 	ExpectedAdminNote   string             `json:"expected_admin_note"`
 	ExpectedVariants    []byte             `json:"expected_variants"`
 	ExpectedNarrative   []byte             `json:"expected_narrative"`
+	CheckedMinutes      int32              `json:"checked_minutes"`
 	PublishedAt         pgtype.Timestamptz `json:"published_at"`
 }
 
 type PublishValidatedExerciseDraftRow struct {
-	ID            uuid.UUID          `json:"id"`
-	ExerciseID    uuid.UUID          `json:"exercise_id"`
-	Status        string             `json:"status"`
-	AdminNote     string             `json:"admin_note"`
-	Variants      []byte             `json:"variants"`
-	CreatedAt     time.Time          `json:"created_at"`
-	CreatedBy     uuid.NullUUID      `json:"created_by"`
-	PublishedAt   pgtype.Timestamptz `json:"published_at"`
-	Label         string             `json:"label"`
-	Name          string             `json:"name"`
-	Description   string             `json:"description"`
-	Tags          []string           `json:"tags"`
-	UpdatedAt     time.Time          `json:"updated_at"`
-	UpdatedBy     uuid.NullUUID      `json:"updated_by"`
-	Narrative     []byte             `json:"narrative"`
-	AvgDifficulty pgtype.Numeric     `json:"avg_difficulty"`
-	Sources       []byte             `json:"sources"`
+	ID              uuid.UUID          `json:"id"`
+	ExerciseID      uuid.UUID          `json:"exercise_id"`
+	Status          string             `json:"status"`
+	AdminNote       string             `json:"admin_note"`
+	Variants        []byte             `json:"variants"`
+	CreatedAt       time.Time          `json:"created_at"`
+	CreatedBy       uuid.NullUUID      `json:"created_by"`
+	PublishedAt     pgtype.Timestamptz `json:"published_at"`
+	Label           string             `json:"label"`
+	Name            string             `json:"name"`
+	Description     string             `json:"description"`
+	Tags            []string           `json:"tags"`
+	UpdatedAt       time.Time          `json:"updated_at"`
+	UpdatedBy       uuid.NullUUID      `json:"updated_by"`
+	Narrative       []byte             `json:"narrative"`
+	AvgDifficulty   pgtype.Numeric     `json:"avg_difficulty"`
+	Sources         []byte             `json:"sources"`
+	ExpectedMinutes int32              `json:"expected_minutes"`
 }
 
 // Atomic family transition: demote the current published row, promote the
@@ -194,6 +197,7 @@ func (q *Queries) PublishValidatedExerciseDraft(ctx context.Context, arg Publish
 		arg.ExpectedAdminNote,
 		arg.ExpectedVariants,
 		arg.ExpectedNarrative,
+		arg.CheckedMinutes,
 		arg.PublishedAt,
 	)
 	var i PublishValidatedExerciseDraftRow
@@ -215,6 +219,7 @@ func (q *Queries) PublishValidatedExerciseDraft(ctx context.Context, arg Publish
 		&i.Narrative,
 		&i.AvgDifficulty,
 		&i.Sources,
+		&i.ExpectedMinutes,
 	)
 	return i, err
 }

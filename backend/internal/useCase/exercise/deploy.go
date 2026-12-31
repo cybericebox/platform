@@ -1,12 +1,14 @@
 package exercise
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -237,6 +239,7 @@ func (u *ExerciseUseCase) testRunLeases(ctx context.Context) exerciseModel.TestR
 	if leases.Max <= 0 {
 		leases.Max = defaultTestDeployTTLMax
 	}
+	leases.LimitFactor = exerciseModel.DefaultRunLimitFactor
 	return leases
 }
 
@@ -334,10 +337,11 @@ func (u *ExerciseUseCase) DeployVariantWalkthrough(ctx context.Context, ownerID,
 	if err != nil {
 		return exerciseModel.DeployHandle{}, err
 	}
-	exerciseID, variant, _, err := u.loadVersionVariant(ctx, versionID, variantID)
+	exerciseID, variant, _, expected, err := u.loadVersionRun(ctx, versionID, variantID)
 	if err != nil {
 		return exerciseModel.DeployHandle{}, err
 	}
+	lease = u.limited(ctx, lease, length, expected)
 	if err = u.requireNotArchived(ctx, exerciseID); err != nil {
 		return exerciseModel.DeployHandle{}, err
 	}
@@ -353,10 +357,20 @@ func (u *ExerciseUseCase) requireNotArchived(ctx context.Context, exerciseID uui
 	return e.EnsureNotArchived()
 }
 
-// TestRunLengths are the run lengths an author may choose and the one taken when none is chosen.
-func (u *ExerciseUseCase) TestRunLengths(ctx context.Context) (allowed []int, defaultMinutes int) {
+// TestRunLengths are the run lengths an author may choose and the settings of a run in force.
+func (u *ExerciseUseCase) TestRunLengths(ctx context.Context) (allowed []int, inForce exerciseModel.TestRunLeases) {
 	leases := u.testRunLeases(ctx)
-	return leases.AllowedMinutes(), int(leases.Lease / time.Minute)
+	return leases.AllowedMinutes(), leases
+}
+
+// limited replaces the platform's lease by the limit computed from the author's estimate of the module
+// (exerciseModel.RunLimit, capped by the longest run) when the caller chose no length and there is an estimate.
+func (u *ExerciseUseCase) limited(ctx context.Context, lease, chosen time.Duration, expectedMinutes int) time.Duration {
+	if chosen != 0 || expectedMinutes <= 0 {
+		return lease
+	}
+	leases := u.testRunLeases(ctx)
+	return exerciseModel.RunLimit(expectedMinutes, leases.LimitFactor, leases.Max)
 }
 
 // testLength checks the chosen run length against the leases in force.
@@ -376,9 +390,13 @@ func (u *ExerciseUseCase) deployVariantTest(ctx context.Context, eventID *uuid.U
 	if err != nil {
 		return exerciseModel.DeployHandle{}, err
 	}
-	exerciseID, variant, number, err := u.loadVersionVariant(ctx, versionID, variantID)
+	exerciseID, variant, number, expected, err := u.loadVersionRun(ctx, versionID, variantID)
 	if err != nil {
 		return exerciseModel.DeployHandle{}, err
+	}
+	// An event keeps its own time, and the opponents' lab gets the length its run asked for.
+	if eventID == nil && len(tools) == 0 {
+		lease = u.limited(ctx, lease, length, expected)
 	}
 	// A new test of the author's own is refused for an archived module. An event's preview is not: an event keeps
 	// running what was attached to it before the module was archived.
@@ -493,9 +511,16 @@ func (u *ExerciseUseCase) deployVariantTest(ctx context.Context, eventID *uuid.U
 		topo = withDeviceImages(topo, brainImages, true)
 	}
 	// Every image must be pullable before anything is created; the agent gets exactly the credentials they need.
+	u.learnImageServices(ctx, topo)
 	topo, pullCredentials, err := u.prepareLabImages(ctx, topo)
 	if err != nil {
 		return exerciseModel.DeployHandle{}, err
+	}
+	// A device the laboratory cannot be told how to start is refused here, by name, before anything is made.
+	if u.images != nil {
+		if err = requireStartable(topo, variant.Topology); err != nil {
+			return exerciseModel.DeployHandle{}, exerciseModel.InVariant(err, number)
+		}
 	}
 	// The brain's images come with their short-lived credentials: pull secrets of this lab only (they are in no row and no log).
 	topo = withDeviceImages(topo, brainImages, false)
@@ -525,6 +550,13 @@ func (u *ExerciseUseCase) deployVariantTest(ctx context.Context, eventID *uuid.U
 	// The human defender's dossier is kept as the variant is now (never for an event's preview: event staff are not authors).
 	if eventID == nil {
 		deploy.Dossier = deployedDossier(variant, tools)
+	}
+	// How to sign in is kept as the lab was made: the same values the devices were given.
+	if entries := variant.RunSignIns(pinned.Vars, pinned.Tasks); len(entries) > 0 {
+		if deploy.Dossier == nil {
+			deploy.Dossier = &exerciseModel.DeployedDossier{Variant: variant.ID, NoDossier: true}
+		}
+		deploy.Dossier.SignIn = entries
 	}
 	retained, provisioned := false, false
 	// Everything an author does to their test labs is serialized, so the group is created with the
@@ -987,6 +1019,7 @@ func (u *ExerciseUseCase) deployTestStatus(ctx context.Context, userID, deployID
 			ExpiresAt:   deploy.ExpiresAt,
 			Expired:     testDeployExpired(deploy, u.timeNow()),
 			SolvedTasks: deploy.Solved,
+			Answers:     testAnswers(deploy),
 		}, deploy, nil
 	}
 	if u.infra == nil {
@@ -1013,10 +1046,13 @@ func (u *ExerciseUseCase) deployTestStatus(ctx context.Context, userID, deployID
 	// The agent's own view of a client carries the key placeholder and
 	// no access; only the author's config, stored with this deploy, is ever handed out.
 	status.VPNConfig = ""
-	status.SolvedTasks = deploy.Solved
+	status.SolvedTasks, status.Answers = deploy.Solved, testAnswers(deploy)
 	u.withTaskStates(ctx, &status, deploy)
 	if expired {
 		return status, deploy, nil // the access ended with the lease: no VPN config, handshake or probe address
+	}
+	if deploy.Dossier != nil {
+		status.SignIn = exerciseModel.LabSignIns(deploy.Dossier.SignIn, status.Gateways)
 	}
 	if status.Ready && u.vpnStore != nil {
 		config, cfgErr := u.vpnStore.GetConfig(ctx, userID, vpnModel.ScopeTest, deployVPNRef(deploy))
@@ -1054,11 +1090,17 @@ type vpnSubnetReader interface {
 // matches the value injected for one task. The expected values never leave the
 // server; the compare is exact, case-sensitive and constant-time.
 func (u *ExerciseUseCase) CheckTestFlag(ctx context.Context, userID, deployID, taskID uuid.UUID, flag string) (bool, error) {
-	return u.CheckTestAnswer(ctx, userID, deployID, taskID, flag, eventChallengeModel.Choice{})
+	// What checks on the owner's behalf (the opponent's values) is not the owner's answer: only a solve is kept.
+	return u.checkTestAnswer(ctx, userID, deployID, taskID, flag, eventChallengeModel.Choice{}, false)
 }
 
-// CheckTestAnswer is CheckTestFlag for every kind of answer: a typed one, or the chosen options or pairs.
+// CheckTestAnswer is the check of the answer the owner put in, of any kind: a typed one, or the chosen options or pairs.
+// The last one is kept with the run (see testAnswers).
 func (u *ExerciseUseCase) CheckTestAnswer(ctx context.Context, userID, deployID, taskID uuid.UUID, flag string, choice eventChallengeModel.Choice) (bool, error) {
+	return u.checkTestAnswer(ctx, userID, deployID, taskID, flag, choice, true)
+}
+
+func (u *ExerciseUseCase) checkTestAnswer(ctx context.Context, userID, deployID, taskID uuid.UUID, flag string, choice eventChallengeModel.Choice, keep bool) (bool, error) {
 	deploy, err := u.testDeploys.GetOwned(ctx, deployID, userID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
@@ -1076,19 +1118,42 @@ func (u *ExerciseUseCase) CheckTestAnswer(ctx context.Context, userID, deployID,
 		if f.TaskID != taskID {
 			continue
 		}
-		correct, err := testAnswerMatches(f, flag, choice)
-		if err != nil || !correct {
+		// The same length limits as an answer at an event: a typed text is longer than a flag.
+		if err := challengeAttempt.CheckAnswerLength(flag, f.IsText() || f.Keyed()); err != nil {
 			return false, err
 		}
+		correct, err := testAnswerMatches(f, flag, choice)
+		if err != nil {
+			return false, err
+		}
+		if keep && (flag != "" || !choice.Empty()) {
+			answer := exerciseModel.TestAnswer{TaskID: taskID, Value: flag, Options: choice.Options, Correct: correct}
+			for _, m := range choice.Matches {
+				answer.Matches = append(answer.Matches, exerciseModel.TestAnswerMatch{Left: m.Left, Right: m.Right})
+			}
+			if _, err = u.testDeploys.RecordAnswer(ctx, deployID, userID, answer); err != nil {
+				return false, model.ErrPlatform.WithError(err).WithMessage("Failed to keep the answer").Err()
+			}
+			return correct, nil
+		}
 		// A correct answer is remembered with the deploy, so the solved state survives a reload.
-		if !slices.Contains(deploy.Solved, taskID) {
+		if correct && !slices.Contains(deploy.Solved, taskID) {
 			if _, err = u.testDeploys.MarkSolved(ctx, deployID, userID, taskID); err != nil {
 				return false, model.ErrPlatform.WithError(err).WithMessage("Failed to record the solved task").Err()
 			}
 		}
-		return true, nil
+		return correct, nil
 	}
 	return false, nil
+}
+
+// testAnswers are the owner's kept answers in the order of the tasks' ids.
+func testAnswers(deploy exerciseModel.TestDeploy) []exerciseModel.TestAnswer {
+	var out []exerciseModel.TestAnswer
+	for _, id := range slices.SortedFunc(maps.Keys(deploy.Answers), func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) }) {
+		out = append(out, deploy.Answers[id])
+	}
+	return out
 }
 
 // OpenTestDeployLink returns the author's access grant for one web device of a
@@ -1218,8 +1283,30 @@ func (u *ExerciseUseCase) DestroyDeployTest(ctx context.Context, userID, deployI
 				return false, model.ErrPlatform.WithError(err).WithMessage("Failed to end test deploy").Err()
 			}
 		}
-		return true, u.endTestLab(ctx, repo, deploy, false)
+		if err = u.markTestLabEnded(ctx, repo, &deploy); err != nil {
+			return false, err
+		}
+		// A lab still waiting for a node holds nothing in the cluster: its room is free at once.
+		status, statusErr := u.infra.LabStatus(ctx, deploy.GroupName, deploy.LabName)
+		if err = u.endTestLab(ctx, repo, deploy, false); err != nil {
+			return true, err
+		}
+		if statusErr == nil && status.Phase == exerciseModel.DeployPhaseQueued && !legacyEventPreview(deploy) {
+			u.releaseTestLab(ctx, deploy.ID)
+		}
+		return true, nil
 	})
+}
+
+// markTestLabEnded makes the end of a lab final: its lease is never moved again, though a lab that waits for a
+// node would otherwise get its chosen length anew.
+func (u *ExerciseUseCase) markTestLabEnded(ctx context.Context, repo *testDeployRepo.Repository, deploy *exerciseModel.TestDeploy) error {
+	now := u.timeNow()
+	if err := repo.SetEndingAt(ctx, deploy.ID, deploy.CreatedBy, &now); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to end test deploy").Err()
+	}
+	deploy.EndingAt = &now
+	return nil
 }
 
 // endTestLab removes one Lab of an author (the lock is held). The agent deletes asynchronously, so the row
@@ -1376,25 +1463,34 @@ func (u *ExerciseUseCase) SetTestLabNotifier(n TestLabNotifier) { u.testLabNotif
 // TestRunEnding records the ending notice of a test run's reservation (the lab page shows it) and tells the author
 // once. An extension clears it.
 func (u *ExerciseUseCase) TestRunEnding(ctx context.Context, owner, deployID uuid.UUID, endsAt time.Time) error {
-	deploy, err := u.testDeploys.GetOwned(ctx, deployID, owner)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return nil
+	var told *exerciseModel.TestDeploy
+	// Under the author's lock: an end that runs at the same time must not have its lease moved again.
+	err := u.underOwnerLock(ctx, owner, func(ctx context.Context, repo *testDeployRepo.Repository) (bool, error) {
+		deploy, err := repo.GetOwned(ctx, deployID, owner)
+		if err != nil {
+			if repositoryTools.IsObjectNotFoundError(err) {
+				return false, nil
+			}
+			return false, model.ErrPlatform.WithError(err).WithMessage("Failed to load test deploy").Err()
 		}
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to load test deploy").Err()
-	}
-	if deploy.EndingAt != nil {
-		return nil
-	}
-	// A run the cluster has not run for its length yet gets its end moved instead of the notice.
-	if moved, mErr := u.leaseWhileStarting(ctx, u.testDeploys, deploy); mErr != nil || moved {
-		return mErr
-	}
-	if err = u.testDeploys.SetEndingAt(ctx, deployID, owner, &endsAt); err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to record the ending of a test deploy").Err()
+		if deploy.EndingAt != nil {
+			return false, nil
+		}
+		// A run the cluster has not run for its length yet gets its end moved instead of the notice.
+		if moved, mErr := u.leaseWhileStarting(ctx, repo, deploy); mErr != nil || moved {
+			return true, mErr
+		}
+		if err = repo.SetEndingAt(ctx, deployID, owner, &endsAt); err != nil {
+			return false, model.ErrPlatform.WithError(err).WithMessage("Failed to record the ending of a test deploy").Err()
+		}
+		told = &deploy
+		return true, nil
+	})
+	if err != nil || told == nil {
+		return err
 	}
 	if u.testLabNotifier != nil {
-		if nErr := u.testLabNotifier.TestLabEnding(ctx, owner, deployID, u.deployExerciseName(ctx, deploy), endsAt); nErr != nil {
+		if nErr := u.testLabNotifier.TestLabEnding(ctx, owner, deployID, u.deployExerciseName(ctx, *told), endsAt); nErr != nil {
 			log.Warn().Err(nErr).Str("deploy", deployID.String()).Msg("Failed to notify the author about an ending test laboratory")
 		}
 	}
@@ -1421,6 +1517,9 @@ func (u *ExerciseUseCase) EndTestDeployByReservation(ctx context.Context, owner,
 				return false, model.ErrPlatform.WithError(err).WithMessage("Failed to end test deploy").Err()
 			}
 		}
+		if err = u.markTestLabEnded(ctx, repo, &deploy); err != nil {
+			return false, err
+		}
 		ended = &deploy
 		if u.infra == nil {
 			return true, u.finishTestLab(ctx, repo, deploy)
@@ -1441,6 +1540,10 @@ func (u *ExerciseUseCase) EndTestDeployByReservation(ctx context.Context, owner,
 // event preview lab keeps the end of its event's reservation.
 func (u *ExerciseUseCase) leaseWhileStarting(ctx context.Context, repo *testDeployRepo.Repository, deploy exerciseModel.TestDeploy) (bool, error) {
 	if legacyEventPreview(deploy) || deploy.IsStatic() || u.infra == nil {
+		return false, nil
+	}
+	// Ended by its author or its reservation, or past the announced end: never brought back.
+	if deploy.EndingAt != nil && !deploy.EndingAt.After(u.timeNow()) {
 		return false, nil
 	}
 	status, err := u.infra.LabStatus(ctx, deploy.GroupName, deploy.LabName)
@@ -1632,16 +1735,22 @@ func (u *ExerciseUseCase) loadVariant(ctx context.Context, versionID, variantID 
 
 // loadVersionVariant is loadVariant with the exercise the version belongs to and the variant's 1-based position in the version.
 func (u *ExerciseUseCase) loadVersionVariant(ctx context.Context, versionID, variantID uuid.UUID) (uuid.UUID, exerciseModel.Variant, int, error) {
+	exerciseID, variant, number, _, err := u.loadVersionRun(ctx, versionID, variantID)
+	return exerciseID, variant, number, err
+}
+
+// loadVersionRun is loadVersionVariant with the version's estimate of the time it takes, which a new run needs.
+func (u *ExerciseUseCase) loadVersionRun(ctx context.Context, versionID, variantID uuid.UUID) (uuid.UUID, exerciseModel.Variant, int, int, error) {
 	version, err := u.exercises.GetVersion(ctx, versionID)
 	if err != nil {
-		return uuid.Nil, exerciseModel.Variant{}, 0, exerciseModel.ErrExerciseVersionNotFound.Err()
+		return uuid.Nil, exerciseModel.Variant{}, 0, 0, exerciseModel.ErrExerciseVersionNotFound.Err()
 	}
 	for position, v := range version.Variants {
 		if v.ID == variantID {
-			return version.ExerciseID, v, position + 1, nil
+			return version.ExerciseID, v, position + 1, version.ExpectedMinutes, nil
 		}
 	}
-	return uuid.Nil, exerciseModel.Variant{}, 0, exerciseModel.ErrExerciseVersionNotFound.Err()
+	return uuid.Nil, exerciseModel.Variant{}, 0, 0, exerciseModel.ErrExerciseVersionNotFound.Err()
 }
 
 // redactedTopology is the shape of a topology without what a device is told to run: the bootstrap (env values,

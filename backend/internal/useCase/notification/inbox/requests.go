@@ -137,6 +137,35 @@ type Proposal struct {
 	CatalogExerciseID *uuid.UUID
 }
 
+// ProposalReturned closes the request and sends the remarks to who offered the module.
+func (r *RequestRouter) ProposalReturned(ctx context.Context, p Proposal, by uuid.UUID) error {
+	if err := r.resolve(ctx, inboxModel.ProposalRef(p.ID), inboxModel.ResolutionRejected, by); err != nil {
+		return err
+	}
+	if p.ProposedBy == uuid.Nil {
+		return nil
+	}
+	vars, err := r.proposalVars(ctx, p)
+	if err != nil {
+		return err
+	}
+	return r.fanOut(ctx, []uuid.UUID{p.ProposedBy}, inboxModel.TypeProposalReturned, vars, inboxModel.NewMeta(inboxModel.TypeProposalReturned, inboxModel.RoleSubject, ""))
+}
+
+// SharingClosed tells the author of a module that it was closed for all events, and why.
+func (r *RequestRouter) SharingClosed(ctx context.Context, p Proposal, author uuid.UUID) error {
+	vars, err := r.proposalVars(ctx, p)
+	if err != nil {
+		return err
+	}
+	return r.fanOut(ctx, []uuid.UUID{author}, inboxModel.TypeSharingClosed, vars, inboxModel.NewMeta(inboxModel.TypeSharingClosed, inboxModel.RoleSubject, ""))
+}
+
+// ProposalWithdrawn closes the request of an offer its author took back.
+func (r *RequestRouter) ProposalWithdrawn(ctx context.Context, proposalID uuid.UUID) error {
+	return r.resolve(ctx, inboxModel.ProposalRef(proposalID), inboxModel.ResolutionWithdrawn, uuid.Nil)
+}
+
 // ProposalSubmitted asks everyone who decides on proposals (but the proposer) to review
 // the proposal.
 func (r *RequestRouter) ProposalSubmitted(ctx context.Context, p Proposal) error {

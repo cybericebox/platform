@@ -122,7 +122,7 @@ SELECT e.id AS exercise_id,
                  FROM jsonb_array_elements(CASE WHEN jsonb_typeof(version.variants) = 'array' THEN version.variants ELSE '[]'::jsonb END) AS variant), '[]'::jsonb)::jsonb AS variants
 FROM exercises e
          JOIN exercise_versions version ON version.id = CASE WHEN $1::uuid IS NULL OR e.scope = 1
-    THEN COALESCE(e.draft_version_id, e.published_version_id) ELSE e.published_version_id END
+    THEN COALESCE(e.draft_version_id, e.published_version_id) ELSE exercise_public_version(e.id, $1::uuid) END
 WHERE e.id = ANY ($2::uuid[])
 `
 

@@ -237,7 +237,7 @@ func TestForkSourceMetadataStaysAtItsRecordedVersion(t *testing.T) {
 	require.NoError(t, err)
 	_, err = repo.Publish(ctx, source.ID, itNow.Add(3*time.Minute))
 	require.NoError(t, err)
-	extras, err := repo.CardExtras(ctx, []uuid.UUID{fork.ID})
+	extras, err := repo.CardExtras(ctx, []uuid.UUID{fork.ID}, uuid.NullUUID{})
 	require.NoError(t, err)
 	require.Equal(t, old.Name, extras[fork.ID].ForkedFromName, "source attribution describes the recorded fork snapshot")
 }
@@ -484,7 +484,9 @@ func TestVisibleVariantResourcesFollowTheSelectedSnapshot(t *testing.T) {
 	working, err := repo.VisibleVariants(ctx, []uuid.UUID{ex.ID}, uuid.NullUUID{})
 	require.NoError(t, err)
 	require.Equal(t, "small", working[ex.ID][0].Topology.Devices[0].ResourcePreset)
-	public, err := repo.VisibleVariants(ctx, []uuid.UUID{ex.ID}, uuid.NullUUID{UUID: uuid.Must(uuid.NewV7()), Valid: true})
+	reader := mustSeedUser(t, db, "resources-reader@test.test")
+	mustUseEveryModule(t, db, reader)
+	public, err := repo.VisibleVariants(ctx, []uuid.UUID{ex.ID}, uuid.NullUUID{UUID: reader, Valid: true})
 	require.NoError(t, err)
 	require.Equal(t, "medium", public[ex.ID][0].Topology.Devices[0].ResourcePreset)
 }

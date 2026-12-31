@@ -82,6 +82,7 @@ func TestTestRunFields_MatchTheSpec(t *testing.T) {
 	want := []platformSettingsModel.FieldSpec{
 		{Key: "Lease", Kind: d, Min: hour, Max: 8 * hour},
 		{Key: "LeaseMax", Kind: d, Min: hour, Max: 8 * hour},
+		{Key: "LimitFactor", Kind: platformSettingsModel.KindFactor, Min: 10, Max: 50},
 	}
 	if !reflect.DeepEqual(exerciseModel.TestRunFields, want) {
 		t.Fatalf("fields:\n got %+v\nwant %+v", exerciseModel.TestRunFields, want)
@@ -89,32 +90,38 @@ func TestTestRunFields_MatchTheSpec(t *testing.T) {
 }
 
 func TestTestRunLeases_WithValues(t *testing.T) {
-	l := exerciseModel.TestRunLeases{Lease: 2 * time.Hour, Max: 8 * time.Hour}
-	if v := l.Values(); v["Lease"] != 7200 || v["LeaseMax"] != 28800 || len(v) != 2 {
+	l := exerciseModel.TestRunLeases{Lease: 2 * time.Hour, Max: 8 * time.Hour, LimitFactor: 15}
+	if v := l.Values(); v["Lease"] != 7200 || v["LeaseMax"] != 28800 || v["LimitFactor"] != 15 || len(v) != 3 {
 		t.Fatalf("values: %v", v)
 	}
 	if got, err := l.WithValues(l.Values()); err != nil || got != l {
 		t.Fatalf("round trip: %+v %v", got, err)
 	}
-	got, err := l.WithValues(platformSettingsModel.Values{"Lease": 3600, "LeaseMax": 3600})
-	if err != nil || got != (exerciseModel.TestRunLeases{Lease: time.Hour, Max: time.Hour}) {
+	got, err := l.WithValues(platformSettingsModel.Values{"Lease": 3600, "LeaseMax": 3600, "LimitFactor": 25})
+	if err != nil || got != (exerciseModel.TestRunLeases{Lease: time.Hour, Max: time.Hour, LimitFactor: 25}) {
 		t.Fatalf("max equal to lease is accepted: %+v %v", got, err)
 	}
 	// One lease never exceeds what the calendar can book (8h).
-	if _, err = l.WithValues(platformSettingsModel.Values{"Lease": 9 * 3600, "LeaseMax": 10 * 3600}); !errors.Is(err, platformSettingsModel.ErrSettingValueOutOfRange.Err()) {
+	if _, err = l.WithValues(platformSettingsModel.Values{"Lease": 9 * 3600, "LeaseMax": 10 * 3600, "LimitFactor": 15}); !errors.Is(err, platformSettingsModel.ErrSettingValueOutOfRange.Err()) {
 		t.Fatalf("a 9h lease: %v", err)
 	}
-	if _, err = l.WithValues(platformSettingsModel.Values{"Lease": 3600, "LeaseMax": 9 * 3600}); !errors.Is(err, platformSettingsModel.ErrSettingValueOutOfRange.Err()) {
+	if _, err = l.WithValues(platformSettingsModel.Values{"Lease": 3600, "LeaseMax": 9 * 3600, "LimitFactor": 15}); !errors.Is(err, platformSettingsModel.ErrSettingValueOutOfRange.Err()) {
 		t.Fatalf("a 9h longest run: %v", err)
 	}
-	_, err = l.WithValues(platformSettingsModel.Values{"Lease": 7200, "LeaseMax": 3600})
+	_, err = l.WithValues(platformSettingsModel.Values{"Lease": 7200, "LeaseMax": 3600, "LimitFactor": 15})
 	if !errors.Is(err, platformSettingsModel.ErrTestLeaseOverMax.Err()) {
 		t.Fatalf("max under lease: %v", err)
 	}
 	if field := publicField(t, err); field != "LeaseMax" {
 		t.Fatalf("lease error field: %v", field)
 	}
-	if _, err = l.WithValues(platformSettingsModel.Values{"Lease": 25 * 3600, "LeaseMax": 100 * 3600}); !errors.Is(err, platformSettingsModel.ErrSettingValueOutOfRange.Err()) {
+	// The factor of a run's limit is 1 to 5 times.
+	for _, factor := range []int64{9, 51} {
+		if _, err = l.WithValues(platformSettingsModel.Values{"Lease": 3600, "LeaseMax": 3600, "LimitFactor": factor}); !errors.Is(err, platformSettingsModel.ErrSettingValueOutOfRange.Err()) {
+			t.Fatalf("factor %d: %v", factor, err)
+		}
+	}
+	if _, err = l.WithValues(platformSettingsModel.Values{"Lease": 25 * 3600, "LeaseMax": 100 * 3600, "LimitFactor": 15}); !errors.Is(err, platformSettingsModel.ErrSettingValueOutOfRange.Err()) {
 		t.Fatalf("lease over a day: %v", err)
 	}
 }

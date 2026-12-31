@@ -33,6 +33,14 @@ SELECT count(*) FROM exercise_test_deployments WHERE created_by = sqlc.arg(creat
 UPDATE exercise_test_deployments
 SET solved = CASE WHEN solved @> jsonb_build_array(sqlc.arg(task_id)::text) THEN solved ELSE solved || jsonb_build_array(sqlc.arg(task_id)::text) END
 WHERE id = sqlc.arg(id) AND created_by = sqlc.arg(created_by) RETURNING *;
+-- name: RecordExerciseTestDeployAnswer :execrows
+-- Keeps the last answer put in for a task and, when it is right, marks the task solved: one statement, so the two never
+-- differ. A wrong answer never replaces a right one.
+UPDATE exercise_test_deployments
+SET answers = CASE WHEN NOT sqlc.arg(correct)::bool AND COALESCE((answers -> sqlc.arg(task_id)::text ->> 'correct')::bool, false) THEN answers
+                   ELSE jsonb_set(answers, ARRAY[sqlc.arg(task_id)::text], sqlc.arg(answer)::jsonb) END,
+    solved = CASE WHEN sqlc.arg(correct)::bool AND NOT solved @> jsonb_build_array(sqlc.arg(task_id)::text) THEN solved || jsonb_build_array(sqlc.arg(task_id)::text) ELSE solved END
+WHERE id = sqlc.arg(id) AND created_by = sqlc.arg(created_by);
 -- name: DeleteLablessExerciseTestDeploys :exec
 -- Test runs without a laboratory go with the module (or with its draft); runs with one are never dropped here.
 DELETE FROM exercise_test_deployments d

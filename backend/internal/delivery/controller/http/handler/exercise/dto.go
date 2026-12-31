@@ -82,10 +82,14 @@ type exerciseScopeResponse struct {
 	// Resources is the total of the published version: min and max over its variants (equal for one variant);
 	// zeros without a published version. ResourceHeavy: an approved elevation holds a device of the published
 	// version above the platform frame (shown as a badge).
-	Resources         resourceRangeResponse       `json:"Resources"`
-	ResourceHeavy     bool                        `json:"ResourceHeavy"`
-	PendingProposalID *uuid.UUID                  `json:"PendingProposalID"`
-	Permissions       exercisePermissionsResponse `json:"Permissions"`
+	Resources         resourceRangeResponse `json:"Resources"`
+	ResourceHeavy     bool                  `json:"ResourceHeavy"`
+	PendingProposalID *uuid.UUID            `json:"PendingProposalID"`
+	// OpenToAllEvents: all events have the module (told to who sees the whole of it).
+	OpenToAllEvents bool `json:"OpenToAllEvents"`
+	// OpenTo: the wide recipients the module is open to now; a waiting offer is not counted.
+	OpenTo      []string                    `json:"OpenTo" enums:"events"`
+	Permissions exercisePermissionsResponse `json:"Permissions"`
 }
 
 type eventRefResponse struct {
@@ -119,6 +123,13 @@ type exercisePermissionsResponse struct {
 	CanUse              bool `json:"CanUse"`
 	CanRequestResources bool `json:"CanRequestResources"`
 	CanDownloadFiles    bool `json:"CanDownloadFiles"`
+	// The access of a catalog module: see the list, switch «May give access», hand the module over, name an author for
+	// one left without; AccessUntil is the latest end the caller may give (null: no limit).
+	CanViewAccess  bool       `json:"CanViewAccess"`
+	CanShareAccess bool       `json:"CanShareAccess"`
+	CanHandOver    bool       `json:"CanHandOver"`
+	CanNameAuthor  bool       `json:"CanNameAuthor"`
+	AccessUntil    *time.Time `json:"AccessUntil"`
 	// Inactive names the permissions above that are held and wait for a second factor: the control stays and says so.
 	Inactive []string `json:"Inactive"`
 }
@@ -129,7 +140,7 @@ func scopeToResponse(v exerciseUseCase.ExerciseScopeView) exerciseScopeResponse 
 		Sources:        sourcesToResponse(v.Sources),
 		AccessEventIDs: v.AccessEventIDs, OriginEventID: v.OriginEventID, Infrastructure: v.Infrastructure, Fit: v.Fit, StateTask: v.StateTask, UsesConsole: v.UsesConsole, HasMissingSecrets: v.HasMissingSecrets,
 		Resources: rangeToResponse(v.Resources), ResourceHeavy: v.ResourceHeavy,
-		PendingProposalID: v.PendingProposalID, Permissions: exercisePermissionsResponse(v.Permissions),
+		PendingProposalID: v.PendingProposalID, OpenToAllEvents: v.OpenToAllEvents, OpenTo: append([]string{}, v.OpenTo...), Permissions: exercisePermissionsResponse(v.Permissions),
 	}
 	if out.Scope == "" {
 		out.Scope = "catalog"
@@ -173,16 +184,17 @@ type accessEventResponse struct {
 	InfrastructureAllowed bool      `json:"InfrastructureAllowed"`
 }
 
+// takeBackRequest: why a module is closed for all events; the author needs none.
+type takeBackRequest struct {
+	Note string `json:"Note"`
+}
+
 type proposeRequest struct {
 	Note string `json:"Note"`
 }
 
 type approveProposalRequest struct {
-	Name string `json:"Name"`
-	// AccessLevel and EventIDs are accepted and not used: events hold no access to modules.
-	AccessLevel string      `json:"AccessLevel"`
-	EventIDs    []uuid.UUID `json:"EventIDs"`
-	Note        string      `json:"Note"`
+	Note string `json:"Note"`
 }
 
 type rejectProposalRequest struct {
@@ -190,23 +202,103 @@ type rejectProposalRequest struct {
 }
 
 type proposalResponse struct {
-	ID                uuid.UUID  `json:"ID"`
-	ExerciseID        uuid.UUID  `json:"ExerciseID"`
-	ExerciseName      string     `json:"ExerciseName"`
-	EventID           *uuid.UUID `json:"EventID"`
-	EventName         string     `json:"EventName"`
-	Status            string     `json:"Status"`
-	Note              string     `json:"Note"`
-	ProposedBy        *uuid.UUID `json:"ProposedBy"`
-	ProposedByName    string     `json:"ProposedByName"`
-	ProposedAt        time.Time  `json:"ProposedAt"`
-	DecidedAt         *time.Time `json:"DecidedAt"`
-	DecisionNote      string     `json:"DecisionNote"`
-	CatalogExerciseID *uuid.UUID `json:"CatalogExerciseID"`
+	ID             uuid.UUID  `json:"ID"`
+	ExerciseID     uuid.UUID  `json:"ExerciseID"`
+	ExerciseName   string     `json:"ExerciseName"`
+	Status         string     `json:"Status" enums:"pending,approved,returned,rejected,withdrawn"`
+	Recipient      string     `json:"Recipient" enums:"all_events"`
+	VersionID      *uuid.UUID `json:"VersionID"`
+	Version        int        `json:"Version"`
+	VersionAt      *time.Time `json:"VersionAt"`
+	Note           string     `json:"Note"`
+	ProposedBy     *uuid.UUID `json:"ProposedBy"`
+	ProposedByName string     `json:"ProposedByName"`
+	ProposedAt     time.Time  `json:"ProposedAt"`
+	DecidedAt      *time.Time `json:"DecidedAt"`
+	DecidedByName  string     `json:"DecidedByName"`
+	DecisionNote   string     `json:"DecisionNote"`
+	CanAccept      bool       `json:"CanAccept"`
 }
 
 func proposalToResponse(p exerciseUseCase.ProposalView) proposalResponse {
 	return proposalResponse(p)
+}
+
+// sharingResponse is the "all events" line of the module's list of recipients and the history of the proposals.
+type sharingResponse struct {
+	AllEvents   *allEventsResponse `json:"AllEvents"`
+	Open        *proposalResponse  `json:"Open"`
+	History     []proposalResponse `json:"History"`
+	CanPropose  bool               `json:"CanPropose"`
+	CanWithdraw bool               `json:"CanWithdraw"`
+	CanTakeBack bool               `json:"CanTakeBack"`
+}
+
+type allEventsResponse struct {
+	VersionID       uuid.UUID  `json:"VersionID"`
+	Version         int32      `json:"Version"`
+	AcceptedAt      time.Time  `json:"AcceptedAt"`
+	LatestVersion   int32      `json:"LatestVersion"`
+	Behind          bool       `json:"Behind"`
+	VersionAt       *time.Time `json:"VersionAt"`
+	LatestVersionAt *time.Time `json:"LatestVersionAt"`
+}
+
+func sharingToResponse(v exerciseUseCase.SharingView) sharingResponse {
+	out := sharingResponse{History: make([]proposalResponse, 0, len(v.History)), CanPropose: v.CanPropose, CanWithdraw: v.CanWithdraw, CanTakeBack: v.CanTakeBack}
+	if a := v.AllEvents; a != nil {
+		out.AllEvents = &allEventsResponse{VersionID: a.VersionID, Version: a.Version, AcceptedAt: a.AcceptedAt, LatestVersion: a.LatestNumber, Behind: a.Behind,
+			VersionAt: a.VersionAt, LatestVersionAt: a.LatestVersionAt}
+	}
+	if v.Open != nil {
+		open := proposalToResponse(*v.Open)
+		out.Open = &open
+	}
+	for _, p := range v.History {
+		out.History = append(out.History, proposalToResponse(p))
+	}
+	return out
+}
+
+type versionChangesResponse struct {
+	Base     *versionRefResponse  `json:"Base"`
+	Proposed versionRefResponse   `json:"Proposed"`
+	Card     []string             `json:"Card"`
+	Tasks    []partChangeResponse `json:"Tasks"`
+	Stand    standChangesResponse `json:"Stand"`
+}
+
+type versionRefResponse struct {
+	VersionID uuid.UUID `json:"VersionID"`
+	Version   int       `json:"Version"`
+}
+
+type partChangeResponse struct {
+	Name   string   `json:"Name"`
+	Change string   `json:"Change" enums:"added,removed,changed"`
+	Fields []string `json:"Fields"`
+}
+
+type standChangesResponse struct {
+	Changed bool                 `json:"Changed"`
+	Devices []partChangeResponse `json:"Devices"`
+}
+
+func changesToResponse(v exerciseUseCase.VersionChanges) versionChangesResponse {
+	parts := func(in []exerciseUseCase.PartChange) []partChangeResponse {
+		out := make([]partChangeResponse, len(in))
+		for i, p := range in {
+			out[i] = partChangeResponse(p)
+		}
+		return out
+	}
+	out := versionChangesResponse{Proposed: versionRefResponse(v.Proposed), Card: v.Card, Tasks: parts(v.Tasks),
+		Stand: standChangesResponse{Changed: v.Stand.Changed, Devices: parts(v.Stand.Devices)}}
+	if v.Base != nil {
+		base := versionRefResponse(*v.Base)
+		out.Base = &base
+	}
+	return out
 }
 
 type exerciseListItemResponse struct {
@@ -262,6 +354,7 @@ type variantStatsResponse struct {
 	Issued    int64                `json:"Issued"`
 	Solved    int64                `json:"Solved"`
 	Tasks     []taskSolvesResponse `json:"Tasks"`
+	Shown     bool                 `json:"Shown"`
 }
 
 type taskSolvesResponse struct {
@@ -280,7 +373,7 @@ func variantStatsToResponse(stats []exerciseUseCase.VersionVariantStats) []versi
 				tasks = append(tasks, taskSolvesResponse{TaskID: task.TaskID, Name: task.Name, Solved: task.Solved})
 			}
 			variants = append(variants, variantStatsResponse{VariantID: variant.VariantID, Number: variant.Number, Issued: variant.Issued,
-				Solved: variant.Solved, Tasks: tasks})
+				Solved: variant.Solved, Tasks: tasks, Shown: variant.Shown})
 		}
 		out = append(out, versionVariantStatsResponse{VersionID: version.VersionID, Status: version.Status, CreatedAt: version.CreatedAt,
 			PublishedAt: version.PublishedAt, Variants: variants})
@@ -290,6 +383,8 @@ func variantStatsToResponse(stats []exerciseUseCase.VersionVariantStats) []versi
 
 type exerciseUsageResponse struct {
 	Events []exerciseUsageEventResponse `json:"Events"`
+	// OtherEvents use it too; the caller may not see them.
+	OtherEvents int `json:"OtherEvents"`
 }
 
 type exerciseUsageEventResponse struct {
@@ -299,7 +394,7 @@ type exerciseUsageEventResponse struct {
 }
 
 func usageToResponse(u exerciseUseCase.ExerciseUsage) exerciseUsageResponse {
-	out := exerciseUsageResponse{Events: make([]exerciseUsageEventResponse, 0, len(u.Events))}
+	out := exerciseUsageResponse{Events: make([]exerciseUsageEventResponse, 0, len(u.Events)), OtherEvents: u.OtherEvents}
 	for _, e := range u.Events {
 		out.Events = append(out.Events, exerciseUsageEventResponse{ID: e.ID, Name: e.Name, Archived: e.Archived})
 	}
@@ -365,6 +460,8 @@ type taskDTO struct {
 	Key string `json:"Key,omitempty"`
 	// Requires are the keys of the tasks of the same variant this one waits for.
 	Requires []string `json:"Requires,omitempty"`
+	// WithPrevious puts the item on the same step as the one above it.
+	WithPrevious bool `json:"WithPrevious,omitempty"`
 	// Kind: practice (also when empty) or theory. A theory task has Content and no Difficulty, Check, Description,
 	// Placeholders or Hints.
 	Kind    string       `json:"Kind,omitempty" enums:"practice,theory"`
@@ -682,6 +779,8 @@ type deviceDTO struct {
 	// WaitReadyFile: the device counts as ready only once the application creates /run/ready inside it. A port
 	// published through the web proxy is checked automatically either way. Container devices only.
 	WaitReadyFile bool `json:"WaitReadyFile,omitempty"`
+	// SignIn (a node only; at most 8): what a learner needs to connect to the device.
+	SignIn []signInDTO `json:"SignIn,omitempty"`
 	// StartAfter (a node only; at most 8): ids of the nodes of the variant the laboratory starts this one after.
 	StartAfter []uuid.UUID `json:"StartAfter,omitempty"`
 	// The settings of a gateway (Type vpn_gateway or internet_gateway); no other device has them. A gateway has no image,
@@ -1097,12 +1196,14 @@ type versionResponse struct {
 	AdminNote   string            `json:"AdminNote"`
 	Label       string            `json:"Label"`
 	// Narrative is the cover and the story of the version.
-	Narrative   narrativeDTO `json:"Narrative"`
-	Variants    []variantDTO `json:"Variants"`
-	CreatedAt   time.Time    `json:"CreatedAt"`
-	CreatedBy   *uuid.UUID   `json:"CreatedBy"`
-	AuthorName  string       `json:"AuthorName"`
-	PublishedAt *time.Time   `json:"PublishedAt"`
+	Narrative narrativeDTO `json:"Narrative"`
+	// ExpectedMinutes is the author's estimate of the time the module takes (0: none).
+	ExpectedMinutes int          `json:"ExpectedMinutes"`
+	Variants        []variantDTO `json:"Variants"`
+	CreatedAt       time.Time    `json:"CreatedAt"`
+	CreatedBy       *uuid.UUID   `json:"CreatedBy"`
+	AuthorName      string       `json:"AuthorName"`
+	PublishedAt     *time.Time   `json:"PublishedAt"`
 	// Resources: the totals of the version (min and max over its variants, per variant), the devices outside
 	// the platform frame and whether the task is resource-heavy.
 	Resources versionResourcesResponse `json:"Resources"`
@@ -1161,6 +1262,8 @@ type saveDraftRequest struct {
 	Variants []variantDTO `json:"Variants" binding:"dive"`
 	// Narrative is optional: absent keeps the cover and the story of the working copy.
 	Narrative *narrativeDTO `json:"Narrative"`
+	// ExpectedMinutes is optional: absent keeps the estimate of the working copy, 0 clears it.
+	ExpectedMinutes *int `json:"ExpectedMinutes" binding:"omitempty,min=0,max=480"`
 }
 
 func placeholdersFromDTO(in []placeholderDTO) []exerciseModel.Placeholder {
@@ -1266,14 +1369,15 @@ func (d variantDTO) copyOf() uuid.NullUUID {
 
 func (d taskDTO) toDomain() exerciseModel.Task {
 	out := exerciseModel.Task{
-		Name:        d.Name,
-		Description: d.Description,
-		Difficulty:  exerciseModel.Difficulty(d.Difficulty),
-		Key:         d.Key,
-		Requires:    d.Requires,
-		Kind:        exerciseModel.TaskKind(d.Kind),
-		Content:     contentToDomain(d.Content),
-		Check:       d.Check.toDomain(),
+		Name:         d.Name,
+		Description:  d.Description,
+		Difficulty:   exerciseModel.Difficulty(d.Difficulty),
+		Key:          d.Key,
+		Requires:     d.Requires,
+		WithPrevious: d.WithPrevious,
+		Kind:         exerciseModel.TaskKind(d.Kind),
+		Content:      contentToDomain(d.Content),
+		Check:        d.Check.toDomain(),
 	}
 	if d.ID != nil {
 		out.ID = *d.ID
@@ -1492,6 +1596,7 @@ func (d topologyDTO) toDomain() exerciseModel.Topology {
 			ResourcePreset: dev.ResourcePreset,
 			WaitReadyFile:  dev.WaitReadyFile,
 			StartAfter:     dev.StartAfter,
+			SignIn:         signInToModel(dev.SignIn),
 
 			DHCP: dev.DHCP, DNS: dev.DNS, ReverseConnections: dev.ReverseConnections,
 		}
@@ -1631,9 +1736,10 @@ func variantToDTO(v exerciseModel.Variant) variantDTO {
 func taskToDTO(t exerciseModel.Task) taskDTO {
 	out := taskDTO{
 		Name: t.Name, Description: t.Description, Difficulty: string(t.Difficulty), Kind: string(t.Kind), Content: contentToDTO(t.Content),
-		Key:      t.Key,
-		Requires: t.Requires,
-		Check:    checkToDTO(t.Check),
+		Key:          t.Key,
+		Requires:     t.Requires,
+		WithPrevious: t.WithPrevious,
+		Check:        checkToDTO(t.Check),
 	}
 	if t.ID != uuid.Nil {
 		id := t.ID
@@ -1667,6 +1773,7 @@ func topologyToDTO(t exerciseModel.Topology) topologyDTO {
 			ResourcePreset: dev.ResourcePreset,
 			WaitReadyFile:  dev.WaitReadyFile,
 			StartAfter:     dev.StartAfter,
+			SignIn:         signInFromModel(dev.SignIn),
 
 			DHCP: dev.DHCP, DNS: dev.DNS, ReverseConnections: dev.ReverseConnections,
 		}
@@ -1741,7 +1848,7 @@ func elevationPtr(e *exerciseUseCase.ElevationView) *elevationResponse {
 
 func versionToResponse(v exerciseUseCase.VersionView) versionResponse {
 	return versionResponse{
-		Cover: v.Cover, ID: v.ID, ExerciseID: v.ExerciseID, Status: v.Status, AdminNote: v.AdminNote, Label: v.Label, Narrative: narrativeToDTO(v.Narrative, v.FileHashes),
+		Cover: v.Cover, ID: v.ID, ExerciseID: v.ExerciseID, Status: v.Status, AdminNote: v.AdminNote, Label: v.Label, ExpectedMinutes: v.ExpectedMinutes, Narrative: narrativeToDTO(v.Narrative, v.FileHashes),
 		Name: v.Name, Description: v.Description, Tags: taskNames(v.Tags),
 		Variants:  withFileSizes(withContentHashes(variantsToDTO(v.Variants), v.SecretGroups, v.FileHashes), v.FileSizes),
 		CreatedAt: v.CreatedAt, CreatedBy: v.CreatedBy, AuthorName: v.AuthorName, PublishedAt: v.PublishedAt,
@@ -1821,4 +1928,31 @@ func taskNames(names []string) []string {
 		return []string{}
 	}
 	return names
+}
+
+// signInDTO is one sign-in entry of a device. Note is the author's own.
+type signInDTO struct {
+	Name     string `json:"Name"`
+	Port     int32  `json:"Port,omitempty"`
+	User     string `json:"User,omitempty"`
+	Password string `json:"Password,omitempty"`
+	Command  string `json:"Command,omitempty"`
+	Find     bool   `json:"Find,omitempty"`
+	Note     string `json:"Note,omitempty"`
+}
+
+func signInToModel(list []signInDTO) []exerciseModel.SignIn {
+	var out []exerciseModel.SignIn
+	for _, s := range list {
+		out = append(out, exerciseModel.SignIn(s))
+	}
+	return out
+}
+
+func signInFromModel(list []exerciseModel.SignIn) []signInDTO {
+	var out []signInDTO
+	for _, s := range list {
+		out = append(out, signInDTO(s))
+	}
+	return out
 }

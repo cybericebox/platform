@@ -20,6 +20,7 @@ type Queries interface {
 		arg postgres.DashboardEventsWithoutReservationParams,
 	) ([]postgres.DashboardEventsWithoutReservationRow, error)
 	DashboardPendingElevations(ctx context.Context) (postgres.DashboardPendingElevationsRow, error)
+	DashboardWaitingProposals(ctx context.Context) (postgres.DashboardWaitingProposalsRow, error)
 	DashboardOpenErrors(
 		ctx context.Context,
 		rowLimit int32,
@@ -29,10 +30,6 @@ type Queries interface {
 		ctx context.Context,
 		arg postgres.DashboardCurrentEventsParams,
 	) ([]postgres.DashboardCurrentEventsRow, error)
-	DashboardTrends(
-		ctx context.Context,
-		arg postgres.DashboardTrendsParams,
-	) ([]postgres.DashboardTrendsRow, error)
 }
 
 type Repository struct{ q Queries }
@@ -117,6 +114,19 @@ func (r *Repository) PendingElevations(ctx context.Context) (int64, *time.Time, 
 	return row.Total, &oldest, nil
 }
 
+// WaitingProposals counts the offers that wait for a decision and tells since when the oldest does.
+func (r *Repository) WaitingProposals(ctx context.Context) (int64, *time.Time, error) {
+	row, err := r.q.DashboardWaitingProposals(ctx)
+	if err != nil {
+		return 0, nil, err
+	}
+	if row.Total == 0 {
+		return 0, nil, nil
+	}
+	oldest := row.OldestAt
+	return row.Total, &oldest, nil
+}
+
 // OpenErrors lists the open error groups, the latest first.
 func (r *Repository) OpenErrors(ctx context.Context, limit int32) (ItemList, error) {
 	rows, err := r.q.DashboardOpenErrors(ctx, limit)
@@ -142,11 +152,14 @@ func (r *Repository) MailErrors(ctx context.Context, since time.Time) (int64, er
 
 // CurrentEvent is an event that runs now or starts soon.
 type CurrentEvent struct {
-	ID                                            uuid.UUID
-	Name, Tag                                     string
-	StartAt                                       time.Time
-	FinishAt                                      *time.Time
-	Running                                       bool
+	ID        uuid.UUID
+	Name, Tag string
+	StartAt   time.Time
+	FinishAt  *time.Time
+	Running   bool
+	// LifecycleStatus and Pending are what the events list shows the state of an event from.
+	LifecycleStatus                               int16
+	Pending                                       bool
 	Participants, Teams, StandsReady, StandsTotal int64
 }
 
@@ -166,48 +179,22 @@ func (r *Repository) CurrentEvents(
 	out := make([]CurrentEvent, 0, len(rows))
 	for _, row := range rows {
 		item := CurrentEvent{
-			ID:           row.ID,
-			Name:         row.Name,
-			Tag:          row.Tag,
-			StartAt:      row.StartAt,
-			Running:      row.Running,
-			Participants: row.Participants,
-			Teams:        row.Teams,
-			StandsReady:  row.StandsReady,
-			StandsTotal:  row.StandsTotal,
+			ID:              row.ID,
+			Name:            row.Name,
+			Tag:             row.Tag,
+			StartAt:         row.StartAt,
+			Running:         row.Running,
+			Participants:    row.Participants,
+			Teams:           row.Teams,
+			StandsReady:     row.StandsReady,
+			StandsTotal:     row.StandsTotal,
+			LifecycleStatus: row.LifecycleStatus, Pending: row.Pending,
 		}
 		if row.FinishAt.Valid {
 			finish := row.FinishAt.Time
 			item.FinishAt = &finish
 		}
 		out = append(out, item)
-	}
-	return out, nil
-}
-
-// TrendDay is one day of the trends.
-type TrendDay struct {
-	Day                                time.Time
-	Registrations, ActiveUsers, Solves int64
-}
-
-// Trends reads days daily points from the day on.
-func (r *Repository) Trends(ctx context.Context, from time.Time, days int32) ([]TrendDay, error) {
-	rows, err := r.q.DashboardTrends(ctx, postgres.DashboardTrendsParams{FromDay: from, Days: days})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]TrendDay, 0, len(rows))
-	for _, row := range rows {
-		out = append(
-			out,
-			TrendDay{
-				Day:           row.Day,
-				Registrations: row.Registrations,
-				ActiveUsers:   row.ActiveUsers,
-				Solves:        row.Solves,
-			},
-		)
 	}
 	return out, nil
 }

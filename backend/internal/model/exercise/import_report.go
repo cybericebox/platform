@@ -82,6 +82,8 @@ const (
 	ImportWarnUsedByEvents = "used_by_events"
 	// ImportWarnRemovedHasAttempts: a task that leaves has recorded answers in an event.
 	ImportWarnRemovedHasAttempts = "removed_task_has_attempts"
+	// ImportWarnRemovedElsewhere: the same, in events the person may not see: only their number is told.
+	ImportWarnRemovedElsewhere = "removed_task_has_attempts_elsewhere"
 	// ImportWarnRunningLabs: laboratories of the exercise are running.
 	ImportWarnRunningLabs = "running_labs"
 	// WarnAttachmentsInSomeVariants (content_warnings.go) is reported here too, one per subtask, and the warnings of
@@ -130,6 +132,8 @@ type ImportUsageEvent struct {
 // moves to a published version only when its organizer updates the attachment.
 type ImportUsage struct {
 	Events []ImportUsageEvent `json:"Events"`
+	// OtherEvents use the exercise too; the person who imports may not see them.
+	OtherEvents int `json:"OtherEvents"`
 	// TestDeploys are the test labs of the exercise that are leased now (any author).
 	TestDeploys int `json:"TestDeploys"`
 }

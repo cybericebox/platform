@@ -37,14 +37,13 @@ func (h *Handler) initEvents(router *gin.RouterGroup) {
 
 type (
 	eventsResponse struct {
-		Period      periodResponse          `json:"Period"`
-		Totals      eventsTotalsResponse    `json:"Totals"`
-		Series      []eventDayResponse      `json:"Series"`
-		Statuses    []eventStatusResponse   `json:"Statuses"`
-		Events      []eventRowResponse      `json:"Events"`
-		EventsTotal int64                   `json:"EventsTotal"`
-		EventsLimit int                     `json:"EventsLimit"`
-		Upcoming    []upcomingEventResponse `json:"Upcoming"`
+		Period      periodResponse        `json:"Period"`
+		Totals      eventsTotalsResponse  `json:"Totals"`
+		Series      []eventDayResponse    `json:"Series"`
+		Statuses    []eventStatusResponse `json:"Statuses"`
+		Events      []eventRowResponse    `json:"Events"`
+		EventsTotal int64                 `json:"EventsTotal"`
+		EventsLimit int                   `json:"EventsLimit"`
 	}
 
 	eventsTotalsResponse struct {
@@ -83,15 +82,8 @@ type (
 		Solves          int64      `json:"Solves"`
 		TeamsSolved     int64      `json:"TeamsSolved"`
 		CompletionRate  float64    `json:"CompletionRate"`
-	}
-
-	upcomingEventResponse struct {
-		ID            uuid.UUID `json:"ID"`
-		Tag           string    `json:"Tag"`
-		Name          string    `json:"Name"`
-		StartAt       time.Time `json:"StartAt"`
-		Published     bool      `json:"Published"`
-		Registrations int64     `json:"Registrations"`
+		// FairPlayFindings is null for who may not see fair play findings.
+		FairPlayFindings *int64 `json:"FairPlayFindings"`
 	}
 )
 
@@ -104,7 +96,6 @@ func toEventsResponse(v platformAnalyticsUseCase.EventsView) eventsResponse {
 		Events:      make([]eventRowResponse, 0, len(v.Events)),
 		EventsTotal: v.EventsTotal,
 		EventsLimit: v.EventsLimit,
-		Upcoming:    make([]upcomingEventResponse, 0, len(v.Upcoming)),
 	}
 	for _, d := range v.Series {
 		out.Series = append(out.Series, eventDayResponse(d))
@@ -115,25 +106,23 @@ func toEventsResponse(v platformAnalyticsUseCase.EventsView) eventsResponse {
 	for _, e := range v.Events {
 		out.Events = append(out.Events, toEventRowResponse(e))
 	}
-	for _, n := range v.Upcoming {
-		out.Upcoming = append(out.Upcoming, upcomingEventResponse(n))
-	}
 	return out
 }
 
 func toEventRowResponse(e platformAnalyticsUseCase.EventRowView) eventRowResponse {
 	row := eventRowResponse{
-		ID:              e.ID,
-		Tag:             e.Tag,
-		Name:            e.Name,
-		Status:          e.Status,
-		FinishAt:        e.FinishAt,
-		DurationSeconds: e.DurationSeconds,
-		Participants:    e.Participants,
-		Teams:           e.Teams,
-		Solves:          e.Solves,
-		TeamsSolved:     e.TeamsSolved,
-		CompletionRate:  e.CompletionRate,
+		ID:               e.ID,
+		Tag:              e.Tag,
+		Name:             e.Name,
+		Status:           e.Status,
+		FinishAt:         e.FinishAt,
+		DurationSeconds:  e.DurationSeconds,
+		Participants:     e.Participants,
+		Teams:            e.Teams,
+		Solves:           e.Solves,
+		TeamsSolved:      e.TeamsSolved,
+		CompletionRate:   e.CompletionRate,
+		FairPlayFindings: e.FairPlayFindings,
 	}
 	if !e.StartAt.IsZero() {
 		start := e.StartAt
@@ -144,7 +133,7 @@ func toEventRowResponse(e platformAnalyticsUseCase.EventRowView) eventRowRespons
 
 // events godoc
 // @Summary Platform analytics: events
-// @Description Events created and started and registrations per day of the period, events by lifecycle status, the newest events of the period with participants, teams, solves, completion rate and duration (at most EventsLimit; EventsTotal is the full count), and the next scheduled events. Aggregates only, the moderators team is not counted.
+// @Description Events created and started and registrations per day of the period, events by lifecycle status, the newest events of the period with participants, teams, solves, completion rate and duration (at most EventsLimit; EventsTotal is the full count), and the the newest events. Aggregates only, the moderators team is not counted.
 // @Tags platform-analytics
 // @Produce json
 // @Param from query string false "period start (RFC 3339); omitted means all time"
@@ -164,10 +153,10 @@ func (h *Handler) events(ctx *gin.Context) {
 
 // exportEvents godoc
 // @Summary Export a table of the events analytics as CSV (UTF-8 with BOM)
-// @Description table=events (the per-event table), table=series (per day) or table=upcoming (next scheduled events).
+// @Description table=events (the per-event table) or table=series (per day).
 // @Tags platform-analytics
 // @Produce text/csv
-// @Param table query string true "events, series or upcoming"
+// @Param table query string true "events or series"
 // @Param from query string false "period start (RFC 3339); omitted means all time"
 // @Param to query string false "period end, exclusive (RFC 3339); omitted means now"
 // @Param status query []string false "table=events: lifecycle status, repeated" collectionFormat(multi)
@@ -176,7 +165,7 @@ func (h *Handler) events(ctx *gin.Context) {
 func (h *Handler) exportEvents(ctx *gin.Context) {
 	table := ctx.Query("table")
 	switch table {
-	case "events", "series", "upcoming":
+	case "events", "series":
 	default:
 		response.AbortWithError(ctx, platformAnalyticsModel.ErrPlatformAnalyticsTableUnknown.Err())
 		return
@@ -210,11 +199,6 @@ func (h *Handler) exportEvents(ctx *gin.Context) {
 		_ = w.Write([]string{usertext.ColDayUTC, usertext.ColEventsCreated, usertext.ColEventsStarted, usertext.ColRegistrations})
 		for _, d := range v.Series {
 			_ = w.Write([]string{csvDay(d.Day), csvInt(d.EventsCreated), csvInt(d.EventsStarted), csvInt(d.Registrations)})
-		}
-	case "upcoming":
-		_ = w.Write([]string{usertext.ColEvent, usertext.ColTag, usertext.ColStartShortUTC, usertext.ColPublished, usertext.ColRegistrations})
-		for _, n := range v.Upcoming {
-			_ = w.Write([]string{csvText(n.Name), csvText(n.Tag), csvTime(n.StartAt), csvBool(n.Published), csvInt(n.Registrations)})
 		}
 	default:
 		_ = w.Write([]string{usertext.ColEvent, usertext.ColTag, usertext.ColStatus, usertext.ColStartShortUTC, usertext.ColFinishShortUTC, usertext.ColParticipants, usertext.ColTeams, usertext.ColSolveCount, usertext.ColTeamsWithSolve, usertext.ColTeamsWithSolveShare, usertext.ColDurationSeconds})

@@ -13,8 +13,6 @@ const (
 	// eventsTableLimit bounds the per-event table: the newest events of the
 	// period; EventsView.EventsTotal tells how many there are.
 	eventsTableLimit = 200
-	// upcomingLimit is how many scheduled events the upcoming list shows.
-	upcomingLimit = 10
 )
 
 // EventsStore is the read port of the events section.
@@ -22,7 +20,6 @@ type EventsStore interface {
 	EventSeries(ctx context.Context, from, to time.Time) ([]platformAnalyticsRepo.EventDay, error)
 	EventStatuses(ctx context.Context, from, to, asOf time.Time) ([]platformAnalyticsRepo.EventStatusCount, error)
 	Events(ctx context.Context, from, to, asOf time.Time, limit int32) ([]platformAnalyticsRepo.EventRow, int64, error)
-	UpcomingEvents(ctx context.Context, asOf time.Time, limit int32) ([]platformAnalyticsRepo.UpcomingEvent, error)
 }
 
 // eventStatusOrder lists the lifecycle statuses in the order the report shows
@@ -59,16 +56,21 @@ func EventStatusName(status int16) string {
 }
 
 // GetEvents is the "Events" report: events and registrations over the period,
-// events by lifecycle status, the newest events with their aggregates, and the
-// next scheduled events. Aggregates only.
+// events by lifecycle status and the newest events with their aggregates.
+// Aggregates only.
 func (u *PlatformAnalyticsUseCase) GetEvents(ctx context.Context, from, to *time.Time) (EventsView, error) {
 	period, err := u.period(from, to)
 	if err != nil {
 		return EventsView{}, err
 	}
-	return cached(ctx, u, "events:"+period.Key(), func(ctx context.Context) (EventsView, error) {
+	view, err := cached(ctx, u, "events:"+period.Key(), func(ctx context.Context) (EventsView, error) {
 		return u.loadEvents(ctx, period)
 	})
+	if err != nil {
+		return EventsView{}, err
+	}
+	view.Events, err = u.withFairPlay(ctx, view.Events)
+	return view, err
 }
 
 func (u *PlatformAnalyticsUseCase) loadEvents(ctx context.Context, period platformAnalyticsModel.Period) (EventsView, error) {
@@ -85,15 +87,11 @@ func (u *PlatformAnalyticsUseCase) loadEvents(ctx context.Context, period platfo
 	if err != nil {
 		return EventsView{}, fail(err, "Failed to read the events")
 	}
-	upcoming, err := u.store.UpcomingEvents(ctx, asOf, upcomingLimit)
-	if err != nil {
-		return EventsView{}, fail(err, "Failed to read the upcoming events")
-	}
-	return buildEventsView(period, series, statuses, rows, total, upcoming), nil
+	return buildEventsView(period, series, statuses, rows, total), nil
 }
 
 func buildEventsView(period platformAnalyticsModel.Period, series []platformAnalyticsRepo.EventDay, statuses []platformAnalyticsRepo.EventStatusCount,
-	rows []platformAnalyticsRepo.EventRow, total int64, upcoming []platformAnalyticsRepo.UpcomingEvent) EventsView {
+	rows []platformAnalyticsRepo.EventRow, total int64) EventsView {
 	view := EventsView{
 		Period:      period,
 		Series:      make([]EventDayView, 0, len(series)),
@@ -101,7 +99,6 @@ func buildEventsView(period platformAnalyticsModel.Period, series []platformAnal
 		Events:      make([]EventRowView, 0, len(rows)),
 		EventsTotal: total,
 		EventsLimit: eventsTableLimit,
-		Upcoming:    make([]UpcomingEventView, 0, len(upcoming)),
 	}
 	for _, day := range series {
 		view.Series = append(view.Series, EventDayView{Day: day.Day, EventsCreated: day.EventsCreated, EventsStarted: day.EventsStarted, Registrations: day.Registrations})
@@ -120,11 +117,6 @@ func buildEventsView(period platformAnalyticsModel.Period, series []platformAnal
 	}
 	for _, row := range rows {
 		view.Events = append(view.Events, eventRowView(row))
-	}
-	for _, next := range upcoming {
-		view.Upcoming = append(view.Upcoming, UpcomingEventView{
-			ID: next.ID, Tag: next.Tag, Name: next.Name, StartAt: next.StartAt, Published: next.Published, Registrations: next.Registrations,
-		})
 	}
 	return view
 }

@@ -139,6 +139,9 @@ func (u *PlatformAnalyticsUseCase) GetEventsTable(
 	for _, row := range rows {
 		out.Rows = append(out.Rows, eventRowView(row))
 	}
+	if out.Rows, err = u.withFairPlay(ctx, out.Rows); err != nil {
+		return EventsTable{}, err
+	}
 	return out, nil
 }
 

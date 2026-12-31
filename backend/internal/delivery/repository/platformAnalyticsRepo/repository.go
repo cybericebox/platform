@@ -10,6 +10,7 @@ type Queries interface {
 	UsersQueries
 	EventsQueries
 	TasksQueries
+	CatalogQueries
 	InfrastructureQueries
 	InfrastructureKindQueries
 	MailQueries

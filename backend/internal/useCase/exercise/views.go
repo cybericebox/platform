@@ -109,7 +109,11 @@ type ExerciseScopeView struct {
 	// StateTask: the first task of the published version checked by the state of the lab, "" without one.
 	StateTask         string
 	PendingProposalID *uuid.UUID
-	Permissions       ExercisePermissions
+	// OpenToAllEvents: "all events" has the module (told to who sees the whole of it).
+	OpenToAllEvents bool
+	// OpenTo: the wide recipients the module is open to now ("events"); another one is one more key.
+	OpenTo      []string
+	Permissions ExercisePermissions
 }
 
 // SourcesView is what is shown of the sources: never their names or content.
@@ -149,25 +153,34 @@ type ExercisePermissions struct {
 	CanUse              bool
 	CanRequestResources bool
 	CanDownloadFiles    bool
+	// The access of a catalog module. CanViewAccess: the list of who has it is read. CanManageAccess (above): levels are
+	// given and taken. CanShareAccess: «May give access» is switched. CanHandOver: another author is named by the author.
+	// CanNameAuthor: one is named for a module left without. AccessUntil: the latest end the caller may give.
+	CanViewAccess, CanShareAccess, CanHandOver, CanNameAuthor bool
+	AccessUntil                                               *time.Time
 	// Inactive names the permissions above that are held and wait for a second factor.
 	Inactive []string
 }
 
-// ProposalView is one proposal of an event exercise to the catalog.
+// ProposalView is one offer of a published version of a module to a wide recipient.
 type ProposalView struct {
-	ID                uuid.UUID
-	ExerciseID        uuid.UUID
-	ExerciseName      string
-	EventID           *uuid.UUID
-	EventName         string
-	Status            string // pending | approved | rejected
-	Note              string
-	ProposedBy        *uuid.UUID
-	ProposedByName    string
-	ProposedAt        time.Time
-	DecidedAt         *time.Time
-	DecisionNote      string
-	CatalogExerciseID *uuid.UUID
+	ID             uuid.UUID
+	ExerciseID     uuid.UUID
+	ExerciseName   string
+	Status         string // pending | approved | returned | rejected | withdrawn
+	Recipient      string // all_events
+	VersionID      *uuid.UUID
+	Version        int
+	VersionAt      *time.Time
+	Note           string
+	ProposedBy     *uuid.UUID
+	ProposedByName string
+	ProposedAt     time.Time
+	DecidedAt      *time.Time
+	DecidedByName  string
+	DecisionNote   string
+	// CanAccept: the offer waits and the person may accept it. False for who decides means it is their own.
+	CanAccept bool
 }
 
 func scopeName(s exerciseModel.Scope) string {
@@ -236,6 +249,8 @@ type ExerciseAuthorSuggestion struct {
 // the exercise is attached.
 type ExerciseUsage struct {
 	Events []ExerciseUsageEvent
+	// OtherEvents use it too, but the person may not see them.
+	OtherEvents int
 }
 
 // VersionVariantStats is the grow-only issue and solve counters of one version's variants.
@@ -254,6 +269,8 @@ type VariantStats struct {
 	Issued    int64
 	Solved    int64
 	Tasks     []TaskSolves
+	// Shown is false while too few teams are counted: the figures are zero then.
+	Shown bool
 }
 
 // TaskSolves counts the teams that solved one subtask of a variant.
@@ -318,6 +335,8 @@ type VersionView struct {
 	Label       string
 	// Narrative is the cover and the story of the version.
 	Narrative exerciseModel.Narrative
+	// ExpectedMinutes is the author's estimate of the time the module takes (0: none).
+	ExpectedMinutes int
 
 	Variants []exerciseModel.Variant // secrets masked
 	// SecretGroups[variant][device][env] groups the stored secrets that hold the same value (1, 2, …; 0 for a plain
@@ -370,23 +389,24 @@ type VersionListItem struct {
 // mutates the entity the repository returned) before exposing them to callers.
 func toVersionView(v exerciseModel.ExerciseVersion) VersionView {
 	return VersionView{
-		ID:           v.ID,
-		ExerciseID:   v.ExerciseID,
-		Status:       string(v.Status),
-		Name:         v.Name,
-		Description:  v.Description,
-		Tags:         v.Tags,
-		AdminNote:    v.AdminNote,
-		Label:        v.Label,
-		Narrative:    v.Narrative,
-		Variants:     maskSecrets(v.Variants),
-		VariantCount: len(v.Variants),
-		CreatedAt:    v.CreatedAt,
-		CreatedBy:    uuidPtr(v.CreatedBy),
-		PublishedAt:  v.PublishedAt,
-		Revision:     v.Revision(),
-		UpdatedAt:    v.UpdatedAt,
-		UpdatedBy:    uuidPtr(v.UpdatedBy),
+		ID:              v.ID,
+		ExerciseID:      v.ExerciseID,
+		Status:          string(v.Status),
+		Name:            v.Name,
+		Description:     v.Description,
+		Tags:            v.Tags,
+		AdminNote:       v.AdminNote,
+		Label:           v.Label,
+		Narrative:       v.Narrative,
+		ExpectedMinutes: v.ExpectedMinutes,
+		Variants:        maskSecrets(v.Variants),
+		VariantCount:    len(v.Variants),
+		CreatedAt:       v.CreatedAt,
+		CreatedBy:       uuidPtr(v.CreatedBy),
+		PublishedAt:     v.PublishedAt,
+		Revision:        v.Revision(),
+		UpdatedAt:       v.UpdatedAt,
+		UpdatedBy:       uuidPtr(v.UpdatedBy),
 		// Computed from the stored content before it is masked.
 		MissingSecrets:    exerciseModel.MissingSecrets(v.Variants),
 		HasMissingSecrets: len(exerciseModel.MissingSecrets(v.Variants)) > 0,

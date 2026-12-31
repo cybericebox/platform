@@ -27,10 +27,7 @@ type EventsQueries interface {
 		context.Context,
 		postgres.ListPlatformAnalyticsEventsPageParams,
 	) ([]postgres.ListPlatformAnalyticsEventsPageRow, error)
-	ListPlatformAnalyticsUpcomingEvents(
-		context.Context,
-		postgres.ListPlatformAnalyticsUpcomingEventsParams,
-	) ([]postgres.ListPlatformAnalyticsUpcomingEventsRow, error)
+	CountFairplayFindingsByEvents(context.Context, []uuid.UUID) ([]postgres.CountFairplayFindingsByEventsRow, error)
 }
 
 type (
@@ -57,15 +54,6 @@ type (
 		StartAt                                  time.Time
 		FinishAt                                 *time.Time
 		Participants, Teams, Solves, TeamsSolved int64
-	}
-
-	// UpcomingEvent is a scheduled event that has not started.
-	UpcomingEvent struct {
-		ID            uuid.UUID
-		Tag, Name     string
-		StartAt       time.Time
-		Published     bool
-		Registrations int64
 	}
 )
 
@@ -112,22 +100,6 @@ func (r *Repository) Events(ctx context.Context, from, to, asOf time.Time, limit
 		})
 	}
 	return rows, total, nil
-}
-
-// UpcomingEvents reads the next scheduled events by start date.
-func (r *Repository) UpcomingEvents(ctx context.Context, asOf time.Time, limit int32) ([]UpcomingEvent, error) {
-	rows, err := r.q.ListPlatformAnalyticsUpcomingEvents(ctx, postgres.ListPlatformAnalyticsUpcomingEventsParams{AsOf: asOf, RowLimit: limit})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]UpcomingEvent, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, UpcomingEvent{
-			ID: row.EventID, Tag: row.Tag, Name: row.Name,
-			StartAt: row.StartAt, Published: row.Published, Registrations: row.Registrations,
-		})
-	}
-	return out, nil
 }
 
 // eventFinishOrNil maps the SQL "none" sentinel (the epoch) to nil.
@@ -191,4 +163,17 @@ func (r *Repository) EventsPage(
 		})
 	}
 	return rows, total, nil
+}
+
+// FairplayCounts is how many fair play findings each of the events has; an event without one is not in the map.
+func (r *Repository) FairplayCounts(ctx context.Context, eventIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
+	rows, err := r.q.CountFairplayFindingsByEvents(ctx, eventIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]int64, len(rows))
+	for _, row := range rows {
+		out[row.EventID] = row.Total
+	}
+	return out, nil
 }

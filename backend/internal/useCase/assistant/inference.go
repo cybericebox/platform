@@ -28,6 +28,10 @@ const (
 
 	ProtocolOpenAI    = "openai"
 	ProtocolAnthropic = "anthropic"
+
+	StandInMain = "main_model"
+	StandInRole = "other_role"
+	StandInNone = "left_out"
 )
 
 // inferenceTimeout bounds a read or a change; a check has the client's own, longer one.
@@ -40,8 +44,28 @@ type (
 		Supported, Changeable, KeySet                      bool
 		Source, Protocol, BaseURL, Model, Preset, Revision string
 		RoleModels                                         map[string]string
-		Roles                                              []string
-		UpdatedAt                                          *time.Time
+		// RoleServers are the roles that have a server of their own.
+		RoleServers map[string]RoleServerView
+		Roles       []string
+		// RoleList and RoleGroups describe the roles as the brain sends them, in its order. No key is known here.
+		RoleList   []RoleDescriptionView
+		RoleGroups []RoleGroupView
+		UpdatedAt  *time.Time
+	}
+
+	// RoleDescriptionView is one kind of work that may have a model of its own. Title and About are by language code.
+	RoleDescriptionView struct {
+		Key, Group   string
+		Title, About map[string]string
+		// StandIn is what does the work while the role has no model: StandInMain, StandInRole (then StandInRoleKey),
+		// StandInNone, or "" when the brain does not say.
+		StandIn, StandInRoleKey string
+		NeedsPictures, NotInUse bool
+	}
+
+	RoleGroupView struct {
+		Key   string
+		Title map[string]string
 	}
 
 	// InferenceInput is what to change; a nil field stays as it is. AccessKey prints only whether it is set.
@@ -54,8 +78,9 @@ type (
 		Preset     *string
 	}
 
-	// ModelCheck is the answer of one model; Problem "" says it answered.
-	ModelCheck struct{ Model, Problem string }
+	// ModelCheck is the answer of one model; Problem "" says it answered. Role names the role whose own server was
+	// asked, "" for the server of the setting.
+	ModelCheck struct{ Model, Problem, Role string }
 
 	// InferenceCheck is what a try of a change found, with the models the server says it has.
 	InferenceCheck struct {
@@ -87,13 +112,8 @@ func (in InferenceInput) change() (cbclient.InferenceChange, error) {
 	}
 	out := cbclient.InferenceChange{BaseURL: trimmed(in.BaseURL), AccessKey: in.AccessKey, Model: trimmed(in.Model), RoleModels: in.RoleModels, Preset: in.Preset}
 	if in.Protocol != nil {
-		var protocol brainv2.InferenceProtocol
-		switch *in.Protocol {
-		case ProtocolOpenAI:
-			protocol = brainv2.InferenceProtocol_INFERENCE_PROTOCOL_OPENAI
-		case ProtocolAnthropic:
-			protocol = brainv2.InferenceProtocol_INFERENCE_PROTOCOL_ANTHROPIC
-		default:
+		protocol, known := protocolValue(*in.Protocol)
+		if !known {
 			return out, refusedInference("Protocol", string(cbclient.InferenceProtocolRequired))
 		}
 		out.Protocol = &protocol
@@ -102,7 +122,16 @@ func (in InferenceInput) change() (cbclient.InferenceChange, error) {
 }
 
 func refusedInference(field, reason string) error {
-	return assistantModel.ErrBrainInference.WithPublicContext("field", field).WithPublicContext("reason", reason).Err()
+	return refusedRole("", field, reason)
+}
+
+// refusedRole says at which field, and of which role when it is one role's, a change is wrong.
+func refusedRole(role, field, reason string) error {
+	refused := assistantModel.ErrBrainInference.WithPublicContext("field", field).WithPublicContext("reason", reason)
+	if role != "" {
+		refused = refused.WithPublicContext("role", role)
+	}
+	return refused.Err()
 }
 
 var inferenceFields = map[cbclient.InferenceReason]string{
@@ -117,7 +146,7 @@ var inferenceFields = map[cbclient.InferenceReason]string{
 func inferenceError(err error) error {
 	switch reason := cbclient.InferenceReasonOf(err); {
 	case reason != "":
-		return refusedInference(inferenceFields[reason], string(reason))
+		return refusedRole(cbclient.InferenceRoleOf(err), inferenceFields[reason], string(reason))
 	case errors.Is(err, cbchat.ErrConflict):
 		return assistantModel.ErrBrainInferenceChanged.Err()
 	case errors.Is(err, cbchat.ErrUnreachable):
@@ -152,24 +181,46 @@ func inferenceView(in *brainv2.Inference) InferenceView {
 	out := InferenceView{
 		Supported: true, Changeable: in.GetChangeable(), KeySet: in.GetKeySet(), Source: InferenceNone, BaseURL: in.GetBaseUrl(),
 		Model: in.GetModel(), Preset: in.GetPreset(), Revision: in.GetRevision(), RoleModels: in.GetRoleModels(), Roles: in.GetRoles(),
+		RoleServers: map[string]RoleServerView{},
 	}
+	for role, server := range in.GetRoleServers() {
+		out.RoleServers[role] = RoleServerView{Protocol: protocolName(server.GetProtocol()), BaseURL: server.GetBaseUrl(), Model: server.GetModel(), KeySet: server.GetKeySet()}
+	}
+	out.RoleList, out.RoleGroups = describeRoles(in)
 	switch in.GetSource() {
 	case brainv2.InferenceSource_INFERENCE_SOURCE_DEFAULT:
 		out.Source = InferenceDefault
 	case brainv2.InferenceSource_INFERENCE_SOURCE_CLIENT:
 		out.Source = InferenceCustom
 	}
-	switch in.GetProtocol() {
-	case brainv2.InferenceProtocol_INFERENCE_PROTOCOL_OPENAI:
-		out.Protocol = ProtocolOpenAI
-	case brainv2.InferenceProtocol_INFERENCE_PROTOCOL_ANTHROPIC:
-		out.Protocol = ProtocolAnthropic
-	}
+	out.Protocol = protocolName(in.GetProtocol())
 	if in.GetUpdatedAt() != nil {
 		at := in.GetUpdatedAt().AsTime()
 		out.UpdatedAt = &at
 	}
 	return out
+}
+
+func describeRoles(in *brainv2.Inference) ([]RoleDescriptionView, []RoleGroupView) {
+	roles := make([]RoleDescriptionView, 0, len(in.GetRoleList()))
+	for _, role := range in.GetRoleList() {
+		view := RoleDescriptionView{Key: role.GetKey(), Group: role.GetGroup(), Title: role.GetTitle(), About: role.GetAbout(),
+			NeedsPictures: role.GetNeedsPictures(), NotInUse: role.GetNotInUse()}
+		switch without := role.GetWithoutModel().(type) {
+		case *brainv2.Role_MainModel:
+			view.StandIn = StandInMain
+		case *brainv2.Role_OtherRole:
+			view.StandIn, view.StandInRoleKey = StandInRole, without.OtherRole
+		case *brainv2.Role_LeftOut:
+			view.StandIn = StandInNone
+		}
+		roles = append(roles, view)
+	}
+	groups := make([]RoleGroupView, 0, len(in.GetRoleGroups()))
+	for _, group := range in.GetRoleGroups() {
+		groups = append(groups, RoleGroupView{Key: group.GetKey(), Title: group.GetTitle()})
+	}
+	return roles, groups
 }
 
 // Inference reads where the models come from now.
@@ -190,14 +241,30 @@ func (u *UseCase) Inference(ctx context.Context) (InferenceView, error) {
 	return inferenceView(now), nil
 }
 
-// SetInference changes the setting made at revision ifRevision.
+// SetInference changes the setting made at revision ifRevision. The models of roles it names are changed one by one ("" takes
+// a role's model away); a role it does not name keeps what it has.
 func (u *UseCase) SetInference(ctx context.Context, in InferenceInput, ifRevision string) (InferenceView, error) {
 	change, err := in.change()
 	if err != nil {
 		return InferenceView{}, err
 	}
 	return u.changeInference(ctx, func(ctx context.Context, client *cbclient.Client) (*brainv2.Inference, error) {
-		return client.SetInference(ctx, change, ifRevision)
+		if change.RoleModels == nil {
+			return client.SetInference(ctx, change, ifRevision)
+		}
+		roles, err := readRoles(ctx, client, ifRevision)
+		if err != nil {
+			return nil, err
+		}
+		for role, model := range change.RoleModels {
+			if model = strings.TrimSpace(model); model == "" {
+				delete(roles.models, role)
+			} else {
+				roles.models[role] = model
+			}
+		}
+		change.RoleModels = roles.models
+		return client.SetInference(ctx, change, roles.revision)
 	})
 }
 
@@ -234,6 +301,7 @@ var inferenceProblems = map[brainv2.InferenceProblem]string{
 	brainv2.InferenceProblem_INFERENCE_PROBLEM_LIMIT:          "limit",
 	brainv2.InferenceProblem_INFERENCE_PROBLEM_NOT_UNDERSTOOD: "not_understood",
 	brainv2.InferenceProblem_INFERENCE_PROBLEM_SERVER_FAILED:  "server_failed",
+	brainv2.InferenceProblem_INFERENCE_PROBLEM_NO_PICTURES:    "no_pictures",
 }
 
 // CheckInference tries a change out without keeping it; an empty one tries what works now.
@@ -249,6 +317,10 @@ func (u *UseCase) CheckInference(ctx context.Context, in InferenceInput) (Infere
 	if client == nil {
 		return InferenceCheck{}, assistantModel.ErrBrainInferenceUnsupported.Err()
 	}
+	return tryInference(ctx, client, change)
+}
+
+func tryInference(ctx context.Context, client *cbclient.Client, change cbclient.InferenceChange) (InferenceCheck, error) {
 	// The try asks every model and may take a minute; a page that went away does not cut it short halfway.
 	answer, err := client.CheckInference(ctx, change)
 	if err != nil {
@@ -260,7 +332,7 @@ func (u *UseCase) CheckInference(ctx context.Context, in InferenceInput) (Infere
 		if !known {
 			problem = "failed"
 		}
-		out.Checks = append(out.Checks, ModelCheck{Model: check.GetModel(), Problem: problem})
+		out.Checks = append(out.Checks, ModelCheck{Model: check.GetModel(), Problem: problem, Role: check.GetRole()})
 	}
 	return out, nil
 }

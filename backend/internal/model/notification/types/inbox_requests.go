@@ -86,7 +86,7 @@ func (proposalPayload) Marshal() (json.RawMessage, error) { return json.RawMessa
 
 func init() {
 	Register(applicationSubmittedPayload{})
-	for _, typ := range []NotificationType{inboxModel.TypeProposalSubmitted, inboxModel.TypeProposalApproved, inboxModel.TypeProposalRejected} {
+	for _, typ := range []NotificationType{inboxModel.TypeProposalSubmitted, inboxModel.TypeProposalApproved, inboxModel.TypeProposalRejected, inboxModel.TypeProposalReturned, inboxModel.TypeSharingClosed} {
 		Register(proposalPayload{Type: typ})
 	}
 	for _, typ := range []NotificationType{inboxModel.TypeElevationRequested, inboxModel.TypeElevationApproved, inboxModel.TypeElevationRejected} {

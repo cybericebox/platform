@@ -9,6 +9,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
+
 	"github.com/cybericebox/platform/backend/internal/authz/rights"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
 	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
@@ -97,12 +99,19 @@ func (u *ExerciseUseCase) decorateView(ctx context.Context, actor Actor, view Ex
 	if err != nil {
 		return ExerciseView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get exercise").Err()
 	}
-	extras, err := u.exercises.CardExtras(ctx, []uuid.UUID{view.ID})
+	viewer, err := u.viewerFilter(ctx, actor)
+	if err != nil {
+		return ExerciseView{}, err
+	}
+	extras, err := u.exercises.CardExtras(ctx, []uuid.UUID{view.ID}, viewer)
 	if err != nil {
 		return ExerciseView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to decorate exercise").Err()
 	}
 	applyExtras(&view.ExerciseScopeView, extras[view.ID])
 	if view.Permissions, err = u.permissionsFor(ctx, actor, e); err != nil {
+		return ExerciseView{}, err
+	}
+	if err = u.accessCard(ctx, actor, e, &view.Permissions); err != nil {
 		return ExerciseView{}, err
 	}
 	if err = u.applyAccessEvents(ctx, actor, []*ExerciseScopeView{&view.ExerciseScopeView}, []uuid.UUID{e.ID}); err != nil {
@@ -112,7 +121,38 @@ func (u *ExerciseUseCase) decorateView(ctx context.Context, actor Actor, view Ex
 		return ExerciseView{}, err
 	}
 	applyByPermission([]*ExerciseScopeView{&view.ExerciseScopeView}, []uuid.UUID{e.ID}, extras)
+	if extras[view.ID].WideOnly {
+		if err = u.showAcceptedVersion(ctx, actor, e, &view); err != nil {
+			return ExerciseView{}, err
+		}
+	}
 	return view, nil
+}
+
+// showAcceptedVersion puts the card of a module reached only through "all events" on the accepted version: the columns
+// of the module follow the latest publication, which this reader does not have.
+func (u *ExerciseUseCase) showAcceptedVersion(ctx context.Context, actor Actor, e exerciseModel.Exercise, view *ExerciseView) error {
+	versionID, _, err := u.exercises.ViewerVersion(ctx, e.ID, actor.UserID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to check exercise access").Err()
+	}
+	version, err := u.exercises.GetVersion(ctx, versionID)
+	if err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) {
+			return exerciseModel.ErrExerciseNotFound.Err()
+		}
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to get the accepted version").Err()
+	}
+	view.Name, view.Description, view.Tags = version.Name, version.Description, version.Tags
+	view.PublishedVersionID, view.DraftVersionID, view.HasChanges = &version.ID, nil, false
+	view.DraftRevision, view.DraftUpdatedAt, view.DraftUpdatedBy, view.DraftUpdatedByName = "", nil, nil, ""
+	view.UpdatedBy, view.UpdatedByName, view.PendingProposalID = nil, "", nil
+	if version.PublishedAt != nil {
+		view.UpdatedAt = *version.PublishedAt
+	}
+	view.Cover = cover(e, view.Name, view.Tags, view.Description)
+	view.Permissions.CanUse = true
+	return nil
 }
 
 // applyByPermission says which modules keep sources, to whoever may edit them, and takes the mark of a never published
@@ -181,9 +221,19 @@ func applyExtras(v *ExerciseScopeView, extras exerciseRepo.CardExtras) {
 	v.Infrastructure = extras.Infrastructure
 	v.Fit, v.StateTask = extras.Fit, extras.StateTask
 	v.PendingProposalID = uuidPtr(extras.PendingProposalID)
+	v.OpenToAllEvents = extras.OpenToAll && !extras.WideOnly
+	v.OpenTo = openTo(extras.OpenToAll)
 	if v.ForkedFrom != nil {
 		v.ForkedFrom.ExerciseName = extras.ForkedFromName
 	}
+}
+
+// openTo names the wide recipients a module is open to now; a waiting offer is not one of them.
+func openTo(allEvents bool) []string {
+	if allEvents {
+		return []string{OpenToEvents}
+	}
+	return []string{}
 }
 
 // ListExercisesFor lists what the caller may read (admins: everything) with
@@ -201,7 +251,7 @@ func (u *ExerciseUseCase) ListExercisesFor(ctx context.Context, actor Actor, f E
 	for _, item := range result.Exercises {
 		ids = append(ids, item.ID)
 	}
-	extras, err := u.exercises.CardExtras(ctx, ids)
+	extras, err := u.exercises.CardExtras(ctx, ids, viewer)
 	if err != nil {
 		return ExercisesListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to decorate exercises").Err()
 	}
@@ -209,6 +259,12 @@ func (u *ExerciseUseCase) ListExercisesFor(ctx context.Context, actor Actor, f E
 	for i := range result.Exercises {
 		item := &result.Exercises[i]
 		applyExtras(&item.ExerciseScopeView, extras[item.ID])
+		x := extras[item.ID]
+		if !x.WideOnly {
+			item.OpenToAllEvents = x.OpenToAll
+		}
+		// The list says it of every row it shows, so that it agrees with its own filter and order.
+		item.OpenTo = openTo(x.OpenToAll)
 		entity := listItemEntity(*item)
 		if item.Permissions, err = u.permissionsFor(ctx, actor, entity); err != nil {
 			return ExercisesListResult{}, err
@@ -217,6 +273,11 @@ func (u *ExerciseUseCase) ListExercisesFor(ctx context.Context, actor Actor, f E
 			// A published-only reader never learns about the working copy
 			// (Status already ignores it in SQL).
 			item.HasDraft = false
+		}
+		if extras[item.ID].WideOnly {
+			// Reached only through "all events": the row shows the accepted version and nothing newer.
+			item.UpdatedAt, item.PendingProposalID, item.HasPublished = item.CreatedAt, nil, true
+			item.Permissions.CanUse = true
 		}
 		views = append(views, &item.ExerciseScopeView)
 	}
@@ -276,7 +337,7 @@ func (u *ExerciseUseCase) listExercises(ctx context.Context, f ExercisesFilter, 
 	if f.Page > 0 {
 		sortBy := f.SortBy
 		switch sortBy {
-		case "name", "tags", "status", "updated", "author", "difficulty", "subtasks", "variants":
+		case "name", "tags", "status", "updated", "author", "difficulty", "subtasks", "variants", "openTo":
 		default:
 			sortBy = "updated"
 		}
@@ -293,8 +354,8 @@ func (u *ExerciseUseCase) listExercises(ctx context.Context, f ExercisesFilter, 
 			Search: f.Search, Tags: tags, TagsAll: normalizeTagFilter(f.TagsAll), TagsNone: normalizeTagFilter(f.TagsNone),
 			AuthorIDs: f.AuthorIDs, Statuses: statuses, Archived: pageArchived,
 			DifficultyMin: difficultyBound(f.DifficultyMin), DifficultyMax: difficultyBound(f.DifficultyMax),
-			Difficulties: difficultyLevels(f.Difficulties),
-			SortBy:       sortBy, SortDir: sortDir, Limit: int32(limit), Offset: int32(offset), Visibility: visibility,
+			Difficulties: difficultyLevels(f.Difficulties), OpenTo: f.OpenTo,
+			SortBy: sortBy, SortDir: sortDir, Limit: int32(limit), Offset: int32(offset), Visibility: visibility,
 		}
 		exercises, err := u.exercises.ListPage(ctx, params)
 		if err != nil {
@@ -580,8 +641,21 @@ func (u *ExerciseUseCase) GetExerciseUsage(ctx context.Context, id uuid.UUID) (E
 	if err != nil {
 		return ExerciseUsage{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list exercise usage").Err()
 	}
+	// An event the person may not see is only counted.
+	var userID uuid.UUID
+	if claims, ok := rbac.CurrentUserSessionFromContext(ctx); ok {
+		userID = claims.UserID
+	}
+	seen, err := u.eventScopes(ctx, userID, rights.EventSee)
+	if err != nil {
+		return ExerciseUsage{}, err
+	}
 	out := ExerciseUsage{Events: make([]ExerciseUsageEvent, 0, len(events))}
 	for _, e := range events {
+		if !seesEvent(seen, e.ID) {
+			out.OtherEvents++
+			continue
+		}
 		out.Events = append(out.Events, ExerciseUsageEvent{ID: e.ID, Name: e.Name, Archived: e.Archived})
 	}
 	return out, nil

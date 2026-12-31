@@ -354,13 +354,39 @@ func (q *Queries) GetEventExerciseByID(ctx context.Context, arg GetEventExercise
 	return i, err
 }
 
+const getModuleVersionForEvent = `-- name: GetModuleVersionForEvent :one
+SELECT COALESCE(exercise_usable_version($1, $2, $3),
+                '00000000-0000-0000-0000-000000000000')::uuid AS version_id,
+       exercise_usable_directly($1, $2, $3)::boolean AS directly
+`
+
+type GetModuleVersionForEventParams struct {
+	ExerciseID uuid.UUID `json:"exercise_id"`
+	UserID     uuid.UUID `json:"user_id"`
+	EventID    uuid.UUID `json:"event_id"`
+}
+
+type GetModuleVersionForEventRow struct {
+	VersionID uuid.UUID `json:"version_id"`
+	Directly  bool      `json:"directly"`
+}
+
+// The version of the module the person may connect to the event now (none: they may not), and whether they have it by
+// their own grounds, with every published version.
+func (q *Queries) GetModuleVersionForEvent(ctx context.Context, arg GetModuleVersionForEventParams) (GetModuleVersionForEventRow, error) {
+	row := q.db.QueryRow(ctx, getModuleVersionForEvent, arg.ExerciseID, arg.UserID, arg.EventID)
+	var i GetModuleVersionForEventRow
+	err := row.Scan(&i.VersionID, &i.Directly)
+	return i, err
+}
+
 const listEventCatalog = `-- name: ListEventCatalog :many
-SELECT ex.id, published.name, published.description, published.tags, ex.scope, ex.published_version_id::uuid AS published_version_id,
-       exercise_has_infrastructure(ex.id)::boolean AS infrastructure,
-       COALESCE(NULLIF(exercise_version_fit(ex.published_version_id), 'mixed'), '')::text AS fit,
-       exercise_version_without_flag(ex.published_version_id)::integer AS without_flag,
+SELECT ex.id, published.name, published.description, published.tags, ex.scope, published.id::uuid AS published_version_id,
+       COALESCE(exercise_variants_have_infrastructure(published.variants), false)::boolean AS infrastructure,
+       COALESCE(NULLIF(exercise_version_fit(published.id), 'mixed'), '')::text AS fit,
+       exercise_version_without_flag(published.id)::integer AS without_flag,
        COALESCE((SELECT jsonb_path_query_first(v.variants, '$[0].tasks[*] ? (exists(@.check.state ? (@.type() == "object"))).name') #>> '{}'
-                 FROM exercise_versions v WHERE v.id = ex.published_version_id), '')::text AS state_task,
+                 FROM exercise_versions v WHERE v.id = published.id), '')::text AS state_task,
        -- The published version's first variant, as the catalog table shows it: the average difficulty (NULL scans
        -- badly, hence the flag), the subtask count (NULL without a variant) and the subtask names in order.
        (published.avg_difficulty IS NOT NULL)::boolean AS has_avg_difficulty,
@@ -391,7 +417,8 @@ SELECT ex.id, published.name, published.description, published.tags, ex.scope, e
        -- in the team of. Nobody else learns which events they were.
        shown.shown_count, shown.last_shown_at, shown.shown_event_names
 FROM exercises ex
-JOIN exercise_versions published ON published.id = ex.published_version_id
+JOIN exercise_versions published
+     ON published.id = exercise_usable_version(ex.id, $2::uuid, $1)
 CROSS JOIN LATERAL (
     SELECT count(*)::integer AS shown_count,
            COALESCE(max(ev.start_at), 'epoch'::timestamptz)::timestamptz AS last_shown_at,
@@ -422,8 +449,8 @@ WHERE ex.published_version_id IS NOT NULL
   AND ($3::text = '' OR published.name ILIKE '%' || $3::text || '%'
     OR published.description ILIKE '%' || $3::text || '%')
   AND ($4::text = ''
-    OR exercise_has_infrastructure(ex.id) = ($4::text = 'yes'))
-  AND ($5::text = '' OR exercise_version_fit(ex.published_version_id) = $5::text)
+    OR COALESCE(exercise_variants_have_infrastructure(published.variants), false) = ($4::text = 'yes'))
+  AND ($5::text = '' OR exercise_version_fit(published.id) = $5::text)
   AND (coalesce(cardinality($6::text[]), 0) = 0 OR published.tags && $6::text[])
   -- difficulties: the rounded average level 1..5 (as the catalog filter rounds it), 0 for a set without one; any of
   -- them (union); empty means no difficulty filter.
@@ -531,7 +558,8 @@ func (q *Queries) ListEventCatalog(ctx context.Context, arg ListEventCatalogPara
 const listEventCatalogTags = `-- name: ListEventCatalogTags :many
 SELECT tag::text AS tag, count(DISTINCT ex.id)::bigint AS exercise_count
 FROM exercises AS ex
-JOIN exercise_versions published ON published.id = ex.published_version_id
+JOIN exercise_versions published
+     ON published.id = exercise_usable_version(ex.id, $1::uuid, $2)
 CROSS JOIN LATERAL unnest(published.tags) AS tag
 WHERE ex.published_version_id IS NOT NULL
   AND ex.archived_at IS NULL
@@ -636,7 +664,8 @@ SELECT ee.id, ee.event_id, ee.exercise_id, ee.exercise_version_id, ee.variant_mo
        COALESCE(pinned.tags, '{}')::text[] AS exercise_tags,
        -- With the name and the tags, what the generated cover of the module is chosen from.
        COALESCE(pinned.description, '')::text AS exercise_description,
-       ex.published_version_id AS latest_version_id,
+       -- The version the attachment can move to: what whoever connected the module may take now.
+       COALESCE(latest.id, ee.exercise_version_id)::uuid AS latest_version_id,
        -- Who connected the module, and whether they have lost the use of it: the attachment keeps working, but it can
        -- no longer be updated or copied by them.
        ee.created_by AS attached_by,
@@ -649,14 +678,16 @@ SELECT ee.id, ee.event_id, ee.exercise_id, ee.exercise_version_id, ee.variant_mo
         WHERE v.exercise_id = ee.exercise_id AND v.published_at IS NOT NULL
           AND v.published_at <= COALESCE(pinned.published_at, 'infinity'::timestamptz))::integer AS version_number,
        (SELECT count(*) FROM exercise_versions v
-        WHERE v.exercise_id = ee.exercise_id AND v.published_at IS NOT NULL)::integer AS latest_version_number,
+        WHERE v.exercise_id = ee.exercise_id AND v.published_at IS NOT NULL
+          AND v.published_at <= COALESCE(latest.published_at, pinned.published_at, 'infinity'::timestamptz))::integer AS latest_version_number,
        COALESCE(source_pinned.name, source.name, '')::text AS source_name,
-       source.published_version_id AS source_latest_version_id,
+       source_latest.id AS source_latest_version_id,
        (SELECT count(*) FROM exercise_versions v
         WHERE v.exercise_id = ex.forked_from_exercise_id AND v.published_at IS NOT NULL
           AND v.published_at <= COALESCE(source_pinned.published_at, 'infinity'::timestamptz))::integer AS source_version_number,
        (SELECT count(*) FROM exercise_versions v
-        WHERE v.exercise_id = ex.forked_from_exercise_id AND v.published_at IS NOT NULL)::integer AS source_latest_version_number,
+        WHERE v.exercise_id = ex.forked_from_exercise_id AND v.published_at IS NOT NULL
+          AND v.published_at <= COALESCE(source_latest.published_at, 'infinity'::timestamptz))::integer AS source_latest_version_number,
        exercise_variants_have_infrastructure(pinned.variants)::boolean AS infrastructure,
        CASE WHEN jsonb_typeof(pinned.variants) = 'array' THEN jsonb_array_length(pinned.variants) ELSE 0 END::integer AS variant_count,
        -- The PINNED version, as the catalog shows a version: the average difficulty (NULL scans badly, hence the
@@ -683,6 +714,8 @@ JOIN exercises ex ON ex.id = ee.exercise_id
 JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
 LEFT JOIN exercises source ON source.id = ex.forked_from_exercise_id
 LEFT JOIN exercise_versions source_pinned ON source_pinned.id = ex.forked_from_version_id
+LEFT JOIN exercise_versions latest ON latest.id = exercise_usable_version(ee.exercise_id, ee.created_by, ee.event_id)
+LEFT JOIN exercise_versions source_latest ON source_latest.id = exercise_usable_version(source.id, ee.created_by, ee.event_id)
 WHERE ee.event_id = $1
 ORDER BY ee.created_at ASC, ee.id ASC
 `
@@ -717,7 +750,7 @@ type ListEventExerciseDetailsRow struct {
 	Scope                     int16              `json:"scope"`
 	ExerciseTags              []string           `json:"exercise_tags"`
 	ExerciseDescription       string             `json:"exercise_description"`
-	LatestVersionID           uuid.NullUUID      `json:"latest_version_id"`
+	LatestVersionID           uuid.UUID          `json:"latest_version_id"`
 	AttachedBy                uuid.NullUUID      `json:"attached_by"`
 	AttachedByName            string             `json:"attached_by_name"`
 	AccessLost                bool               `json:"access_lost"`
@@ -743,6 +776,8 @@ type ListEventExerciseDetailsRow struct {
 // The event's attachments with everything the manage list shows, in one
 // query: names, scope, catalog version numbers (ordinal among published
 // versions), newer versions, fork source, infrastructure, counts.
+// What whoever connected the module (and its source) may take now. Without that person only the event's own module
+// follows its latest version; a module of the catalog moves to the accepted one of "all events", if it has one.
 func (q *Queries) ListEventExerciseDetails(ctx context.Context, eventID uuid.UUID) ([]ListEventExerciseDetailsRow, error) {
 	rows, err := q.db.Query(ctx, listEventExerciseDetails, eventID)
 	if err != nil {

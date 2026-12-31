@@ -49,7 +49,7 @@ func buildV2DocumentWithEdit(e exerciseModel.Exercise, versions []exerciseModel.
 	doc := archiveDocV2{Edit: edit, Exercise: archiveExerciseV2{ID: e.ID.String(), Name: e.Name, Description: e.Description, Tags: e.Tags}}
 	for _, version := range versions {
 		metadata := e.WithVersionMetadata(version)
-		out := archiveVersionV2{Status: version.Status, AdminNote: version.AdminNote, Label: version.Label, Narrative: exportNarrativeV2(version.Narrative, paths), Variants: []archiveVariantV2{},
+		out := archiveVersionV2{Status: version.Status, AdminNote: version.AdminNote, Label: version.Label, ExpectedMinutes: version.ExpectedMinutes, Narrative: exportNarrativeV2(version.Narrative, paths), Variants: []archiveVariantV2{},
 			Exercise: &archiveExerciseV2{Name: metadata.Name, Description: metadata.Description, Tags: metadata.Tags}}
 		for _, variant := range version.Variants {
 			if linked, ok := exportLinkedVariantV2(variant, version.Variants, paths, imagePaths); ok {
@@ -117,6 +117,7 @@ func exportVariantV2(variant exerciseModel.Variant, paths map[uuid.UUID]string, 
 			Access:        exportAccess(device.Access),
 			Persistence:   device.Persistence,
 			WaitReadyFile: device.WaitReadyFile,
+			SignIn:        device.SignIn,
 			StartAfter:    refs.uniqueNames(device.StartAfter),
 
 			DHCP: device.DHCP, DHCPRanges: device.DHCPRanges, DNS: device.DNS, ReverseConnections: device.ReverseConnections,
@@ -189,6 +190,7 @@ func exportTaskV2(task exerciseModel.Task, refs deviceRefs, paths map[uuid.UUID]
 		Description:  task.Description,
 		Difficulty:   written(task.Difficulty, task.Difficulty.Valid()),
 		Requires:     task.Requires,
+		WithPrevious: task.WithPrevious,
 		Check:        exportCheckV2(task.Check, refs),
 		Placeholders: task.Placeholders,
 	}

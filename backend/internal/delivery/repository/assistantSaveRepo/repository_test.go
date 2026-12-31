@@ -96,3 +96,15 @@ func TestUnsettledMapsRows(t *testing.T) {
 		t.Fatalf("unsettled: %+v %v", got, err)
 	}
 }
+
+func (f *fake) CountAssistantSessionsCreated(context.Context, postgres.CountAssistantSessionsCreatedParams) (int64, error) {
+	return 0, nil
+}
+
+func (f *fake) CountAssistantSaved(context.Context, postgres.CountAssistantSavedParams) (postgres.CountAssistantSavedRow, error) {
+	return postgres.CountAssistantSavedRow{}, nil
+}
+
+func (f *fake) ListAssistantSaveFailures(context.Context, postgres.ListAssistantSaveFailuresParams) ([]postgres.ListAssistantSaveFailuresRow, error) {
+	return nil, nil
+}

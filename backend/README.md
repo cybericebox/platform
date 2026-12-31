@@ -85,6 +85,7 @@ them). It refuses to run with `ENV=production`. `mise run seed -- --stand` makes
 teams, a lab of one machine, a lab with a network and a module without machines. It books the laboratory's resources for the
 event, so a laboratory has to be connected: `--lab-endpoint`, `--lab-ca` and `--lab-token-file` connect one first, by the use
 case of the admin panel.
+`mise run seed -- --steps` adds only the module «[seed] Stages» to a seeded database: one to look at steps with several questions.
 
 `tools/labstub` is a stand-in of the laboratory for tests only (never part of the image): the platform enrolls at it like at
 a real agent and sees labs, machines, VPN clients and checks that run nowhere. `go run ./tools/labstub` starts it and prints

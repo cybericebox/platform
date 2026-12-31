@@ -9,6 +9,8 @@ import (
 	eventConfigModel "github.com/cybericebox/platform/backend/internal/model/eventConfig"
 	eventLabModel "github.com/cybericebox/platform/backend/internal/model/eventLab"
 	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
+	labBindingModel "github.com/cybericebox/platform/backend/internal/model/labBinding"
+	"github.com/gofrs/uuid"
 	"time"
 )
 
@@ -78,7 +80,20 @@ func (u *EventUseCase) retentionHoldsGroup(ctx context.Context, group string) (b
 	if !u.lifecycleControls || u.lifecycleUnsupported(ctx, group) {
 		return false, nil
 	}
-	return eventLabRetentionRepo.New(u.repo).OwnedGroup(ctx, group)
+	owned, err := eventLabRetentionRepo.New(u.repo).OwnedGroup(ctx, group)
+	if err != nil || !owned {
+		return false, err
+	}
+	// Nothing is retained for a deleted event: no one can use its Labs again, so its stands must not outlive it.
+	eventID, _, ok := labBindingModel.ParseGroupName(group)
+	if !ok {
+		return true, nil
+	}
+	existing, err := u.labBindings.ExistingEventIDs(ctx, []uuid.UUID{eventID})
+	if err != nil {
+		return false, err
+	}
+	return len(existing) > 0, nil
 }
 
 // settleGoneGroup ends the lifecycle rows of a born object whose group the

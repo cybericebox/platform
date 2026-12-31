@@ -52,6 +52,8 @@ func TestExerciseMetadataCardProjectsWorkingSnapshotOnlyForFullReaders(t *testin
 			q.EXPECT().ListExerciseCardExtras(gomock.Any(), gomock.Any()).Return(nil, nil)
 			q.EXPECT().ListExercisesEventAccess(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			q.EXPECT().IsModuleAuthor(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
+			q.EXPECT().ModuleShare(gomock.Any(), gomock.Any()).Return(postgres.ModuleShareRow{}, nil).AnyTimes()
+			q.EXPECT().ModuleAccessState(gomock.Any(), gomock.Any()).Return(postgres.ModuleAccessStateRow{}, nil).AnyTimes()
 			q.EXPECT().ListVisibleVariantDevices(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			q.EXPECT().ListApprovedExerciseResourceElevations(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			// Every reader's event roles are read (an admin who manages the owner event may propose).

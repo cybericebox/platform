@@ -65,6 +65,7 @@ type (
 		UpdateExerciseIdentity(ctx context.Context, in exerciseUseCase.UpdateExerciseInput) (exerciseUseCase.ExerciseView, error)
 		GetExerciseUsage(ctx context.Context, id uuid.UUID) (exerciseUseCase.ExerciseUsage, error)
 		GetVariantStats(ctx context.Context, exerciseID uuid.UUID) ([]exerciseUseCase.VersionVariantStats, error)
+		GetModuleStatistics(ctx context.Context, actor exerciseUseCase.Actor, id uuid.UUID) (exerciseUseCase.ModuleStatistics, error)
 		DeleteExercise(ctx context.Context, id uuid.UUID) error
 		ArchiveExercise(ctx context.Context, id, by uuid.UUID) (exerciseUseCase.ExerciseView, error)
 		UnarchiveExercise(ctx context.Context, id, by uuid.UUID) (exerciseUseCase.ExerciseView, error)
@@ -83,7 +84,7 @@ type (
 		// deploy (per-variant test)
 		DeployVariantTest(ctx context.Context, userID, versionID, variantID uuid.UUID, length time.Duration) (exerciseModel.DeployHandle, error)
 		DeployVariantWalkthrough(ctx context.Context, userID, versionID, variantID uuid.UUID, length time.Duration) (exerciseModel.DeployHandle, error)
-		TestRunLengths(ctx context.Context) (allowed []int, defaultMinutes int)
+		TestRunLengths(ctx context.Context) (allowed []int, inForce exerciseModel.TestRunLeases)
 		DeployTestStatus(ctx context.Context, userID, deployID uuid.UUID) (exerciseModel.LabDeployStatus, error)
 		TestDeployDossier(ctx context.Context, actor exerciseUseCase.Actor, deployID uuid.UUID) (exerciseUseCase.DossierView, error)
 		DestroyDeployTest(ctx context.Context, userID, deployID uuid.UUID) error
@@ -167,8 +168,14 @@ type (
 		ClusterFreeCapacity(ctx context.Context) (calendarUseCase.FreeCapacityView, error)
 		DecideElevation(ctx context.Context, actor exerciseUseCase.Actor, id uuid.UUID, in exerciseUseCase.DecideElevationInput) (exerciseUseCase.ElevationView, error)
 		ProposeExercise(ctx context.Context, actor exerciseUseCase.Actor, id uuid.UUID, note string) (exerciseUseCase.ProposalView, error)
-		ListProposals(ctx context.Context, status string) ([]exerciseUseCase.ProposalView, error)
-		ApproveProposal(ctx context.Context, actor exerciseUseCase.Actor, proposalID uuid.UUID, in exerciseUseCase.ApproveProposalInput) (exerciseUseCase.ProposalView, error)
+		ListProposals(ctx context.Context, actor exerciseUseCase.Actor, status string) ([]exerciseUseCase.ProposalView, error)
+		ApproveProposal(ctx context.Context, actor exerciseUseCase.Actor, proposalID uuid.UUID, note string) (exerciseUseCase.ProposalView, error)
+		ReturnProposal(ctx context.Context, actor exerciseUseCase.Actor, proposalID uuid.UUID, note string) (exerciseUseCase.ProposalView, error)
+		WithdrawProposal(ctx context.Context, actor exerciseUseCase.Actor, proposalID uuid.UUID) (exerciseUseCase.ProposalView, error)
+		ProposalChanges(ctx context.Context, actor exerciseUseCase.Actor, proposalID uuid.UUID) (exerciseUseCase.VersionChanges, error)
+		GetSharing(ctx context.Context, actor exerciseUseCase.Actor, id uuid.UUID) (exerciseUseCase.SharingView, error)
+		TakeBackFromAllEvents(ctx context.Context, actor exerciseUseCase.Actor, id uuid.UUID, reason string) error
+		PublishedFor(ctx context.Context, actor exerciseUseCase.Actor, id uuid.UUID) (uuid.UUID, error)
 		RejectProposal(ctx context.Context, actor exerciseUseCase.Actor, proposalID uuid.UUID, note string) (exerciseUseCase.ProposalView, error)
 		// image availability (the editor's check); scope is the owner event of an event-owned exercise
 		CheckImageAvailability(ctx context.Context, images []string) ([]imageRegistryModel.Availability, error)
@@ -254,6 +261,10 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		ex.GET("proposals", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.ExercisesPublish), h.prot.RequirePermission(rbac.PermExercisesRead)), h.listProposals)
 		ex.POST("proposals/:proposalID/approve", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.ExercisesPublish), h.prot.RequirePermission(rbac.PermExercisesPublish)), h.approveProposal)
 		ex.POST("proposals/:proposalID/reject", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.ExercisesPublish), h.prot.RequirePermission(rbac.PermExercisesPublish)), h.rejectProposal)
+		ex.POST("proposals/:proposalID/return", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.ExercisesPublish), h.prot.RequirePermission(rbac.PermExercisesPublish)), h.returnProposal)
+		// the author's side of a proposal: the use case lets through the author of the module (and, to read, who decides)
+		ex.POST("proposals/:proposalID/withdraw", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate), self), h.withdrawProposal)
+		ex.GET("proposals/:proposalID/changes", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate), self), h.proposalChanges)
 
 		// resource elevations: a platform admin lists and decides the requests to take devices above the frame
 		ex.GET(
@@ -305,6 +316,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 
 		ex.GET(":id", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead, authz.EventTasksRead).Or(authz.RelAuthor).WithData(authz.ExercisesFlagsRead, authz.EventFlagsRead), self), h.authorize(exerciseUseCase.ActionReadPublished), h.get)
 		ex.GET(":id/usage", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionUsage), h.usage)
+		ex.GET(":id/statistics", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionUsage), h.statistics)
 		ex.GET(":id/variant-stats", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionUsage), h.variantStats)
 		ex.POST(":id/duplicate", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionCopy), h.duplicate)
 		ex.PATCH(":id", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionWrite), h.update)
@@ -312,6 +324,8 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		ex.POST(":id/archive", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionArchive), h.archive)
 		ex.POST(":id/unarchive", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionArchive), h.unarchive)
 		ex.POST(":id/proposals", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesPublish, authz.EventExercisesPublish), self), h.authorize(exerciseUseCase.ActionPublish), h.propose)
+		ex.GET(":id/sharing", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionRead), h.sharing)
+		ex.DELETE(":id/sharing/all-events", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionRead), h.takeBack)
 		ex.GET(":id/elevation", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionRead), h.exerciseElevation)
 		ex.POST(":id/elevation", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionWrite), h.requestElevation)
 		ex.POST(":id/files/lookup", h.prot.Route(authz.AnyOf(authz.SourceObject("exercise"), authz.ExercisesUpdate, authz.EventExercisesUpdate).Or(authz.RelAuthor), self), h.authorize(exerciseUseCase.ActionWrite), h.lookupFile)
@@ -471,7 +485,8 @@ func (h *Handler) capabilities(ctx *gin.Context) {
 // @Param    page      query  int       false  "1-based page; selects offset pagination"
 // @Param    pageSize  query  int       false  "page size"
 // @Param    status    query  []string  false  "published, changed, draft_only, archived or none, repeated or comma-separated: any of them; archived with others lists both (offset pages only)"  collectionFormat(multi)
-// @Param    sortBy    query  string    false  "name, tags, status, author, difficulty, subtasks, variants or updated (offset pages only)"
+// @Param    sortBy    query  string    false  "name, tags, status, author, difficulty, subtasks, variants, openTo or updated (offset pages only)"
+// @Param    openTo    query  []string  false  "events (open to all events) or none, repeated or comma-separated: any of them (offset pages only)"  collectionFormat(multi)
 // @Param    sortDir   query  string    false  "asc or desc (offset pages only)"
 // @Param    archived  query  string    false  "exclude (default) or only; status=archived implies only"
 // @Param    scope     query  string    false  "catalog, event, or empty for both"
@@ -859,9 +874,20 @@ func (h *Handler) readableVersion(ctx *gin.Context) (exerciseUseCase.VersionView
 	}
 	// A reader of a catalog exercise (not its admin) sees only the
 	// published version; other versions are indistinguishable from absent.
-	if !accessFrom(ctx).Full && v.Status != string(exerciseModel.VersionStatusPublished) {
-		response.AbortWithError(ctx, exerciseModel.ErrExerciseVersionNotFound.Err())
-		return exerciseUseCase.VersionView{}, false
+	if !accessFrom(ctx).Full {
+		actor, ok := actorFrom(ctx)
+		if !ok {
+			return exerciseUseCase.VersionView{}, false
+		}
+		published, pubErr := h.useCase.PublishedFor(ctx, actor, id)
+		if pubErr != nil {
+			response.AbortWithError(ctx, pubErr)
+			return exerciseUseCase.VersionView{}, false
+		}
+		if v.ID != published {
+			response.AbortWithError(ctx, exerciseModel.ErrExerciseVersionNotFound.Err())
+			return exerciseUseCase.VersionView{}, false
+		}
 	}
 	return v, true
 }
@@ -963,12 +989,13 @@ func (h *Handler) saveDraft(ctx *gin.Context) {
 		narrative = &value
 	}
 	view, err := h.useCase.SaveDraft(ctx, id, exerciseUseCase.SaveDraftInput{
-		Narrative: narrative,
-		AdminNote: req.AdminNote,
-		Variants:  variants,
-		CopyOf:    copyOf,
-		SavedBy:   claims.UserID,
-		Revision:  req.Revision,
+		Narrative:       narrative,
+		ExpectedMinutes: req.ExpectedMinutes,
+		AdminNote:       req.AdminNote,
+		Variants:        variants,
+		CopyOf:          copyOf,
+		SavedBy:         claims.UserID,
+		Revision:        req.Revision,
 	})
 	if err != nil {
 		response.AbortWithError(ctx, err)

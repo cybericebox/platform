@@ -3,6 +3,7 @@ package useCase
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/gofrs/uuid"
 
@@ -126,6 +127,31 @@ func (u *UseCase) SetInference(ctx context.Context, in assistantUseCase.Inferenc
 // ResetInference goes back to the default source of the models.
 func (u *UseCase) ResetInference(ctx context.Context, ifRevision string) (assistantUseCase.InferenceView, error) {
 	return u.Assistant.ResetInference(ctx, ifRevision)
+}
+
+// BrainState is the version, limits and use of the connected brain.
+func (u *UseCase) BrainState(ctx context.Context) (assistantUseCase.ServerStateView, error) {
+	return u.Assistant.BrainState(ctx)
+}
+
+// SetInferenceRole gives one role its model; the other roles are not touched.
+func (u *UseCase) SetInferenceRole(ctx context.Context, role string, in assistantUseCase.RoleInput, ifRevision string) (assistantUseCase.InferenceView, error) {
+	return u.Assistant.SetInferenceRole(ctx, role, in, ifRevision)
+}
+
+// RemoveInferenceRole takes the model and the server of one role away.
+func (u *UseCase) RemoveInferenceRole(ctx context.Context, role, ifRevision string) (assistantUseCase.InferenceView, error) {
+	return u.Assistant.RemoveInferenceRole(ctx, role, ifRevision)
+}
+
+// CheckInferenceRole tries the change of one role.
+func (u *UseCase) CheckInferenceRole(ctx context.Context, role string, in assistantUseCase.RoleInput) (assistantUseCase.InferenceCheck, error) {
+	return u.Assistant.CheckInferenceRole(ctx, role, in)
+}
+
+// Usage counts the use of the assistant in a period.
+func (u *UseCase) Usage(ctx context.Context, from, to *time.Time) (assistantUseCase.UsageView, error) {
+	return u.Assistant.Usage(ctx, from, to)
 }
 
 // CheckInference tries a change of the source of the models.

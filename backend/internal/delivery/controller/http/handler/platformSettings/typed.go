@@ -195,11 +195,11 @@ func (h *Handler) getTestRunSettings(ctx *gin.Context) {
 }
 
 // SaveTestRunSettings godoc
-// @Summary  Save both test run leases; a missing or unknown field, a value out of bounds or a longest run under one lease is a 400 (Context.field)
+// @Summary  Save the test run settings; a missing or unknown field, a value out of bounds or a longest run under one lease is a 400 (Context.field)
 // @Tags     settings
 // @Accept   json
 // @Produce  json
-// @Param    body  body      saveTypedRequest  true  "Lease and LeaseMax, integer seconds"
+// @Param    body  body      saveTypedRequest  true  "Lease and LeaseMax, integer seconds; LimitFactor, tenths"
 // @Success  200   {object}  response.Response{data=typedSettingResponse}
 // @Failure  400   {object}  response.Response
 // @Router   /settings/test-runs [put]

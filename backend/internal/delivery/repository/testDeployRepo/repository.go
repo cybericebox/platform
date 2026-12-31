@@ -19,6 +19,7 @@ type Queries interface {
 	ListOwnedExerciseTestDeploysForExercise(context.Context, postgres.ListOwnedExerciseTestDeploysForExerciseParams) ([]postgres.ExerciseTestDeployment, error)
 	ExtendOwnedExerciseTestDeploy(context.Context, postgres.ExtendOwnedExerciseTestDeployParams) (postgres.ExerciseTestDeployment, error)
 	MarkExerciseTestDeploySolved(context.Context, postgres.MarkExerciseTestDeploySolvedParams) (postgres.ExerciseTestDeployment, error)
+	RecordExerciseTestDeployAnswer(context.Context, postgres.RecordExerciseTestDeployAnswerParams) (int64, error)
 	LockExerciseTestDeploysOf(context.Context, string) error
 	TryLockExerciseTestDeploysOf(context.Context, string) (bool, error)
 	SetExerciseTestDeployEndingAt(context.Context, postgres.SetExerciseTestDeployEndingAtParams) (int64, error)
@@ -65,7 +66,7 @@ func ToRow(v exerciseModel.TestDeploy) postgres.ExerciseTestDeployment {
 	return postgres.ExerciseTestDeployment{EventID: deployEventRef(v.EventID), ID: v.ID, GroupName: v.GroupName, LabName: v.LabName, VersionID: v.VersionID, VariantID: v.VariantID, CreatedBy: v.CreatedBy, CreatedAt: v.CreatedAt, ExpiresAt: v.ExpiresAt, Flags: marshalFlags(v.Flags), Solved: marshalSolved(v.Solved), Dossier: marshalDossier(v.Dossier)}
 }
 func toDomain(v postgres.ExerciseTestDeployment) exerciseModel.TestDeploy {
-	out := exerciseModel.TestDeploy{EventID: deployEventID(v.EventID), ID: v.ID, GroupName: v.GroupName, LabName: v.LabName, VersionID: v.VersionID, VariantID: v.VariantID, CreatedBy: v.CreatedBy, CreatedAt: v.CreatedAt, ExpiresAt: v.ExpiresAt, Flags: unmarshalFlags(v.Flags), Solved: unmarshalSolved(v.Solved), Dossier: unmarshalDossier(v.Dossier)}
+	out := exerciseModel.TestDeploy{EventID: deployEventID(v.EventID), ID: v.ID, GroupName: v.GroupName, LabName: v.LabName, VersionID: v.VersionID, VariantID: v.VariantID, CreatedBy: v.CreatedBy, CreatedAt: v.CreatedAt, ExpiresAt: v.ExpiresAt, Flags: unmarshalFlags(v.Flags), Solved: unmarshalSolved(v.Solved), Dossier: unmarshalDossier(v.Dossier), Answers: unmarshalAnswers(v.Answers)}
 	if v.EndingAt.Valid {
 		at := v.EndingAt.Time.UTC()
 		out.EndingAt = &at
@@ -99,6 +100,30 @@ func (r *Repository) ListExpired(ctx context.Context, before time.Time) ([]exerc
 func (r *Repository) MarkSolved(ctx context.Context, id, owner, taskID uuid.UUID) (exerciseModel.TestDeploy, error) {
 	row, e := r.q.MarkExerciseTestDeploySolved(ctx, postgres.MarkExerciseTestDeploySolvedParams{ID: id, CreatedBy: owner, TaskID: taskID.String()})
 	return toDomain(row), e
+}
+
+// RecordAnswer keeps the owner's last answer to a task and marks a right one solved, in one statement. It answers false
+// when the owner has no such run.
+func (r *Repository) RecordAnswer(ctx context.Context, id, owner uuid.UUID, answer exerciseModel.TestAnswer) (bool, error) {
+	raw, err := json.Marshal(answer)
+	if err != nil {
+		return false, err
+	}
+	n, err := r.q.RecordExerciseTestDeployAnswer(ctx, postgres.RecordExerciseTestDeployAnswerParams{ID: id, CreatedBy: owner, TaskID: answer.TaskID.String(), Correct: answer.Correct, Answer: raw})
+	return n == 1, err
+}
+
+// unmarshalAnswers forgives a bad stored value like unmarshalSolved does.
+func unmarshalAnswers(raw []byte) map[uuid.UUID]exerciseModel.TestAnswer {
+	var answers map[uuid.UUID]exerciseModel.TestAnswer
+	if len(raw) == 0 || json.Unmarshal(raw, &answers) != nil || len(answers) == 0 {
+		return nil
+	}
+	for id, answer := range answers {
+		answer.TaskID = id
+		answers[id] = answer
+	}
+	return answers
 }
 
 func marshalSolved(ids []uuid.UUID) []byte {

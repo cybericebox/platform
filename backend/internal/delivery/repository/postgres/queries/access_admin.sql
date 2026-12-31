@@ -56,7 +56,8 @@ SELECT (EXISTS (SELECT 1 FROM access_holdings h WHERE h.user_id = sqlc.arg(user_
 -- The grants made on everything (both ids null), on one event or on one module, with whom they name.
 SELECT g.id, g.subject_type, g.subject_id, g.role_key, g.granted_by, g.granted_at, g.expires_at, g.reason,
        COALESCE(NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), ''), ag.name, '')::text AS subject_name,
-       COALESCE(u.email, '')::text AS subject_email
+       COALESCE(u.email, '')::text AS subject_email,
+       COALESCE(NULLIF(btrim(concat_ws(' ', gb.first_name, gb.last_name)), ''), gb.email, '')::text AS granted_by_name
 FROM (SELECT id, NULL::uuid AS event_id, NULL::uuid AS module_id, subject_type, subject_id, role_key, granted_by,
              granted_at, expires_at, reason
       FROM access_grants
@@ -65,9 +66,11 @@ FROM (SELECT id, NULL::uuid AS event_id, NULL::uuid AS module_id, subject_type, 
       FROM event_access_grants
       UNION ALL
       SELECT id, NULL::uuid, exercise_id, subject_type, subject_id, role_key, granted_by, granted_at, expires_at, reason
-      FROM module_access_grants) g
+      FROM module_access_grants
+      WHERE subject_type <> 'all_events') g
          LEFT JOIN users u ON g.subject_type = 'user' AND u.id = g.subject_id
          LEFT JOIN access_groups ag ON g.subject_type = 'group' AND ag.id = g.subject_id
+         LEFT JOIN users gb ON gb.id = g.granted_by
 WHERE g.event_id IS NOT DISTINCT FROM sqlc.narg(event_id)::uuid
   AND g.module_id IS NOT DISTINCT FROM sqlc.narg(module_id)::uuid
 ORDER BY g.granted_at, g.id
@@ -182,7 +185,8 @@ FROM (SELECT NULL::uuid AS event_id, NULL::uuid AS module_id, subject_type, subj
       FROM event_access_grants
       UNION ALL
       SELECT NULL::uuid, exercise_id, subject_type, subject_id, role_key, expires_at
-      FROM module_access_grants) g
+      FROM module_access_grants
+      WHERE subject_type <> 'all_events') g
 WHERE (sqlc.narg(event_id)::uuid IS NULL OR g.event_id = sqlc.narg(event_id)::uuid)
   AND (sqlc.narg(module_id)::uuid IS NULL OR g.module_id = sqlc.narg(module_id)::uuid)
   AND (NOT sqlc.arg(live)::boolean OR g.expires_at IS NULL OR g.expires_at > now())
@@ -223,6 +227,50 @@ SELECT EXISTS (SELECT 1
                  AND subject_type = 'user'
                  AND subject_id = sqlc.arg(user_id)::uuid
                  AND role_key = 'module_owner');
+
+-- name: ModuleShare :one
+-- Whether the person may give access to the module without being its author: «May give access» beside a live «Editor»,
+-- held themself or through a group. endless: no end; otherwise until is the latest end of theirs.
+SELECT (count(*) > 0)::boolean                             AS holds,
+       COALESCE(bool_or(e.expires_at IS NULL), false)::boolean AS endless,
+       COALESCE(max(e.expires_at), 'epoch')::timestamptz   AS until
+FROM module_access_grants s
+         JOIN module_access_grants e ON e.exercise_id = s.exercise_id AND e.subject_type = s.subject_type
+    AND e.subject_id = s.subject_id AND e.role_key = 'catalog_editor'
+WHERE s.exercise_id = sqlc.arg(module_id)::uuid
+  AND s.role_key = 'module_share'
+  AND (e.expires_at IS NULL OR e.expires_at > now())
+  AND ((s.subject_type = 'user' AND s.subject_id = sqlc.arg(user_id)::uuid)
+    OR (s.subject_type = 'group' AND s.subject_id IN (SELECT m.group_id
+                                                     FROM access_group_members m
+                                                              JOIN access_groups g ON g.id = m.group_id AND g.archived_at IS NULL
+                                                     WHERE m.user_id = sqlc.arg(user_id)::uuid)));
+
+-- name: ModuleAccessState :one
+-- archived: the module is read only; authorless: no account in use is its author.
+SELECT (x.archived_at IS NOT NULL)::boolean AS archived,
+       (NOT EXISTS (SELECT 1
+                    FROM module_access_grants g
+                             JOIN users u ON u.id = g.subject_id AND u.status = 'active' AND u.deleted_at IS NULL
+                    WHERE g.exercise_id = x.id AND g.subject_type = 'user' AND g.role_key = 'module_owner'))::boolean AS authorless
+FROM exercises x
+WHERE x.id = sqlc.arg(module_id)::uuid;
+
+-- name: IsModuleWriter :one
+-- Whether the person writes this module: its author, or whoever the module itself (or a group of theirs) gives the right
+-- to change it. A role on all modules does not count.
+SELECT EXISTS (SELECT 1
+               FROM module_access_grants g
+               WHERE g.exercise_id = sqlc.arg(module_id)::uuid
+                 AND (g.expires_at IS NULL OR g.expires_at > now())
+                 AND access_role_has(g.role_key, 'module.edit')
+                 AND ((g.subject_type = 'user' AND g.subject_id = sqlc.arg(user_id)::uuid)
+                   OR (g.subject_type = 'group' AND EXISTS (SELECT 1
+                                                            FROM access_groups ag
+                                                                     JOIN access_group_members m ON m.group_id = ag.id
+                                                            WHERE ag.id = g.subject_id
+                                                              AND ag.archived_at IS NULL
+                                                              AND m.user_id = sqlc.arg(user_id)::uuid))));
 
 -- name: CountModuleEventsBySubject :many
 -- For each grant on a module: in how many events the module is connected by the person, or by a member of the group.

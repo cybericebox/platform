@@ -926,6 +926,9 @@ type ExerciseProposal struct {
 	DecidedAt         pgtype.Timestamptz `json:"decided_at"`
 	DecisionNote      string             `json:"decision_note"`
 	CatalogExerciseID uuid.NullUUID      `json:"catalog_exercise_id"`
+	RecipientType     string             `json:"recipient_type"`
+	VersionID         uuid.NullUUID      `json:"version_id"`
+	BaseVersionID     uuid.NullUUID      `json:"base_version_id"`
 }
 
 type ExerciseResourceElevation struct {
@@ -958,26 +961,28 @@ type ExerciseTestDeployment struct {
 	EndingAt   pgtype.Timestamptz `json:"ending_at"`
 	RunSeconds pgtype.Int4        `json:"run_seconds"`
 	Dossier    []byte             `json:"dossier"`
+	Answers    []byte             `json:"answers"`
 }
 
 type ExerciseVersion struct {
-	ID            uuid.UUID          `json:"id"`
-	ExerciseID    uuid.UUID          `json:"exercise_id"`
-	Status        string             `json:"status"`
-	AdminNote     string             `json:"admin_note"`
-	Variants      []byte             `json:"variants"`
-	CreatedAt     time.Time          `json:"created_at"`
-	CreatedBy     uuid.NullUUID      `json:"created_by"`
-	PublishedAt   pgtype.Timestamptz `json:"published_at"`
-	Label         string             `json:"label"`
-	Name          string             `json:"name"`
-	Description   string             `json:"description"`
-	Tags          []string           `json:"tags"`
-	UpdatedAt     time.Time          `json:"updated_at"`
-	UpdatedBy     uuid.NullUUID      `json:"updated_by"`
-	Narrative     []byte             `json:"narrative"`
-	AvgDifficulty pgtype.Numeric     `json:"avg_difficulty"`
-	Sources       []byte             `json:"sources"`
+	ID              uuid.UUID          `json:"id"`
+	ExerciseID      uuid.UUID          `json:"exercise_id"`
+	Status          string             `json:"status"`
+	AdminNote       string             `json:"admin_note"`
+	Variants        []byte             `json:"variants"`
+	CreatedAt       time.Time          `json:"created_at"`
+	CreatedBy       uuid.NullUUID      `json:"created_by"`
+	PublishedAt     pgtype.Timestamptz `json:"published_at"`
+	Label           string             `json:"label"`
+	Name            string             `json:"name"`
+	Description     string             `json:"description"`
+	Tags            []string           `json:"tags"`
+	UpdatedAt       time.Time          `json:"updated_at"`
+	UpdatedBy       uuid.NullUUID      `json:"updated_by"`
+	Narrative       []byte             `json:"narrative"`
+	AvgDifficulty   pgtype.Numeric     `json:"avg_difficulty"`
+	Sources         []byte             `json:"sources"`
+	ExpectedMinutes int32              `json:"expected_minutes"`
 }
 
 type File struct {

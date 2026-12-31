@@ -47,6 +47,7 @@ WITH ex AS (SELECT id, draft_version_id, published_version_id
            AND d.tags = sqlc.arg(expected_tags)::text[] AND d.admin_note = sqlc.arg(expected_admin_note)
            AND d.variants = sqlc.arg(expected_variants)::jsonb
            AND d.narrative = sqlc.arg(expected_narrative)::jsonb
+            AND d.expected_minutes = sqlc.arg(checked_minutes)
          FOR UPDATE OF d
      ),
      demoted AS (

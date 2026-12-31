@@ -1313,7 +1313,7 @@
         },
         "/admin/dashboard": {
             "get": {
-                "description": "One answer with the blocks the caller may see: Attention (what needs the admin, with where to fix it), CurrentAndUpcoming (running events and those starting within 7 days), Trends7d (sign-ups, active users, solves) and Infrastructure (cluster CPU and memory, active stands). A block without the permission is null.",
+                "description": "One answer with the blocks the caller may see: Attention (what needs the admin, with where to fix it), and CurrentAndUpcoming (running events and those starting within 7 days). A block without the permission is null.",
                 "produces": [
                     "application/json"
                 ],
@@ -1959,9 +1959,42 @@
                 }
             }
         },
+        "/analytics/catalog": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "platform-analytics"
+                ],
+                "summary": "Catalog summary: modules by state, authors and offers to all events (counts only)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "RFC 3339; missing means all time",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "RFC 3339; missing means now",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/platformAnalytics.catalogResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/analytics/events": {
             "get": {
-                "description": "Events created and started and registrations per day of the period, events by lifecycle status, the newest events of the period with participants, teams, solves, completion rate and duration (at most EventsLimit; EventsTotal is the full count), and the next scheduled events. Aggregates only, the moderators team is not counted.",
+                "description": "Events created and started and registrations per day of the period, events by lifecycle status, the newest events of the period with participants, teams, solves, completion rate and duration (at most EventsLimit; EventsTotal is the full count), and the the newest events. Aggregates only, the moderators team is not counted.",
                 "produces": [
                     "application/json"
                 ],
@@ -2007,7 +2040,7 @@
         },
         "/analytics/events/export.csv": {
             "get": {
-                "description": "table=events (the per-event table), table=series (per day) or table=upcoming (next scheduled events).",
+                "description": "table=events (the per-event table) or table=series (per day).",
                 "produces": [
                     "text/csv"
                 ],
@@ -2018,7 +2051,7 @@
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "events, series or upcoming",
+                        "description": "events or series",
                         "name": "table",
                         "in": "query",
                         "required": true
@@ -2145,7 +2178,7 @@
         },
         "/analytics/infrastructure": {
             "get": {
-                "description": "Stand-hours per event and by lab kind (event teams, the moderators team, catalog test labs), peaks of concurrently active stands and test labs (per hour up to 14 days, else per day), failures by reason code and the cluster capacity over time. A stand is active while creating or ready; a test lab from its creation to its removal. Stands, TotalHours and Peaks count team stands only; test labs are reported next to them. Failures of test labs are not recorded. Aggregates only.",
+                "description": "Stand-hours per event and by lab kind (event teams, the moderators team, catalog test labs), peaks of concurrently active stands and test labs (per hour up to 14 days, else per day) and failures by reason code. A stand is active while creating or ready; a test lab from its creation to its removal. Stands, TotalHours and Peaks count team stands only; test labs are reported next to them. Failures of test labs are not recorded. Aggregates only.",
                 "produces": [
                     "application/json"
                 ],
@@ -2201,7 +2234,7 @@
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "stand_hours | kinds | failures | capacity | peaks",
+                        "description": "stand_hours | kinds | failures | peaks",
                         "name": "table",
                         "in": "query",
                         "required": true
@@ -5695,6 +5728,260 @@
                     },
                     "400": {
                         "description": "refused (Context.field, Context.reason)",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/brain/inference/roles/{role}": {
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "brain"
+                ],
+                "summary": "Give one role its model; the other roles are not touched",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "a role the brain lists",
+                        "name": "role",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the role as it is to be and the revision it was made on",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/brain.roleRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/brain.inferenceResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "refused (Context.field, Context.reason, Context.role)",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "changed by somebody else, or not supported",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "brain"
+                ],
+                "summary": "Take the model and the server of one role away; its stored key is removed",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "role",
+                        "name": "role",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "the revision the page shows",
+                        "name": "revision",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/brain.inferenceResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "changed by somebody else, or not supported",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/brain/inference/roles/{role}/check": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "brain"
+                ],
+                "summary": "Try the change of one role out without keeping it; may take a minute",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "role",
+                        "name": "role",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the role to try",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/brain.roleRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/brain.inferenceCheckResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "refused (Context.field, Context.reason, Context.role)",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/brain/state": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "brain"
+                ],
+                "summary": "The version of cyber-brain, the limits of its installation and their use (read only)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/brain.stateResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/brain/usage": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "brain"
+                ],
+                "summary": "Counts of the use of the assistant in a period: new chats, tasks saved from them, failed saves by reason",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "RFC 3339; absent: all time",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "RFC 3339; absent: now",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/brain.usageResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -25213,8 +25500,18 @@
                     },
                     {
                         "type": "string",
-                        "description": "name, tags, status, author, difficulty, subtasks, variants or updated (offset pages only)",
+                        "description": "name, tags, status, author, difficulty, subtasks, variants, openTo or updated (offset pages only)",
                         "name": "sortBy",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "events (open to all events) or none, repeated or comma-separated: any of them (offset pages only)",
+                        "name": "openTo",
                         "in": "query"
                     },
                     {
@@ -27306,7 +27603,7 @@
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "pending | approved | rejected",
+                        "description": "pending | approved | returned | rejected | withdrawn",
                         "name": "status",
                         "in": "query"
                     }
@@ -27347,7 +27644,7 @@
                 "tags": [
                     "exercises"
                 ],
-                "summary": "Approve a proposal: copy the exercise into the catalog",
+                "summary": "Accept a proposal: all events get the offered version",
                 "parameters": [
                     {
                         "type": "string",
@@ -27357,7 +27654,7 @@
                         "required": true
                     },
                     {
-                        "description": "name, access level, events",
+                        "description": "note",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -27379,6 +27676,46 @@
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/exercise.proposalResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/exercises/proposals/{proposalID}/changes": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "exercises"
+                ],
+                "summary": "What the offered version changes against the one all events have",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "proposal ID",
+                        "name": "proposalID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/exercise.versionChangesResponse"
                                         }
                                     }
                                 }
@@ -27415,6 +27752,98 @@
                         "schema": {
                             "$ref": "#/definitions/exercise.rejectProposalRequest"
                         }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/exercise.proposalResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/exercises/proposals/{proposalID}/return": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "exercises"
+                ],
+                "summary": "Return a proposal with remarks",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "proposal ID",
+                        "name": "proposalID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "remarks (required)",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/exercise.rejectProposalRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/exercise.proposalResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/exercises/proposals/{proposalID}/withdraw": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "exercises"
+                ],
+                "summary": "Withdraw an own open proposal",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "proposal ID",
+                        "name": "proposalID",
+                        "in": "path",
+                        "required": true
                     }
                 ],
                 "responses": {
@@ -29291,7 +29720,7 @@
                 "tags": [
                     "exercises"
                 ],
-                "summary": "Propose a published event exercise to the platform catalog",
+                "summary": "Offer the published version of an own module to all events",
                 "parameters": [
                     {
                         "type": "string",
@@ -29420,6 +29849,134 @@
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/exercises/{id}/sharing": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "exercises"
+                ],
+                "summary": "Whether all events have the module, and the history of the proposals (author and who decides)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "exercise ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/exercise.sharingResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/exercises/{id}/sharing/all-events": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "exercises"
+                ],
+                "summary": "Take the module back from all events (author or who decides)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "exercise ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "why: required from who is not the author",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/exercise.takeBackRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/exercises/{id}/statistics": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "exercises"
+                ],
+                "summary": "What the events made of the module: its tasks (figures from 5 counted teams) and the events the caller may see",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "exercise ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/exercise.moduleStatisticsResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -35920,6 +36477,128 @@
                 }
             }
         },
+        "/resource-requests": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "resource-requests"
+                ],
+                "summary": "The requests for resources of the kinds the caller may decide",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "reservation_change or machines; absent: both",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "pending, approved or rejected; absent: all",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "requestedAt (default), subject, requester, kind, status, asked or fits",
+                        "name": "sortBy",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "asc or desc (default)",
+                        "name": "sortDir",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1-based",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "default 50, max 200",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/resourceRequests.pageResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/resource-requests/{kind}/{requestID}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "resource-requests"
+                ],
+                "summary": "One request for resources with whether there is room for it; it is decided on the routes of its kind",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "reservation_change or machines",
+                        "name": "kind",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "request ID",
+                        "name": "requestID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/resourceRequests.cardResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/settings": {
             "get": {
                 "produces": [
@@ -36530,10 +37209,10 @@
                 "tags": [
                     "settings"
                 ],
-                "summary": "Save both test run leases; a missing or unknown field, a value out of bounds or a longest run under one lease is a 400 (Context.field)",
+                "summary": "Save the test run settings; a missing or unknown field, a value out of bounds or a longest run under one lease is a 400 (Context.field)",
                 "parameters": [
                     {
-                        "description": "Lease and LeaseMax, integer seconds",
+                        "description": "Lease and LeaseMax, integer seconds; LimitFactor, tenths",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -37815,6 +38494,10 @@
                     "description": "ExpiresAt: absent leaves the end, null removes it.",
                     "type": "string"
                 },
+                "MayShare": {
+                    "description": "MayShare adds or takes «May give access» beside «Editor»; absent leaves it (the author alone).",
+                    "type": "boolean"
+                },
                 "Role": {
                     "type": "string"
                 }
@@ -37833,6 +38516,10 @@
                 },
                 "ExpiresAt": {
                     "type": "string"
+                },
+                "MayShare": {
+                    "description": "MayShare, with «Editor» on a module: may give access too (the author alone).",
+                    "type": "boolean"
                 },
                 "Reason": {
                     "type": "string"
@@ -37859,6 +38546,15 @@
                     "description": "AttachedEvents, on a module: in how many events the module is connected by this person or a member of this group.",
                     "type": "integer"
                 },
+                "CanChange": {
+                    "type": "boolean"
+                },
+                "CanRemove": {
+                    "type": "boolean"
+                },
+                "CanShare": {
+                    "type": "boolean"
+                },
                 "ExpiresAt": {
                     "type": "string"
                 },
@@ -37868,8 +38564,15 @@
                 "GrantedBy": {
                     "type": "string"
                 },
+                "GrantedByName": {
+                    "type": "string"
+                },
                 "ID": {
                     "type": "string"
+                },
+                "MayShare": {
+                    "description": "On a module: MayShare says «May give access» stands beside this editor grant; CanChange, CanRemove and CanShare\nsay what the caller may do with the row.",
+                    "type": "boolean"
                 },
                 "Reason": {
                     "type": "string"
@@ -39342,10 +40045,30 @@
                 "Revision": {
                     "type": "string"
                 },
+                "RoleGroups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/brain.roleGroupResponse"
+                    }
+                },
+                "RoleList": {
+                    "description": "RoleList and RoleGroups describe the roles in the order to show them.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/brain.roleDescriptionResponse"
+                    }
+                },
                 "RoleModels": {
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
+                    }
+                },
+                "RoleServers": {
+                    "description": "RoleServers are the roles with a server of their own.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/brain.roleServerResponse"
                     }
                 },
                 "Roles": {
@@ -39378,7 +40101,276 @@
                     "type": "string"
                 },
                 "Problem": {
-                    "description": "Problem: \"\" (the model answered), unreachable, certificate, key_refused, model_unknown, limit, not_understood,\nserver_failed or failed.",
+                    "description": "Problem: \"\" (the model answered), unreachable, certificate, key_refused, model_unknown, limit, not_understood,\nserver_failed, no_pictures (the role needs a model that takes pictures) or failed.",
+                    "type": "string"
+                },
+                "Role": {
+                    "description": "Role names the role the model was tried for, \"\" for no single one.",
+                    "type": "string"
+                }
+            }
+        },
+        "brain.modelUsageResponse": {
+            "type": "object",
+            "properties": {
+                "Incomplete": {
+                    "type": "boolean"
+                },
+                "ReadAt": {
+                    "type": "string"
+                },
+                "Rows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/brain.modelUsageRowResponse"
+                    }
+                }
+            }
+        },
+        "brain.modelUsageRowResponse": {
+            "type": "object",
+            "properties": {
+                "CachedInputTokens": {
+                    "type": "integer"
+                },
+                "Calls": {
+                    "type": "integer"
+                },
+                "CallsWithoutTokens": {
+                    "type": "integer"
+                },
+                "Cost": {
+                    "type": "number"
+                },
+                "CostedCalls": {
+                    "type": "integer"
+                },
+                "Endpoint": {
+                    "type": "string"
+                },
+                "FailedCalls": {
+                    "type": "integer"
+                },
+                "InputTokens": {
+                    "type": "integer"
+                },
+                "Model": {
+                    "type": "string"
+                },
+                "OutputTokens": {
+                    "type": "integer"
+                },
+                "Role": {
+                    "type": "string"
+                }
+            }
+        },
+        "brain.roleDescriptionResponse": {
+            "type": "object",
+            "properties": {
+                "About": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "Group": {
+                    "type": "string"
+                },
+                "Key": {
+                    "type": "string"
+                },
+                "NeedsPictures": {
+                    "type": "boolean"
+                },
+                "NotInUse": {
+                    "type": "boolean"
+                },
+                "StandIn": {
+                    "type": "string",
+                    "enum": [
+                        "main_model",
+                        "other_role",
+                        "left_out"
+                    ]
+                },
+                "StandInRole": {
+                    "type": "string"
+                },
+                "Title": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "brain.roleGroupResponse": {
+            "type": "object",
+            "properties": {
+                "Key": {
+                    "type": "string"
+                },
+                "Title": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "brain.roleRequest": {
+            "type": "object",
+            "properties": {
+                "AccessKey": {
+                    "type": "string"
+                },
+                "BaseURL": {
+                    "type": "string"
+                },
+                "Model": {
+                    "type": "string"
+                },
+                "Protocol": {
+                    "type": "string"
+                },
+                "Revision": {
+                    "description": "Revision is the one the change was made on.",
+                    "type": "string"
+                }
+            }
+        },
+        "brain.roleServerResponse": {
+            "type": "object",
+            "properties": {
+                "BaseURL": {
+                    "type": "string"
+                },
+                "KeySet": {
+                    "type": "boolean"
+                },
+                "Model": {
+                    "type": "string"
+                },
+                "Protocol": {
+                    "type": "string",
+                    "enum": [
+                        "openai",
+                        "anthropic"
+                    ]
+                }
+            }
+        },
+        "brain.stateLimitsResponse": {
+            "type": "object",
+            "properties": {
+                "Awake": {
+                    "type": "integer"
+                },
+                "AwakePerSubject": {
+                    "type": "integer"
+                },
+                "ChatsPerSubject": {
+                    "type": "integer"
+                },
+                "DiskBytes": {
+                    "type": "integer"
+                },
+                "DiskBytesPerChat": {
+                    "type": "integer"
+                },
+                "RemoveAfterSeconds": {
+                    "type": "integer"
+                },
+                "SleepAfterSeconds": {
+                    "type": "integer"
+                },
+                "StatisticsKeptSeconds": {
+                    "type": "integer"
+                }
+            }
+        },
+        "brain.stateResponse": {
+            "type": "object",
+            "properties": {
+                "Limits": {
+                    "$ref": "#/definitions/brain.stateLimitsResponse"
+                },
+                "Supported": {
+                    "description": "Supported is false when the connected cyber-brain tells nothing of its state: the page shows no such block.",
+                    "type": "boolean"
+                },
+                "Usage": {
+                    "$ref": "#/definitions/brain.stateUsageResponse"
+                },
+                "Version": {
+                    "type": "string"
+                }
+            }
+        },
+        "brain.stateUsageResponse": {
+            "type": "object",
+            "properties": {
+                "ChatsAsleep": {
+                    "type": "integer"
+                },
+                "ChatsAwake": {
+                    "type": "integer"
+                },
+                "DiskBytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "brain.usageFailureResponse": {
+            "type": "object",
+            "properties": {
+                "Code": {
+                    "type": "integer"
+                },
+                "Count": {
+                    "type": "integer"
+                }
+            }
+        },
+        "brain.usageResponse": {
+            "type": "object",
+            "properties": {
+                "All": {
+                    "description": "All: no lower bound was asked for.",
+                    "type": "boolean"
+                },
+                "Authors": {
+                    "type": "integer"
+                },
+                "ChatsSince": {
+                    "description": "ChatsSince is set when new chats are only known from this moment on.",
+                    "type": "string"
+                },
+                "From": {
+                    "type": "string"
+                },
+                "Models": {
+                    "description": "Models is what the models were used for; null while the connected cyber-brain tells nothing of it.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/brain.modelUsageResponse"
+                        }
+                    ]
+                },
+                "NewChats": {
+                    "type": "integer"
+                },
+                "NotSaved": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/brain.usageFailureResponse"
+                    }
+                },
+                "Saved": {
+                    "type": "integer"
+                },
+                "To": {
                     "type": "string"
                 }
             }
@@ -39537,6 +40529,16 @@
                 "FinishAt": {
                     "type": "string"
                 },
+                "LifecycleStatus": {
+                    "type": "string",
+                    "enum": [
+                        "not_published",
+                        "published",
+                        "started",
+                        "finished",
+                        "withdrawn"
+                    ]
+                },
                 "Name": {
                     "type": "string"
                 },
@@ -39554,6 +40556,14 @@
                 },
                 "StartAt": {
                     "type": "string"
+                },
+                "Status": {
+                    "description": "Status (\"pending\": not available yet, else \"active\") and LifecycleStatus are those of the events list.",
+                    "type": "string",
+                    "enum": [
+                        "pending",
+                        "active"
+                    ]
                 },
                 "Tag": {
                     "type": "string"
@@ -39576,67 +40586,6 @@
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/dashboard.currentEventResponse"
-                    }
-                },
-                "Infrastructure": {
-                    "$ref": "#/definitions/dashboard.infrastructureResponse"
-                },
-                "Trends7d": {
-                    "$ref": "#/definitions/dashboard.trendsResponse"
-                }
-            }
-        },
-        "dashboard.infrastructureResponse": {
-            "type": "object",
-            "properties": {
-                "ActiveStands": {
-                    "type": "integer"
-                },
-                "Agents": {
-                    "type": "integer"
-                },
-                "CPUAllocatableMillicores": {
-                    "type": "integer"
-                },
-                "CPUReservedMillicores": {
-                    "type": "integer"
-                },
-                "FailedStands": {
-                    "type": "integer"
-                },
-                "MemoryAllocatableBytes": {
-                    "type": "integer"
-                },
-                "MemoryReservedBytes": {
-                    "type": "integer"
-                }
-            }
-        },
-        "dashboard.trendsResponse": {
-            "type": "object",
-            "properties": {
-                "ActiveUsers": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
-                },
-                "Days": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "Registrations": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
-                },
-                "Solves": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
                     }
                 }
             }
@@ -53257,6 +54206,32 @@
                 }
             }
         },
+        "exercise.allEventsResponse": {
+            "type": "object",
+            "properties": {
+                "AcceptedAt": {
+                    "type": "string"
+                },
+                "Behind": {
+                    "type": "boolean"
+                },
+                "LatestVersion": {
+                    "type": "integer"
+                },
+                "LatestVersionAt": {
+                    "type": "string"
+                },
+                "Version": {
+                    "type": "integer"
+                },
+                "VersionAt": {
+                    "type": "string"
+                },
+                "VersionID": {
+                    "type": "string"
+                }
+            }
+        },
         "exercise.answerCheckRequest": {
             "type": "object",
             "properties": {
@@ -53404,19 +54379,6 @@
         "exercise.approveProposalRequest": {
             "type": "object",
             "properties": {
-                "AccessLevel": {
-                    "description": "AccessLevel and EventIDs are accepted and not used: events hold no access to modules.",
-                    "type": "string"
-                },
-                "EventIDs": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "Name": {
-                    "type": "string"
-                },
                 "Note": {
                     "type": "string"
                 }
@@ -54100,6 +55062,43 @@
                 }
             }
         },
+        "exercise.deployLastAnswerMatch": {
+            "type": "object",
+            "properties": {
+                "Left": {
+                    "type": "string"
+                },
+                "Right": {
+                    "type": "string"
+                }
+            }
+        },
+        "exercise.deployLastAnswerResponse": {
+            "type": "object",
+            "properties": {
+                "Correct": {
+                    "type": "boolean"
+                },
+                "Matches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.deployLastAnswerMatch"
+                    }
+                },
+                "Options": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "TaskID": {
+                    "type": "string"
+                },
+                "Value": {
+                    "type": "string"
+                }
+            }
+        },
         "exercise.deployLinkRequest": {
             "type": "object",
             "required": [
@@ -54295,6 +55294,13 @@
                         "$ref": "#/definitions/exercise.deployAccessResponse"
                     }
                 },
+                "Answers": {
+                    "description": "Answers are the last answers the caller put in, one per task answered; only the owner of the run has them.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.deployLastAnswerResponse"
+                    }
+                },
                 "ConsoleCables": {
                     "description": "ConsoleCables are the console lines of the lab, one per console cable the laboratory made (devices by their topology\nname); absent for a lab without cables.",
                     "type": "array",
@@ -54350,6 +55356,13 @@
                 "Removing": {
                     "description": "Removing: the lab is being removed (Phase is \"Removing\"); the answer stays 200 until it is gone, then 404.",
                     "type": "boolean"
+                },
+                "SignIn": {
+                    "description": "SignIn is how to sign in to the machines of this run, in the module's order; absent without entries or once\nthe run ended. An entry with Find has no User, Password or Command: the learner finds them.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exerciseModel.LabSignIn"
+                    }
                 },
                 "SolvedTaskIDs": {
                     "description": "SolvedTaskIDs are the tasks the author has already checked correctly, and the state tasks whose checks pass.",
@@ -54540,6 +55553,13 @@
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/exercise.serialPortDTO"
+                    }
+                },
+                "SignIn": {
+                    "description": "SignIn (a node only; at most 8): what a learner needs to connect to the device.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.signInDTO"
                     }
                 },
                 "StartAfter": {
@@ -54985,6 +56005,20 @@
                 "Name": {
                     "type": "string"
                 },
+                "OpenTo": {
+                    "description": "OpenTo: the wide recipients the module is open to now; a waiting offer is not counted.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "events"
+                        ]
+                    }
+                },
+                "OpenToAllEvents": {
+                    "description": "OpenToAllEvents: all events have the module (told to who sees the whole of it).",
+                    "type": "boolean"
+                },
                 "OriginEventID": {
                     "type": "string"
                 },
@@ -55081,6 +56115,9 @@
         "exercise.exercisePermissionsResponse": {
             "type": "object",
             "properties": {
+                "AccessUntil": {
+                    "type": "string"
+                },
                 "CanArchive": {
                     "type": "boolean"
                 },
@@ -55100,7 +56137,13 @@
                 "CanExport": {
                     "type": "boolean"
                 },
+                "CanHandOver": {
+                    "type": "boolean"
+                },
                 "CanManageAccess": {
+                    "type": "boolean"
+                },
+                "CanNameAuthor": {
                     "type": "boolean"
                 },
                 "CanPropose": {
@@ -55115,11 +56158,18 @@
                 "CanRequestResources": {
                     "type": "boolean"
                 },
+                "CanShareAccess": {
+                    "type": "boolean"
+                },
                 "CanTest": {
                     "description": "CanTest: test labs and checks.",
                     "type": "boolean"
                 },
                 "CanUse": {
+                    "type": "boolean"
+                },
+                "CanViewAccess": {
+                    "description": "The access of a catalog module: see the list, switch «May give access», hand the module over, name an author for\none left without; AccessUntil is the latest end the caller may give (null: no limit).",
                     "type": "boolean"
                 },
                 "CanViewDraft": {
@@ -55217,6 +56267,20 @@
                 },
                 "Name": {
                     "type": "string"
+                },
+                "OpenTo": {
+                    "description": "OpenTo: the wide recipients the module is open to now; a waiting offer is not counted.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "events"
+                        ]
+                    }
+                },
+                "OpenToAllEvents": {
+                    "description": "OpenToAllEvents: all events have the module (told to who sees the whole of it).",
+                    "type": "boolean"
                 },
                 "OriginEventID": {
                     "type": "string"
@@ -55327,6 +56391,10 @@
                     "items": {
                         "$ref": "#/definitions/exercise.exerciseUsageEventResponse"
                     }
+                },
+                "OtherEvents": {
+                    "description": "OtherEvents use it too; the caller may not see them.",
+                    "type": "integer"
                 }
             }
         },
@@ -55673,6 +56741,13 @@
                 "Code": {
                     "type": "string"
                 },
+                "Device": {
+                    "description": "Device, Entry and Variant place a warning about a sign-in entry (WarnSignInUnused).",
+                    "type": "string"
+                },
+                "Entry": {
+                    "type": "string"
+                },
                 "ExerciseID": {
                     "type": "string"
                 },
@@ -55681,6 +56756,9 @@
                 },
                 "Task": {
                     "type": "string"
+                },
+                "Variant": {
+                    "type": "integer"
                 },
                 "WithFiles": {
                     "type": "array",
@@ -55958,6 +57036,84 @@
                 }
             }
         },
+        "exercise.moduleStatisticsEventResponse": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "StartAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "exercise.moduleStatisticsResponse": {
+            "type": "object",
+            "properties": {
+                "EventList": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.moduleStatisticsEventResponse"
+                    }
+                },
+                "Events": {
+                    "type": "integer"
+                },
+                "LastUsedAt": {
+                    "type": "string"
+                },
+                "OtherEvents": {
+                    "type": "integer"
+                },
+                "SolvedAll": {
+                    "type": "integer"
+                },
+                "SolvedAllOf": {
+                    "type": "integer"
+                },
+                "Tasks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.moduleTaskStatisticsResponse"
+                    }
+                },
+                "Teams": {
+                    "type": "integer"
+                }
+            }
+        },
+        "exercise.moduleTaskStatisticsResponse": {
+            "type": "object",
+            "properties": {
+                "Attempts": {
+                    "type": "integer"
+                },
+                "Hinted": {
+                    "type": "integer"
+                },
+                "Level": {
+                    "type": "string"
+                },
+                "MedianSolveSeconds": {
+                    "type": "integer"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "Shown": {
+                    "type": "boolean"
+                },
+                "Solved": {
+                    "type": "integer"
+                },
+                "Teams": {
+                    "type": "integer"
+                }
+            }
+        },
         "exercise.narrativeDTO": {
             "type": "object",
             "properties": {
@@ -56050,6 +57206,28 @@
                     "type": "string"
                 },
                 "StartAfter": {
+                    "type": "string"
+                }
+            }
+        },
+        "exercise.partChangeResponse": {
+            "type": "object",
+            "properties": {
+                "Change": {
+                    "type": "string",
+                    "enum": [
+                        "added",
+                        "removed",
+                        "changed"
+                    ]
+                },
+                "Fields": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "Name": {
                     "type": "string"
                 }
             }
@@ -56191,19 +57369,16 @@
         "exercise.proposalResponse": {
             "type": "object",
             "properties": {
-                "CatalogExerciseID": {
-                    "type": "string"
+                "CanAccept": {
+                    "type": "boolean"
                 },
                 "DecidedAt": {
                     "type": "string"
                 },
+                "DecidedByName": {
+                    "type": "string"
+                },
                 "DecisionNote": {
-                    "type": "string"
-                },
-                "EventID": {
-                    "type": "string"
-                },
-                "EventName": {
                     "type": "string"
                 },
                 "ExerciseID": {
@@ -56227,7 +57402,29 @@
                 "ProposedByName": {
                     "type": "string"
                 },
+                "Recipient": {
+                    "type": "string",
+                    "enum": [
+                        "all_events"
+                    ]
+                },
                 "Status": {
+                    "type": "string",
+                    "enum": [
+                        "pending",
+                        "approved",
+                        "returned",
+                        "rejected",
+                        "withdrawn"
+                    ]
+                },
+                "Version": {
+                    "type": "integer"
+                },
+                "VersionAt": {
+                    "type": "string"
+                },
+                "VersionID": {
                     "type": "string"
                 }
             }
@@ -56276,6 +57473,10 @@
                 },
                 "ExerciseID": {
                     "type": "string"
+                },
+                "ExpectedMinutes": {
+                    "description": "ExpectedMinutes is the author's estimate of the time the module takes (0: none).",
+                    "type": "integer"
                 },
                 "HasMissingSecrets": {
                     "type": "boolean"
@@ -56546,6 +57747,12 @@
                 "AdminNote": {
                     "type": "string"
                 },
+                "ExpectedMinutes": {
+                    "description": "ExpectedMinutes is optional: absent keeps the estimate of the working copy, 0 clears it.",
+                    "type": "integer",
+                    "maximum": 480,
+                    "minimum": 0
+                },
                 "Narrative": {
                     "description": "Narrative is optional: absent keeps the cover and the story of the working copy.",
                     "allOf": [
@@ -56575,6 +57782,72 @@
                 },
                 "Path": {
                     "type": "string"
+                }
+            }
+        },
+        "exercise.sharingResponse": {
+            "type": "object",
+            "properties": {
+                "AllEvents": {
+                    "$ref": "#/definitions/exercise.allEventsResponse"
+                },
+                "CanPropose": {
+                    "type": "boolean"
+                },
+                "CanTakeBack": {
+                    "type": "boolean"
+                },
+                "CanWithdraw": {
+                    "type": "boolean"
+                },
+                "History": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.proposalResponse"
+                    }
+                },
+                "Open": {
+                    "$ref": "#/definitions/exercise.proposalResponse"
+                }
+            }
+        },
+        "exercise.signInDTO": {
+            "type": "object",
+            "properties": {
+                "Command": {
+                    "type": "string"
+                },
+                "Find": {
+                    "type": "boolean"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "Note": {
+                    "type": "string"
+                },
+                "Password": {
+                    "type": "string"
+                },
+                "Port": {
+                    "type": "integer"
+                },
+                "User": {
+                    "type": "string"
+                }
+            }
+        },
+        "exercise.standChangesResponse": {
+            "type": "object",
+            "properties": {
+                "Changed": {
+                    "type": "boolean"
+                },
+                "Devices": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.partChangeResponse"
+                    }
                 }
             }
         },
@@ -56628,6 +57901,14 @@
                         "once",
                         "continuous"
                     ]
+                }
+            }
+        },
+        "exercise.takeBackRequest": {
+            "type": "object",
+            "properties": {
+                "Note": {
+                    "type": "string"
                 }
             }
         },
@@ -56697,6 +57978,10 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "WithPrevious": {
+                    "description": "WithPrevious puts the item on the same step as the one above it.",
+                    "type": "boolean"
                 }
             }
         },
@@ -56787,6 +58072,14 @@
                 },
                 "DefaultMinutes": {
                     "description": "DefaultMinutes is the length taken when none is chosen (the lease in force).",
+                    "type": "integer"
+                },
+                "LimitFactor": {
+                    "description": "LimitFactor is how many times that limit is longer than the estimate, in tenths.",
+                    "type": "integer"
+                },
+                "MaxMinutes": {
+                    "description": "MaxMinutes is the longest a test laboratory may run: the cap of the limit computed from a module's estimate.",
                     "type": "integer"
                 }
             }
@@ -56971,6 +58264,9 @@
                 "Number": {
                     "type": "integer"
                 },
+                "Shown": {
+                    "type": "boolean"
+                },
                 "Solved": {
                     "type": "integer"
                 },
@@ -56982,6 +58278,32 @@
                 },
                 "VariantID": {
                     "type": "string"
+                }
+            }
+        },
+        "exercise.versionChangesResponse": {
+            "type": "object",
+            "properties": {
+                "Base": {
+                    "$ref": "#/definitions/exercise.versionRefResponse"
+                },
+                "Card": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "Proposed": {
+                    "$ref": "#/definitions/exercise.versionRefResponse"
+                },
+                "Stand": {
+                    "$ref": "#/definitions/exercise.standChangesResponse"
+                },
+                "Tasks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.partChangeResponse"
+                    }
                 }
             }
         },
@@ -57028,6 +58350,17 @@
                 },
                 "variantCount": {
                     "type": "integer"
+                }
+            }
+        },
+        "exercise.versionRefResponse": {
+            "type": "object",
+            "properties": {
+                "Version": {
+                    "type": "integer"
+                },
+                "VersionID": {
+                    "type": "string"
                 }
             }
         },
@@ -57100,6 +58433,10 @@
                 },
                 "ExerciseID": {
                     "type": "string"
+                },
+                "ExpectedMinutes": {
+                    "description": "ExpectedMinutes is the author's estimate of the time the module takes (0: none).",
+                    "type": "integer"
                 },
                 "HasMissingSecrets": {
                     "type": "boolean"
@@ -57260,8 +58597,18 @@
                 "Code": {
                     "type": "string"
                 },
+                "Device": {
+                    "description": "Device, Entry and Variant place a warning about a sign-in entry (WarnSignInUnused).",
+                    "type": "string"
+                },
+                "Entry": {
+                    "type": "string"
+                },
                 "Task": {
                     "type": "string"
+                },
+                "Variant": {
+                    "type": "integer"
                 },
                 "WithFiles": {
                     "type": "array",
@@ -57514,6 +58861,10 @@
                         "$ref": "#/definitions/exerciseModel.ImportUsageEvent"
                     }
                 },
+                "OtherEvents": {
+                    "description": "OtherEvents use the exercise too; the person who imports may not see them.",
+                    "type": "integer"
+                },
                 "TestDeploys": {
                     "description": "TestDeploys are the test labs of the exercise that are leased now (any author).",
                     "type": "integer"
@@ -57684,6 +59035,13 @@
                         "$ref": "#/definitions/exerciseModel.LabAccess"
                     }
                 },
+                "answers": {
+                    "description": "Answers are the last answers of the run's owner, ordered by task; filled by the use case for the owner only.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exerciseModel.TestAnswer"
+                    }
+                },
                 "consoleCables": {
                     "description": "ConsoleCables are the console lines of the lab (the laboratory's status.console_cables, contract 3.1), one per cable it made.",
                     "type": "array",
@@ -57757,6 +59115,13 @@
                 "removing": {
                     "description": "Removing: the lab is being removed (its lease is over); the row goes once the agent no longer has it.",
                     "type": "boolean"
+                },
+                "signIn": {
+                    "description": "SignIn is how to sign in to the machines of the run (the lab's owner only).",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exerciseModel.LabSignIn"
+                    }
                 },
                 "solvedTasks": {
                     "description": "SolvedTasks are the tasks the author has already checked correctly, and the state tasks whose checks pass (see\nStateTasks); filled by the use case.",
@@ -57930,6 +59295,35 @@
                 }
             }
         },
+        "exerciseModel.LabSignIn": {
+            "type": "object",
+            "properties": {
+                "Address": {
+                    "type": "string"
+                },
+                "Command": {
+                    "type": "string"
+                },
+                "Device": {
+                    "type": "string"
+                },
+                "Find": {
+                    "type": "boolean"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "Password": {
+                    "type": "string"
+                },
+                "Port": {
+                    "type": "integer"
+                },
+                "User": {
+                    "type": "string"
+                }
+            }
+        },
         "exerciseModel.Placeholder": {
             "type": "object",
             "properties": {
@@ -58099,6 +59493,40 @@
                     "type": "string"
                 },
                 "taskID": {
+                    "type": "string"
+                }
+            }
+        },
+        "exerciseModel.TestAnswer": {
+            "type": "object",
+            "properties": {
+                "correct": {
+                    "type": "boolean"
+                },
+                "matches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exerciseModel.TestAnswerMatch"
+                    }
+                },
+                "options": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "exerciseModel.TestAnswerMatch": {
+            "type": "object",
+            "properties": {
+                "left": {
+                    "type": "string"
+                },
+                "right": {
                     "type": "string"
                 }
             }
@@ -61089,26 +62517,89 @@
                 }
             }
         },
-        "platformAnalytics.capacityPointResponse": {
+        "platformAnalytics.catalogAuthorsResponse": {
             "type": "object",
             "properties": {
-                "Agents": {
+                "Active": {
                     "type": "integer"
                 },
-                "AllocatableCPUMillicores": {
+                "ModulesFirstPublished": {
                     "type": "integer"
                 },
-                "AllocatableMemoryBytes": {
+                "Publishing": {
                     "type": "integer"
                 },
-                "At": {
+                "VersionsPublished": {
+                    "type": "integer"
+                }
+            }
+        },
+        "platformAnalytics.catalogModulesResponse": {
+            "type": "object",
+            "properties": {
+                "Archived": {
+                    "type": "integer"
+                },
+                "Draft": {
+                    "type": "integer"
+                },
+                "NeverUsed": {
+                    "type": "integer"
+                },
+                "Published": {
+                    "type": "integer"
+                },
+                "Total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "platformAnalytics.catalogProposalsResponse": {
+            "type": "object",
+            "properties": {
+                "Accepted": {
+                    "type": "integer"
+                },
+                "Declined": {
+                    "type": "integer"
+                },
+                "MedianDecisionSeconds": {
+                    "type": "integer"
+                },
+                "MedianWaitingSeconds": {
+                    "type": "integer"
+                },
+                "Offered": {
+                    "type": "integer"
+                },
+                "OldestWaitingSince": {
                     "type": "string"
                 },
-                "RequestedCPUMillicores": {
+                "Returned": {
                     "type": "integer"
                 },
-                "RequestedMemoryBytes": {
+                "Waiting": {
                     "type": "integer"
+                },
+                "Withdrawn": {
+                    "type": "integer"
+                }
+            }
+        },
+        "platformAnalytics.catalogResponse": {
+            "type": "object",
+            "properties": {
+                "Authors": {
+                    "$ref": "#/definitions/platformAnalytics.catalogAuthorsResponse"
+                },
+                "Modules": {
+                    "$ref": "#/definitions/platformAnalytics.catalogModulesResponse"
+                },
+                "Period": {
+                    "$ref": "#/definitions/platformAnalytics.periodResponse"
+                },
+                "Proposals": {
+                    "$ref": "#/definitions/platformAnalytics.catalogProposalsResponse"
                 }
             }
         },
@@ -61150,6 +62641,10 @@
                     "type": "number"
                 },
                 "DurationSeconds": {
+                    "type": "integer"
+                },
+                "FairPlayFindings": {
+                    "description": "FairPlayFindings is null for who may not see fair play findings.",
                     "type": "integer"
                 },
                 "FinishAt": {
@@ -61228,12 +62723,6 @@
                 },
                 "Totals": {
                     "$ref": "#/definitions/platformAnalytics.eventsTotalsResponse"
-                },
-                "Upcoming": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/platformAnalytics.upcomingEventResponse"
-                    }
                 }
             }
         },
@@ -61290,16 +62779,6 @@
                 "Bucket": {
                     "description": "Bucket is the granularity of Peaks: hour (periods up to 14 days) or day.",
                     "type": "string"
-                },
-                "Capacity": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/platformAnalytics.capacityPointResponse"
-                    }
-                },
-                "CapacityStepSeconds": {
-                    "description": "CapacityStepSeconds is the width of one capacity point.",
-                    "type": "integer"
                 },
                 "FailedLabs": {
                     "type": "integer"
@@ -62068,29 +63547,6 @@
                 }
             }
         },
-        "platformAnalytics.upcomingEventResponse": {
-            "type": "object",
-            "properties": {
-                "ID": {
-                    "type": "string"
-                },
-                "Name": {
-                    "type": "string"
-                },
-                "Published": {
-                    "type": "boolean"
-                },
-                "Registrations": {
-                    "type": "integer"
-                },
-                "StartAt": {
-                    "type": "string"
-                },
-                "Tag": {
-                    "type": "string"
-                }
-            }
-        },
         "platformAnalytics.usersActiveDayResponse": {
             "type": "object",
             "properties": {
@@ -62163,12 +63619,6 @@
                 "Blocked": {
                     "type": "integer"
                 },
-                "ByRole": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/platformAnalytics.usersRoleResponse"
-                    }
-                },
                 "Methods": {
                     "type": "array",
                     "items": {
@@ -62209,17 +63659,6 @@
                 },
                 "Two": {
                     "type": "integer"
-                }
-            }
-        },
-        "platformAnalytics.usersRoleResponse": {
-            "type": "object",
-            "properties": {
-                "Count": {
-                    "type": "integer"
-                },
-                "Role": {
-                    "type": "string"
                 }
             }
         },
@@ -63379,6 +64818,22 @@
                     "description": "NearestFrom is the start of the nearest free window when not available (null: none within the horizon).",
                     "type": "string"
                 },
+                "Never": {
+                    "description": "Never says why the laboratory can never start, so that no window can be booked for it: cluster (none runs\nlaboratories), device (a machine too large) or total (the whole is too large). Empty otherwise.",
+                    "type": "string",
+                    "enum": [
+                        "cluster",
+                        "device",
+                        "total"
+                    ]
+                },
+                "Starts": {
+                    "description": "Starts are the quarter hours within the booking horizon from which the laboratory fits for its whole length, when\nthere is no room now.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "Via": {
                     "description": "Via says how it is admitted: booking, pool or free.",
                     "type": "string",
@@ -63486,6 +64941,289 @@
                 },
                 "PhysicalStorageBytesAvailable": {
                     "type": "boolean"
+                }
+            }
+        },
+        "resourceRequests.amountResponse": {
+            "type": "object",
+            "properties": {
+                "CPUMillicores": {
+                    "type": "integer"
+                },
+                "MemoryBytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "resourceRequests.cardResponse": {
+            "type": "object",
+            "properties": {
+                "AskedCPUMillicores": {
+                    "type": "integer"
+                },
+                "AskedMemoryBytes": {
+                    "type": "integer"
+                },
+                "Change": {
+                    "$ref": "#/definitions/resourceRequests.changeResponse"
+                },
+                "DatesAsked": {
+                    "description": "DatesAsked: the change asks a new start or end; false for machines.",
+                    "type": "boolean"
+                },
+                "DecidedAt": {
+                    "type": "string"
+                },
+                "DecidedByName": {
+                    "type": "string"
+                },
+                "DecisionNote": {
+                    "type": "string"
+                },
+                "Fits": {
+                    "type": "boolean"
+                },
+                "From": {
+                    "type": "string"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Kind": {
+                    "type": "string",
+                    "enum": [
+                        "reservation_change",
+                        "machines"
+                    ]
+                },
+                "Machines": {
+                    "$ref": "#/definitions/resourceRequests.machinesResponse"
+                },
+                "Reason": {
+                    "type": "string"
+                },
+                "RequestedAt": {
+                    "type": "string"
+                },
+                "RequestedByName": {
+                    "type": "string"
+                },
+                "Resources": {
+                    "$ref": "#/definitions/resourceRequests.roomResponse"
+                },
+                "Status": {
+                    "type": "string",
+                    "enum": [
+                        "pending",
+                        "approved",
+                        "rejected"
+                    ]
+                },
+                "SubjectID": {
+                    "type": "string"
+                },
+                "SubjectName": {
+                    "type": "string"
+                },
+                "SubjectType": {
+                    "type": "string",
+                    "enum": [
+                        "event",
+                        "module"
+                    ]
+                },
+                "To": {
+                    "type": "string"
+                }
+            }
+        },
+        "resourceRequests.changeResponse": {
+            "type": "object",
+            "properties": {
+                "CurrentFrom": {
+                    "type": "string"
+                },
+                "CurrentSize": {
+                    "$ref": "#/definitions/resourceRequests.amountResponse"
+                },
+                "CurrentTo": {
+                    "type": "string"
+                },
+                "Dynamic": {
+                    "$ref": "#/definitions/resourceRequests.amountResponse"
+                },
+                "Size": {
+                    "$ref": "#/definitions/resourceRequests.amountResponse"
+                },
+                "WindowEnd": {
+                    "type": "string"
+                },
+                "WindowStart": {
+                    "type": "string"
+                }
+            }
+        },
+        "resourceRequests.deviceResponse": {
+            "type": "object",
+            "properties": {
+                "Blocks": {
+                    "type": "integer"
+                },
+                "CPUMillicores": {
+                    "type": "integer"
+                },
+                "DeviceID": {
+                    "type": "string"
+                },
+                "MemoryBytes": {
+                    "type": "integer"
+                },
+                "Name": {
+                    "type": "string"
+                }
+            }
+        },
+        "resourceRequests.itemResponse": {
+            "type": "object",
+            "properties": {
+                "AskedCPUMillicores": {
+                    "type": "integer"
+                },
+                "AskedMemoryBytes": {
+                    "type": "integer"
+                },
+                "DatesAsked": {
+                    "description": "DatesAsked: the change asks a new start or end; false for machines.",
+                    "type": "boolean"
+                },
+                "Fits": {
+                    "type": "boolean"
+                },
+                "From": {
+                    "type": "string"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Kind": {
+                    "type": "string",
+                    "enum": [
+                        "reservation_change",
+                        "machines"
+                    ]
+                },
+                "RequestedAt": {
+                    "type": "string"
+                },
+                "RequestedByName": {
+                    "type": "string"
+                },
+                "Status": {
+                    "type": "string",
+                    "enum": [
+                        "pending",
+                        "approved",
+                        "rejected"
+                    ]
+                },
+                "SubjectID": {
+                    "type": "string"
+                },
+                "SubjectName": {
+                    "type": "string"
+                },
+                "SubjectType": {
+                    "type": "string",
+                    "enum": [
+                        "event",
+                        "module"
+                    ]
+                },
+                "To": {
+                    "type": "string"
+                }
+            }
+        },
+        "resourceRequests.machinesResponse": {
+            "type": "object",
+            "properties": {
+                "Approved": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/resourceRequests.deviceResponse"
+                    }
+                },
+                "Requested": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/resourceRequests.deviceResponse"
+                    }
+                }
+            }
+        },
+        "resourceRequests.overlapResponse": {
+            "type": "object",
+            "properties": {
+                "CPUMillicores": {
+                    "type": "integer"
+                },
+                "EventID": {
+                    "type": "string"
+                },
+                "EventName": {
+                    "type": "string"
+                },
+                "From": {
+                    "type": "string"
+                },
+                "MemoryBytes": {
+                    "type": "integer"
+                },
+                "To": {
+                    "type": "string"
+                }
+            }
+        },
+        "resourceRequests.pageResponse": {
+            "type": "object",
+            "properties": {
+                "Items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/resourceRequests.itemResponse"
+                    }
+                },
+                "Total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "resourceRequests.roomResponse": {
+            "type": "object",
+            "properties": {
+                "Fits": {
+                    "type": "boolean"
+                },
+                "From": {
+                    "type": "string"
+                },
+                "MissingCPUMillicores": {
+                    "type": "integer"
+                },
+                "MissingMemoryBytes": {
+                    "type": "integer"
+                },
+                "Overlaps": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/resourceRequests.overlapResponse"
+                    }
+                },
+                "To": {
+                    "type": "string"
+                },
+                "UnplacedTeams": {
+                    "type": "integer"
                 }
             }
         },

@@ -124,8 +124,11 @@ func (d archiveDocV2) ToParsed(in Input) (Parsed, error) {
 		if version.Exercise != nil {
 			metadata = *version.Exercise
 		}
-		mapped := exerciseModel.ExerciseVersion{Status: version.Status, AdminNote: version.AdminNote, Label: version.Label,
+		mapped := exerciseModel.ExerciseVersion{Status: version.Status, AdminNote: version.AdminNote, Label: version.Label, ExpectedMinutes: version.ExpectedMinutes,
 			Name: metadata.Name, Description: metadata.Description, Tags: metadata.Tags}
+		if version.ExpectedMinutes < 0 || version.ExpectedMinutes > exerciseModel.MaxExpectedMinutes {
+			return Parsed{}, archiveInvalid(fmt.Sprintf("versions[%d].expected_minutes must be from 0 to %d", vi+1, exerciseModel.MaxExpectedMinutes))
+		}
 		narrative, narrativeErr := version.Narrative.toDomain(fmt.Sprintf("versions[%d].narrative", vi+1), links)
 		if narrativeErr != nil {
 			return Parsed{}, narrativeErr
@@ -281,6 +284,7 @@ func (t archiveTaskV2) toDomain(path string, deviceIDs map[string]uuid.UUID, lin
 		Description:  description,
 		Difficulty:   t.Difficulty,
 		Requires:     t.Requires,
+		WithPrevious: t.WithPrevious,
 		Kind:         t.Kind,
 		Check:        check,
 		Placeholders: t.Placeholders,
@@ -599,6 +603,7 @@ func (t archiveTopologyV2) toDomain(
 			Access:         device.Access,
 			Persistence:    device.Persistence,
 			WaitReadyFile:  device.WaitReadyFile,
+			SignIn:         device.SignIn,
 
 			DHCP: device.DHCP, DHCPRanges: device.DHCPRanges, DNS: device.DNS, ReverseConnections: device.ReverseConnections,
 

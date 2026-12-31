@@ -147,6 +147,8 @@ type (
 		GroupImageWarning string `json:"GroupImageWarning"`
 		// SolvedTaskIDs are the tasks the author has already checked correctly, and the state tasks whose checks pass.
 		SolvedTaskIDs []string `json:"SolvedTaskIDs"`
+		// Answers are the last answers the caller put in, one per task answered; only the owner of the run has them.
+		Answers []deployLastAnswerResponse `json:"Answers,omitempty"`
 		// StateTasks is where every task checked by the state of the lab stands (author only, with the details of the checks);
 		// absent for a variant without such tasks.
 		StateTasks []deployStateTaskResponse `json:"StateTasks,omitempty"`
@@ -164,6 +166,9 @@ type (
 		// ConsoleCables are the console lines of the lab, one per console cable the laboratory made (devices by their topology
 		// name); absent for a lab without cables.
 		ConsoleCables []deployConsoleCableResponse `json:"ConsoleCables,omitempty"`
+		// SignIn is how to sign in to the machines of this run, in the module's order; absent without entries or once
+		// the run ended. An entry with Find has no User, Password or Command: the learner finds them.
+		SignIn []exerciseModel.LabSignIn `json:"SignIn,omitempty"`
 	}
 
 	// deployConsoleCableResponse is one console line: its serial end and its console end, whether the line is up (both ends
@@ -196,6 +201,10 @@ type (
 	testRunLengthsResponse struct {
 		// AllowedMinutes are the offered lengths, shortest first.
 		AllowedMinutes []int `json:"AllowedMinutes"`
+		// MaxMinutes is the longest a test laboratory may run: the cap of the limit computed from a module's estimate.
+		MaxMinutes int `json:"MaxMinutes"`
+		// LimitFactor is how many times that limit is longer than the estimate, in tenths.
+		LimitFactor int `json:"LimitFactor"`
 		// DefaultMinutes is the length taken when none is chosen (the lease in force).
 		DefaultMinutes int `json:"DefaultMinutes"`
 	}
@@ -250,6 +259,13 @@ func deployStatusToResponse(s exerciseModel.LabDeployStatus) deployStatusRespons
 		Queue: labview.Queue(s.Queue), ImageWarning: s.ImageWarning, GroupImageWarning: s.GroupImageWarning,
 	}
 	out.SolvedTaskIDs = solvedIDs(s.SolvedTasks)
+	for _, a := range s.Answers {
+		item := deployLastAnswerResponse{TaskID: a.TaskID.String(), Value: a.Value, Options: a.Options, Correct: a.Correct}
+		for _, m := range a.Matches {
+			item.Matches = append(item.Matches, deployLastAnswerMatch{Left: m.Left, Right: m.Right})
+		}
+		out.Answers = append(out.Answers, item)
+	}
 	for _, task := range s.StateTasks {
 		item := deployStateTaskResponse{
 			TaskID: task.TaskID.String(), Key: task.Key, Mode: string(task.Mode), Manual: task.Manual, Solved: task.Solved,
@@ -265,6 +281,7 @@ func deployStatusToResponse(s exerciseModel.LabDeployStatus) deployStatusRespons
 	out.VPNConnected = s.VPNConnected
 	out.VPNProbeURL = s.VPNProbeURL
 	out.ExpiresAt, out.Expired, out.Removing, out.EndingAt = s.ExpiresAt, s.Expired, s.Removing, s.EndingAt
+	out.SignIn = s.SignIn
 	if !s.VPNLastHandshake.IsZero() {
 		t := s.VPNLastHandshake
 		out.VPNLastHandshake = &t
@@ -404,6 +421,20 @@ type deployCheckRequest struct {
 		Left  uuid.UUID `json:"Left"`
 		Right uuid.UUID `json:"Right"`
 	} `json:"Matches"`
+}
+
+// deployLastAnswerResponse is the last answer put in for one task: a typed Value, the chosen Options or the pairs of Matches.
+type deployLastAnswerResponse struct {
+	TaskID  string                  `json:"TaskID"`
+	Value   string                  `json:"Value,omitempty"`
+	Options []uuid.UUID             `json:"Options,omitempty"`
+	Matches []deployLastAnswerMatch `json:"Matches,omitempty"`
+	Correct bool                    `json:"Correct"`
+}
+
+type deployLastAnswerMatch struct {
+	Left  uuid.UUID `json:"Left"`
+	Right uuid.UUID `json:"Right"`
 }
 
 type deployCheckResponse struct {
@@ -689,6 +720,6 @@ func (h *Handler) rescueDeployDevice(ctx *gin.Context) {
 // @Success  200  {object}  response.Response{data=testRunLengthsResponse}
 // @Router   /exercises/test-runs/lengths [get]
 func (h *Handler) testRunLengths(ctx *gin.Context) {
-	allowed, def := h.useCase.TestRunLengths(ctx)
-	response.AbortWithData(ctx, testRunLengthsResponse{AllowedMinutes: allowed, DefaultMinutes: def})
+	allowed, leases := h.useCase.TestRunLengths(ctx)
+	response.AbortWithData(ctx, testRunLengthsResponse{AllowedMinutes: allowed, DefaultMinutes: int(leases.Lease / time.Minute), MaxMinutes: int(leases.Max / time.Minute), LimitFactor: leases.LimitFactor})
 }

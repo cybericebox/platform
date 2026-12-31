@@ -8,6 +8,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	platformAnalyticsUseCase "github.com/cybericebox/platform/backend/internal/useCase/platformAnalytics"
+
 	"github.com/cybericebox/platform/backend/internal/authz"
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/platform/backend/internal/model/rbac"
@@ -37,7 +39,7 @@ type (
 	}
 
 	// attentionResponse: Kind is failed_stands, events_without_reservation, pending_elevations, open_errors,
-	// mail_errors or mail_not_set_up (no mail server: no Items, Count 0); Target names the place that fixes it (stands, reservations, elevations, errors, mail); Items are
+	// mail_errors or mail_not_set_up (no mail server: no Items, Count 0); Target names the place that fixes it (stands, reservations, elevations, proposals — on the catalog site, errors, mail); Items are
 	// the first few rows (events or error groups).
 	attentionResponse struct {
 		Kind   string                  `json:"Kind"`
@@ -47,44 +49,26 @@ type (
 	}
 
 	currentEventResponse struct {
-		EventID      uuid.UUID  `json:"EventID"`
-		Name         string     `json:"Name"`
-		Tag          string     `json:"Tag"`
-		StartAt      time.Time  `json:"StartAt"`
-		FinishAt     *time.Time `json:"FinishAt"`
-		Running      bool       `json:"Running"`
-		Participants int64      `json:"Participants"`
-		Teams        int64      `json:"Teams"`
-		StandsReady  int64      `json:"StandsReady"`
-		StandsTotal  int64      `json:"StandsTotal"`
-	}
-
-	// trendsResponse: the series are aligned with Days, a zero for a day with nothing; a series the caller has no right
-	// to is empty. No list here is ever null.
-	trendsResponse struct {
-		Days          []time.Time `json:"Days"`
-		Registrations []int64     `json:"Registrations"`
-		ActiveUsers   []int64     `json:"ActiveUsers"`
-		Solves        []int64     `json:"Solves"`
-	}
-
-	infrastructureResponse struct {
-		CPUAllocatableMillicores int64 `json:"CPUAllocatableMillicores"`
-		CPUReservedMillicores    int64 `json:"CPUReservedMillicores"`
-		MemoryAllocatableBytes   int64 `json:"MemoryAllocatableBytes"`
-		MemoryReservedBytes      int64 `json:"MemoryReservedBytes"`
-		Agents                   int64 `json:"Agents"`
-		ActiveStands             int64 `json:"ActiveStands"`
-		FailedStands             int64 `json:"FailedStands"`
+		EventID  uuid.UUID  `json:"EventID"`
+		Name     string     `json:"Name"`
+		Tag      string     `json:"Tag"`
+		StartAt  time.Time  `json:"StartAt"`
+		FinishAt *time.Time `json:"FinishAt"`
+		Running  bool       `json:"Running"`
+		// Status ("pending": not available yet, else "active") and LifecycleStatus are those of the events list.
+		Status          string `json:"Status" enums:"pending,active"`
+		LifecycleStatus string `json:"LifecycleStatus" enums:"not_published,published,started,finished,withdrawn"`
+		Participants    int64  `json:"Participants"`
+		Teams           int64  `json:"Teams"`
+		StandsReady     int64  `json:"StandsReady"`
+		StandsTotal     int64  `json:"StandsTotal"`
 	}
 
 	// dashboardResponse: a block the caller has no permission for is null; Attention is always a list (empty when
 	// nothing needs attention or nothing may be seen).
 	dashboardResponse struct {
-		Attention          []attentionResponse     `json:"Attention"`
-		CurrentAndUpcoming []currentEventResponse  `json:"CurrentAndUpcoming"`
-		Trends7d           *trendsResponse         `json:"Trends7d"`
-		Infrastructure     *infrastructureResponse `json:"Infrastructure"`
+		Attention          []attentionResponse    `json:"Attention"`
+		CurrentAndUpcoming []currentEventResponse `json:"CurrentAndUpcoming"`
 	}
 )
 
@@ -110,7 +94,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 
 // get godoc
 // @Summary  The platform admin dashboard
-// @Description One answer with the blocks the caller may see: Attention (what needs the admin, with where to fix it), CurrentAndUpcoming (running events and those starting within 7 days), Trends7d (sign-ups, active users, solves) and Infrastructure (cluster CPU and memory, active stands). A block without the permission is null.
+// @Description One answer with the blocks the caller may see: Attention (what needs the admin, with where to fix it), and CurrentAndUpcoming (running events and those starting within 7 days). A block without the permission is null.
 // @Tags     admin
 // @Produce  json
 // @Success  200  {object}  response.Response{data=dashboardResponse}
@@ -148,46 +132,28 @@ func toResponse(v adminDashboard.View) dashboardResponse {
 			out.CurrentAndUpcoming = append(
 				out.CurrentAndUpcoming,
 				currentEventResponse{
-					EventID:      e.ID,
-					Name:         e.Name,
-					Tag:          e.Tag,
-					StartAt:      e.StartAt,
-					FinishAt:     e.FinishAt,
-					Running:      e.Running,
-					Participants: e.Participants,
-					Teams:        e.Teams,
-					StandsReady:  e.StandsReady,
-					StandsTotal:  e.StandsTotal,
+					EventID:         e.ID,
+					Name:            e.Name,
+					Tag:             e.Tag,
+					StartAt:         e.StartAt,
+					FinishAt:        e.FinishAt,
+					Running:         e.Running,
+					Status:          eventState(e.Pending),
+					LifecycleStatus: platformAnalyticsUseCase.EventStatusName(e.LifecycleStatus),
+					Participants:    e.Participants,
+					Teams:           e.Teams,
+					StandsReady:     e.StandsReady,
+					StandsTotal:     e.StandsTotal,
 				},
 			)
-		}
-	}
-	if v.Trends7d != nil {
-		out.Trends7d = &trendsResponse{
-			Days:          list(v.Trends7d.Days),
-			Registrations: list(v.Trends7d.Registrations),
-			ActiveUsers:   list(v.Trends7d.ActiveUsers),
-			Solves:        list(v.Trends7d.Solves),
-		}
-	}
-	if i := v.Infrastructure; i != nil {
-		out.Infrastructure = &infrastructureResponse{
-			CPUAllocatableMillicores: i.CPUAllocatableMillicores,
-			CPUReservedMillicores:    i.CPUReservedMillicores,
-			MemoryAllocatableBytes:   i.MemoryAllocatableBytes,
-			MemoryReservedBytes:      i.MemoryReservedBytes,
-			Agents:                   i.Agents,
-			ActiveStands:             i.ActiveStands,
-			FailedStands:             i.FailedStands,
 		}
 	}
 	return out
 }
 
-// list is the slice itself, or an empty one: a list is never null on the wire.
-func list[T any](v []T) []T {
-	if v == nil {
-		return []T{}
+func eventState(pending bool) string {
+	if pending {
+		return "pending"
 	}
-	return v
+	return "active"
 }

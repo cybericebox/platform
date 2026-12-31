@@ -93,7 +93,7 @@ func (u *ExerciseUseCase) TestDeployDossier(ctx context.Context, actor Actor, de
 	if !access.Full || !access.Flags {
 		return DossierView{}, exerciseModel.ErrExerciseForbidden.Err()
 	}
-	if deploy.Dossier == nil {
+	if deploy.Dossier == nil || deploy.Dossier.NoDossier {
 		return DossierView{Declared: false, Dossier: exerciseModel.Dossier{
 			Links: []exerciseModel.ConsoleLink{}, Forbidden: []string{}, Credentials: []exerciseModel.DefenderCredential{}, Operates: []string{},
 			Topology: exerciseModel.DefenderTopologyNone,

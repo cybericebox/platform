@@ -19,6 +19,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/assistantSessionRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/assistantStatsRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/assistantSubjectRepo"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/assistantUsageRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/autoRecreateRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/brainConnectionRepo"
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/dashboardRepo"
@@ -95,6 +96,7 @@ import (
 	platformAnalyticsUseCase "github.com/cybericebox/platform/backend/internal/useCase/platformAnalytics"
 	platformSettingsUseCase "github.com/cybericebox/platform/backend/internal/useCase/platformSettings"
 	calendarUseCase "github.com/cybericebox/platform/backend/internal/useCase/resourceCalendar"
+	resourceRequestsUseCase "github.com/cybericebox/platform/backend/internal/useCase/resourceRequests"
 	retentionUseCase "github.com/cybericebox/platform/backend/internal/useCase/retention"
 	signalUseCase "github.com/cybericebox/platform/backend/internal/useCase/signal"
 	vpnUseCase "github.com/cybericebox/platform/backend/internal/useCase/vpn"
@@ -135,6 +137,8 @@ type (
 		*errorJournalUseCase.Journal
 		*calendarUseCase.ResourceCalendarUseCase
 		*adminDashboardUseCase.Dashboard
+		// UseCase of the one list of resource requests.
+		*ResourceRequestsList
 		*imageRegistryUseCase.ImageRegistryUseCase
 		// InboxRequests raises the staff inbox requests that come from the monitoring (the CPU throttling alert).
 		InboxRequests *inboxUseCase.RequestRouter
@@ -153,7 +157,9 @@ type (
 		*eventStaffUseCase.Staff
 		*accessUseCase.Roles
 	}
-	Dependencies struct {
+	// ResourceRequestsList is the one list of the requests for resources.
+	ResourceRequestsList = resourceRequestsUseCase.UseCase
+	Dependencies         struct {
 		Repo            *repository.Repository
 		EnqueuerFactory worker.IEnqueuerFactory
 		// SMTPEnv is the bootstrap SMTP_* transport (used while the database
@@ -632,7 +638,7 @@ func NewUseCase(deps Dependencies) *UseCase {
 		Config:     assistantUseCase.Config{Endpoint: deps.Brain.Endpoint, GRPCEndpoint: deps.Brain.GRPCEndpoint, EnrollmentToken: deps.Brain.EnrollmentToken, CAFile: deps.Brain.CAFile},
 		Stats:      assistantUseCase.MultiSource{assistantUseCase.EventsSource{Store: statsRepo, Exclusion: assistantUseCase.NoExclusion{}, Activity: labActivityUC}},
 		StatsAdmin: statsRepo,
-		Importer:   exerciseUC, Files: mediaUC, Saves: assistantSaveRepo.New(deps.Repo), Subjects: assistantSubjectRepo.New(deps.Repo), Sessions: assistantSessionRepo.New(deps.Repo), Audit: adminAuditUC.RecordAdminAction,
+		Importer:   exerciseUC, Files: mediaUC, Saves: assistantSaveRepo.New(deps.Repo), Usage: assistantSaveRepo.New(deps.Repo), ModelUsage: assistantUsageRepo.New(deps.Repo, postgres.NewUnitOfWorker[assistantUsageRepo.Queries](deps.Repo.UoWFactory())), Subjects: assistantSubjectRepo.New(deps.Repo), Sessions: assistantSessionRepo.New(deps.Repo), Audit: adminAuditUC.RecordAdminAction,
 		// The grader runs: a test lab of the variant, a VPN client of its own, and the checker of the lab's flags.
 		Runs: assistantRunRepo.New(deps.Repo).WithUnitOfWork(postgres.NewUnitOfWorker[assistantRunRepo.Queries](deps.Repo.UoWFactory())), Users: userRepo.New(deps.Repo), Labs: exerciseUC, LabActivity: labActivityUC, Tasks: exerciseUC, RunGrace: deps.Brain.RunGrace, RunMaxDuration: deps.Brain.RunMaxDuration,
 		OpponentBudget: assistantModel.RunBudget{Actions: deps.Brain.OpponentActions, Tokens: deps.Brain.OpponentTokens, Time: deps.Brain.OpponentSeconds},
@@ -709,9 +715,9 @@ func NewUseCase(deps Dependencies) *UseCase {
 		calendarUC,
 		adminDashboardUseCase.New(
 			dashboardRepo.New(deps.Repo),
-			platformAnalyticsRepo.New(deps.Repo),
 			mailUC,
 		),
+		resourceRequestsUseCase.New(calendarUC, exerciseUC),
 		imageRegistryUC,
 		inboxRequests,
 		assistantUC,

@@ -27,6 +27,7 @@ type (
 		UsersStore
 		EventsStore
 		TasksStore
+		CatalogStore
 		InfrastructureStore
 		InfrastructureKindStore
 		MailStore

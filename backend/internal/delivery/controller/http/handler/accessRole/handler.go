@@ -129,13 +129,21 @@ func (h *Handler) require(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if !listed || len(need.Any) != 1 {
+	if !listed || len(need.Any) == 0 {
 		response.AbortWithError(c, model.ErrPlatform.WithMessage("The route names no right").Err())
 		return
 	}
-	if err := h.useCase.RequireAccessRight(c.Request.Context(), o, need.Any[0]); err != nil {
-		response.AbortWithError(c, err)
+	var refused error
+	for _, right := range need.Any {
+		err := h.useCase.RequireAccessRight(c.Request.Context(), o, right)
+		if err == nil {
+			return
+		}
+		if refused == nil {
+			refused = err
+		}
 	}
+	response.AbortWithError(c, refused)
 }
 
 func (h *Handler) writable(c *gin.Context) {
@@ -448,7 +456,14 @@ type grantResponse struct {
 	ExpiresAt    *time.Time `json:"ExpiresAt"`
 	Reason       string     `json:"Reason"`
 	// AttachedEvents, on a module: in how many events the module is connected by this person or a member of this group.
-	AttachedEvents int `json:"AttachedEvents"`
+	AttachedEvents int    `json:"AttachedEvents"`
+	GrantedByName  string `json:"GrantedByName"`
+	// On a module: MayShare says «May give access» stands beside this editor grant; CanChange, CanRemove and CanShare
+	// say what the caller may do with the row.
+	MayShare  bool `json:"MayShare"`
+	CanChange bool `json:"CanChange"`
+	CanRemove bool `json:"CanRemove"`
+	CanShare  bool `json:"CanShare"`
 }
 
 type grantRequest struct {
@@ -460,6 +475,8 @@ type grantRequest struct {
 	Role      string     `json:"Role" binding:"required"`
 	ExpiresAt *time.Time `json:"ExpiresAt"`
 	Reason    string     `json:"Reason"`
+	// MayShare, with «Editor» on a module: may give access too (the author alone).
+	MayShare bool `json:"MayShare"`
 }
 
 type createdResponse struct {
@@ -488,7 +505,8 @@ func (h *Handler) listGrants(c *gin.Context) {
 	out := make([]grantResponse, len(list))
 	for i, g := range list {
 		out[i] = grantResponse{ID: g.ID, SubjectType: g.SubjectType, SubjectID: g.SubjectID, SubjectName: g.SubjectName,
-			SubjectEmail: g.SubjectEmail, Role: g.Role, GrantedBy: g.GrantedBy, GrantedAt: g.GrantedAt, ExpiresAt: g.ExpiresAt, Reason: g.Reason, AttachedEvents: g.AttachedEvents}
+			SubjectEmail: g.SubjectEmail, Role: g.Role, GrantedBy: g.GrantedBy, GrantedAt: g.GrantedAt, ExpiresAt: g.ExpiresAt, Reason: g.Reason, AttachedEvents: g.AttachedEvents,
+			GrantedByName: g.GrantedByName, MayShare: g.MayShare, CanChange: g.CanChange, CanRemove: g.CanRemove, CanShare: g.CanShare}
 	}
 	response.AbortWithData(c, out)
 }
@@ -531,7 +549,7 @@ func (h *Handler) grant(c *gin.Context) {
 		return
 	}
 	id, err := h.useCase.GrantAccessRole(c.Request.Context(), o, accessUseCase.GrantInput{SubjectType: req.SubjectType,
-		SubjectID: req.SubjectID, Email: req.Email, Role: req.Role, ExpiresAt: req.ExpiresAt, Reason: req.Reason})
+		SubjectID: req.SubjectID, Email: req.Email, Role: req.Role, ExpiresAt: req.ExpiresAt, Reason: req.Reason, MayShare: req.MayShare})
 	if err != nil {
 		response.AbortWithError(c, err)
 		return

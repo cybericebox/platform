@@ -44,7 +44,7 @@ func (u *ExerciseUseCase) DraftDocument(ctx context.Context, exerciseID uuid.UUI
 	version := exerciseModel.ExerciseVersion{
 		ID: view.ID, ExerciseID: view.ExerciseID, Status: exerciseModel.VersionStatus(view.Status),
 		Name: view.Name, Description: view.Description, Tags: view.Tags, AdminNote: view.AdminNote, Label: view.Label,
-		Narrative: view.Narrative, Variants: maskSecrets(view.Variants),
+		Narrative: view.Narrative, ExpectedMinutes: view.ExpectedMinutes, Variants: maskSecrets(view.Variants),
 	}
 	document, err := buildV2DocumentWithImages(e, []exerciseModel.ExerciseVersion{version}, draftFilePaths(version, view.FileHashes), nil)
 	if err != nil {

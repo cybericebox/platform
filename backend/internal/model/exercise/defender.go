@@ -348,6 +348,10 @@ func BotDossier(run Topology, tools Device, operates []string, defender *Defende
 type DeployedDossier struct {
 	Variant uuid.UUID `json:"variant"`
 	Dossier
+	// SignIn are the sign-in entries of the run, resolved as it was deployed; NoDossier: the row holds only them,
+	// the variant told the defender nothing.
+	SignIn    []RunSignIn `json:"sign_in,omitempty"`
+	NoDossier bool        `json:"no_dossier,omitempty"`
 }
 
 // nonNil keeps an empty list empty but not nil, so the files and the API write [] rather than null.

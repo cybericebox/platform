@@ -654,6 +654,7 @@ func TestDeployVariantTest_RefusesAConfigWithoutThePrivateKey(t *testing.T) {
 func TestDestroyDeployTest_DropsTheStoredConfig(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().SetExerciseTestDeployEndingAt(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
 	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	row := postgres.ExerciseTestDeployment{ID: deployID, GroupName: "tu-group", LabName: "l-one", CreatedBy: userID}
@@ -678,6 +679,7 @@ func TestDestroyDeployTest_DropsTheStoredConfig(t *testing.T) {
 func TestDestroyDeployTest_KeepsTheGroupWhileAnotherLabRuns(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().SetExerciseTestDeployEndingAt(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
 	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID, otherID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	row := postgres.ExerciseTestDeployment{ID: deployID, GroupName: "tu-group", LabName: "l-one", CreatedBy: userID}
@@ -1294,6 +1296,7 @@ func TestEndExpiredTestDeploy_KeepsTheRowUntilTheGroupIsGone(t *testing.T) {
 func TestDestroyDeployTest_MarksRemovingKeepsRowAndIsIdempotent(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().SetExerciseTestDeployEndingAt(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
 	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner := uuid.Must(uuid.NewV7())
 	row, id := removingRow(owner)
@@ -1505,6 +1508,7 @@ func (p *policyRefusingInfra) LabExists(_ context.Context, _, lab string) (bool,
 func TestDestroyDeployTest_StaleLabInThePolicyDoesNotFailTheDestroy(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	q.EXPECT().SetExerciseTestDeployEndingAt(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
 	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	userID, deployID, staleID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	future := time.Now().Add(time.Hour)

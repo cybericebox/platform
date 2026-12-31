@@ -36,6 +36,7 @@ import (
 
 // fakeUC satisfies exerciseHandler.IUseCase.
 type fakeUC struct {
+
 	// secretsErr refuses what is secret-level in an export.
 	secretsErr error
 	runChecks  string
@@ -167,6 +168,10 @@ func (f *fakeUC) BulkSetArchived(_ context.Context, _ exerciseUseCase.Actor, ids
 	f.bulkIDs, f.bulkArchived = ids, &archived
 	return f.bulkResults, f.err
 }
+func (f *fakeUC) GetModuleStatistics(context.Context, exerciseUseCase.Actor, uuid.UUID) (exerciseUseCase.ModuleStatistics, error) {
+	return exerciseUseCase.ModuleStatistics{}, nil
+}
+
 func (f *fakeUC) GetVariantStats(_ context.Context, _ uuid.UUID) ([]exerciseUseCase.VersionVariantStats, error) {
 	return f.variantStats, f.err
 }
@@ -305,7 +310,9 @@ func (f *fakeUC) DeployVariantTest(_ context.Context, _, _, _ uuid.UUID, length 
 func (f *fakeUC) DeployVariantWalkthrough(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, time.Duration) (exerciseModel.DeployHandle, error) {
 	return f.deployHandle, f.err
 }
-func (f *fakeUC) TestRunLengths(context.Context) ([]int, int) { return []int{15, 30, 45, 60, 120}, 120 }
+func (f *fakeUC) TestRunLengths(context.Context) ([]int, exerciseModel.TestRunLeases) {
+	return []int{15, 30, 45, 60, 120}, exerciseModel.TestRunLeases{Lease: 2 * time.Hour, Max: 8 * time.Hour, LimitFactor: 15}
+}
 func (f *fakeUC) DeployTestStatus(_ context.Context, _, _ uuid.UUID) (exerciseModel.LabDeployStatus, error) {
 	return f.deployStatus, f.err
 }
@@ -1555,7 +1562,7 @@ func TestDeployTestHandlerParsesLength(t *testing.T) {
 	}
 	w = httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/exercises/test-runs/lengths", nil))
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"AllowedMinutes":[15,30,45,60,120]`) || !strings.Contains(w.Body.String(), `"DefaultMinutes":120`) {
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"AllowedMinutes":[15,30,45,60,120]`) || !strings.Contains(w.Body.String(), `"DefaultMinutes":120`) || !strings.Contains(w.Body.String(), `"MaxMinutes":480`) || !strings.Contains(w.Body.String(), `"LimitFactor":15`) {
 		t.Fatalf("lengths: %d %s", w.Code, w.Body.String())
 	}
 }
@@ -1883,13 +1890,13 @@ func TestVariantStats_Route(t *testing.T) {
 	created := time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)
 	published := created.Add(time.Hour)
 	uc := &fakeUC{variantStats: []exerciseUseCase.VersionVariantStats{{VersionID: versionID, Status: "published", CreatedAt: created, PublishedAt: &published,
-		Variants: []exerciseUseCase.VariantStats{{VariantID: variantID, Number: 1, Issued: 3, Solved: 1,
+		Variants: []exerciseUseCase.VariantStats{{VariantID: variantID, Number: 1, Issued: 3, Solved: 1, Shown: true,
 			Tasks: []exerciseUseCase.TaskSolves{{TaskID: taskID, Name: "Recon", Solved: 2}}}}}}}
 	r := newEngine(uc, uuid.FromStringOrNil("0199f200-0000-7000-8000-000000000005"))
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/exercises/"+exID.String()+"/variant-stats", nil))
 	want := `{"Data":[{"VersionID":"` + versionID.String() + `","Status":"published","CreatedAt":"2026-09-01T10:00:00Z","PublishedAt":"2026-09-01T11:00:00Z",` +
-		`"Variants":[{"VariantID":"` + variantID.String() + `","Number":1,"Issued":3,"Solved":1,"Tasks":[{"TaskID":"` + taskID.String() + `","Name":"Recon","Solved":2}]}]}]}`
+		`"Variants":[{"VariantID":"` + variantID.String() + `","Number":1,"Issued":3,"Solved":1,"Tasks":[{"TaskID":"` + taskID.String() + `","Name":"Recon","Solved":2}],"Shown":true}]}]}`
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), strings.TrimSuffix(strings.TrimPrefix(want, `{"Data":`), "}")) {
 		t.Fatalf("variant stats: got %d %s\nwant %s", w.Code, w.Body.String(), want)
 	}
@@ -2067,11 +2074,34 @@ func (f *fakeUC) DecideElevation(_ context.Context, _ exerciseUseCase.Actor, _ u
 func (f *fakeUC) ProposeExercise(_ context.Context, _ exerciseUseCase.Actor, _ uuid.UUID, _ string) (exerciseUseCase.ProposalView, error) {
 	return exerciseUseCase.ProposalView{}, f.err
 }
-func (f *fakeUC) ListProposals(_ context.Context, _ string) ([]exerciseUseCase.ProposalView, error) {
+func (f *fakeUC) ListProposals(_ context.Context, _ exerciseUseCase.Actor, _ string) ([]exerciseUseCase.ProposalView, error) {
 	return []exerciseUseCase.ProposalView{}, f.err
 }
-func (f *fakeUC) ApproveProposal(_ context.Context, _ exerciseUseCase.Actor, _ uuid.UUID, _ exerciseUseCase.ApproveProposalInput) (exerciseUseCase.ProposalView, error) {
+func (f *fakeUC) ApproveProposal(_ context.Context, _ exerciseUseCase.Actor, _ uuid.UUID, _ string) (exerciseUseCase.ProposalView, error) {
 	return exerciseUseCase.ProposalView{}, f.err
+}
+func (f *fakeUC) ReturnProposal(_ context.Context, _ exerciseUseCase.Actor, _ uuid.UUID, _ string) (exerciseUseCase.ProposalView, error) {
+	return exerciseUseCase.ProposalView{}, f.err
+}
+func (f *fakeUC) WithdrawProposal(_ context.Context, _ exerciseUseCase.Actor, _ uuid.UUID) (exerciseUseCase.ProposalView, error) {
+	return exerciseUseCase.ProposalView{}, f.err
+}
+func (f *fakeUC) ProposalChanges(_ context.Context, _ exerciseUseCase.Actor, _ uuid.UUID) (exerciseUseCase.VersionChanges, error) {
+	return exerciseUseCase.VersionChanges{}, f.err
+}
+func (f *fakeUC) GetSharing(_ context.Context, _ exerciseUseCase.Actor, _ uuid.UUID) (exerciseUseCase.SharingView, error) {
+	return exerciseUseCase.SharingView{}, f.err
+}
+func (f *fakeUC) TakeBackFromAllEvents(_ context.Context, _ exerciseUseCase.Actor, _ uuid.UUID, _ string) error {
+	return f.err
+}
+
+// PublishedFor: the fake's version, when it is the published one.
+func (f *fakeUC) PublishedFor(_ context.Context, _ exerciseUseCase.Actor, _ uuid.UUID) (uuid.UUID, error) {
+	if f.versionView.Status != "published" {
+		return uuid.Nil, f.err
+	}
+	return f.versionView.ID, f.err
 }
 func (f *fakeUC) RejectProposal(_ context.Context, _ exerciseUseCase.Actor, _ uuid.UUID, _ string) (exerciseUseCase.ProposalView, error) {
 	return exerciseUseCase.ProposalView{}, f.err

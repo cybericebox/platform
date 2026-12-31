@@ -29,6 +29,8 @@ type (
 		BrainConnection(ctx context.Context, force bool) (assistantUseCase.ConnectionView, error)
 		ConnectBrain(ctx context.Context, in assistantUseCase.ConnectInput) (assistantUseCase.ConnectionView, error)
 		DisconnectBrain(ctx context.Context) error
+		Usage(ctx context.Context, from, to *time.Time) (assistantUseCase.UsageView, error)
+		BrainState(ctx context.Context) (assistantUseCase.ServerStateView, error)
 		inferenceUseCase
 	}
 
@@ -76,6 +78,12 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 	inference.PUT("", write, h.setInference)
 	inference.POST("check", write, h.checkInference)
 	inference.DELETE("", write, h.resetInference)
+	router.GET("brain/usage", read, h.usage)
+	router.GET("brain/state", read, h.state)
+	// One role at a time: the others cannot be touched by it.
+	inference.PUT("roles/:role", write, h.setInferenceRole)
+	inference.DELETE("roles/:role", write, h.removeInferenceRole)
+	inference.POST("roles/:role/check", write, h.checkInferenceRole)
 }
 
 func (h *Handler) answer(ctx *gin.Context, v assistantUseCase.ConnectionView, err error) {

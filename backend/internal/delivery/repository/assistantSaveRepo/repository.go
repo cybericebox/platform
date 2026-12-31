@@ -22,6 +22,9 @@ type Queries interface {
 	FailAssistantSave(context.Context, postgres.FailAssistantSaveParams) (int64, error)
 	SetAssistantSaveNotified(context.Context, postgres.SetAssistantSaveNotifiedParams) (int64, error)
 	ListUnsettledAssistantSaves(context.Context, postgres.ListUnsettledAssistantSavesParams) ([]postgres.ListUnsettledAssistantSavesRow, error)
+	CountAssistantSessionsCreated(context.Context, postgres.CountAssistantSessionsCreatedParams) (int64, error)
+	CountAssistantSaved(context.Context, postgres.CountAssistantSavedParams) (postgres.CountAssistantSavedRow, error)
+	ListAssistantSaveFailures(context.Context, postgres.ListAssistantSaveFailuresParams) ([]postgres.ListAssistantSaveFailuresRow, error)
 }
 
 type Repository struct{ q Queries }

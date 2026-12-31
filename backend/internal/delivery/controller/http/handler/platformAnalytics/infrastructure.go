@@ -53,9 +53,6 @@ type (
 		Failures     []failureReasonResponse `json:"Failures"`
 		FailedLabs   int64                   `json:"FailedLabs"`
 		FailedStands int64                   `json:"FailedStands"`
-		Capacity     []capacityPointResponse `json:"Capacity"`
-		// CapacityStepSeconds is the width of one capacity point.
-		CapacityStepSeconds int64 `json:"CapacityStepSeconds"`
 	}
 	standCountsResponse struct {
 		// Active is creating plus ready.
@@ -116,14 +113,6 @@ type (
 		Events int64     `json:"Events"`
 		LastAt time.Time `json:"LastAt"`
 	}
-	capacityPointResponse struct {
-		At                       time.Time `json:"At"`
-		AllocatableCPUMillicores int64     `json:"AllocatableCPUMillicores"`
-		RequestedCPUMillicores   int64     `json:"RequestedCPUMillicores"`
-		AllocatableMemoryBytes   int64     `json:"AllocatableMemoryBytes"`
-		RequestedMemoryBytes     int64     `json:"RequestedMemoryBytes"`
-		Agents                   int64     `json:"Agents"`
-	}
 )
 
 func toInfrastructureResponse(v platformAnalyticsUseCase.InfrastructureView) infrastructureResponse {
@@ -139,16 +128,14 @@ func toInfrastructureResponse(v platformAnalyticsUseCase.InfrastructureView) inf
 			Events: make([]standHoursEventResponse, 0, len(v.StandHours.Events)),
 			Kinds:  make([]standHoursKindResponse, 0, len(v.StandHours.Kinds)),
 		},
-		Peaks:               peakPoints(v.Peaks),
-		TestLabPeaks:        peakPoints(v.TestLabPeaks),
-		AllPeaks:            peakPoints(v.AllPeaks),
-		PeakMax:             v.PeakMax,
-		AllPeakMax:          v.AllPeakMax,
-		Failures:            make([]failureReasonResponse, 0, len(v.Failures)),
-		FailedLabs:          v.FailedLabs,
-		FailedStands:        v.FailedStands,
-		Capacity:            make([]capacityPointResponse, 0, len(v.Capacity)),
-		CapacityStepSeconds: v.CapacityStepSeconds,
+		Peaks:        peakPoints(v.Peaks),
+		TestLabPeaks: peakPoints(v.TestLabPeaks),
+		AllPeaks:     peakPoints(v.AllPeaks),
+		PeakMax:      v.PeakMax,
+		AllPeakMax:   v.AllPeakMax,
+		Failures:     make([]failureReasonResponse, 0, len(v.Failures)),
+		FailedLabs:   v.FailedLabs,
+		FailedStands: v.FailedStands,
 	}
 	for _, e := range v.StandHours.Events {
 		out.StandHours.Events = append(out.StandHours.Events, standHoursEventResponse{EventID: e.EventID, EventName: e.EventName, Hours: e.Hours, Stands: e.Stands})
@@ -158,12 +145,6 @@ func toInfrastructureResponse(v platformAnalyticsUseCase.InfrastructureView) inf
 	}
 	for _, f := range v.Failures {
 		out.Failures = append(out.Failures, failureReasonResponse{Code: f.Code, Labs: f.Labs, Stands: f.Stands, Events: f.Events, LastAt: f.LastAt})
-	}
-	for _, c := range v.Capacity {
-		out.Capacity = append(out.Capacity, capacityPointResponse{
-			At: c.At, AllocatableCPUMillicores: c.AllocatableCPUMillicores, RequestedCPUMillicores: c.RequestedCPUMillicores,
-			AllocatableMemoryBytes: c.AllocatableMemoryBytes, RequestedMemoryBytes: c.RequestedMemoryBytes, Agents: c.Agents,
-		})
 	}
 	return out
 }
@@ -186,7 +167,7 @@ func peakPoints(points []platformAnalyticsUseCase.PeakPointView) []peakPointResp
 
 // infrastructure godoc
 // @Summary  Platform analytics: infrastructure
-// @Description Stand-hours per event and by lab kind (event teams, the moderators team, catalog test labs), peaks of concurrently active stands and test labs (per hour up to 14 days, else per day), failures by reason code and the cluster capacity over time. A stand is active while creating or ready; a test lab from its creation to its removal. Stands, TotalHours and Peaks count team stands only; test labs are reported next to them. Failures of test labs are not recorded. Aggregates only.
+// @Description Stand-hours per event and by lab kind (event teams, the moderators team, catalog test labs), peaks of concurrently active stands and test labs (per hour up to 14 days, else per day) and failures by reason code. A stand is active while creating or ready; a test lab from its creation to its removal. Stands, TotalHours and Peaks count team stands only; test labs are reported next to them. Failures of test labs are not recorded. Aggregates only.
 // @Tags     platform-analytics
 // @Produce  json
 // @Param    from  query  string  false  "period start (RFC 3339); absent = all time"
@@ -208,7 +189,7 @@ func (h *Handler) infrastructure(ctx *gin.Context) {
 // @Summary  Platform analytics: export one infrastructure table as CSV (UTF-8 with BOM)
 // @Tags     platform-analytics
 // @Produce  text/csv
-// @Param    table  query  string  true   "stand_hours | kinds | failures | capacity | peaks"
+// @Param    table  query  string  true   "stand_hours | kinds | failures | peaks"
 // @Param    from   query  string  false  "period start (RFC 3339)"
 // @Param    to     query  string  false  "period end, exclusive (RFC 3339)"
 // @Success  200    {string}  string  "CSV"
@@ -216,7 +197,7 @@ func (h *Handler) infrastructure(ctx *gin.Context) {
 func (h *Handler) exportInfrastructure(ctx *gin.Context) {
 	table := ctx.Query("table")
 	switch table {
-	case "stand_hours", "kinds", "failures", "capacity", "peaks":
+	case "stand_hours", "kinds", "failures", "peaks":
 	default:
 		response.AbortWithError(ctx, platformAnalyticsModel.ErrPlatformAnalyticsTableUnknown.Err())
 		return
@@ -252,11 +233,6 @@ func writeInfrastructureCSV(write func([]string) error, table string, v platform
 		_ = write([]string{usertext.ColReasonCode, usertext.ColLabs, usertext.ColStands, usertext.ColEvents, usertext.ColLastFailure})
 		for _, f := range v.Failures {
 			_ = write([]string{csvText(f.Code), csvInt(f.Labs), csvInt(f.Stands), csvInt(f.Events), csvTime(f.LastAt)})
-		}
-	case "capacity":
-		_ = write([]string{usertext.ColTime, usertext.ColCPUAvailable, usertext.ColCPUReserved, usertext.ColMemoryAvailable, usertext.ColMemoryReserved, usertext.ColAgents})
-		for _, c := range v.Capacity {
-			_ = write([]string{csvTime(c.At), csvInt(c.AllocatableCPUMillicores), csvInt(c.RequestedCPUMillicores), csvInt(c.AllocatableMemoryBytes), csvInt(c.RequestedMemoryBytes), csvInt(c.Agents)})
 		}
 	case "peaks":
 		_ = write([]string{usertext.ColTime, usertext.ColPeakActiveStands, usertext.ColPeakTestLabs, usertext.ColPeakAllLabs})

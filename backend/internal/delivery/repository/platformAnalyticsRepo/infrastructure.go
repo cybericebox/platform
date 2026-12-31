@@ -14,7 +14,6 @@ type InfrastructureQueries interface {
 	ListPlatformInfraStandHours(context.Context, postgres.ListPlatformInfraStandHoursParams) ([]postgres.ListPlatformInfraStandHoursRow, error)
 	ListPlatformInfraPeaks(context.Context, postgres.ListPlatformInfraPeaksParams) ([]postgres.ListPlatformInfraPeaksRow, error)
 	ListPlatformInfraFailures(context.Context, postgres.ListPlatformInfraFailuresParams) ([]postgres.ListPlatformInfraFailuresRow, error)
-	ListPlatformInfraCapacity(context.Context, postgres.ListPlatformInfraCapacityParams) ([]postgres.ListPlatformInfraCapacityRow, error)
 	CountPlatformStandsByStatus(context.Context) ([]postgres.CountPlatformStandsByStatusRow, error)
 }
 
@@ -47,16 +46,6 @@ type (
 		Stands int64
 		Events int64
 		LastAt time.Time
-	}
-
-	// InfraCapacity is the cluster capacity (all agents summed) at one bucket.
-	InfraCapacity struct {
-		At                   time.Time
-		AllocatableCPUMillis int64
-		RequestedCPUMillis   int64
-		AllocatableMemory    int64
-		RequestedMemory      int64
-		Agents               int64
 	}
 
 	// InfraStandCounts is the current number of stands per status.
@@ -110,22 +99,6 @@ func (r *Repository) InfraFailures(ctx context.Context, from, to time.Time) ([]I
 	out := make([]InfraFailure, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, InfraFailure{Code: row.Code, Labs: row.Labs, Stands: row.Stands, Events: row.Events, LastAt: row.LastAt})
-	}
-	return out, nil
-}
-
-// InfraCapacity reads the cluster capacity downsampled to stepSeconds buckets.
-func (r *Repository) InfraCapacity(ctx context.Context, from, to time.Time, stepSeconds float64) ([]InfraCapacity, error) {
-	rows, err := r.q.ListPlatformInfraCapacity(ctx, postgres.ListPlatformInfraCapacityParams{StepSeconds: stepSeconds, FromAt: from, ToAt: to})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]InfraCapacity, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, InfraCapacity{
-			At: row.BucketAt, AllocatableCPUMillis: row.AllocatableCpuMillicores, RequestedCPUMillis: row.RequestedCpuMillicores,
-			AllocatableMemory: row.AllocatableMemoryBytes, RequestedMemory: row.RequestedMemoryBytes, Agents: row.Agents,
-		})
 	}
 	return out, nil
 }

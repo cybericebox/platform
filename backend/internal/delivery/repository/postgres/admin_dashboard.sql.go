@@ -16,6 +16,15 @@ import (
 const dashboardCurrentEvents = `-- name: DashboardCurrentEvents :many
 SELECT e.id, e.name::text AS name, e.tag, e.start_at, e.finish_at,
        (event_started(e.start_at, e.start_mode, e.started_at, $1::timestamptz))::boolean AS running,
+       -- The lifecycle status as the events list derives it (finished events are not here), and whether the event is not
+       -- available yet.
+       (CASE
+            WHEN e.withdraw_at IS NOT NULL AND e.withdraw_at <= $1::timestamptz THEN 4
+            WHEN $1::timestamptz < e.publish_at OR e.publish_held_at IS NOT NULL THEN 0
+            WHEN event_started(e.start_at, e.start_mode, e.started_at, $1::timestamptz) THEN 2
+            ELSE 1
+        END)::smallint AS lifecycle_status,
+       ($1::timestamptz < e.available_from)::boolean AS pending,
        (SELECT count(*) FROM event_participants p WHERE p.event_id = e.id AND p.status = 2)::bigint AS participants,
        (SELECT count(*) FROM event_teams t WHERE t.event_id = e.id AND NOT t.moderators AND NOT t.hidden AND NOT t.individual)::bigint AS teams,
        (SELECT count(*) FROM event_team_stands s JOIN event_teams t ON t.id = s.event_team_id
@@ -39,16 +48,18 @@ type DashboardCurrentEventsParams struct {
 }
 
 type DashboardCurrentEventsRow struct {
-	ID           uuid.UUID          `json:"id"`
-	Name         string             `json:"name"`
-	Tag          string             `json:"tag"`
-	StartAt      time.Time          `json:"start_at"`
-	FinishAt     pgtype.Timestamptz `json:"finish_at"`
-	Running      bool               `json:"running"`
-	Participants int64              `json:"participants"`
-	Teams        int64              `json:"teams"`
-	StandsReady  int64              `json:"stands_ready"`
-	StandsTotal  int64              `json:"stands_total"`
+	ID              uuid.UUID          `json:"id"`
+	Name            string             `json:"name"`
+	Tag             string             `json:"tag"`
+	StartAt         time.Time          `json:"start_at"`
+	FinishAt        pgtype.Timestamptz `json:"finish_at"`
+	Running         bool               `json:"running"`
+	LifecycleStatus int16              `json:"lifecycle_status"`
+	Pending         bool               `json:"pending"`
+	Participants    int64              `json:"participants"`
+	Teams           int64              `json:"teams"`
+	StandsReady     int64              `json:"stands_ready"`
+	StandsTotal     int64              `json:"stands_total"`
 }
 
 // Events that run now or start before the horizon, with their counters.
@@ -68,6 +79,8 @@ func (q *Queries) DashboardCurrentEvents(ctx context.Context, arg DashboardCurre
 			&i.StartAt,
 			&i.FinishAt,
 			&i.Running,
+			&i.LifecycleStatus,
+			&i.Pending,
 			&i.Participants,
 			&i.Teams,
 			&i.StandsReady,
@@ -279,49 +292,22 @@ func (q *Queries) DashboardPendingElevations(ctx context.Context) (DashboardPend
 	return i, err
 }
 
-const dashboardTrends = `-- name: DashboardTrends :many
-SELECT d.day::timestamptz AS day,
-       (SELECT count(*) FROM users u WHERE u.deleted_at IS NULL AND u.created_at >= d.day AND u.created_at < d.day + interval '1 day')::bigint AS registrations,
-       (SELECT count(DISTINCT s.user_id) FROM sessions s WHERE s.created_at >= d.day AND s.created_at < d.day + interval '1 day')::bigint AS active_users,
-       (SELECT count(*) FROM team_challenge_solves v WHERE v.solved_at >= d.day AND v.solved_at < d.day + interval '1 day')::bigint AS solves
-FROM generate_series(date_trunc('day', $1::timestamptz), date_trunc('day', $1::timestamptz) + ($2::int - 1) * interval '1 day', interval '1 day') AS d(day)
-ORDER BY d.day
+const dashboardWaitingProposals = `-- name: DashboardWaitingProposals :one
+SELECT count(*)::bigint AS total, COALESCE(min(p.proposed_at), 'epoch'::timestamptz)::timestamptz AS oldest_at
+FROM exercise_proposals p
+         JOIN exercises e ON e.id = p.exercise_id AND e.scope = 0 AND e.archived_at IS NULL
+WHERE p.status = 0
 `
 
-type DashboardTrendsParams struct {
-	FromDay time.Time `json:"from_day"`
-	Days    int32     `json:"days"`
+type DashboardWaitingProposalsRow struct {
+	Total    int64     `json:"total"`
+	OldestAt time.Time `json:"oldest_at"`
 }
 
-type DashboardTrendsRow struct {
-	Day           time.Time `json:"day"`
-	Registrations int64     `json:"registrations"`
-	ActiveUsers   int64     `json:"active_users"`
-	Solves        int64     `json:"solves"`
-}
-
-// Three daily series for the days from the given day on (UTC days): sign-ups, users with a session, solved tasks.
-func (q *Queries) DashboardTrends(ctx context.Context, arg DashboardTrendsParams) ([]DashboardTrendsRow, error) {
-	rows, err := q.db.Query(ctx, dashboardTrends, arg.FromDay, arg.Days)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []DashboardTrendsRow{}
-	for rows.Next() {
-		var i DashboardTrendsRow
-		if err := rows.Scan(
-			&i.Day,
-			&i.Registrations,
-			&i.ActiveUsers,
-			&i.Solves,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+// Offers to all events that wait for a decision; oldest_at is 'epoch' without one.
+func (q *Queries) DashboardWaitingProposals(ctx context.Context) (DashboardWaitingProposalsRow, error) {
+	row := q.db.QueryRow(ctx, dashboardWaitingProposals)
+	var i DashboardWaitingProposalsRow
+	err := row.Scan(&i.Total, &i.OldestAt)
+	return i, err
 }

@@ -22,12 +22,6 @@ func paiTransition(t *testing.T, db *testhelpers.TestDB, event, team uuid.UUID, 
 		event, team, source, to, reason, at)
 }
 
-func paiCapacity(t *testing.T, db *testhelpers.TestDB, agent string, seq int64, at time.Time, payload string) {
-	t.Helper()
-	rtExec(t, db, `INSERT INTO platform_lab_capacity_observations (id, agent_id, sequence, observed_at, received_at, schema_version, snapshot, payload) VALUES ($1, $2, $3, $4, $4, 1, true, $5::jsonb)`,
-		uuid.Must(uuid.NewV7()), agent, seq, at, payload)
-}
-
 func paiSeedInfra(t *testing.T, db *testhelpers.TestDB) (eventA, eventB uuid.UUID) {
 	t.Helper()
 	eventA = mustSeedEventForParticipants(t, db, "paia").ID
@@ -164,35 +158,6 @@ func TestPlatformAnalytics_InfraFailures(t *testing.T) {
 	// The failure before the period and the lab becoming ready do not count.
 	if _, ok := byCode["deploy_failed"]; ok {
 		t.Fatal("a failure before the period was counted")
-	}
-}
-
-// Capacity: numbers and numeric strings both read, agents summed inside a
-// bucket, observations without capacity fields and outside the period left out.
-func TestPlatformAnalytics_InfraCapacity(t *testing.T) {
-	db := testhelpers.SetupTestDB(t)
-	repo := platformAnalyticsRepo.New(db.Queries)
-	paiCapacity(t, db, "a1", 1, paiBase.Add(10*time.Minute), `{"allocatableCpuMillicores":"4000","requestedCpuMillicores":1000,"allocatableMemoryBytes":"8000","requestedMemoryBytes":"2000"}`)
-	paiCapacity(t, db, "a1", 2, paiBase.Add(20*time.Minute), `{"allocatableCpuMillicores":4000,"requestedCpuMillicores":"3000","allocatableMemoryBytes":8000,"requestedMemoryBytes":4000}`)
-	paiCapacity(t, db, "a2", 1, paiBase.Add(10*time.Minute), `{"allocatableCpuMillicores":2000,"requestedCpuMillicores":500,"allocatableMemoryBytes":1000,"requestedMemoryBytes":100}`)
-	paiCapacity(t, db, "a1", 3, paiBase.Add(30*time.Minute), `{"nodes":[]}`)
-	paiCapacity(t, db, "a1", 4, paiBase.Add(2*time.Hour+time.Minute), `{"allocatableCpuMillicores":4000,"requestedCpuMillicores":0,"allocatableMemoryBytes":8000,"requestedMemoryBytes":0}`)
-	paiCapacity(t, db, "a1", 5, paiBase.Add(-time.Hour), `{"allocatableCpuMillicores":9999}`)
-
-	got, err := repo.InfraCapacity(context.Background(), paiBase, paiBase.Add(24*time.Hour), 3600)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 2 {
-		t.Fatalf("points = %+v", got)
-	}
-	first := got[0]
-	if !first.At.Equal(paiBase) || first.Agents != 2 || first.AllocatableCPUMillis != 6000 || first.RequestedCPUMillis != 2500 ||
-		first.AllocatableMemory != 9000 || first.RequestedMemory != 3100 {
-		t.Fatalf("first bucket = %+v", first)
-	}
-	if !got[1].At.Equal(paiBase.Add(2*time.Hour)) || got[1].Agents != 1 || got[1].AllocatableCPUMillis != 4000 {
-		t.Fatalf("second bucket = %+v", got[1])
 	}
 }
 

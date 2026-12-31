@@ -9,6 +9,9 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	"github.com/jackc/pgerrcode"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -235,8 +238,23 @@ func TestGetExerciseUsage_MapsEvents(t *testing.T) {
 			}
 			return []postgres.ListExerciseUsageEventsRow{{ID: eventID, Name: "Spring CTF", Archived: true}}, nil
 		})
-	usage, err := uc.GetExerciseUsage(context.Background(), id)
-	if err != nil || len(usage.Events) != 1 || usage.Events[0].ID != eventID || usage.Events[0].Name != "Spring CTF" || !usage.Events[0].Archived {
+	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: uuid.Must(uuid.NewV7())})
+	usage, err := uc.GetExerciseUsage(ctx, id)
+	if err != nil || len(usage.Events) != 1 || usage.OtherEvents != 0 || usage.Events[0].ID != eventID || usage.Events[0].Name != "Spring CTF" || !usage.Events[0].Archived {
+		t.Fatalf("usage=%+v err=%v", usage, err)
+	}
+}
+
+func TestGetExerciseUsage_EventsOneMayNotSeeAreOnlyCounted(t *testing.T) {
+	uc, q := rightsUseCase(t, rightsCase{role: rights.RoleModuleExport})
+	id := uuid.Must(uuid.NewV7())
+	q.EXPECT().GetExerciseByID(gomock.Any(), id).Return(postgres.Exercise{ID: id}, nil)
+	q.EXPECT().ListExerciseUsageEvents(gomock.Any(), gomock.Any()).Return([]postgres.ListExerciseUsageEventsRow{
+		{ID: uuid.Must(uuid.NewV7()), Name: "Not mine"}, {ID: uuid.Must(uuid.NewV7()), Name: "Nor this"},
+	}, nil)
+	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: uuid.Must(uuid.NewV7())})
+	usage, err := uc.GetExerciseUsage(ctx, id)
+	if err != nil || len(usage.Events) != 0 || usage.OtherEvents != 2 {
 		t.Fatalf("usage=%+v err=%v", usage, err)
 	}
 }

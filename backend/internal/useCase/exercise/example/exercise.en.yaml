@@ -48,6 +48,7 @@ versions:  # required. the versions of the module, at least one; no more than on
   - status: draft  # optional. draft | published | unpublished | checkpoint; ignored: an import always creates a draft. If the document has several versions, the draft is taken, else the published one, else the first; a generator writes exactly one version
     # exercise: {name: Example module, description: …, tags: [example, web]}  — the card of this very version: the same keys as in exercise of the root (name is required). The export writes it for every version, so historical versions keep their names. Without the key a version takes exercise of the root; if every version has a card, exercise in the root is optional. A new module gets the card of the published version, and without one that of the draft (else of the first version of the list)
     admin_note: The first published version.  # optional. an internal note, not shown while solving
+    expected_minutes: 40  # optional. about how many minutes it takes to go through the module (0–480); the platform computes the limit of a run from it; 0 or no key: the time of the platform settings
     label: ""  # optional. the name of a snapshot, for checkpoint only (up to 500 characters, longer is cut); ignored for other statuses; empty by default
     narrative:  # optional. what the module tells next to the tasks: the cover and the story; it is not part of the tasks, belongs to the version and is copied with it; empty by default
       # cover: files/cover.png  — optional. the cover: a png, jpeg, gif or webp picture, a path relative to the module folder, up to 16 million pixels; the kind is read from the content, not from the name; the file must be mentioned here and is needed nowhere else
@@ -244,6 +245,7 @@ versions:  # required. the versions of the module, at least one; no more than on
               # - {type: file, file: files/capture.pcap, name: capture.pcap}  — a file to download
           - key: ports  # optional. the name of the task within the variant (see above)
             name: Service ports  # required. the name of the task, 3–50 characters without spaces at the edges
+            with_previous: true  # optional. the item stands on the same step of the module as the one before it (a step is an item without this key and the ones that follow with it; the name of the step is the name of the first); false by default. The questions of a step are answered in any order, so requires does not name tasks of the own step; every variant groups the same way. 2.0 only
             description: Match ports with services.  # required. the text of the task
             difficulty: elementary  # required. elementary | easy | medium | hard | expert; the same in every variant
             check:  # required. what makes the task done: exactly one of the keys answer and state
@@ -312,6 +314,14 @@ versions:  # required. the versions of the module, at least one; no more than on
                 script: |  # optional. everything else: a script up to 64 KiB; needed here because interpreter works only together with script; success is exit code 0; the script does not signal readiness, the service does (wait_ready_file or an external port); {{task.<key>}} and {{var.<name>}} are substituted
                   echo "admin:{{var.db_password}}" > /etc/app/users
                 interpreter: /bin/sh  # optional. the absolute path of the script interpreter; /bin/sh by default; works only together with script
+              sign_in:  # optional. how a participant connects to the device (port, account, a ready command); for node only, up to 8; shown to the participant while their laboratory runs
+                - name: "Web panel"  # required. the name of the connection, up to 40 characters, no repeats on the device
+                  port: 80  # optional. the port, 1–65535
+                  user: admin  # optional. the user name, up to 64 characters
+                  password: "{{var.db_password}}"  # optional. the password, up to 128; {{var.<name>}} is the same variable the device is given; {{task.…}} and answers of tasks are forbidden
+                  command: "curl http://{{address}}:{{port}}/"  # optional. a ready command, up to 200; {{address}}, {{port}} and {{user}} are filled in
+                  find: false  # optional. true: the participant finds the user and the password themselves (they are not shown); false by default
+                  note: "The initialisation script writes the password."  # optional. the author's note, the participant never sees it
               access:  # optional. ways to reach the device in the browser without VPN; no more than one entry of each kind; for node only; empty by default; needed here because the external.link substitution refers to the http entry
                 - kind: http  # required. http | terminal | vnc | rdp; vnc is the screen of a virtual machine (profile vm only, without port), http and terminal are forbidden for vm; rdp is reserved: it is accepted and stored, but the lab does not serve it yet, so a start with it is refused
                   port: 80  # required. for http and rdp: the port inside the device, 1–65535; not written for terminal and vnc entries

@@ -20,24 +20,6 @@ func TestPlatformAnalyticsUsers_RolesAndBlocked(t *testing.T) {
 	rtExec(t, db, `UPDATE users SET role = 'super_admin' WHERE id = $1`, f.u1)
 	rtExec(t, db, `UPDATE users SET status = 'blocked' WHERE id = $1`, f.u2)
 
-	roles, err := repo.UsersByRole(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var total, admins int64
-	for _, r := range roles {
-		total += r.Count
-		if r.Role == "super_admin" {
-			admins = r.Count
-		}
-	}
-	var accounts int64
-	if err = db.Pool.QueryRow(ctx, `SELECT count(*) FROM users WHERE deleted_at IS NULL`).Scan(&accounts); err != nil {
-		t.Fatal(err)
-	}
-	if total != accounts || admins != 1 {
-		t.Fatalf("roles = %+v, accounts %d", roles, accounts)
-	}
 	if blocked, err := repo.UsersBlocked(ctx, "blocked"); err != nil || blocked != 1 {
 		t.Fatalf("blocked = %d, %v", blocked, err)
 	}

@@ -105,6 +105,7 @@ func TestEndExpiredTestDeploy_SkipsABusyAuthor(t *testing.T) {
 // The author's own request still waits for the lock: it must not fail because a job is looking at the lab.
 func TestDestroyDeployTest_WaitsForTheLock(t *testing.T) {
 	uc, q, _, checks, owner, id := lockFixture(t, true)
+	q.EXPECT().SetExerciseTestDeployEndingAt(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
 	q.EXPECT().LockExerciseTestDeploysOf(gomock.Any(), owner.String()).Return(nil)
 	q.EXPECT().ExtendOwnedExerciseTestDeploy(gomock.Any(), gomock.Any()).Return(postgres.ExerciseTestDeployment{}, nil).AnyTimes()
 

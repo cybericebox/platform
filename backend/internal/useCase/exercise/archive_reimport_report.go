@@ -8,6 +8,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/platform/backend/internal/authz/rights"
+
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/platform/backend/internal/model"
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
@@ -69,6 +71,7 @@ func (u *ExerciseUseCase) importReport(
 	diff exerciseModel.ImportDiff,
 	warnings []exerciseModel.ImportWarning,
 	noExerciseID bool,
+	actor uuid.UUID,
 ) (exerciseModel.ImportReport, error) {
 	report := exerciseModel.ImportReport{
 		Diff:     diff,
@@ -107,7 +110,7 @@ func (u *ExerciseUseCase) importReport(
 	if err != nil {
 		return report, err
 	}
-	report.Usage = usage
+	report.Usage.TestDeploys = usage.TestDeploys
 	if len(usage.Events) > 0 {
 		report.Warnings = append(
 			report.Warnings,
@@ -117,25 +120,45 @@ func (u *ExerciseUseCase) importReport(
 			},
 		)
 	}
+	// An event the person may not see is only counted: neither its name nor its answers are told.
+	seen, err := u.eventScopes(ctx, actor, rights.EventSee)
+	if err != nil {
+		return report, err
+	}
+	shown := make([]exerciseModel.ImportUsageEvent, 0, len(usage.Events))
+	var lostElsewhere []string
+	elsewhere := map[string]int{}
 	running := usage.TestDeploys
 	for _, event := range usage.Events {
 		running += event.RunningLabs
+		visible := seesEvent(seen, event.EventID)
+		if visible {
+			shown = append(shown, event)
+		} else {
+			report.Usage.OtherEvents++
+		}
 		for _, task := range event.Removed {
-			if task.Attempts > 0 {
-				report.Warnings = append(
-					report.Warnings,
-					exerciseModel.ImportWarning{
-						Code: exerciseModel.ImportWarnRemovedHasAttempts,
-						Context: map[string]any{
-							"event":    event.Name,
-							"task":     task.Name,
-							"attempts": task.Attempts,
-							"solves":   task.Solves,
-						},
-					},
-				)
+			switch {
+			case task.Attempts <= 0:
+			case visible:
+				report.Warnings = append(report.Warnings, exerciseModel.ImportWarning{
+					Code:    exerciseModel.ImportWarnRemovedHasAttempts,
+					Context: map[string]any{"event": event.Name, "task": task.Name, "attempts": task.Attempts, "solves": task.Solves},
+				})
+			default:
+				if elsewhere[task.Name] == 0 {
+					lostElsewhere = append(lostElsewhere, task.Name)
+				}
+				elsewhere[task.Name]++
 			}
 		}
+	}
+	report.Usage.Events = shown
+	for _, task := range lostElsewhere {
+		report.Warnings = append(report.Warnings, exerciseModel.ImportWarning{
+			Code:    exerciseModel.ImportWarnRemovedElsewhere,
+			Context: map[string]any{"task": task, "events": elsewhere[task]},
+		})
 	}
 	if running > 0 {
 		report.Warnings = append(

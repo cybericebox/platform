@@ -51,7 +51,7 @@ var (
 	// ErrNotEnoughReserved refuses a task for a running event whose reservation cannot hold it for all
 	// teams. The organizer requests an extension.
 	ErrNotEnoughReserved = err.ErrConflict.WithObjectCode(model.ResourceCalendarObjectCode).
-				WithMessage("Not enough reserved resources, request an extension").
+				WithMessage("Not enough reserved resources").
 				WithDetailCode(8)
 
 	// ErrNoTestLabRoom: no free resources for a test laboratory now; the context carries the nearest
@@ -59,6 +59,17 @@ var (
 	ErrNoTestLabRoom = err.ErrConflict.WithObjectCode(model.ResourceCalendarObjectCode).
 				WithMessage("No free resources now, the nearest window is shown").
 				WithDetailCode(9)
+
+	// ErrTestLabNeverFits: no cluster can ever run this test laboratory, so no window can be booked; the context
+	// "reason" is cluster (none runs laboratories), device (a machine too large) or total (the whole is too large).
+	ErrTestLabNeverFits = err.ErrConflict.WithObjectCode(model.ResourceCalendarObjectCode).
+				WithMessage("No cluster can run a test laboratory of this size").
+				WithDetailCode(23)
+
+	// ErrBookingStartNotRound: a booking does not start on a quarter of an hour; the context names the field.
+	ErrBookingStartNotRound = err.ErrInvalidData.WithObjectCode(model.ResourceCalendarObjectCode).
+					WithMessage("A booking starts on a quarter of an hour").
+					WithDetailCode(24)
 
 	// ErrBookingNotFound: no such test lab booking.
 	ErrBookingNotFound = err.ErrObjectNotFound.WithObjectCode(model.ResourceCalendarObjectCode).

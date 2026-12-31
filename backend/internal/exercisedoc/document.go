@@ -51,6 +51,8 @@ type (
 		Exercise  *archiveExerciseV2 `json:"exercise,omitempty"`
 		AdminNote string             `json:"admin_note,omitempty"`
 		Label     string             `json:"label,omitempty"`
+		// ExpectedMinutes is the author's estimate of the time the module takes, in minutes (0: none).
+		ExpectedMinutes int `json:"expected_minutes,omitempty"`
 		// Narrative is what the task tells beside its questions: a cover and a story.
 		Narrative *archiveNarrativeV2 `json:"narrative,omitempty"`
 		Variants  []archiveVariantV2  `json:"variants"`
@@ -98,6 +100,8 @@ type (
 		Description json.RawMessage          `json:"description,omitempty"`
 		Difficulty  exerciseModel.Difficulty `json:"difficulty,omitempty"`
 		Requires    []string                 `json:"requires,omitempty"`
+		// WithPrevious (cib-exercise/2.0): the item stands on the same step as the one above it.
+		WithPrevious bool `json:"with_previous,omitempty"`
 		// Check holds exactly one of answer and state (a linked variant's task may carry only check.answer.values).
 		Check        *archiveCheckV2             `json:"check,omitempty"`
 		Attachments  []archiveAttachmentV2       `json:"attachments,omitempty"`
@@ -208,6 +212,7 @@ type (
 		Access         []exerciseModel.Access           `json:"access,omitempty"`
 		Persistence    *exerciseModel.DevicePersistence `json:"persistence,omitempty"`
 		WaitReadyFile  bool                             `json:"wait_ready_file,omitempty"`
+		SignIn         []exerciseModel.SignIn           `json:"sign_in,omitempty"`
 		// StartAfter: the names of the nodes this node is started after.
 		StartAfter []string `json:"start_after,omitempty"`
 		// The settings of a gateway (vpn_gateway, internet_gateway).

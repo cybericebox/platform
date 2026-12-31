@@ -57,6 +57,9 @@ func NewPlatformSettingsUseCase(deps Dependencies) *PlatformSettingsUseCase {
 	if testRuns.Max <= 0 {
 		testRuns.Max = defaultTestRunLeaseMax
 	}
+	if testRuns.LimitFactor <= 0 {
+		testRuns.LimitFactor = exerciseModel.DefaultRunLimitFactor
+	}
 	u := &PlatformSettingsUseCase{
 		settings:          platformSettingsRepo.New(deps.Repo),
 		retentionDefaults: deps.RetentionDefaults,

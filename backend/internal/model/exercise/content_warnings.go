@@ -10,8 +10,12 @@ const WarnAttachmentsInSomeVariants = "attachments_in_some_variants"
 // Index (1-based, as the editor shows Variants[].Index), or their 1-based position in the version when the Index is
 // not set (0 or less). The slices are never null.
 type ContentWarning struct {
-	Code         string `json:"Code"`
-	Task         string `json:"Task"`
+	Code string `json:"Code"`
+	Task string `json:"Task"`
+	// Device, Entry and Variant place a warning about a sign-in entry (WarnSignInUnused).
+	Device       string `json:"Device,omitempty"`
+	Entry        string `json:"Entry,omitempty"`
+	Variant      int    `json:"Variant,omitempty"`
 	WithFiles    []int  `json:"WithFiles"`
 	WithoutFiles []int  `json:"WithoutFiles"`
 }
@@ -57,5 +61,5 @@ func ContentWarnings(variants []Variant) []ContentWarning {
 			out = append(out, warning)
 		}
 	}
-	return out
+	return append(out, signInWarnings(variants)...)
 }

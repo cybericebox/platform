@@ -68,6 +68,7 @@ func TestTestRunEndingRecordedAndToldOnce(t *testing.T) {
 // A lab whose end failed is not reported as ended: the author hears of it when it really goes.
 func TestFailedEndIsNotToldAsEnded(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q.EXPECT().SetExerciseTestDeployEndingAt(gomock.Any(), gomock.Any()).Return(int64(1), nil).AnyTimes()
 	q.EXPECT().ListModuleAuthors(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	owner, id := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	row := postgres.ExerciseTestDeployment{ID: id, CreatedBy: owner, GroupName: "tu-1", LabName: "l-1", ExpiresAt: time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)}

@@ -135,6 +135,13 @@ func applyTableQuery(ctx *gin.Context, f *exerciseUseCase.ExercisesFilter) bool 
 	f.Statuses = queryList(ctx, "status")
 	f.TagsAll = queryList(ctx, "withTag")
 	f.TagsNone = queryList(ctx, "withoutTag")
+	f.OpenTo = queryList(ctx, "openTo")
+	for _, recipient := range f.OpenTo {
+		if recipient != exerciseUseCase.OpenToEvents && recipient != exerciseUseCase.OpenToNobody {
+			response.AbortWithBadRequest(ctx, errors.New("openTo must be events or none"))
+			return false
+		}
+	}
 	authors := queryList(ctx, "author")
 	if len(authors) > maxAuthorFilter {
 		response.AbortWithBadRequest(ctx, fmt.Errorf("at most %d authors", maxAuthorFilter))
@@ -209,7 +216,7 @@ func (h *Handler) access(ctx *gin.Context) {
 }
 
 // propose godoc
-// @Summary  Propose a published event exercise to the platform catalog
+// @Summary  Offer the published version of an own module to all events
 // @Tags     exercises
 // @Accept   json
 // @Produce  json
@@ -245,11 +252,15 @@ func (h *Handler) propose(ctx *gin.Context) {
 // @Summary  Catalog proposals (admin review)
 // @Tags     exercises
 // @Produce  json
-// @Param    status  query  string  false  "pending | approved | rejected"
+// @Param    status  query  string  false  "pending | approved | returned | rejected | withdrawn"
 // @Success  200  {object}  response.Response{data=[]proposalResponse}
 // @Router   /exercises/proposals [get]
 func (h *Handler) listProposals(ctx *gin.Context) {
-	items, err := h.useCase.ListProposals(ctx, ctx.Query("status"))
+	actor, ok := actorFrom(ctx)
+	if !ok {
+		return
+	}
+	items, err := h.useCase.ListProposals(ctx, actor, ctx.Query("status"))
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -271,12 +282,12 @@ func parseProposalID(ctx *gin.Context) (uuid.UUID, bool) {
 }
 
 // approveProposal godoc
-// @Summary  Approve a proposal: copy the exercise into the catalog
+// @Summary  Accept a proposal: all events get the offered version
 // @Tags     exercises
 // @Accept   json
 // @Produce  json
 // @Param    proposalID  path  string                  true  "proposal ID"
-// @Param    body        body  approveProposalRequest  true  "name, access level, events"
+// @Param    body        body  approveProposalRequest  true  "note"
 // @Success  200  {object}  response.Response{data=proposalResponse}
 // @Router   /exercises/proposals/{proposalID}/approve [post]
 func (h *Handler) approveProposal(ctx *gin.Context) {
@@ -293,7 +304,7 @@ func (h *Handler) approveProposal(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	p, err := h.useCase.ApproveProposal(ctx, actor, proposalID, exerciseUseCase.ApproveProposalInput{Name: req.Name, Note: req.Note})
+	p, err := h.useCase.ApproveProposal(ctx, actor, proposalID, req.Note)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -332,4 +343,136 @@ func (h *Handler) rejectProposal(ctx *gin.Context) {
 		return
 	}
 	response.AbortWithData(ctx, proposalToResponse(p))
+}
+
+// returnProposal godoc
+// @Summary  Return a proposal with remarks
+// @Tags     exercises
+// @Accept   json
+// @Produce  json
+// @Param    proposalID  path  string                 true  "proposal ID"
+// @Param    body        body  rejectProposalRequest  true  "remarks (required)"
+// @Success  200  {object}  response.Response{data=proposalResponse}
+// @Router   /exercises/proposals/{proposalID}/return [post]
+func (h *Handler) returnProposal(ctx *gin.Context) {
+	proposalID, actor, ok := proposalAndActor(ctx)
+	if !ok {
+		return
+	}
+	var req rejectProposalRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	p, err := h.useCase.ReturnProposal(ctx, actor, proposalID, req.Note)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, proposalToResponse(p))
+}
+
+// withdrawProposal godoc
+// @Summary  Withdraw an own open proposal
+// @Tags     exercises
+// @Produce  json
+// @Param    proposalID  path  string  true  "proposal ID"
+// @Success  200  {object}  response.Response{data=proposalResponse}
+// @Router   /exercises/proposals/{proposalID}/withdraw [post]
+func (h *Handler) withdrawProposal(ctx *gin.Context) {
+	proposalID, actor, ok := proposalAndActor(ctx)
+	if !ok {
+		return
+	}
+	p, err := h.useCase.WithdrawProposal(ctx, actor, proposalID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, proposalToResponse(p))
+}
+
+// proposalChanges godoc
+// @Summary  What the offered version changes against the one all events have
+// @Tags     exercises
+// @Produce  json
+// @Param    proposalID  path  string  true  "proposal ID"
+// @Success  200  {object}  response.Response{data=versionChangesResponse}
+// @Router   /exercises/proposals/{proposalID}/changes [get]
+func (h *Handler) proposalChanges(ctx *gin.Context) {
+	proposalID, actor, ok := proposalAndActor(ctx)
+	if !ok {
+		return
+	}
+	changes, err := h.useCase.ProposalChanges(ctx, actor, proposalID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, changesToResponse(changes))
+}
+
+// sharing godoc
+// @Summary  Whether all events have the module, and the history of the proposals (author and who decides)
+// @Tags     exercises
+// @Produce  json
+// @Param    id  path  string  true  "exercise ID"
+// @Success  200  {object}  response.Response{data=sharingResponse}
+// @Router   /exercises/{id}/sharing [get]
+func (h *Handler) sharing(ctx *gin.Context) {
+	id, ok := parseExerciseID(ctx)
+	if !ok {
+		return
+	}
+	actor, ok := actorFrom(ctx)
+	if !ok {
+		return
+	}
+	view, err := h.useCase.GetSharing(ctx, actor, id)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, sharingToResponse(view))
+}
+
+// takeBack godoc
+// @Summary  Take the module back from all events (author or who decides)
+// @Tags     exercises
+// @Produce  json
+// @Param    id    path  string           true   "exercise ID"
+// @Param    body  body  takeBackRequest  false  "why: required from who is not the author"
+// @Success  200  {object}  response.Response
+// @Router   /exercises/{id}/sharing/all-events [delete]
+func (h *Handler) takeBack(ctx *gin.Context) {
+	id, ok := parseExerciseID(ctx)
+	if !ok {
+		return
+	}
+	actor, ok := actorFrom(ctx)
+	if !ok {
+		return
+	}
+	// The author sends nothing; who decides on proposals says why.
+	var body takeBackRequest
+	if ctx.Request.ContentLength != 0 {
+		if err := ctx.ShouldBindJSON(&body); err != nil {
+			response.AbortWithBadRequest(ctx, err)
+			return
+		}
+	}
+	if err := h.useCase.TakeBackFromAllEvents(ctx, actor, id, body.Note); err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithSuccess(ctx)
+}
+
+func proposalAndActor(ctx *gin.Context) (uuid.UUID, exerciseUseCase.Actor, bool) {
+	proposalID, ok := parseProposalID(ctx)
+	if !ok {
+		return uuid.Nil, exerciseUseCase.Actor{}, false
+	}
+	actor, ok := actorFrom(ctx)
+	return proposalID, actor, ok
 }

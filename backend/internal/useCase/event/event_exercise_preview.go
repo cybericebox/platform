@@ -51,15 +51,8 @@ func (u *EventUseCase) PreviewEventExerciseUpdate(ctx context.Context, eventID, 
 	target := uuid.Nil
 	if versionID != nil {
 		target = *versionID
-	} else {
-		entry, getErr := u.exercises.GetByID(ctx, link.ExerciseID)
-		if getErr != nil {
-			return EventExerciseUpdatePreview{}, model.ErrPlatform.WithError(getErr).WithMessage("Failed to get exercise").Err()
-		}
-		if !entry.PublishedVersionID.Valid {
-			return EventExerciseUpdatePreview{}, eventExerciseModel.ErrEventExerciseVersionNotPublished.Err()
-		}
-		target = entry.PublishedVersionID.UUID
+	} else if target, err = u.latestFor(ctx, eventID, link.ExerciseID, viewerOf(ctx)); err != nil {
+		return EventExerciseUpdatePreview{}, err
 	}
 	version, _, err := u.attachableVersion(ctx, eventID, target, viewerOf(ctx), true)
 	if err != nil {
