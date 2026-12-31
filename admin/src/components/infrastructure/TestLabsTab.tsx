@@ -38,7 +38,7 @@ export function TestLabsTab({ canWrite, onDetails }: { canWrite: boolean; onDeta
     { key: "memory", label: t("admin.labs.resources.memory"), width: 110, phone: "hide", cell: (lab) => <ResourceCell resources={lab.Resources} kind="memory" /> },
     { key: "created", label: t("admin.labs.testLabs.col.created"), sort: "createdAt", firstDesc: true, dim: true, width: 120, phone: "hide", cell: (lab) => <TimeText iso={lab.CreatedAt}>{formatListDateTime(lab.CreatedAt)}</TimeText> },
     { key: "until", label: t("admin.labs.testLabs.col.until"), sort: "expiresAt", dim: true, width: 120, cell: (lab) => <TimeText iso={lab.ExpiresAt}>{formatListDateTime(lab.ExpiresAt)}</TimeText> },
-    { key: "status", label: t("admin.labs.testLabs.col.status"), sort: "status", width: 140, phone: "sub", cell: (lab) => <span className="inline-flex flex-wrap items-center gap-1.5"><TestLabStatusBadge status={lab.Status} /><LabQueueIndicator queue={lab.Queue} />{lab.ImageWarning && <ImageWarningIcon />}{lab.Expired && <Badge size="sm">{t("admin.labs.testLabs.expired")}</Badge>}</span> },
+    { key: "status", label: t("admin.labs.testLabs.col.status"), sort: "status", width: 220, floor: 215, phone: "sub", cell: (lab) => <span className="inline-flex whitespace-nowrap items-center gap-1.5"><TestLabStatusBadge status={lab.Status} /><LabQueueIndicator queue={lab.Queue} />{lab.ImageWarning && <ImageWarningIcon />}{lab.Expired && <Badge size="sm">{t("admin.labs.testLabs.expired")}</Badge>}</span> },
   ], [t])
   const defs = useMemo<FilterDef[]>(() => [
     { key: "status", label: t("admin.labs.testLabs.col.status"), type: "choice", ops: ["in"], options: STATUSES.map((value) => ({ value, label: t(`admin.labs.testLabs.statusFilter.${value}`) })) },
