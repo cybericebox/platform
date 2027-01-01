@@ -1,5 +1,5 @@
 "use client"
-import { LoadErrorPicture } from "@ui/state-pictures/StatePicture"
+import { DeadLinkPicture } from "@ui/state-pictures/StatePicture"
 
 import { useRouter } from "next/navigation"
 import { appPath } from "@/lib/language"
@@ -148,7 +148,7 @@ export function GoogleConfirmScreen() {
     return (
       <AuthLayout reversed={false} variant="signin">
         <AuthPane state>
-          <LoadErrorPicture />
+          <DeadLinkPicture />
           <AuthHeading title={t("googleConfirm.missingTitle")} subtitle={t("googleConfirm.missingBody")} />
           <AuthSwitch href={signInHref} action={t("forgotPassword.backToSignIn")} />
         </AuthPane>

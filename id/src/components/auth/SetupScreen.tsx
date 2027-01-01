@@ -1,5 +1,5 @@
 "use client"
-import { LoadErrorPicture } from "@ui/state-pictures/StatePicture"
+import { DeadLinkPicture } from "@ui/state-pictures/StatePicture"
 
 import { useRouter } from "next/navigation"
 import { appPath } from "@/lib/language"
@@ -104,7 +104,7 @@ function ErrorCard({
   return (
     <AuthLayout reversed={true} variant="setup">
       <AuthPane state>
-        <LoadErrorPicture />
+        <DeadLinkPicture />
         <AuthHeading title={title} subtitle={description} />
         <AuthSwitch text={t("register.haveAccount")} href="/sign-in" action={t("common.signIn")} />
         <AuthSwitch href="/sign-up" action={t("setup.startOver")} />
@@ -147,7 +147,7 @@ function DeadLinkCard({ token, returnTo }: { token: string; returnTo: string }) 
   return (
     <AuthLayout reversed={true} variant="setup">
       <AuthPane state>
-        <LoadErrorPicture />
+        <DeadLinkPicture />
         <AuthHeading title={t("setup.invalidToken")} />
         <FormError message={formError} />
         {state === "sent"

@@ -10,10 +10,11 @@ import { Button } from "@/components/ui/button"
 import { apiPost } from "@/api/client"
 import { localizedError } from "@/i18n/apiError"
 
-import { LoadErrorPicture, MailPicture } from "@ui/state-pictures/StatePicture"
+import { DeadLinkPicture, LoadErrorPicture, MailPicture } from "@ui/state-pictures/StatePicture"
 import { PageFooter } from "@/components/PageFooter"
 import { inlineLinkClass } from "@/components/auth/parts"
 import { useUrlParams } from "@/lib/useUrlParams"
+import { isDeadLink } from "@/lib/deadLink"
 import { forgetUrlToken, useUrlToken } from "@/lib/useUrlToken"
 import { useT } from "@/i18n/useT"
 
@@ -25,7 +26,7 @@ import { useT } from "@/i18n/useT"
 // Same centered layout as /sign-out.
 // ---------------------------------------------------------------------------
 
-type State = { kind: "ready" } | { kind: "busy" } | { kind: "ok" } | { kind: "error"; message: () => string }
+type State = { kind: "ready" } | { kind: "busy" } | { kind: "ok" } | { kind: "error"; message: () => string; deadLink: boolean }
 
 export default function ConfirmEmailPage() {
   const t = useT()
@@ -33,7 +34,7 @@ export default function ConfirmEmailPage() {
   const code = useUrlToken(useUrlParams())
   const [action, setAction] = useState<State>({ kind: "ready" })
   if (code === null) return <PageLoader />
-  const state: State = !code && action.kind === "ready" ? { kind: "error", message: () => t("confirmEmail.missing") } : action
+  const state: State = !code && action.kind === "ready" ? { kind: "error", message: () => t("confirmEmail.missing"), deadLink: true } : action
 
   const confirm = async () => {
     setAction({ kind: "busy" })
@@ -42,7 +43,7 @@ export default function ConfirmEmailPage() {
       forgetUrlToken()
       setAction({ kind: "ok" })
     } catch (err) {
-      setAction({ kind: "error", message: () => localizedError(err) })
+      setAction({ kind: "error", message: () => localizedError(err), deadLink: isDeadLink(err) })
     }
   }
 
@@ -76,7 +77,7 @@ export default function ConfirmEmailPage() {
           )}
           {state.kind === "error" && (
             <>
-              <LoadErrorPicture />
+              {state.deadLink ? <DeadLinkPicture /> : <LoadErrorPicture />}
               <h1 className="text-lg font-semibold">{t("confirmEmail.failedTitle")}</h1>
               <p className="text-sm text-dim">{state.message()}</p>
               <Link href="/profile" className={`text-xs ${inlineLinkClass}`}>

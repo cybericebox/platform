@@ -93,6 +93,7 @@
   "resetPassword.submit": "Save password",
   "resetPassword.missingCodeTitle": "Invalid link",
   "resetPassword.missingCodeDescription": "The link is missing or broken. Request a new one.",
+  "resetPassword.deadDescription": "It has been used or has expired. Request a new one.",
   "resetPassword.requestNewLink": "Request a new reset link",
   "resetPassword.successTitle": "Password changed",
   "resetPassword.successBody": "Sign in with your new password.",

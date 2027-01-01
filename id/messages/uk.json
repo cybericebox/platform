@@ -93,6 +93,7 @@
   "resetPassword.submit": "Зберегти пароль",
   "resetPassword.missingCodeTitle": "Посилання недійсне",
   "resetPassword.missingCodeDescription": "Посилання відсутнє або пошкоджене. Запитайте нове.",
+  "resetPassword.deadDescription": "Його вже використали або строк минув. Запитайте нове.",
   "resetPassword.requestNewLink": "Запитати нове посилання",
   "resetPassword.successTitle": "Пароль змінено",
   "resetPassword.successBody": "Увійдіть з новим паролем.",

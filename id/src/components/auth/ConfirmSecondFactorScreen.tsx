@@ -1,5 +1,5 @@
 "use client"
-import { LoadErrorPicture } from "@ui/state-pictures/StatePicture"
+import { DeadLinkPicture, LoadErrorPicture } from "@ui/state-pictures/StatePicture"
 
 import { appPath } from "@/lib/language"
 import React, { useCallback, useEffect, useRef, useState } from "react"
@@ -124,7 +124,7 @@ export function ConfirmSecondFactorScreen() {
             )}
             {view.kind === "error" && (
               <>
-                <LoadErrorPicture />
+                {view.restart ? <DeadLinkPicture /> : <LoadErrorPicture />}
                 <h1 className="text-lg font-semibold">{t("confirmSecondFactor.failedTitle")}</h1>
                 <p className="text-sm text-dim">{view.message()}</p>
                 {view.restart ? (

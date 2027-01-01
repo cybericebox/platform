@@ -1,6 +1,6 @@
 "use client"
 
-// The state pictures of every frontend (404, no access, server unavailable, load failed, mail sent, confirm it is you, empty section, nothing found).
+// The state pictures of every frontend (404, no access, server unavailable, load failed, dead link, mail sent, confirm it is you, empty section, nothing found).
 // Decorative thin-line drawings: each moving part is its own <svg> layer and all motion is in state-pictures.css
 // (transform / opacity / stroke-dashoffset). No text, no dependencies, no inline styles.
 
@@ -212,6 +212,22 @@ export function LoadErrorPicture({ small = false, className }: { small?: boolean
         </Ly>
         <Ly className="got">{bars.map((w, i) => <rect key={w} x={132} y={146 + i * 17} width={w} height={6} rx={3} className="gotbar" />)}</Ly>
       </div>
+    </Picture>
+  )
+}
+
+/* A link that no longer works (invalid, used, expired): two links of a chain pulled apart. They come together, touch and
+   spring back. A load that failed is the torn page, never this. */
+const CHAIN_LINK = "M33 0H91a33 33 0 0 1 0 66H33a33 33 0 0 1 0-66ZM33 15a18 18 0 0 0 0 36H91a18 18 0 0 0 0-36Z"
+const SPARKS = ["M180 66V52M165 70l-7-12M195 70l7-12", "M180 164v14M165 160l-7 12M195 160l7 12"]
+const tilt = "rotate(-24 180 115)"
+
+export function DeadLinkPicture({ className }: { className?: string }) {
+  return (
+    <Picture name="deadlink" className={className}>
+      <Ly className="in"><g transform={tilt}>{L(6, 115, 354, 115, "axis")}</g></Ly>
+      {[46, 190].map((x, i) => <Ly key={x} className={`chain c${i}`}><g transform={`${tilt} translate(${x} 82)`}><path d={CHAIN_LINK} className="body" fillRule="evenodd" /></g></Ly>)}
+      <Ly className="sparks"><g transform={tilt}>{SPARKS.map((d) => <path key={d} d={d} className="red2" />)}</g></Ly>
     </Picture>
   )
 }

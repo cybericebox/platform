@@ -1,5 +1,5 @@
 "use client"
-import { LoadErrorPicture } from "@ui/state-pictures/StatePicture"
+import { DeadLinkPicture } from "@ui/state-pictures/StatePicture"
 
 import React, { useId, useState, useEffect, useMemo, useRef } from "react"
 import { useForm, type SubmitHandler } from "react-hook-form"
@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button"
 import { FormError, reportFieldOrFormError } from "@/components/ui/form-error"
 import { useUrlParams } from "@/lib/useUrlParams"
 import { useGuestOnly } from "@/lib/useGuestOnly"
+import { isDeadLink } from "@/lib/deadLink"
 import { forgetUrlToken, useUrlToken } from "@/lib/useUrlToken"
 import { AuthLayout } from "./AuthLayout"
 import { AuthHeading, AuthPane, AuthSwitch } from "./parts"
@@ -68,6 +69,8 @@ export function ResetPasswordScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [succeeded, setSucceeded] = useState(false)
   const [formError, setFormError] = useTextState()
+  // The link turned out to be used or expired when the password was sent.
+  const [linkDead, setLinkDead] = useState(false)
 
   const policy = usePasswordPolicy()
   const policyRef = useRef(policy)
@@ -109,6 +112,7 @@ export function ResetPasswordScreen() {
       setSucceeded(true)
       return
     } catch (err) {
+      if (isDeadLink(err)) { forgetUrlToken(); setLinkDead(true); return }
       reportFieldOrFormError(err, setFormError, form.setError, { 20409: "NewPassword" })
     } finally {
       setIsSubmitting(false)
@@ -116,16 +120,16 @@ export function ResetPasswordScreen() {
   }
 
   // ---------------------------------------------------------------------------
-  // Guard: no code in URL.
+  // Guard: no code in URL, or the code no longer works.
   // ---------------------------------------------------------------------------
-  if (params !== null && !code) {
+  if (linkDead || (params !== null && !code)) {
     return (
       <AuthLayout reversed={false} variant="reset">
         <AuthPane state>
-          <LoadErrorPicture />
+          <DeadLinkPicture />
           <AuthHeading
-            title={t("resetPassword.missingCodeTitle")}
-            subtitle={t("resetPassword.missingCodeDescription")}
+            title={t(linkDead ? "setup.invalidToken" : "resetPassword.missingCodeTitle")}
+            subtitle={t(linkDead ? "resetPassword.deadDescription" : "resetPassword.missingCodeDescription")}
           />
           <AuthSwitch href={forgotHref} action={t("resetPassword.requestNewLink")} />
         </AuthPane>
