@@ -147,7 +147,7 @@ export function GoogleConfirmScreen() {
   if (pending === "none") {
     return (
       <AuthLayout reversed={false} variant="signin">
-        <AuthPane>
+        <AuthPane state>
           <LoadErrorPicture />
           <AuthHeading title={t("googleConfirm.missingTitle")} subtitle={t("googleConfirm.missingBody")} />
           <AuthSwitch href={signInHref} action={t("forgotPassword.backToSignIn")} />

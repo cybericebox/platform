@@ -103,7 +103,7 @@ function ErrorCard({
   const t = useT()
   return (
     <AuthLayout reversed={true} variant="setup">
-      <AuthPane>
+      <AuthPane state>
         <LoadErrorPicture />
         <AuthHeading title={title} subtitle={description} />
         <AuthSwitch text={t("register.haveAccount")} href="/sign-in" action={t("common.signIn")} />
@@ -146,7 +146,7 @@ function DeadLinkCard({ token, returnTo }: { token: string; returnTo: string }) 
   }
   return (
     <AuthLayout reversed={true} variant="setup">
-      <AuthPane>
+      <AuthPane state>
         <LoadErrorPicture />
         <AuthHeading title={t("setup.invalidToken")} />
         <FormError message={formError} />

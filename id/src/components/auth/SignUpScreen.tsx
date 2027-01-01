@@ -133,7 +133,7 @@ export function SignUpScreen() {
   if (submittedEmail !== null) {
     return (
       <AuthLayout reversed={true} variant="signup">
-        <AuthPane>
+        <AuthPane state>
           <MailPicture />
           <AuthHeading
             title={t("register.checkEmailTitle")}

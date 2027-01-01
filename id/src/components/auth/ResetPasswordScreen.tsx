@@ -121,7 +121,7 @@ export function ResetPasswordScreen() {
   if (params !== null && !code) {
     return (
       <AuthLayout reversed={false} variant="reset">
-        <AuthPane>
+        <AuthPane state>
           <LoadErrorPicture />
           <AuthHeading
             title={t("resetPassword.missingCodeTitle")}
