@@ -19,6 +19,7 @@ type Queries interface {
 	GetTemporalCodeByCode(ctx context.Context, code string) (postgres.TemporalCode, error)
 	DeleteTemporalCode(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteTemporalCodesForUser(ctx context.Context, arg postgres.DeleteTemporalCodesForUserParams) (int64, error)
+	DeleteTemporalCodesOfType(ctx context.Context, type_ int32) (int64, error)
 	CountTemporalCodeAttempt(ctx context.Context, arg postgres.CountTemporalCodeAttemptParams) (int64, error)
 }
 
@@ -71,6 +72,11 @@ func (r *Repository) Delete(ctx context.Context, id uuid.UUID) (int64, error) {
 // DeleteForUser removes every code of the type issued to the user.
 func (r *Repository) DeleteForUser(ctx context.Context, codeType int32, userID uuid.UUID) (int64, error) {
 	return r.q.DeleteTemporalCodesForUser(ctx, postgres.DeleteTemporalCodesForUserParams{Type: codeType, UserID: userID.String()})
+}
+
+// DeleteOfType removes every code of the type, whoever it was issued to.
+func (r *Repository) DeleteOfType(ctx context.Context, codeType int32) (int64, error) {
+	return r.q.DeleteTemporalCodesOfType(ctx, codeType)
 }
 
 // CountAttempt takes one of the limit answers a code allows; false when the code is gone or has none left.

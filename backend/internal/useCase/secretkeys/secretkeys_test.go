@@ -16,7 +16,6 @@ import (
 	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
 	vpnModel "github.com/cybericebox/platform/backend/internal/model/vpn"
 	exerciseUseCase "github.com/cybericebox/platform/backend/internal/useCase/exercise"
-	imageRegistryUseCase "github.com/cybericebox/platform/backend/internal/useCase/imageRegistry"
 	mailUseCase "github.com/cybericebox/platform/backend/internal/useCase/mail"
 	vpnUseCase "github.com/cybericebox/platform/backend/internal/useCase/vpn"
 	"github.com/cybericebox/platform/backend/pkg/secret"
@@ -56,7 +55,6 @@ func seal(t *testing.T, c *secret.Cipher, plain string, context []byte) string {
 type fakeStore struct {
 	smtp                  string
 	agentKey, agentAccess string
-	push, pull            string
 	vpn                   string
 	variants              []exerciseModel.Variant
 	fileKeys              map[string]string    // content hash -> wrapped key
@@ -69,9 +67,6 @@ func (s *fakeStore) SMTPPasswords(_ context.Context, visit func(uuid.UUID, strin
 }
 func (s *fakeStore) AgentKeys(_ context.Context, visit func(uuid.UUID, string, string) error) error {
 	return visit(idAgent, s.agentKey, s.agentAccess)
-}
-func (s *fakeStore) RegistrySettings(_ context.Context, visit func(string, string) error) error {
-	return visit(s.push, s.pull)
 }
 func (s *fakeStore) VPNConfigs(_ context.Context, visit func(uuid.UUID, string, uuid.NullUUID, string) error) error {
 	return visit(idUser, string(vpnModel.ScopeEvent), uuid.NullUUID{UUID: idRef, Valid: true}, s.vpn)
@@ -145,8 +140,6 @@ func sealedBy(t *testing.T, platform, vpn, exercise *secret.Cipher) *fakeStore {
 		smtp:        seal(t, platform, "smtp", mailUseCase.PasswordContext(idSMTP)),
 		agentKey:    seal(t, platform, "agent", infraModel.AgentSecretContext(idAgent, "key")),
 		agentAccess: seal(t, platform, "access", infraModel.AgentSecretContext(idAgent, "access")),
-		push:        seal(t, platform, "push", []byte(imageRegistryUseCase.PushContext)),
-		pull:        "",
 		vpn:         seal(t, vpn, "wg", vpnUseCase.ConfigContext(idUser, vpnModel.ScopeEvent, uuid.NullUUID{UUID: idRef, Valid: true})),
 		variants:    exerciseVariant(seal(t, exercise, "pw", exerciseUseCase.EnvSecretContext(idVar, "web", "DB_PASS"))),
 	}
@@ -179,8 +172,6 @@ func TestStatusCountsValuesPerKeyAndFindsNothingWrongInAHealthyState(t *testing.
 	require.Equal(t, map[string]int{"k2": 1}, column(t, rep, "user_vpn_configs.config").ByKey)
 	secrets := column(t, rep, "exercise_versions.variants@topology.devices[].bootstrap.env[]")
 	require.Equal(t, 1, secrets.Total, "only the secret env var is counted")
-	require.Equal(t, 1, column(t, rep, "image_registry_settings.push_token_ciphertext").Total)
-	require.NotContains(t, columnNames(rep), "image_registry_settings.pull_token_ciphertext", "an empty value is not a value")
 }
 
 func columnNames(rep Report) []string {

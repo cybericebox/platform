@@ -28,6 +28,8 @@ const (
 	KindLabReadiness Kind = "lab_readiness"
 	// KindSecurity is a sign of an attack or a stolen credential, not a fault and not a routine refusal.
 	KindSecurity Kind = "security"
+	// KindImageRegistry is a key of the platform image registry that does not work.
+	KindImageRegistry Kind = "image_registry"
 )
 
 // Refusals are the kinds that are not failures: the platform did what it should and refused. They are kept as a
@@ -38,6 +40,7 @@ var Refusals = []Kind{KindHTTP403, KindHTTP429}
 var Kinds = []Kind{
 	KindHTTP5xx, KindPanic, KindHTTP403, KindHTTP429, KindJob, KindQueue, KindMail,
 	KindLabAgentOffline, KindLabDeploy, KindLabCertExpiry, KindLabComponent, KindLabReadiness, KindSecurity,
+	KindImageRegistry,
 }
 
 // Valid reports whether k is a known kind.
@@ -89,7 +92,7 @@ func DefaultRule(k Kind) NotifyRule {
 		return NotifyNewOrSpike
 	case KindPanic, KindJob, KindQueue, KindLabAgentOffline, KindLabDeploy, KindLabCertExpiry, KindLabReadiness:
 		return NotifyAlways
-	case KindMail, KindLabComponent, KindSecurity:
+	case KindMail, KindLabComponent, KindSecurity, KindImageRegistry:
 		return NotifyNew
 	case KindHTTP403, KindHTTP429:
 		// A refusal is routine; a burst of them is probing.

@@ -34,13 +34,10 @@ func (a *gcAdapter) DeleteTags(_ context.Context, account, token, repository str
 }
 
 func gcFixture(t *testing.T) (*fixture, *gcAdapter) {
-	f := newFixture(t, true)
+	f := newFixture(t)
 	a := &gcAdapter{errs: map[string]error{}}
 	f.uc.adapter = func(imageRegistryModel.Provider) provider.Adapter { return a }
-	f.stored(postgres.ImageRegistrySetting{
-		ID: true, Provider: "dockerhub", Account: "acme", Repository: "acme/platform",
-		PushTokenCiphertext: f.seal(t, pushToken, "push"), UpdatedAt: t0,
-	})
+	f.set(t, "dockerhub", "acme", "acme/platform", pushToken, "")
 	return f, a
 }
 
@@ -131,8 +128,7 @@ func TestCollectRowDeleteFailureIsReturned(t *testing.T) {
 }
 
 func TestCollectIsANoOpWhenNotConfigured(t *testing.T) {
-	f := newFixture(t, true)
-	f.empty()
+	f := newFixture(t)
 	f.expectSweep()
 	n, err := f.uc.CollectUnusedTags(context.Background(), t0)
 	if err != nil || n != 0 {
@@ -140,8 +136,10 @@ func TestCollectIsANoOpWhenNotConfigured(t *testing.T) {
 	}
 }
 
-func TestCollectIsANoOpWithoutACipher(t *testing.T) {
-	f := newFixture(t, false)
+// A write key that is no key of its provider is sent nowhere.
+func TestCollectIsANoOpWithAMalformedKey(t *testing.T) {
+	f := newFixture(t)
+	f.set(t, "google", "", googleRepository, "no key", "")
 	f.expectSweep()
 	n, err := f.uc.CollectUnusedTags(context.Background(), t0)
 	if err != nil || n != 0 {
@@ -150,8 +148,7 @@ func TestCollectIsANoOpWithoutACipher(t *testing.T) {
 }
 
 func TestCollectSweepsStaleBlobPushes(t *testing.T) {
-	f := newFixture(t, true)
-	f.empty()
+	f := newFixture(t)
 	f.q.EXPECT().DeleteStaleImageBlobPushes(gomock.Any(), t0.Add(-7*24*time.Hour)).Return(int64(3), nil)
 	if n, err := f.uc.CollectUnusedTags(context.Background(), t0); err != nil || n != 0 {
 		t.Fatalf("n=%d err=%v", n, err)

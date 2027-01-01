@@ -16,14 +16,17 @@ type fakeAdminLinkIssuer struct {
 	err  error
 }
 
-func (f fakeAdminLinkIssuer) IssueSuperAdminSetupLink(context.Context) (authUseCase.AdminLink, error) {
+func (f fakeAdminLinkIssuer) IssueFirstAdminLink(_ context.Context, email string) (authUseCase.AdminLink, error) {
+	if email != "root@x.test" {
+		return authUseCase.AdminLink{}, errors.New("another address: " + email)
+	}
 	return f.link, f.err
 }
 
 func TestPrintAdminLinkWritesURLAndExpiry(t *testing.T) {
 	var out bytes.Buffer
 	exp := time.Date(2026, 10, 5, 12, 30, 0, 0, time.UTC)
-	err := printAdminLink(context.Background(), fakeAdminLinkIssuer{link: authUseCase.AdminLink{URL: "https://id.x.test/setup?token=T", ExpiresAt: exp}}, &out)
+	err := printAdminLink(context.Background(), fakeAdminLinkIssuer{link: authUseCase.AdminLink{URL: "https://id.x.test/setup?token=T", ExpiresAt: exp}}, "root@x.test", &out)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,23 +37,23 @@ func TestPrintAdminLinkWritesURLAndExpiry(t *testing.T) {
 
 func TestPrintAdminLinkRefusalPrintsNothing(t *testing.T) {
 	var out bytes.Buffer
-	err := printAdminLink(context.Background(), fakeAdminLinkIssuer{err: authUseCase.ErrAdminLinkAccountActive}, &out)
-	if !errors.Is(err, authUseCase.ErrAdminLinkAccountActive) || out.Len() != 0 {
+	err := printAdminLink(context.Background(), fakeAdminLinkIssuer{err: authUseCase.ErrFullAccessHeld}, "root@x.test", &out)
+	if !errors.Is(err, authUseCase.ErrFullAccessHeld) || out.Len() != 0 {
 		t.Fatalf("want the refusal and empty stdout, got %v %q", err, out.String())
 	}
 }
 
 type fakeFactorResetter struct{ err error }
 
-func (f fakeFactorResetter) ResetSuperAdminSecondFactor(context.Context) error { return f.err }
+func (f fakeFactorResetter) ResetSuperAdminSecondFactor(context.Context, string) error { return f.err }
 
 func TestResetAdminFactorReportsAndRefuses(t *testing.T) {
 	var out bytes.Buffer
-	if err := resetAdminFactor(context.Background(), fakeFactorResetter{}, &out); err != nil || !strings.Contains(out.String(), "enrol a new one") {
+	if err := resetAdminFactor(context.Background(), fakeFactorResetter{}, "root@x.test", &out); err != nil || !strings.Contains(out.String(), "enrol a new one") {
 		t.Fatalf("want the confirmation, got %v %q", err, out.String())
 	}
 	out.Reset()
-	err := resetAdminFactor(context.Background(), fakeFactorResetter{err: authUseCase.ErrBreakGlassNotSuperAdmin}, &out)
+	err := resetAdminFactor(context.Background(), fakeFactorResetter{err: authUseCase.ErrBreakGlassNotSuperAdmin}, "root@x.test", &out)
 	if !errors.Is(err, authUseCase.ErrBreakGlassNotSuperAdmin) || out.Len() != 0 {
 		t.Fatalf("want the refusal and empty stdout, got %v %q", err, out.String())
 	}

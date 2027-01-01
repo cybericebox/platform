@@ -1366,7 +1366,7 @@ const docTemplate = `{
                             "type": "string"
                         },
                         "collectionFormat": "csv",
-                        "description": "kinds (repeat or comma separated): http_5xx, panic, http_403, http_429, job, queue, mail, lab_agent_offline, lab_deploy, lab_cert_expiry, lab_component, lab_readiness, security. Without kinds the refusals (http_403, http_429) are left out, unless a request id is searched",
+                        "description": "kinds (repeat or comma separated): http_5xx, panic, http_403, http_429, job, queue, mail, lab_agent_offline, lab_deploy, lab_cert_expiry, lab_component, lab_readiness, security, image_registry. Without kinds the refusals (http_403, http_429) are left out, unless a request id is searched",
                         "name": "kind",
                         "in": "query"
                     },
@@ -36777,94 +36777,10 @@ const docTemplate = `{
                 "tags": [
                     "settings"
                 ],
-                "summary": "Get the platform image registry settings (tokens are never returned)",
+                "summary": "Show the platform image registry and the last check of its keys (never a key)",
                 "responses": {
                     "200": {
                         "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/imageRegistry.settingsResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "put": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "settings"
-                ],
-                "summary": "Save the platform image registry settings after checking the push token can push",
-                "parameters": [
-                    {
-                        "description": "settings; empty tokens keep the stored ones",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/imageRegistry.saveSettingsRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/imageRegistry.settingsResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    },
-                    "409": {
-                        "description": "registry unavailable (Context.reason) or secret storage not configured",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "settings"
-                ],
-                "summary": "Remove the platform image registry settings and tokens",
-                "responses": {
-                    "200": {
-                        "description": "the cleared (not configured) settings",
                         "schema": {
                             "allOf": [
                                 {
@@ -36892,7 +36808,7 @@ const docTemplate = `{
                 "tags": [
                     "settings"
                 ],
-                "summary": "Check the platform registry tokens now (authentication only) and return the settings with the results",
+                "summary": "Check the keys of the platform registry now (authentication only) and return the results",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -36913,64 +36829,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "the registry is not configured, or secret storage is not configured",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/settings/image-registry/repositories": {
-            "post": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "settings"
-                ],
-                "summary": "List the repositories a registry token can see",
-                "parameters": [
-                    {
-                        "description": "provider, account and token (empty: the stored one)",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/imageRegistry.listRepositoriesRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/imageRegistry.repositoriesResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    },
-                    "409": {
-                        "description": "registry unavailable (Context.reason)",
+                        "description": "the registry is not configured",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -59885,61 +59744,11 @@ const docTemplate = `{
                 }
             }
         },
-        "imageRegistry.listRepositoriesRequest": {
-            "type": "object",
-            "properties": {
-                "Account": {
-                    "type": "string"
-                },
-                "Provider": {
-                    "type": "string"
-                },
-                "Token": {
-                    "type": "string"
-                }
-            }
-        },
-        "imageRegistry.repositoriesResponse": {
-            "type": "object",
-            "properties": {
-                "Repositories": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                }
-            }
-        },
-        "imageRegistry.saveSettingsRequest": {
-            "type": "object",
-            "properties": {
-                "Account": {
-                    "type": "string"
-                },
-                "ClearPullToken": {
-                    "type": "boolean"
-                },
-                "Provider": {
-                    "type": "string"
-                },
-                "PullToken": {
-                    "type": "string"
-                },
-                "PushToken": {
-                    "type": "string"
-                },
-                "Repository": {
-                    "type": "string"
-                }
-            }
-        },
         "imageRegistry.settingsResponse": {
             "type": "object",
             "properties": {
-                "Account": {
-                    "type": "string"
-                },
                 "Configured": {
+                    "description": "Configured is false when the server has no registry; the rest is then empty.",
                     "type": "boolean"
                 },
                 "Provider": {
@@ -59948,28 +59757,18 @@ const docTemplate = `{
                 "PullCheck": {
                     "$ref": "#/definitions/imageRegistry.checkResponse"
                 },
-                "PullTokenSet": {
+                "PullKeySet": {
                     "type": "boolean"
                 },
                 "PushCheck": {
-                    "description": "PushCheck and PullCheck are the last results of the periodic credential check (PullCheck is empty without\na pull token).",
+                    "description": "PushCheck and PullCheck are the last results of the check of the write and the read key (PullCheck is empty\nwithout a read key).",
                     "allOf": [
                         {
                             "$ref": "#/definitions/imageRegistry.checkResponse"
                         }
                     ]
                 },
-                "PushTokenSet": {
-                    "type": "boolean"
-                },
                 "Repository": {
-                    "type": "string"
-                },
-                "SecretsKeyMissing": {
-                    "description": "SecretsKeyMissing: the platform secrets key is unset; tokens can be neither opened nor saved.",
-                    "type": "boolean"
-                },
-                "UpdatedAt": {
                     "type": "string"
                 }
             }

@@ -1,7 +1,7 @@
 // Package secretkeys reads, never writes, the stored ciphertexts of the platform's keyed secrets and reports which key
 // sealed each of them, how many are in the older form without a key id, and which cannot be opened with any loaded
 // key. It is the operator's answer to "may this key be removed" and the start-up guard against a lost key, which is
-// otherwise silent (a registry token reads as not set, an agent is skipped).
+// otherwise silent (an agent is skipped).
 package secretkeys
 
 import (
@@ -32,7 +32,6 @@ const (
 type Store interface {
 	SMTPPasswords(ctx context.Context, visit func(id uuid.UUID, ciphertext string) error) error
 	AgentKeys(ctx context.Context, visit func(id uuid.UUID, clientKey, accessKey string) error) error
-	RegistrySettings(ctx context.Context, visit func(push, pull string) error) error
 	VPNConfigs(ctx context.Context, visit func(userID uuid.UUID, scope string, scopeRef uuid.NullUUID, ciphertext string) error) error
 	ExerciseVersions(ctx context.Context, visit func(versionID uuid.UUID, variants []byte) error) error
 	FileBlobKeys(ctx context.Context, visit func(contentHash, ciphertext string) error) error
@@ -254,13 +253,6 @@ func (u *UseCase) Check(ctx context.Context, open bool) (Report, error) {
 		return nil
 	}); err != nil {
 		return Report{}, fmt.Errorf("read the agent keys: %w", err)
-	}
-	if err := u.store.RegistrySettings(ctx, func(push, pull string) error {
-		record(FamilyPlatform, "image_registry_settings.push_token_ciphertext", "settings", push, []byte(secretctx.RegistryPush))
-		record(FamilyPlatform, "image_registry_settings.pull_token_ciphertext", "settings", pull, []byte(secretctx.RegistryPull))
-		return nil
-	}); err != nil {
-		return Report{}, fmt.Errorf("read the registry settings: %w", err)
 	}
 	if err := u.store.VPNConfigs(ctx, func(userID uuid.UUID, scope string, ref uuid.NullUUID, ct string) error {
 		record(FamilyVPN, "user_vpn_configs.config", fmt.Sprintf("user %s, scope %s", userID, scope), ct,

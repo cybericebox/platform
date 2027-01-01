@@ -15256,64 +15256,25 @@ definitions:
           $ref: '#/definitions/imageRegistry.unavailableImageResponse'
         type: array
     type: object
-  imageRegistry.listRepositoriesRequest:
-    properties:
-      Account:
-        type: string
-      Provider:
-        type: string
-      Token:
-        type: string
-    type: object
-  imageRegistry.repositoriesResponse:
-    properties:
-      Repositories:
-        items:
-          type: string
-        type: array
-    type: object
-  imageRegistry.saveSettingsRequest:
-    properties:
-      Account:
-        type: string
-      ClearPullToken:
-        type: boolean
-      Provider:
-        type: string
-      PullToken:
-        type: string
-      PushToken:
-        type: string
-      Repository:
-        type: string
-    type: object
   imageRegistry.settingsResponse:
     properties:
-      Account:
-        type: string
       Configured:
+        description: Configured is false when the server has no registry; the rest
+          is then empty.
         type: boolean
       Provider:
         type: string
       PullCheck:
         $ref: '#/definitions/imageRegistry.checkResponse'
-      PullTokenSet:
+      PullKeySet:
         type: boolean
       PushCheck:
         allOf:
         - $ref: '#/definitions/imageRegistry.checkResponse'
         description: |-
-          PushCheck and PullCheck are the last results of the periodic credential check (PullCheck is empty without
-          a pull token).
-      PushTokenSet:
-        type: boolean
+          PushCheck and PullCheck are the last results of the check of the write and the read key (PullCheck is empty
+          without a read key).
       Repository:
-        type: string
-      SecretsKeyMissing:
-        description: 'SecretsKeyMissing: the platform secrets key is unset; tokens
-          can be neither opened nor saved.'
-        type: boolean
-      UpdatedAt:
         type: string
     type: object
   imageRegistry.unavailableImageResponse:
@@ -21106,8 +21067,8 @@ paths:
       - collectionFormat: csv
         description: 'kinds (repeat or comma separated): http_5xx, panic, http_403,
           http_429, job, queue, mail, lab_agent_offline, lab_deploy, lab_cert_expiry,
-          lab_component, lab_readiness, security. Without kinds the refusals (http_403,
-          http_429) are left out, unless a request id is searched'
+          lab_component, lab_readiness, security, image_registry. Without kinds the
+          refusals (http_403, http_429) are left out, unless a request id is searched'
         in: query
         items:
           type: string
@@ -43759,22 +43720,6 @@ paths:
       tags:
       - settings
   /settings/image-registry:
-    delete:
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: the cleared (not configured) settings
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/imageRegistry.settingsResponse'
-              type: object
-      summary: Remove the platform image registry settings and tokens
-      tags:
-      - settings
     get:
       produces:
       - application/json
@@ -43788,42 +43733,8 @@ paths:
                 data:
                   $ref: '#/definitions/imageRegistry.settingsResponse'
               type: object
-      summary: Get the platform image registry settings (tokens are never returned)
-      tags:
-      - settings
-    put:
-      consumes:
-      - application/json
-      parameters:
-      - description: settings; empty tokens keep the stored ones
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/imageRegistry.saveSettingsRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/imageRegistry.settingsResponse'
-              type: object
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/response.Response'
-        "409":
-          description: registry unavailable (Context.reason) or secret storage not
-            configured
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Save the platform image registry settings after checking the push token
-        can push
+      summary: Show the platform image registry and the last check of its keys (never
+        a key)
       tags:
       - settings
   /settings/image-registry/check:
@@ -43841,45 +43752,11 @@ paths:
                   $ref: '#/definitions/imageRegistry.settingsResponse'
               type: object
         "409":
-          description: the registry is not configured, or secret storage is not configured
+          description: the registry is not configured
           schema:
             $ref: '#/definitions/response.Response'
-      summary: Check the platform registry tokens now (authentication only) and return
-        the settings with the results
-      tags:
-      - settings
-  /settings/image-registry/repositories:
-    post:
-      consumes:
-      - application/json
-      parameters:
-      - description: 'provider, account and token (empty: the stored one)'
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/imageRegistry.listRepositoriesRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/imageRegistry.repositoriesResponse'
-              type: object
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/response.Response'
-        "409":
-          description: registry unavailable (Context.reason)
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: List the repositories a registry token can see
+      summary: Check the keys of the platform registry now (authentication only) and
+        return the results
       tags:
       - settings
   /settings/node-profiles:

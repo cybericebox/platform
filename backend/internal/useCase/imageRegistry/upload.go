@@ -97,7 +97,7 @@ func (u *ImageRegistryUseCase) MissingBlobs(ctx context.Context, digests []strin
 	if err := checkDigests(digests...); err != nil {
 		return nil, err
 	}
-	client, _, err := u.PlatformRegistryClient(ctx, true)
+	client, err := u.PlatformRegistryClient(ctx, true)
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +140,7 @@ func (u *ImageRegistryUseCase) PushStagedBlob(ctx context.Context, in PushBlobIn
 	if err := checkDigests(in.Digest); err != nil {
 		return BlobStatus{}, err
 	}
-	client, _, err := u.PlatformRegistryClient(ctx, true)
+	client, err := u.PlatformRegistryClient(ctx, true)
 	if err != nil {
 		return BlobStatus{}, err
 	}
@@ -222,7 +222,7 @@ func (u *ImageRegistryUseCase) writePushState(ctx context.Context, write func(co
 
 // streamBlob pushes the upload; it returns the failure reason ("" on success) and whether the upload is useless.
 func (u *ImageRegistryUseCase) streamBlob(ctx context.Context, args jobsModel.ImageBlobPushArgs) (imageRegistryModel.Reason, bool) {
-	client, _, err := u.PlatformRegistryClient(ctx, true)
+	client, err := u.PlatformRegistryClient(ctx, true)
 	if err != nil {
 		if errors.Is(err, imageRegistryModel.ErrRegistryNotConfigured.Err()) {
 			return imageRegistryModel.ReasonNotConfigured, false
@@ -293,7 +293,7 @@ func (u *ImageRegistryUseCase) ImageBlobStatus(ctx context.Context, digest strin
 	if err := checkDigests(digest); err != nil {
 		return BlobStatus{}, err
 	}
-	client, _, err := u.PlatformRegistryClient(ctx, true)
+	client, err := u.PlatformRegistryClient(ctx, true)
 	if err != nil {
 		return BlobStatus{}, err
 	}
@@ -327,7 +327,7 @@ func (u *ImageRegistryUseCase) CreateImage(ctx context.Context, exerciseID uuid.
 	if _, err = imageRegistryModel.BuildManifest(in.Config, in.Layers); err != nil {
 		return CreateImageResult{}, err
 	}
-	client, _, err := u.PlatformRegistryClient(ctx, true)
+	client, err := u.PlatformRegistryClient(ctx, true)
 	if err != nil {
 		return CreateImageResult{}, err
 	}

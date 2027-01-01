@@ -513,7 +513,6 @@
   "stepUp.action.mail.sender": "change the sender of the mail",
   "stepUp.action.mail.server": "change the mail server",
   "stepUp.action.mail.check": "check the mail server",
-  "stepUp.action.registry.save": "change the access to the image registry",
   "stepUp.action.registry.check": "check the access to the image registry",
   "stepUp.action.module.delete": "delete the exercise",
   "stepUp.action.module.owner": "change the author of the exercise",

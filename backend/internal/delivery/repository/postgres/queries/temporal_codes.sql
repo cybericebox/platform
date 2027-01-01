@@ -20,6 +20,12 @@ FROM temporal_codes
 WHERE type = sqlc.arg(type)
   AND data ->> 'UserID' = sqlc.arg(user_id)::text;
 
+-- name: DeleteTemporalCodesOfType :execrows
+-- Every code of the type, whoever it was issued to: one link for the first administrator lives at a time.
+DELETE
+FROM temporal_codes
+WHERE type = $1;
+
 -- name: CountTemporalCodeAttempt :execrows
 -- Takes one of the answers a code allows before the answer is checked, so parallel guesses can not pass the limit.
 -- No row: the code is gone or its answers are spent.

@@ -2,14 +2,10 @@ package imageRegistryUseCase
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"testing"
 	"time"
 
-	"go.uber.org/mock/gomock"
-
-	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
 	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
 	"github.com/cybericebox/platform/backend/pkg/ociregistry"
 	"github.com/cybericebox/platform/backend/pkg/ociregistry/provider"
@@ -33,7 +29,7 @@ type amazonFixture struct {
 
 // newAmazonFixture: the registry takes only the temporary passwords "<give><key>", never a key.
 func newAmazonFixture(t *testing.T) *amazonFixture {
-	f := &amazonFixture{fixture: newFixture(t, true), now: t0, give: "temporary "}
+	f := &amazonFixture{fixture: newFixture(t), now: t0, give: "temporary "}
 	f.reg.account = "AWS"
 	f.reg.allow = map[string]bool{"temporary " + amazonPush: true, "temporary " + amazonPull: true}
 	f.uc.now = func() time.Time { return f.now }
@@ -52,10 +48,7 @@ func newAmazonFixture(t *testing.T) *amazonFixture {
 }
 
 func (f *amazonFixture) saved(t *testing.T) string {
-	f.stored(postgres.ImageRegistrySetting{
-		ID: true, Provider: "amazon", Account: "AWS", Repository: amazonRepository,
-		PushTokenCiphertext: f.seal(t, amazonPush, "push"), PullTokenCiphertext: f.seal(t, amazonPull, "pull"), UpdatedAt: t0,
-	})
+	f.set(t, "amazon", "", amazonRepository, amazonPush, amazonPull)
 	digest, err := f.reg.newClient("", amazonPath, "AWS", "temporary "+amazonPush).
 		PutManifest(context.Background(), "web", "application/vnd.oci.image.manifest.v1+json", []byte(`{"schemaVersion":2}`))
 	if err != nil {
@@ -64,51 +57,27 @@ func (f *amazonFixture) saved(t *testing.T) string {
 	return "platform:web@" + digest
 }
 
-var amazonInput = SaveSettingsInput{Provider: "amazon", Repository: amazonRepository, PushToken: amazonPush, PullToken: amazonPull}
-
-func TestSaveAmazonKeepsTheKeysAndProvesThemWithAPassword(t *testing.T) {
+// The check proves the keys with the passwords made from them; the keys themselves never reach the registry.
+func TestTheAmazonKeysAreProvenWithAPassword(t *testing.T) {
 	f := newAmazonFixture(t)
-	f.empty()
-	var written postgres.UpsertImageRegistrySettingsParams
-	f.q.EXPECT().UpsertImageRegistrySettings(gomock.Any(), gomock.Any()).
-		DoAndReturn(func(_ context.Context, p postgres.UpsertImageRegistrySettingsParams) error { written = p; return nil })
-	if _, err := f.uc.SaveImageRegistrySettings(context.Background(), amazonInput); err != nil {
-		t.Fatal(err)
-	}
-	if f.open(t, written.PushTokenCiphertext, "push") != amazonPush || f.open(t, written.PullTokenCiphertext, "pull") != amazonPull || written.Account != "AWS" {
-		t.Fatal("the keys are stored, not the passwords")
+	f.saved(t)
+	f.checked("", imageRegistryModel.Check{}, imageRegistryModel.Check{})
+	f.expectChecksSaved()
+	view, err := f.uc.CheckPlatformRegistry(context.Background())
+	if err != nil || view.PushCheck.State != "ok" || view.PullCheck.State != "ok" {
+		t.Fatalf("%+v %v", view, err)
 	}
 	for _, p := range f.reg.passwords() {
 		if !strings.HasPrefix(p, "temporary ") {
 			t.Fatal("a key reached the registry")
 		}
 	}
-}
-
-func TestSaveAmazonRefusals(t *testing.T) {
-	f := newAmazonFixture(t)
-	f.empty()
-	save := func(change func(*SaveSettingsInput)) error {
-		in := amazonInput
-		change(&in)
-		_, err := f.uc.SaveImageRegistrySettings(context.Background(), in)
-		return err
-	}
-	err := save(func(in *SaveSettingsInput) { in.PullToken = "ASIAEXAMPLEEXAMPLE00:SECRET-VALUE-SECRET" })
-	if !errors.Is(err, imageRegistryModel.ErrInvalidAccessKey.Err()) || publicReason(t, err)["token"] != "pull" || strings.Contains(err.Error(), "SECRET-VALUE") {
-		t.Fatalf("a temporary key: %v", err)
-	}
-	if err = save(func(in *SaveSettingsInput) { in.Repository = "registry.example.com/" + amazonPath }); !errors.Is(err, imageRegistryModel.ErrInvalidSettings.Err()) || f.made != 0 {
-		t.Fatalf("another host: %v", err)
-	}
-	f.fails = ociregistry.ErrUnauthorized
-	if err = save(func(*SaveSettingsInput) {}); publicReason(t, err)["reason"] != "unauthorized" || publicReason(t, err)["token"] != "push" {
-		t.Fatalf("a refused key: %v", err)
-	}
-	f.fails, f.give = nil, strings.Repeat("x", imageRegistryModel.MaxPullPasswordBytes)
+	// the read key works, but no lab takes its password
+	f.give = strings.Repeat("x", imageRegistryModel.MaxPullPasswordBytes)
 	f.reg.allow = map[string]bool{f.give + amazonPush: true, f.give + amazonPull: true}
-	if err = save(func(*SaveSettingsInput) {}); !errors.Is(err, imageRegistryModel.ErrPullPasswordTooLong.Err()) {
-		t.Fatalf("a password no lab takes: %v", err)
+	view, err = f.uc.CheckPlatformRegistry(context.Background())
+	if err != nil || view.PushCheck.State != "ok" || view.PullCheck.Reason != "password_too_long" {
+		t.Fatalf("%+v %v", view, err)
 	}
 }
 
@@ -145,11 +114,12 @@ func TestALabGetsTheTemporaryPasswordOnly(t *testing.T) {
 func TestACheckNeverTrustsAKeptPassword(t *testing.T) {
 	f := newAmazonFixture(t)
 	f.saved(t)
-	if _, _, err := f.uc.PlatformRegistryClient(context.Background(), true); err != nil {
+	if _, err := f.uc.PlatformRegistryClient(context.Background(), true); err != nil {
 		t.Fatal(err)
 	}
 	f.fails = ociregistry.ErrUnauthorized
-	f.q.EXPECT().UpdateImageRegistryChecks(gomock.Any(), gomock.Any()).Return(int64(1), nil)
+	f.checked("", imageRegistryModel.Check{}, imageRegistryModel.Check{})
+	f.expectChecksSaved()
 	view, err := f.uc.CheckPlatformRegistry(context.Background())
 	if err != nil || view.PushCheck.State != "broken" || view.PullCheck.Reason != "unauthorized" {
 		t.Fatalf("%+v %v", view.PushCheck, err)

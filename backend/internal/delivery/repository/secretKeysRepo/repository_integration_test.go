@@ -22,7 +22,6 @@ func TestRepositoryReadsEverySealedColumn(t *testing.T) {
 	// Empty database: every query is valid and visits nothing.
 	require.NoError(t, r.SMTPPasswords(ctx, func(uuid.UUID, string) error { require.Fail(t, "visited"); return nil }))
 	require.NoError(t, r.AgentKeys(ctx, func(uuid.UUID, string, string) error { require.Fail(t, "visited"); return nil }))
-	require.NoError(t, r.RegistrySettings(ctx, func(string, string) error { require.Fail(t, "visited"); return nil }))
 	require.NoError(t, r.VPNConfigs(ctx, func(uuid.UUID, string, uuid.NullUUID, string) error { require.Fail(t, "visited"); return nil }))
 	require.NoError(t, r.ExerciseVersions(ctx, func(uuid.UUID, []byte) error { require.Fail(t, "visited"); return nil }))
 
@@ -45,8 +44,6 @@ func TestRepositoryReadsEverySealedColumn(t *testing.T) {
 	exec(`INSERT INTO mail_smtp_configs (id, host, port, tls_mode, password_ciphertext, scope_event_id) VALUES ($1, 'smtp2.example', 587, 'starttls', '', $2)`, uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()))
 	exec(`INSERT INTO infrastructure_agents (id, key, name, configured, created_at, updated_at, client_key_ciphertext, access_private_key_ciphertext)
 VALUES ($1, 'a', 'a', true, $2, $2, 'sealed-client', '')`, agentID, now)
-	exec(`INSERT INTO image_registry_settings (id, provider, account, repository, push_token_ciphertext, pull_token_ciphertext, updated_at)
-VALUES (true, 'ghcr', 'acme', 'repo', 'sealed-push', '', $1)`, now)
 	exec(`INSERT INTO user_vpn_configs (id, user_id, scope, scope_ref, config, created_at, updated_at) VALUES ($1, $2, 'event', $3, 'sealed-vpn', $4, $4)`,
 		uuid.Must(uuid.NewV7()), userID, refID, now)
 	exec(`INSERT INTO user_vpn_configs (id, user_id, scope, scope_ref, config, created_at, updated_at) VALUES ($1, $2, 'test', NULL, 'sealed-test', $3, $3)`,
@@ -69,11 +66,6 @@ VALUES (true, 'ghcr', 'acme', 'repo', 'sealed-push', '', $1)`, now)
 		require.Equal(t, agentID, id)
 		require.Equal(t, "sealed-client", clientKey)
 		require.Empty(t, accessKey)
-		return nil
-	}))
-	require.NoError(t, r.RegistrySettings(ctx, func(push, pull string) error {
-		require.Equal(t, "sealed-push", push)
-		require.Empty(t, pull)
 		return nil
 	}))
 	refs := map[string]uuid.NullUUID{}

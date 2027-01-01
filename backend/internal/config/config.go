@@ -17,6 +17,7 @@ import (
 
 	"github.com/cybericebox/platform/backend/internal/delivery/controller/http/clientaddr"
 	eventModel "github.com/cybericebox/platform/backend/internal/model/event"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
 	resourcesModel "github.com/cybericebox/platform/backend/internal/model/resources"
 	retentionModel "github.com/cybericebox/platform/backend/internal/model/retention"
 	"github.com/cybericebox/platform/backend/pkg/secret"
@@ -137,10 +138,28 @@ type (
 	}
 
 	InfrastructureConfig struct {
-		Postgres PostgresConfig `envPrefix:"POSTGRES_"`
-		SMTP     SMTPConfig     `envPrefix:"SMTP_"`
-		Storage  StorageConfig  `envPrefix:"STORAGE_"`
-		Agent    AgentConfig    `envPrefix:"AGENT_"`
+		Postgres      PostgresConfig      `envPrefix:"POSTGRES_"`
+		SMTP          SMTPConfig          `envPrefix:"SMTP_"`
+		Storage       StorageConfig       `envPrefix:"STORAGE_"`
+		ImageRegistry ImageRegistryConfig `envPrefix:"IMAGE_REGISTRY_"`
+		Agent         AgentConfig         `envPrefix:"AGENT_"`
+	}
+
+	// ImageRegistryConfig is the registry the platform keeps the images of the modules in (IMAGE_REGISTRY_*). All empty:
+	// none, and modules with images of their own cannot be uploaded or started. Settings checks it.
+	ImageRegistryConfig struct {
+		// Provider is dockerhub, ghcr (GitHub), google (Artifact Registry) or amazon (ECR).
+		Provider string `env:"PROVIDER"`
+		// Repository is <owner>/<name> on Docker Hub and GitHub; for Google and Amazon it opens with the registry host:
+		// <location>-docker.pkg.dev/<project>/<repository>/<image>, <account id>.dkr.ecr.<region>.amazonaws.com/<repository>.
+		Repository string `env:"REPOSITORY"`
+		// Account is the user name on Docker Hub and GitHub. Google and Amazon have one fixed name: it is not read for them.
+		Account string `env:"ACCOUNT"`
+		// PushKey (secret) writes the images and deletes the unused ones: an access token (Docker Hub, GitHub), the JSON key of
+		// a service account, as it is or in base64 (Google), or <access key id>:<secret access key> of an IAM user (Amazon).
+		PushKey imageRegistryModel.Key `env:"PUSH_KEY"`
+		// PullKey (secret, optional) is a key of the same form that may only read: labs pull with it. Empty: with the write key.
+		PullKey imageRegistryModel.Key `env:"PULL_KEY"`
 	}
 
 	// AgentConfig bootstraps the first infrastructure agent from the deployment config. Agents live in
@@ -347,7 +366,6 @@ type (
 		// through Google) by themselves; invitations keep SetupTokenTTL.
 		SignupSetupTokenTTL time.Duration   `env:"SIGNUP_SETUP_TOKEN_TTL" envDefault:"24h"`
 		TemporalCodeTTL     time.Duration   `env:"TEMPORAL_CODE_TTL"   envDefault:"1h"`
-		SuperAdminEmail     string          `env:"SUPER_ADMIN_EMAIL"`
 		OAuth               OAuthConfig     `                                            envPrefix:""`
 		Captcha             CaptchaConfig   `                                            envPrefix:"CAPTCHA_"`
 		Recaptcha           RecaptchaConfig `                                            envPrefix:"RECAPTCHA_"`
@@ -548,7 +566,7 @@ type (
 		SecretsMasterKeyDir string `env:"SECRETS_MASTER_KEY_DIR"`
 		// SecretsGuard (SECRETS_GUARD) is what start-up does when stored ciphertext names a key that is not loaded, or
 		// belongs to a family with no key: "warn" logs an error and starts (default), "refuse" stops the start, "off"
-		// skips the check. A lost key is otherwise silent: a registry token reads as not set, an agent is skipped.
+		// skips the check. A lost key is otherwise silent: an agent is skipped, a VPN config does not open.
 		SecretsGuard string `env:"SECRETS_GUARD" envDefault:"warn"`
 	}
 
@@ -840,6 +858,47 @@ var instanceIDPattern = regexp.MustCompile(`^[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-
 // serverNamePattern is a DNS host name (or an IPv4 address, which matches the same shape): dot-separated labels of
 // letters, digits and '-', no label starting or ending with '-'.
 var serverNamePattern = regexp.MustCompile(`^[A-Za-z0-9]([-A-Za-z0-9]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([-A-Za-z0-9]{0,61}[A-Za-z0-9])?)*$`)
+
+// Settings checks the variables and returns the registry they set; the zero value when none of them is set. An error names
+// the variable, never its value. A key that is not in the form of its provider is no error here: the server starts, and the
+// check of the registry reports the key.
+func (c ImageRegistryConfig) Settings() (imageRegistryModel.Settings, error) {
+	provider := imageRegistryModel.Provider(strings.TrimSpace(c.Provider))
+	vars := []struct {
+		name          string
+		set, required bool
+	}{
+		{"IMAGE_REGISTRY_PROVIDER", provider != "", true},
+		{"IMAGE_REGISTRY_REPOSITORY", strings.TrimSpace(c.Repository) != "", true},
+		{"IMAGE_REGISTRY_ACCOUNT", strings.TrimSpace(c.Account) != "", !provider.NamesHost()},
+		{"IMAGE_REGISTRY_PUSH_KEY", c.PushKey.Set(), true},
+		{"IMAGE_REGISTRY_PULL_KEY", c.PullKey.Set(), false},
+	}
+	var set bool
+	var missing []string
+	for _, v := range vars {
+		set = set || v.set
+		if v.required && !v.set {
+			missing = append(missing, v.name)
+		}
+	}
+	if !set {
+		return imageRegistryModel.Settings{}, nil
+	}
+	if len(missing) > 0 {
+		return imageRegistryModel.Settings{}, fmt.Errorf("the image registry is set only in part: %s must be set too (or none of IMAGE_REGISTRY_*)", strings.Join(missing, ", "))
+	}
+	s, err := imageRegistryModel.NewSettings(c.Provider, c.Account, c.Repository, c.PushKey, c.PullKey)
+	switch {
+	case errors.Is(err, imageRegistryModel.ErrUnknownProvider):
+		err = fmt.Errorf("IMAGE_REGISTRY_PROVIDER %w", err)
+	case errors.Is(err, imageRegistryModel.ErrInvalidRepository):
+		err = fmt.Errorf("IMAGE_REGISTRY_REPOSITORY %w: <owner>/<name> without a host for dockerhub and ghcr, the whole address of the repository for google and amazon", err)
+	case errors.Is(err, imageRegistryModel.ErrInvalidAccount):
+		err = fmt.Errorf("IMAGE_REGISTRY_ACCOUNT %w", err)
+	}
+	return s, err
+}
 
 // Validate checks the instance id is a valid Kubernetes label value (it is used as one) and the server name, when
 // set, is a host name without a port.
@@ -1347,6 +1406,9 @@ func MustGetConfig() *Config {
 	}
 	if err = instance.FlagRateLimit.Validate(); err != nil {
 		log.Fatal().Err(err).Msg("Config: invalid flag rate limit configuration")
+	}
+	if _, err = instance.Infrastructure.ImageRegistry.Settings(); err != nil {
+		log.Fatal().Err(err).Msg("Config: invalid image registry configuration")
 	}
 	if err = instance.Infrastructure.Agent.Validate(); err != nil {
 		log.Fatal().Err(err).Msg("Config: invalid infrastructure agent configuration")

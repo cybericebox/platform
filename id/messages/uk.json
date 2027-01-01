@@ -513,7 +513,6 @@
   "stepUp.action.mail.sender": "змінити відправника листів",
   "stepUp.action.mail.server": "змінити поштовий сервер",
   "stepUp.action.mail.check": "перевірити поштовий сервер",
-  "stepUp.action.registry.save": "змінити доступ до реєстру образів",
   "stepUp.action.registry.check": "перевірити доступ до реєстру образів",
   "stepUp.action.module.delete": "видалити завдання",
   "stepUp.action.module.owner": "змінити автора завдання",

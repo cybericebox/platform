@@ -18,7 +18,7 @@ export function auditVerb(method: string, route: string): string {
 
 // The longest prefix wins; the route is asked before the permission, since one permission covers several places.
 const ROUTE_SUBJECTS: [prefix: string, subject: string][] = [
-  ["/api/settings/node-profiles", "nodeProfiles"], ["/api/mail", "mailSettings"], ["/api/image-registry", "imageRegistry"], ["/api/admin/audit-log", "audit"],
+  ["/api/settings/node-profiles", "nodeProfiles"], ["/api/mail", "mailSettings"], ["/api/settings/image-registry", "imageRegistry"], ["/api/admin/audit-log", "audit"],
   ["/api/infrastructure/agents", "agents"], ["/api/infrastructure/test-labs", "testLab"], ["/api/infrastructure/stands", "stands"], ["/api/notifications/banners", "banners"],
   ["/api/notifications/settings", "notificationSettings"], ["/api/brain", "brain"],
 ]

@@ -16,12 +16,6 @@ import (
 	"github.com/gofrs/uuid"
 )
 
-// The contexts of the two registry tokens of the settings, which are one row and so have no id to bind to.
-const (
-	RegistryPush = "image-registry:push"
-	RegistryPull = "image-registry:pull"
-)
-
 // SMTPPassword binds the password of a mail provider to its row.
 func SMTPPassword(id uuid.UUID) []byte { return []byte(fmt.Sprintf("mail.smtp:%s", id)) }
 

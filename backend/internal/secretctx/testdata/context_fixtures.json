@@ -28,18 +28,6 @@
       "ciphertext": "v1:k1:PHkuOK6rOQ8n2WqVQMO6soJyQZk/IOT7QZnldu/tnzt4hfAjh3nKTnrmJI3RZg=="
     },
     {
-      "name": "registry-push",
-      "inputs": null,
-      "plaintext": "plain-push",
-      "ciphertext": "v1:k1:2bpMsqRVjhTXYjjaKR9eFB+zjBnF+wjNXijdcY3+dT3b/Mdtbm8="
-    },
-    {
-      "name": "registry-pull",
-      "inputs": null,
-      "plaintext": "plain-pull",
-      "ciphertext": "v1:k1:AVIteVJHGHjsZDmn8m9Xdi/yi+c+3LBKJLfA9XoWV0v/oMu3TZI="
-    },
-    {
       "name": "vpn-event",
       "inputs": {
         "ref": "00000000-0000-4000-8000-000000000005",

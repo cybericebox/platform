@@ -37,15 +37,13 @@ const (
 // Contexts build the authenticated context each sealed value was bound to. They are the same builders the code uses
 // when it seals, handed in so this package does not depend on the use cases.
 type Contexts struct {
-	SMTP         func(id uuid.UUID) []byte
-	AgentKey     func(id uuid.UUID) []byte
-	AgentAccess  func(id uuid.UUID) []byte
-	RegistryPush []byte
-	RegistryPull []byte
-	VPN          func(userID uuid.UUID, scope string, scopeRef uuid.NullUUID) []byte
-	ExerciseEnv  func(variantID uuid.UUID, device, env string) []byte
-	FileKey      func(contentHash string) []byte
-	UploadKey    func(id uuid.UUID) []byte
+	SMTP        func(id uuid.UUID) []byte
+	AgentKey    func(id uuid.UUID) []byte
+	AgentAccess func(id uuid.UUID) []byte
+	VPN         func(userID uuid.UUID, scope string, scopeRef uuid.NullUUID) []byte
+	ExerciseEnv func(variantID uuid.UUID, device, env string) []byte
+	FileKey     func(contentHash string) []byte
+	UploadKey   func(id uuid.UUID) []byte
 }
 
 type Repository struct {
@@ -94,15 +92,6 @@ func (r *Repository) allSources() []secret.Source {
 			return secret.Row{ID: id.String(), Items: []secret.Item{{Ciphertext: ct, Context: ctxOf(id)}}}, nil
 		}
 	}
-	singleton := func(ctx []byte) func(pgx.Rows) (secret.Row, error) {
-		return func(rows pgx.Rows) (secret.Row, error) {
-			var ct string
-			if err := rows.Scan(&ct); err != nil {
-				return secret.Row{}, err
-			}
-			return secret.Row{ID: "settings", Items: []secret.Item{{Ciphertext: ct, Context: ctx}}}, nil
-		}
-	}
 	return []secret.Source{
 		single(FamilyPlatform, "mail_smtp_configs.password_ciphertext",
 			`SELECT id, password_ciphertext FROM mail_smtp_configs WHERE password_ciphertext <> '' AND id > `+afterID+` ORDER BY id LIMIT $2`,
@@ -116,15 +105,6 @@ func (r *Repository) allSources() []secret.Source {
 			`SELECT id, access_private_key_ciphertext FROM infrastructure_agents WHERE access_private_key_ciphertext <> '' AND id > `+afterID+` ORDER BY id LIMIT $2`,
 			`UPDATE infrastructure_agents SET access_private_key_ciphertext = $3 WHERE id = $1::uuid AND access_private_key_ciphertext = $2`,
 			idCt(c.AgentAccess)),
-		// The settings are one row without a uuid: it is returned only for the first page.
-		single(FamilyPlatform, "image_registry_settings.push_token_ciphertext",
-			`SELECT push_token_ciphertext FROM image_registry_settings WHERE push_token_ciphertext <> '' AND $1::text = '' LIMIT $2`,
-			`UPDATE image_registry_settings SET push_token_ciphertext = $3 WHERE $1::text = 'settings' AND push_token_ciphertext = $2`,
-			singleton(c.RegistryPush)),
-		single(FamilyPlatform, "image_registry_settings.pull_token_ciphertext",
-			`SELECT pull_token_ciphertext FROM image_registry_settings WHERE pull_token_ciphertext <> '' AND $1::text = '' LIMIT $2`,
-			`UPDATE image_registry_settings SET pull_token_ciphertext = $3 WHERE $1::text = 'settings' AND pull_token_ciphertext = $2`,
-			singleton(c.RegistryPull)),
 		single(FamilyVPN, "user_vpn_configs.config",
 			`SELECT id, user_id, scope, scope_ref, config FROM user_vpn_configs WHERE config <> '' AND id > `+afterID+` ORDER BY id LIMIT $2`,
 			`UPDATE user_vpn_configs SET config = $3 WHERE id = $1::uuid AND config = $2`,

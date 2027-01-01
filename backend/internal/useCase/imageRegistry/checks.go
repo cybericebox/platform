@@ -7,12 +7,13 @@ import (
 
 	"github.com/rs/zerolog/log"
 
+	"github.com/cybericebox/platform/backend/internal/model/errorJournal"
 	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
 	inboxUseCase "github.com/cybericebox/platform/backend/internal/useCase/notification/inbox"
 	"github.com/cybericebox/platform/backend/pkg/ociregistry"
 )
 
-// Alert keys of the platform tokens.
+// Alert keys of the platform keys.
 const (
 	keyPlatformPush = "platform_push"
 	keyPlatformPull = "platform_pull"
@@ -63,6 +64,10 @@ func outcomeOf(err error) imageRegistryModel.Outcome {
 	switch {
 	case err == nil:
 		return imageRegistryModel.Working()
+	case errors.Is(err, errMalformedKey):
+		return imageRegistryModel.Refused(imageRegistryModel.ReasonInvalidKey)
+	case errors.Is(err, errPasswordTooLong):
+		return imageRegistryModel.Refused(imageRegistryModel.ReasonPasswordTooLong)
 	case errors.Is(err, ociregistry.ErrUnauthorized):
 		return imageRegistryModel.Refused(imageRegistryModel.ReasonUnauthorized)
 	case errors.Is(err, ociregistry.ErrNotFound):
@@ -72,11 +77,22 @@ func outcomeOf(err error) imageRegistryModel.Outcome {
 	return imageRegistryModel.Inconclusive(ReasonOf(err))
 }
 
-// ping runs one registry call under the per-call timeout.
-func (u *ImageRegistryUseCase) ping(ctx context.Context, call func(context.Context) error) imageRegistryModel.Outcome {
+// errPasswordTooLong: the key works, but no laboratory takes the password the registry gives for it.
+var errPasswordTooLong = errors.New("the password of the registry is longer than a laboratory takes")
+
+// try proves a key under the per-call timeout: it signs in anew and runs one call of the client. forLabs says that the
+// labs pull with this key.
+func (u *ImageRegistryUseCase) try(ctx context.Context, key imageRegistryModel.Key, forLabs bool, call func(*ociregistry.Client, context.Context) error) imageRegistryModel.Outcome {
 	ctx, cancel := context.WithTimeout(ctx, u.callTimeout)
 	defer cancel()
-	return outcomeOf(call(ctx))
+	client, login, err := u.client(ctx, key, true)
+	if err == nil {
+		err = call(client, ctx)
+	}
+	if err == nil && forLabs && len(login.password) > imageRegistryModel.MaxPullPasswordBytes {
+		err = errPasswordTooLong
+	}
+	return outcomeOf(err)
 }
 
 // notify sends the alert of a transition. A failure is logged, never raised: the new state is already stored.
@@ -104,73 +120,79 @@ func (u *ImageRegistryUseCase) closeAlert(ctx context.Context, key string) {
 	}
 }
 
-// CheckPlatformRegistry checks the platform push token (Ping) and pull token (PingPull) now, stores the results
-// and tells the platform admins about a change. Not configured: ErrRegistryNotConfigured.
+// CheckPlatformRegistry checks the write key (Ping) and the read key (PingPull) now, stores the results and tells the
+// platform admins about a change. Not configured: ErrRegistryNotConfigured.
 func (u *ImageRegistryUseCase) CheckPlatformRegistry(ctx context.Context) (SettingsView, error) {
-	s, found, err := u.load(ctx)
+	if !u.settings.Configured() {
+		return SettingsView{}, imageRegistryModel.ErrRegistryNotConfigured.Err()
+	}
+	prev, err := u.checks(ctx)
 	if err != nil {
 		return SettingsView{}, err
 	}
-	if !found || !s.Configured() {
-		return SettingsView{}, imageRegistryModel.ErrRegistryNotConfigured.Err()
-	}
-	if u.cipher == nil {
-		return SettingsView{}, imageRegistryModel.ErrSecretsKeyMissing.Err()
-	}
-	s = u.checkPlatform(ctx, s)
-	return u.toView(s, true), nil
+	return u.view(u.checkPlatform(ctx, prev)), nil
 }
 
-// checkPlatform runs both token checks on the loaded settings and returns them with the new results (kept as
-// they were when the results could not be stored).
-func (u *ImageRegistryUseCase) checkPlatform(ctx context.Context, s imageRegistryModel.Settings) imageRegistryModel.Settings {
-	now := u.now()
-	label := s.Provider.Reference(s.Repository)
-	next := s
-	var pushT, pullT imageRegistryModel.Transition
-
-	if token := u.open(s.PushTokenCiphertext, PushContext); token == "" {
-		pushT = next.PushCheck.Apply(imageRegistryModel.Inconclusive(imageRegistryModel.ReasonNotConfigured), now)
+// checkPlatform runs the check of both keys and returns the new results (the previous ones when they could not be
+// stored).
+func (u *ImageRegistryUseCase) checkPlatform(ctx context.Context, prev imageRegistryModel.Checks) imageRegistryModel.Checks {
+	now, s := u.now(), u.settings
+	next := prev
+	pushT := next.Push.Apply(u.try(ctx, s.PushKey, !s.PullKey.Set(), (*ociregistry.Client).Ping), now)
+	var pullT imageRegistryModel.Transition
+	if s.PullKey.Set() {
+		pullT = next.Pull.Apply(u.try(ctx, s.PullKey, true, (*ociregistry.Client).PingPull), now)
 	} else {
-		pushT = next.PushCheck.Apply(u.ping(ctx, u.pingWith(s, token, (*ociregistry.Client).Ping)), now)
+		// the write key reads: there is nothing separate to check
+		next.Pull = imageRegistryModel.Check{}
 	}
-	// without a pull token the push token pulls: there is nothing separate to check
-	next.PullCheck = imageRegistryModel.Check{}
-	if s.PullTokenCiphertext != "" {
-		next.PullCheck = s.PullCheck
-		if token := u.open(s.PullTokenCiphertext, PullContext); token == "" {
-			pullT = next.PullCheck.Apply(imageRegistryModel.Inconclusive(imageRegistryModel.ReasonNotConfigured), now)
-		} else {
-			pullT = next.PullCheck.Apply(u.ping(ctx, u.pingWith(s, token, (*ociregistry.Client).PingPull)), now)
-		}
-	}
-
-	stored, err := u.settings.SaveChecks(ctx, s.UpdatedAt, next.PushCheck, next.PullCheck)
-	if err != nil {
+	if err := u.records.SaveChecks(ctx, next); err != nil {
 		log.Warn().Err(err).Msg("Failed to store the image registry check results")
-		return s
+		return prev
 	}
-	if !stored {
-		// the settings were replaced while the check ran: the result belongs to tokens that are gone
-		return s
-	}
-	alert := func(key string, c imageRegistryModel.Check) inboxUseCase.RegistryCredentialAlert {
-		return inboxUseCase.RegistryCredentialAlert{Key: key, Kind: key, Label: label, Reason: string(c.Reason), At: now}
-	}
-	u.notify(ctx, pushT, alert(keyPlatformPush, next.PushCheck))
-	u.notify(ctx, pullT, alert(keyPlatformPull, next.PullCheck))
+	u.tell(ctx, keyPlatformPush, pushT, prev.Push, next.Push)
+	u.tell(ctx, keyPlatformPull, pullT, prev.Pull, next.Pull)
 	return next
 }
 
-// RunRegistryChecks is the periodic pass over the platform tokens. It is cheap (authentication only, no image is read).
+// tell passes the result of one key on: a refused key goes to the error journal (one group per key and reason), a change
+// to the people who can fix it, and an alert of a key whose earlier state is not known (another registry was set, or the
+// key was removed) is closed without a word.
+func (u *ImageRegistryUseCase) tell(ctx context.Context, key string, t imageRegistryModel.Transition, prev, next imageRegistryModel.Check) {
+	label := u.settings.Reference()
+	if next.State == imageRegistryModel.CheckBroken && next.Failure == "" {
+		log.Error().Str("credential", key).Str("registry", label).Str("reason", string(next.Reason)).Msg("The image registry key does not work")
+		errorJournal.Report(errorJournal.Event{
+			Kind: errorJournal.KindImageRegistry, Source: "image-registry/" + key,
+			Message: "The image registry key does not work: " + string(next.Reason), Key: key + ":" + string(next.Reason),
+			Details: map[string]string{"registry": label, "reason": string(next.Reason)}, At: next.AttemptedAt,
+		})
+	}
+	if t == imageRegistryModel.TransitionNone && next.State != imageRegistryModel.CheckBroken && next.State != prev.State {
+		u.closeAlert(ctx, key)
+	}
+	u.notify(ctx, t, inboxUseCase.RegistryCredentialAlert{Key: key, Kind: key, Label: label, Reason: string(next.Reason), At: next.AttemptedAt})
+}
+
+// RunRegistryChecks is the periodic pass over the platform keys, also run when the server starts. It is cheap
+// (authentication only, no image is read). With no registry set it drops the results and the alerts of the earlier one.
 func (u *ImageRegistryUseCase) RunRegistryChecks(ctx context.Context) error {
-	if u.cipher == nil {
-		return nil // nothing sealed can be opened
+	if !u.settings.Configured() {
+		had, err := u.records.DeleteChecks(ctx)
+		if err != nil {
+			log.Warn().Err(err).Msg("Failed to drop the results of the image registry check")
+		}
+		if had {
+			u.closeAlert(ctx, keyPlatformPush)
+			u.closeAlert(ctx, keyPlatformPull)
+		}
+		return nil
 	}
-	if s, found, err := u.load(ctx); err != nil {
-		log.Warn().Err(err).Msg("Failed to load the image registry settings for the credential check")
-	} else if found && s.Configured() {
-		u.checkPlatform(ctx, s)
+	prev, err := u.checks(ctx)
+	if err != nil {
+		log.Warn().Err(err).Msg("Failed to load the results of the image registry check")
+		return nil
 	}
+	u.checkPlatform(ctx, prev)
 	return nil
 }

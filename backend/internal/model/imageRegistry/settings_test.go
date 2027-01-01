@@ -1,13 +1,12 @@
 package imageRegistryModel
 
 import (
-	"errors"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
-	"time"
 )
-
-var t0 = time.Date(2026, 10, 17, 10, 0, 0, 0, time.UTC)
 
 func TestProvider(t *testing.T) {
 	cases := []struct {
@@ -45,26 +44,61 @@ func TestAddressAndReference(t *testing.T) {
 	}
 }
 
-func TestNormalizeToken(t *testing.T) {
+const testGoogleRepository = "us-docker.pkg.dev/acme-project/modules/platform"
+
+func TestAGoogleKeyIsReadAsJSONAndAsBase64(t *testing.T) {
 	key := "{\n  \"type\": \"service_account\",\n  \"client_email\": \"writer@acme-project.example\",\n  \"private_key\": \"line\\nline\"\n}\n"
-	got, err := ProviderGoogle.NormalizeToken(key)
-	if err != nil || got != `{"type":"service_account","client_email":"writer@acme-project.example","private_key":"line\nline"}` {
-		t.Fatalf("%q %v", got, err)
-	}
-	if got, err = ProviderGHCR.NormalizeToken("plain"); got != "plain" || err != nil {
-		t.Fatalf("%q %v", got, err)
-	}
-	for name, bad := range map[string]string{
-		"not json":     "SECRET-VALUE",
-		"a user key":   `{"type":"authorized_user","client_email":"a@b","private_key":"SECRET-VALUE"}`,
-		"no key":       `{"type":"service_account","client_email":"a@b"}`,
-		"two values":   key + key,
-		"over the cap": `{"type":"service_account","client_email":"a@b","private_key":"` + strings.Repeat("x", 4096) + `"}`,
+	encoded := base64.StdEncoding.EncodeToString([]byte(key))
+	for name, given := range map[string]string{
+		"json": key, "base64": encoded, "base64 in lines": encoded[:40] + "\n" + encoded[40:] + "\n",
 	} {
-		_, err = ProviderGoogle.NormalizeToken(bad)
-		if !errors.Is(err, ErrInvalidServiceAccountKey.Err()) || strings.Contains(err.Error(), "SECRET-VALUE") {
-			t.Errorf("%s: %v", name, err)
+		s, err := NewSettings("google", "", testGoogleRepository, NewKey(given), Key{})
+		if err != nil || s.PushKey.Malformed() || s.PushKey.Reveal() != `{"type":"service_account","client_email":"writer@acme-project.example","private_key":"line\nline"}` {
+			t.Errorf("%s: %q %v", name, s.PushKey.Reveal(), err)
 		}
+	}
+}
+
+// A key that is no key of its provider does not stop anything: the settings stand, the value is dropped.
+func TestAMalformedKeyIsSetButNeverRevealed(t *testing.T) {
+	user := `{"type":"authorized_user","client_email":"a@b","private_key":"SECRET-VALUE"}`
+	for name, c := range map[string]struct{ provider, repository, key string }{
+		"google, not json":           {"google", testGoogleRepository, "SECRET-VALUE"},
+		"google, a user key":         {"google", testGoogleRepository, user},
+		"google, a user key, base64": {"google", testGoogleRepository, base64.StdEncoding.EncodeToString([]byte(user))},
+		"google, no private key":     {"google", testGoogleRepository, `{"type":"service_account","client_email":"a@b"}`},
+		"google, over the cap":       {"google", testGoogleRepository, `{"type":"service_account","client_email":"a@b","private_key":"` + strings.Repeat("x", 4096) + `"}`},
+		"amazon, a temporary key":    {"amazon", "123456789012.dkr.ecr.eu-west-1.amazonaws.com/platform", "ASIAEXAMPLEEXAMPLE00:SECRET-VALUE-SECRET"},
+	} {
+		s, err := NewSettings(c.provider, "", c.repository, NewKey(c.key), NewKey(c.key))
+		if err != nil || !s.Configured() || !s.PushKey.Malformed() || !s.PullKey.Malformed() || s.PushKey.Reveal() != "" {
+			t.Errorf("%s: %+v %v", name, s, err)
+		}
+	}
+}
+
+// No way to print or encode the settings shows a key.
+func TestAKeyIsNeverShown(t *testing.T) {
+	const value = "SECRET-VALUE"
+	s, err := NewSettings("ghcr", "acme", "acme/platform", NewKey(" "+value+"\n"), Key{})
+	if err != nil || s.PushKey.Reveal() != value {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown := []string{string(encoded), fmt.Sprint(s), fmt.Sprint(&s), s.PushKey.String()}
+	for _, verb := range []string{"%v", "%+v", "%#v", "%s", "%q", "%x", "%X", "%d"} {
+		shown = append(shown, fmt.Sprintf(verb, s), fmt.Sprintf(verb, s.PushKey), fmt.Sprintf(verb, &s.PushKey))
+	}
+	for _, out := range shown {
+		if strings.Contains(out, value) || strings.Contains(strings.ToLower(out), fmt.Sprintf("%x", value)) {
+			t.Errorf("a key is shown: %s", out)
+		}
+	}
+	if !strings.Contains(string(encoded), `"PushKey":"[set]","PullKey":""`) {
+		t.Errorf("json %s", encoded)
 	}
 }
 
@@ -99,12 +133,15 @@ func TestNewSettings(t *testing.T) {
 		{"empty repository", "ghcr", "acme", "  ", true, "", ""},
 		{"scheme in repository", "ghcr", "acme", "https://ghcr.io/a", true, "", ""},
 		{"space in repository", "ghcr", "acme", "a b", true, "", ""},
+		{"a host in the repository", "ghcr", "acme", "ghcr.io/acme/p", true, "", ""},
+		{"no owner in the repository", "dockerhub", "acme", "platform", true, "", ""},
+		{"upper case in the repository", "ghcr", "acme", "Acme/p", true, "", ""},
 		{"empty account", "dockerhub", "  ", "acme/p", true, "", ""},
 		{"account with a colon (the laboratory agent refuses it)", "ghcr", "ac:me", "acme/p", true, "", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			s, err := NewSettings(c.provider, c.account, c.repo, t0)
+			s, err := NewSettings(c.provider, c.account, c.repo, NewKey("key"), Key{})
 			if c.wantErr {
 				if err == nil {
 					t.Fatal("expected error")
@@ -114,49 +151,23 @@ func TestNewSettings(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if s.Account != c.wantAccount || s.Repository != c.wantRepository || !s.UpdatedAt.Equal(t0) {
+			if s.Account != c.wantAccount || s.Repository != c.wantRepository {
 				t.Fatalf("got %+v", s)
 			}
 		})
 	}
 }
 
-func TestSettingsSetTokensAndConfigured(t *testing.T) {
-	s, _ := NewSettings("ghcr", "acme", "acme/p", t0)
-	if s.Configured() {
-		t.Fatal("no push token yet")
+func TestConfiguredAndReadKey(t *testing.T) {
+	if (Settings{}).Configured() {
+		t.Fatal("the zero value is no registry")
 	}
-	later := t0.Add(time.Hour)
-	s.SetTokens("push-ct", "pull-ct", later)
-	if !s.Configured() || s.PushTokenCiphertext != "push-ct" || s.PullTokenCiphertext != "pull-ct" || !s.UpdatedAt.Equal(later) {
+	s, _ := NewSettings("ghcr", "acme", "acme/p", NewKey("push"), Key{})
+	if !s.Configured() || s.ReadKey().Reveal() != "push" || s.Reference() != "ghcr.io/acme/p" {
 		t.Fatalf("got %+v", s)
 	}
-	noProvider := Settings{Repository: "a/b", PushTokenCiphertext: "x"}
-	if noProvider.Configured() {
-		t.Fatal("provider is required")
-	}
-	noRepo := Settings{Provider: ProviderGHCR, PushTokenCiphertext: "x"}
-	if noRepo.Configured() {
-		t.Fatal("repository is required")
-	}
-}
-
-func TestSettingsClearPullToken(t *testing.T) {
-	s, _ := NewSettings("dockerhub", "acme", "acme/p", t0)
-	s.SetTokens("push-ct", "pull-ct", t0)
-	later := t0.Add(time.Minute)
-	s.ClearPullToken(later)
-	if s.PullTokenCiphertext != "" || s.PushTokenCiphertext != "push-ct" || !s.UpdatedAt.Equal(later) {
-		t.Fatalf("got %+v", s)
-	}
-}
-
-func TestSameAccount(t *testing.T) {
-	a, _ := NewSettings("dockerhub", "acme", "acme/p", t0)
-	b, _ := NewSettings("dockerhub", "acme", "acme/q", t0)
-	c, _ := NewSettings("ghcr", "acme", "acme/p", t0)
-	d, _ := NewSettings("dockerhub", "other", "other/p", t0)
-	if !a.SameAccount(b.Provider, b.Account) || a.SameAccount(c.Provider, c.Account) || a.SameAccount(d.Provider, d.Account) {
-		t.Fatal("SameAccount compares provider and account only")
+	s, _ = NewSettings("ghcr", "acme", "acme/p", NewKey("push"), NewKey("pull"))
+	if s.ReadKey().Reveal() != "pull" {
+		t.Fatal("the read key reads")
 	}
 }

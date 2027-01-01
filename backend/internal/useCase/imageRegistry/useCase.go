@@ -1,31 +1,24 @@
-// Package imageRegistryUseCase owns the platform image registry settings
-// (the platform panel): the provider, account and repository, and the push and
-// pull tokens, stored sealed with the platform cipher and never shown back. It
-// also hands the other use cases (image upload, deploy) a ready registry
-// client. The backend starts and works without the settings.
+// Package imageRegistryUseCase works with the platform image registry. The registry (provider, repository, the write and
+// the read key) is set by the environment of the server and never changes while it runs; the platform panel only shows
+// it, never a key. The package also hands the other use cases (image upload, deploy) a ready registry client. The backend
+// starts and works without a registry.
 package imageRegistryUseCase
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/imageRegistryRepo"
-	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
-	"github.com/cybericebox/platform/backend/internal/model"
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
 	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
-	"github.com/cybericebox/platform/backend/internal/secretctx"
 	"github.com/cybericebox/platform/backend/pkg/ociregistry"
 	"github.com/cybericebox/platform/backend/pkg/ociregistry/provider"
-	"github.com/cybericebox/platform/backend/pkg/secret"
 )
 
-// Token sealing contexts: a ciphertext opens only as the token it was sealed as.
-const (
-	PushContext = secretctx.RegistryPush
-	PullContext = secretctx.RegistryPull
-)
+// errMalformedKey stands in for the registry's refusal: a key that is not in the form of its provider is never sent.
+var errMalformedKey = fmt.Errorf("the key is not in the form of its provider: %w", ociregistry.ErrUnauthorized)
 
 type (
 	// ClientFactory builds the OCI client for one repository of a provider's registry.
@@ -33,14 +26,13 @@ type (
 	// ExternalClientFactory builds the OCI client for a registry host taken from an image reference (public
 	// and organizer images). The default dials through ociregistry.GuardedTransport.
 	ExternalClientFactory func(host, repository, username, password string) *ociregistry.Client
-	// AdapterFactory returns the provider API adapter (repository listing, tag deletion); nil for an unknown provider.
+	// AdapterFactory returns the provider API adapter (tag deletion); nil for an unknown provider.
 	AdapterFactory func(p imageRegistryModel.Provider) provider.Adapter
 
 	Dependencies struct {
 		Repo imageRegistryRepo.Queries
-		// Cipher seals the tokens (PLATFORM_SECRETS_KEY). Nil: tokens cannot be
-		// saved and the registry counts as not configured.
-		Cipher secret.Sealer
+		// Settings is the registry the environment of the server sets; the zero value: none.
+		Settings imageRegistryModel.Settings
 		// NewClient defaults to the provider's real registry host.
 		NewClient ClientFactory
 		// NewExternalClient defaults to DefaultExternalClient (guarded transport).
@@ -82,13 +74,13 @@ type (
 	ImageRegistryUseCase struct {
 		configs    ImageConfigStore
 		extConfigs ExternalConfigStore
-		settings   *imageRegistryRepo.Repository
+		settings   imageRegistryModel.Settings
+		records    *imageRegistryRepo.Repository
 		images     *imageRegistryRepo.PlatformImages
 		media      MediaSource
 
 		blobPushes    *imageRegistryRepo.BlobPushes
 		queueBlobPush BlobPushQueue
-		cipher        secret.Sealer
 		notifier      CheckNotifier
 		newClient     ClientFactory
 		external      ExternalClientFactory
@@ -108,7 +100,7 @@ func DefaultClient(p imageRegistryModel.Provider, repository, username, password
 	host, path := p.Address(repository)
 	return ociregistry.New(ociregistry.Options{
 		Host: host, Repository: path, Username: username, Password: password,
-		SameHostCredentials: !p.ListsRepositories(),
+		SameHostCredentials: p.NamesHost(),
 	})
 }
 
@@ -131,12 +123,12 @@ func New(deps Dependencies) *ImageRegistryUseCase {
 	u := &ImageRegistryUseCase{
 		configs:       deps.Configs,
 		extConfigs:    deps.ExternalConfigs,
-		settings:      imageRegistryRepo.New(deps.Repo),
+		settings:      deps.Settings,
+		records:       imageRegistryRepo.New(deps.Repo),
 		images:        imageRegistryRepo.NewPlatformImages(deps.Repo),
 		media:         deps.Media,
 		blobPushes:    imageRegistryRepo.NewBlobPushes(deps.Repo),
 		queueBlobPush: deps.QueueBlobPush,
-		cipher:        deps.Cipher,
 		newClient:     deps.NewClient,
 		external:      deps.NewExternalClient,
 		adapter:       deps.Adapter,
@@ -170,95 +162,30 @@ func New(deps Dependencies) *ImageRegistryUseCase {
 	return u
 }
 
-// PlatformRegistryClient returns a client for the platform repository and the stored
-// settings (tokens still sealed). push selects the push token; a pull uses the
-// pull token, falling back to the push token when none is set or it cannot be opened. Not configured, or no cipher to
-// open the tokens: ErrRegistryNotConfigured.
-func (u *ImageRegistryUseCase) PlatformRegistryClient(ctx context.Context, push bool) (*ociregistry.Client, imageRegistryModel.Settings, error) {
-	s, token, err := u.platformToken(ctx, push)
+// PlatformRegistryClient returns a client for the platform repository. push selects the write key; a pull uses the read
+// key, and the write key when none is set. No registry set: ErrRegistryNotConfigured.
+func (u *ImageRegistryUseCase) PlatformRegistryClient(ctx context.Context, push bool) (*ociregistry.Client, error) {
+	if !u.settings.Configured() {
+		return nil, imageRegistryModel.ErrRegistryNotConfigured.Err()
+	}
+	key, name := u.settings.ReadKey(), pullTokenName
+	if push {
+		key, name = u.settings.PushKey, pushTokenName
+	}
+	client, _, err := u.client(ctx, key, false)
 	if err != nil {
-		return nil, imageRegistryModel.Settings{}, err
+		return nil, RegistryFailure(err, name)
 	}
-	if token == "" {
-		return nil, imageRegistryModel.Settings{}, imageRegistryModel.ErrRegistryNotConfigured.Err()
-	}
-	client, _, err := u.client(ctx, s, token, false)
-	if err != nil {
-		name := pullTokenName
-		if push {
-			name = pushTokenName
-		}
-		return nil, imageRegistryModel.Settings{}, RegistryFailure(err, name)
-	}
-	return client, s, nil
+	return client, nil
 }
 
 // RequireImageUploads refuses an image upload before it starts while the platform registry is not configured
 // (ErrRegistryNotConfigured, as PlatformRegistryClient): the blobs would be uploaded for nothing.
-func (u *ImageRegistryUseCase) RequireImageUploads(ctx context.Context) error {
-	_, token, err := u.platformToken(ctx, true)
-	if err == nil && token == "" {
-		err = imageRegistryModel.ErrRegistryNotConfigured.Err()
+func (u *ImageRegistryUseCase) RequireImageUploads(context.Context) error {
+	if !u.settings.Configured() {
+		return imageRegistryModel.ErrRegistryNotConfigured.Err()
 	}
-	return err
-}
-
-// platformToken returns the stored settings and the opened token (see
-// PlatformRegistryClient); token "" means the registry is not configured.
-// The error is only a failure to read the settings.
-func (u *ImageRegistryUseCase) platformToken(ctx context.Context, push bool) (imageRegistryModel.Settings, string, error) {
-	if u.cipher == nil {
-		return imageRegistryModel.Settings{}, "", nil
-	}
-	s, found, err := u.load(ctx)
-	if err != nil || !found || !s.Configured() {
-		return imageRegistryModel.Settings{}, "", err
-	}
-	var token string
-	if !push {
-		// a pull token that does not open counts as not set: the push token pulls too
-		token = u.open(s.PullTokenCiphertext, PullContext)
-	}
-	if token == "" {
-		token = u.open(s.PushTokenCiphertext, PushContext)
-	}
-	if token == "" {
-		return imageRegistryModel.Settings{}, "", nil
-	}
-	return s, token, nil
-}
-
-// load reads the settings; found is false when none are saved.
-func (u *ImageRegistryUseCase) load(ctx context.Context) (imageRegistryModel.Settings, bool, error) {
-	s, err := u.settings.Get(ctx)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return imageRegistryModel.Settings{}, false, nil
-		}
-		return imageRegistryModel.Settings{}, false, model.ErrPlatform.WithError(err).WithMessage("Failed to load the image registry settings").Err()
-	}
-	return s, true, nil
-}
-
-// open returns the plaintext token, or "" when it cannot be opened (a key no
-// longer in the ring, a copied value): the token then counts as not set.
-func (u *ImageRegistryUseCase) open(ciphertext, context string) string {
-	if u.cipher == nil || ciphertext == "" {
-		return ""
-	}
-	pt, err := u.cipher.DecryptWithContext(ciphertext, []byte(context))
-	if err != nil {
-		return ""
-	}
-	return string(pt)
-}
-
-func (u *ImageRegistryUseCase) seal(token, context string) (string, error) {
-	ct, err := u.cipher.EncryptWithContext([]byte(token), []byte(context))
-	if err != nil {
-		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to seal the registry token").Err()
-	}
-	return ct, nil
+	return nil
 }
 
 // ReasonOf classifies a registry or provider failure for admins. It never
@@ -287,8 +214,8 @@ func Unavailable(cause error, token string) error {
 	return e.Err()
 }
 
-// RegistryFailure is Unavailable, except that a registry that answered and refused the token (401/403) is
-// ErrRegistryAccessDenied: the registry works, the platform token does not. Outages, throttling and other
+// RegistryFailure is Unavailable, except that a registry that answered and refused the key (401/403) is
+// ErrRegistryAccessDenied: the registry works, the key of the platform does not. Outages, throttling and other
 // failures stay ErrRegistryUnavailable with their reason.
 func RegistryFailure(cause error, token string) error {
 	if !errors.Is(cause, ociregistry.ErrUnauthorized) {

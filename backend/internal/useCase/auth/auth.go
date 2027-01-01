@@ -110,7 +110,6 @@ type IAvatarStorage interface {
 
 type AuthUseCase struct {
 	accounts AccountRule
-	holders  holderReader
 	sessions *sessionRepo.Repository
 	// entryCodes and entryKeys are the sign-in by the entry code of an event.
 	entryCodes *eventSignInRepo.Repository
@@ -253,7 +252,6 @@ func NewAuthUseCase(deps Dependencies) *AuthUseCase {
 	}
 	uc := &AuthUseCase{
 		accounts:          deps.Accounts,
-		holders:           deps.Repo,
 		setupTokens:       setupTokens,
 		sessions:          sessionRepo.New(deps.Repo),
 		entryCodes:        eventSignInRepo.New(deps.Repo),

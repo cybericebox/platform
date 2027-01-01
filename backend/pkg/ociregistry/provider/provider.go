@@ -1,5 +1,5 @@
-// Package provider holds the provider-specific parts of the platform image registry: listing the
-// repositories a token can see and deleting tags. Everything else goes through the OCI client.
+// Package provider holds the provider-specific parts of the platform image registry: deleting tags and the
+// temporary password of Amazon ECR. Everything else goes through the OCI client.
 package provider
 
 import (
@@ -22,8 +22,6 @@ const (
 
 // Adapter is the provider API surface. Tokens are only ever sent in headers or request bodies.
 type Adapter interface {
-	// ListRepositories returns "account/name" for every repository the token can see.
-	ListRepositories(ctx context.Context, account, token string) ([]string, error)
 	// DeleteTags removes tags from a repository ("account/name"); an absent tag is not an error. Where the
 	// provider deletes a whole package version (GitHub), a version is deleted only when every tag it carries
 	// is among tags; otherwise ErrTagShared and that version stays.

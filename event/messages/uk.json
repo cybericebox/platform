@@ -5444,7 +5444,7 @@
   "manage.images.unavailableItem": "{image} — {reason}",
   "manage.images.reason.not_configured": "реєстр образів платформи не налаштований.",
   "manage.images.reason.not_found": "не знайдено в реєстрі.",
-  "manage.images.reason.unauthorized": "реєстр образів платформи відхилив свій токен, зверніться до адміністратора платформи.",
+  "manage.images.reason.unauthorized": "реєстр образів платформи відхилив ключ платформи, зверніться до адміністратора платформи.",
   "manage.images.reason.unreachable": "реєстр образів не відповідає.",
   "manage.images.reason.needs_key": "приватний або не існує. Завантажте образ архівом у модулі в каталозі.",
   "manage.images.uploadArchive": "Завантажити образ архівом",

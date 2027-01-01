@@ -818,11 +818,8 @@ GET /api/settings/:key/value | refused
 DELETE /api/settings/archive-limits | refused
 GET /api/settings/archive-limits | refused
 PUT /api/settings/archive-limits | refused
-DELETE /api/settings/image-registry | refused
 GET /api/settings/image-registry | refused
-PUT /api/settings/image-registry | refused
 POST /api/settings/image-registry/check | refused
-POST /api/settings/image-registry/repositories | refused
 DELETE /api/settings/node-profiles | refused
 GET /api/settings/node-profiles | refused
 PUT /api/settings/node-profiles | refused

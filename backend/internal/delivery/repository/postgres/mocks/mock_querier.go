@@ -4516,18 +4516,19 @@ func (mr *MockQuerierMockRecorder) DeleteImageBlobPush(ctx, digest any) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteImageBlobPush", reflect.TypeOf((*MockQuerier)(nil).DeleteImageBlobPush), ctx, digest)
 }
 
-// DeleteImageRegistrySettings mocks base method.
-func (m *MockQuerier) DeleteImageRegistrySettings(ctx context.Context) error {
+// DeleteImageRegistryChecks mocks base method.
+func (m *MockQuerier) DeleteImageRegistryChecks(ctx context.Context) (int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteImageRegistrySettings", ctx)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret := m.ctrl.Call(m, "DeleteImageRegistryChecks", ctx)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
-// DeleteImageRegistrySettings indicates an expected call of DeleteImageRegistrySettings.
-func (mr *MockQuerierMockRecorder) DeleteImageRegistrySettings(ctx any) *gomock.Call {
+// DeleteImageRegistryChecks indicates an expected call of DeleteImageRegistryChecks.
+func (mr *MockQuerierMockRecorder) DeleteImageRegistryChecks(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteImageRegistrySettings", reflect.TypeOf((*MockQuerier)(nil).DeleteImageRegistrySettings), ctx)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteImageRegistryChecks", reflect.TypeOf((*MockQuerier)(nil).DeleteImageRegistryChecks), ctx)
 }
 
 // DeleteInAppTemplate mocks base method.
@@ -4992,6 +4993,21 @@ func (m *MockQuerier) DeleteTemporalCodesForUser(ctx context.Context, arg postgr
 func (mr *MockQuerierMockRecorder) DeleteTemporalCodesForUser(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteTemporalCodesForUser", reflect.TypeOf((*MockQuerier)(nil).DeleteTemporalCodesForUser), ctx, arg)
+}
+
+// DeleteTemporalCodesOfType mocks base method.
+func (m *MockQuerier) DeleteTemporalCodesOfType(ctx context.Context, type_ int32) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteTemporalCodesOfType", ctx, type_)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteTemporalCodesOfType indicates an expected call of DeleteTemporalCodesOfType.
+func (mr *MockQuerierMockRecorder) DeleteTemporalCodesOfType(ctx, type_ any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteTemporalCodesOfType", reflect.TypeOf((*MockQuerier)(nil).DeleteTemporalCodesOfType), ctx, type_)
 }
 
 // DeleteUnbornEventTeamLab mocks base method.
@@ -8304,19 +8320,19 @@ func (mr *MockQuerierMockRecorder) GetImageBlobPush(ctx, digest any) *gomock.Cal
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetImageBlobPush", reflect.TypeOf((*MockQuerier)(nil).GetImageBlobPush), ctx, digest)
 }
 
-// GetImageRegistrySettings mocks base method.
-func (m *MockQuerier) GetImageRegistrySettings(ctx context.Context) (postgres.ImageRegistrySetting, error) {
+// GetImageRegistryChecks mocks base method.
+func (m *MockQuerier) GetImageRegistryChecks(ctx context.Context) (postgres.ImageRegistryCheck, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetImageRegistrySettings", ctx)
-	ret0, _ := ret[0].(postgres.ImageRegistrySetting)
+	ret := m.ctrl.Call(m, "GetImageRegistryChecks", ctx)
+	ret0, _ := ret[0].(postgres.ImageRegistryCheck)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// GetImageRegistrySettings indicates an expected call of GetImageRegistrySettings.
-func (mr *MockQuerierMockRecorder) GetImageRegistrySettings(ctx any) *gomock.Call {
+// GetImageRegistryChecks indicates an expected call of GetImageRegistryChecks.
+func (mr *MockQuerierMockRecorder) GetImageRegistryChecks(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetImageRegistrySettings", reflect.TypeOf((*MockQuerier)(nil).GetImageRegistrySettings), ctx)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetImageRegistryChecks", reflect.TypeOf((*MockQuerier)(nil).GetImageRegistryChecks), ctx)
 }
 
 // GetImportTargetContext mocks base method.
@@ -20658,6 +20674,20 @@ func (mr *MockQuerierMockRecorder) SaveExerciseDraftIdentity(ctx, arg any) *gomo
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveExerciseDraftIdentity", reflect.TypeOf((*MockQuerier)(nil).SaveExerciseDraftIdentity), ctx, arg)
 }
 
+// SaveImageRegistryChecks mocks base method.
+func (m *MockQuerier) SaveImageRegistryChecks(ctx context.Context, arg postgres.SaveImageRegistryChecksParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SaveImageRegistryChecks", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SaveImageRegistryChecks indicates an expected call of SaveImageRegistryChecks.
+func (mr *MockQuerierMockRecorder) SaveImageRegistryChecks(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveImageRegistryChecks", reflect.TypeOf((*MockQuerier)(nil).SaveImageRegistryChecks), ctx, arg)
+}
+
 // SaveLateLabObservationArchive mocks base method.
 func (m *MockQuerier) SaveLateLabObservationArchive(ctx context.Context, arg postgres.SaveLateLabObservationArchiveParams) error {
 	m.ctrl.T.Helper()
@@ -22591,21 +22621,6 @@ func (mr *MockQuerierMockRecorder) UpdateExerciseImportJobProgress(ctx, arg any)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateExerciseImportJobProgress", reflect.TypeOf((*MockQuerier)(nil).UpdateExerciseImportJobProgress), ctx, arg)
 }
 
-// UpdateImageRegistryChecks mocks base method.
-func (m *MockQuerier) UpdateImageRegistryChecks(ctx context.Context, arg postgres.UpdateImageRegistryChecksParams) (int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpdateImageRegistryChecks", ctx, arg)
-	ret0, _ := ret[0].(int64)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// UpdateImageRegistryChecks indicates an expected call of UpdateImageRegistryChecks.
-func (mr *MockQuerierMockRecorder) UpdateImageRegistryChecks(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateImageRegistryChecks", reflect.TypeOf((*MockQuerier)(nil).UpdateImageRegistryChecks), ctx, arg)
-}
-
 // UpdateInAppTemplate mocks base method.
 func (m *MockQuerier) UpdateInAppTemplate(ctx context.Context, arg postgres.UpdateInAppTemplateParams) (postgres.NotificationInAppTemplate, error) {
 	m.ctrl.T.Helper()
@@ -23136,20 +23151,6 @@ func (m *MockQuerier) UpsertImageBlobPush(ctx context.Context, arg postgres.Upse
 func (mr *MockQuerierMockRecorder) UpsertImageBlobPush(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertImageBlobPush", reflect.TypeOf((*MockQuerier)(nil).UpsertImageBlobPush), ctx, arg)
-}
-
-// UpsertImageRegistrySettings mocks base method.
-func (m *MockQuerier) UpsertImageRegistrySettings(ctx context.Context, arg postgres.UpsertImageRegistrySettingsParams) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpsertImageRegistrySettings", ctx, arg)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// UpsertImageRegistrySettings indicates an expected call of UpsertImageRegistrySettings.
-func (mr *MockQuerierMockRecorder) UpsertImageRegistrySettings(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertImageRegistrySettings", reflect.TypeOf((*MockQuerier)(nil).UpsertImageRegistrySettings), ctx, arg)
 }
 
 // UpsertLabClientAddresses mocks base method.

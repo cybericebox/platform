@@ -23,11 +23,6 @@ func NewGoogle(client func(host, repository, account, key string) *ociregistry.C
 	return &google{client: client}
 }
 
-// ListRepositories is not offered: the key of one repository may not list the project, so the repository is typed.
-func (g *google) ListRepositories(context.Context, string, string) ([]string, error) {
-	return nil, errors.ErrUnsupported
-}
-
 // DeleteTags removes the tags through the registry API (the distribution API deletes a manifest reference that is a
 // tag as that tag alone). The key needs the right to delete tags. An image left without tags stays in the
 // repository until its cleanup policy removes it.

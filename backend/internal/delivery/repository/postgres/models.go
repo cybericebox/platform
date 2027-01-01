@@ -1050,16 +1050,11 @@ type ImageBlobPush struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-type ImageRegistrySetting struct {
-	ID                  bool      `json:"id"`
-	Provider            string    `json:"provider"`
-	Account             string    `json:"account"`
-	Repository          string    `json:"repository"`
-	PushTokenCiphertext string    `json:"push_token_ciphertext"`
-	PullTokenCiphertext string    `json:"pull_token_ciphertext"`
-	UpdatedAt           time.Time `json:"updated_at"`
-	PushCheck           []byte    `json:"push_check"`
-	PullCheck           []byte    `json:"pull_check"`
+type ImageRegistryCheck struct {
+	ID        bool   `json:"id"`
+	Registry  string `json:"registry"`
+	PushCheck []byte `json:"push_check"`
+	PullCheck []byte `json:"pull_check"`
 }
 
 type InfrastructureAgent struct {

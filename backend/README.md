@@ -12,6 +12,8 @@ laboratory, while the laboratory also works on its own.
 - [Requirements](#requirements)
 - [Run locally](#run-locally)
 - [Configuration](#configuration)
+- [Image registry](#image-registry)
+- [First administrator](#first-administrator)
 - [Second factor and key rotation](#second-factor-and-key-rotation)
 - [Development](#development)
 - [Contributing and licence](#contributing-and-licence)
@@ -111,10 +113,49 @@ required value.
 | `HTTP_SERVER_HTTP3_ENABLED`, `_PORT`, `_ADVERTISED_PORT` | HTTP/3 (QUIC) served by the backend itself on UDP, same certificate and handler as HTTPS; default off, UDP port = HTTPS port, advertised `443` |
 | `BRAIN_ENDPOINT`, `BRAIN_GRPC_ENDPOINT` | Optional cyber-brain (the authoring assistant), connected in the admin panel (`/api/brain/connection`) or bootstrapped from here when nothing is stored (after a connect or a disconnect in the panel these values are not used again): `BRAIN_ENDPOINT` is host:port of its HTTPS endpoint (the chat, the enrollment and the renewal), `BRAIN_GRPC_ENDPOINT` host:port of its gRPC control plane (`pkg/brainapi/v1`: runs, outbox, statistics, task archives, opponents), stored with the connection. Both use the client certificate enrolled with `BRAIN_ENROLLMENT_TOKEN` and the pinned brain CA (`BRAIN_CA_FILE` for the first enrollment). `BRAIN_TOOLS_IMAGE` is deprecated: only the fallback while the brain answers `GetOpponent` with `Unimplemented`. The rest of `BRAIN_*` is in `BrainConfig` |
 | `PLATFORM_RESERVED_NAMES` | Optional, comma separated, empty by default: names nobody may take for a team or as a public name, on top of the built-in list (`internal/model/usertext`). It only adds |
+| `IMAGE_REGISTRY_*` | Optional: the registry of the images of the modules, see [Image registry](#image-registry) |
 | `CAPTCHA_PROVIDER` | `turnstile`, `recaptcha` (default) or `none`; `none` is refused in production |
 
 Everything else is optional with a default: HTTP and TLS listeners, SMTP, object storage, Google sign-in, laboratory
 agent bootstrap, rate limits and data retention periods.
+
+## Image registry
+
+Images uploaded to modules are kept in one registry, set only by these variables (read at start, like the object storage).
+The platform panel shows the provider, the repository and whether the keys work; it changes nothing and no answer, log line,
+error or journal entry carries a key.
+
+| Variable | Required | Meaning |
+|---|---|---|
+| `IMAGE_REGISTRY_PROVIDER` | yes | `dockerhub`, `ghcr` (GitHub), `google` (Artifact Registry) or `amazon` (ECR) |
+| `IMAGE_REGISTRY_REPOSITORY` | yes | `<owner>/<name>` without a host for `dockerhub` and `ghcr`; `<location>-docker.pkg.dev/<project>/<repository>/<image>` for `google`; `<account id>.dkr.ecr.<region>.amazonaws.com/<repository>` for `amazon` (the repository must exist) |
+| `IMAGE_REGISTRY_ACCOUNT` | `dockerhub`, `ghcr` | The user name in the registry. Not read for `google` and `amazon`, which have one fixed name |
+| `IMAGE_REGISTRY_PUSH_KEY` | yes, secret | The write key; it also deletes the tags no module uses. `dockerhub`, `ghcr`: an access token. `google`: the JSON key of a service account, in base64 on one line (recommended) or as it is. `amazon`: `<access key id>:<secret access key>` of an IAM user (`AKIA…`; temporary keys are refused) |
+| `IMAGE_REGISTRY_PULL_KEY` | no, secret | A key of the same form that may only read: labs pull with it. Empty: labs pull with the write key, which is less safe |
+
+- None of them set: there is no registry. The server works; images cannot be uploaded and modules that have their own cannot
+  be started.
+- Some of the required ones missing, or a wrong provider, repository or account: the server does not start and names the
+  variable, never its value.
+- A key that the registry refuses, or that is not in the form of its provider, does not stop the server: the panel shows that
+  it does not work, the error journal gets an entry and the administrators a message. The keys are checked at start, every
+  6 hours and with the button in the panel.
+- Amazon gives a lab a password for 12 hours: a stand that runs longer cannot restart its devices.
+- A module names its images by digest, not by registry. After a change of the registry the images that are not in the new one
+  are reported as not found: copy them, or upload them again.
+
+## First administrator
+
+Nobody gets a role by registering, whatever the address. Two commands run on the server, with the environment of the daemon
+and its database:
+
+| Command | What it does |
+|---|---|
+| `daemon admin-link <e-mail>` | Makes the account of the first administrator (or takes one whose set-up is not finished) and prints a one-time link that works for 30 minutes. Full access comes as the set-up is finished by this link. Works only while nobody holds full access, and only for an address without a finished account. A new link ends the earlier one |
+| `daemon admin-reset-factor <e-mail>` | For an administrator who lost every second factor: removes the authenticator app, the passkeys and the recovery codes and ends the sessions. Works only for an account that holds full access already; the password stays |
+
+The second factor stays mandatory: until the administrator adds one (confirmed by a letter to the address, so mail has to
+work), the rights that need it sleep. The server must have started once before, so that the database schema is current.
 
 ## Second factor and key rotation
 

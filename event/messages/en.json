@@ -5444,7 +5444,7 @@
   "manage.images.unavailableItem": "{image} — {reason}",
   "manage.images.reason.not_configured": "the platform image registry is not configured.",
   "manage.images.reason.not_found": "not found in the registry.",
-  "manage.images.reason.unauthorized": "the platform image registry refused its token, ask a platform administrator.",
+  "manage.images.reason.unauthorized": "the platform image registry refused the key of the platform, ask a platform administrator.",
   "manage.images.reason.unreachable": "the image registry is not responding.",
   "manage.images.reason.needs_key": "private or does not exist. Upload the image as an archive in the module in the catalogue.",
   "manage.images.uploadArchive": "Upload the image as an archive",

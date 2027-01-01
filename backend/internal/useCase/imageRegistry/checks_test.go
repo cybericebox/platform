@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"go.uber.org/mock/gomock"
 
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/postgres"
@@ -74,15 +75,6 @@ func (s *statusRegistry) client(repository, username, password string) *ociregis
 	})
 }
 
-func mustCheck(t *testing.T, c imageRegistryModel.Check) []byte {
-	t.Helper()
-	raw, err := c.Marshal()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return raw
-}
-
 func parseCheck(t *testing.T, raw []byte) imageRegistryModel.Check {
 	t.Helper()
 	c, err := imageRegistryModel.ParseCheck(raw)
@@ -97,32 +89,30 @@ var (
 	brokenAt0 = imageRegistryModel.Check{State: imageRegistryModel.CheckBroken, CheckedAt: t0.Add(-6 * time.Hour), AttemptedAt: t0.Add(-6 * time.Hour), Reason: imageRegistryModel.ReasonUnauthorized}
 )
 
-// platformRow is the stored settings: both tokens set, with the given earlier check results.
-func (f *fixture) platformRow(t *testing.T, push, pull imageRegistryModel.Check) postgres.ImageRegistrySetting {
-	return postgres.ImageRegistrySetting{
-		ID: true, Provider: "dockerhub", Account: "acme", Repository: "acme/platform",
-		PushTokenCiphertext: f.seal(t, pushToken, "push"), PullTokenCiphertext: f.seal(t, pullToken, "pull"),
-		UpdatedAt: t0.Add(-24 * time.Hour), PushCheck: mustCheck(t, push), PullCheck: mustCheck(t, pull),
+// checked are the earlier results, kept for the named registry ("": none).
+func (f *fixture) checked(registry string, push, pull imageRegistryModel.Check) {
+	call := f.q.EXPECT().GetImageRegistryChecks(gomock.Any()).AnyTimes()
+	if registry == "" {
+		call.Return(postgres.ImageRegistryCheck{}, pgx.ErrNoRows)
+		return
 	}
+	p, _ := push.Marshal()
+	r, _ := pull.Marshal()
+	call.Return(postgres.ImageRegistryCheck{ID: true, Registry: registry, PushCheck: p, PullCheck: r}, nil)
 }
 
-type savedChecks struct {
-	params postgres.UpdateImageRegistryChecksParams
-	calls  int
-}
+const dockerRegistry = "docker.io/acme/platform"
 
-func (f *fixture) expectChecksSaved(rows int64) *savedChecks {
-	saved := &savedChecks{}
-	f.q.EXPECT().UpdateImageRegistryChecks(gomock.Any(), gomock.Any()).
-		DoAndReturn(func(_ context.Context, p postgres.UpdateImageRegistryChecksParams) (int64, error) {
-			saved.params, saved.calls = p, saved.calls+1
-			return rows, nil
-		}).AnyTimes()
+func (f *fixture) expectChecksSaved() *postgres.SaveImageRegistryChecksParams {
+	saved := &postgres.SaveImageRegistryChecksParams{}
+	f.q.EXPECT().SaveImageRegistryChecks(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, p postgres.SaveImageRegistryChecksParams) error { *saved = p; return nil }).AnyTimes()
 	return saved
 }
 
 func newCheckFixture(t *testing.T) (*fixture, *recordingNotifier) {
-	f := newFixture(t, true)
+	f := newFixture(t)
+	f.set(t, "dockerhub", "acme", "acme/platform", pushToken, pullToken)
 	n := &recordingNotifier{}
 	f.uc.SetCheckNotifier(n)
 	return f, n
@@ -130,21 +120,20 @@ func newCheckFixture(t *testing.T) (*fixture, *recordingNotifier) {
 
 func TestCheckPlatformWorkingRecordsOKSilently(t *testing.T) {
 	f, n := newCheckFixture(t)
-	f.stored(f.platformRow(t, imageRegistryModel.Check{}, imageRegistryModel.Check{}))
-	saved := f.expectChecksSaved(1)
+	f.checked(dockerRegistry, imageRegistryModel.Check{}, imageRegistryModel.Check{})
+	saved := f.expectChecksSaved()
 
 	view, err := f.uc.CheckPlatformRegistry(context.Background())
 	if err != nil {
 		t.Fatalf("check: %v", err)
 	}
-	push, pull := parseCheck(t, saved.params.PushCheck), parseCheck(t, saved.params.PullCheck)
+	push, pull := parseCheck(t, saved.PushCheck), parseCheck(t, saved.PullCheck)
 	want := imageRegistryModel.Check{State: imageRegistryModel.CheckOK, CheckedAt: t0, AttemptedAt: t0}
 	if push != want || pull != want {
 		t.Fatalf("push %+v pull %+v", push, pull)
 	}
-	// the result is written for the settings as they were read
-	if !saved.params.UpdatedAt.Equal(t0.Add(-24 * time.Hour)) {
-		t.Fatalf("guard %v", saved.params.UpdatedAt)
+	if saved.Registry != dockerRegistry {
+		t.Fatalf("the results belong to %q", saved.Registry)
 	}
 	if len(n.broken)+len(n.restored) != 0 {
 		t.Fatalf("a first ok must be silent: %+v", n)
@@ -157,13 +146,13 @@ func TestCheckPlatformWorkingRecordsOKSilently(t *testing.T) {
 func TestCheckPlatformRefusedTokenBreaksOnceAndNamesNoToken(t *testing.T) {
 	f, n := newCheckFixture(t)
 	f.reg.allow[pushToken] = false // revoked
-	f.stored(f.platformRow(t, okAt0, okAt0))
-	saved := f.expectChecksSaved(1)
+	f.checked(dockerRegistry, okAt0, okAt0)
+	saved := f.expectChecksSaved()
 
 	if _, err := f.uc.CheckPlatformRegistry(context.Background()); err != nil {
 		t.Fatalf("check: %v", err)
 	}
-	push, pull := parseCheck(t, saved.params.PushCheck), parseCheck(t, saved.params.PullCheck)
+	push, pull := parseCheck(t, saved.PushCheck), parseCheck(t, saved.PullCheck)
 	if push.State != imageRegistryModel.CheckBroken || push.Reason != imageRegistryModel.ReasonUnauthorized || !push.CheckedAt.Equal(t0) {
 		t.Fatalf("push %+v", push)
 	}
@@ -185,8 +174,8 @@ func TestCheckPlatformRefusedTokenBreaksOnceAndNamesNoToken(t *testing.T) {
 	// still broken on the next pass: no second signal
 	f2, n2 := newCheckFixture(t)
 	f2.reg.allow[pushToken] = false
-	f2.stored(f2.platformRow(t, brokenAt0, okAt0))
-	f2.expectChecksSaved(1)
+	f2.checked(dockerRegistry, brokenAt0, okAt0)
+	f2.expectChecksSaved()
 	if _, err := f2.uc.CheckPlatformRegistry(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -197,13 +186,13 @@ func TestCheckPlatformRefusedTokenBreaksOnceAndNamesNoToken(t *testing.T) {
 
 func TestCheckPlatformRestoredSendsOneRestoredSignal(t *testing.T) {
 	f, n := newCheckFixture(t)
-	f.stored(f.platformRow(t, brokenAt0, imageRegistryModel.Check{}))
-	saved := f.expectChecksSaved(1)
+	f.checked(dockerRegistry, brokenAt0, imageRegistryModel.Check{})
+	saved := f.expectChecksSaved()
 
 	if _, err := f.uc.CheckPlatformRegistry(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := parseCheck(t, saved.params.PushCheck); got.State != imageRegistryModel.CheckOK || got.Reason != "" {
+	if got := parseCheck(t, saved.PushCheck); got.State != imageRegistryModel.CheckOK || got.Reason != "" {
 		t.Fatalf("push %+v", got)
 	}
 	if len(n.restored) != 1 || n.restored[0].Key != "platform_push" || len(n.broken) != 0 {
@@ -226,13 +215,13 @@ func TestCheckPlatformProviderTroubleKeepsThePreviousState(t *testing.T) {
 				f.uc.newClient = func(_ imageRegistryModel.Provider, repository, username, password string) *ociregistry.Client {
 					return down.client(repository, username, password)
 				}
-				f.stored(f.platformRow(t, prev, prev))
-				saved := f.expectChecksSaved(1)
+				f.checked(dockerRegistry, prev, prev)
+				saved := f.expectChecksSaved()
 
 				if _, err := f.uc.CheckPlatformRegistry(context.Background()); err != nil {
 					t.Fatalf("a registry in trouble is not an error of the call: %v", err)
 				}
-				for _, raw := range [][]byte{saved.params.PushCheck, saved.params.PullCheck} {
+				for _, raw := range [][]byte{saved.PushCheck, saved.PullCheck} {
 					got := parseCheck(t, raw)
 					if got.State != prev.State || !got.CheckedAt.Equal(prev.CheckedAt) || got.Failure != tc.failure || !got.AttemptedAt.Equal(t0) {
 						t.Fatalf("%+v", got)
@@ -252,8 +241,8 @@ func TestCheckPlatformForbiddenCountsAsRefused(t *testing.T) {
 	f.uc.newClient = func(_ imageRegistryModel.Provider, repository, username, password string) *ociregistry.Client {
 		return forbidden.client(repository, username, password)
 	}
-	f.stored(f.platformRow(t, okAt0, okAt0))
-	f.expectChecksSaved(1)
+	f.checked(dockerRegistry, okAt0, okAt0)
+	f.expectChecksSaved()
 	if _, err := f.uc.CheckPlatformRegistry(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -264,52 +253,48 @@ func TestCheckPlatformForbiddenCountsAsRefused(t *testing.T) {
 
 func TestCheckPlatformWithoutPullTokenChecksPushOnly(t *testing.T) {
 	f, n := newCheckFixture(t)
-	row := f.platformRow(t, okAt0, brokenAt0)
-	row.PullTokenCiphertext = ""
-	f.stored(row)
-	saved := f.expectChecksSaved(1)
+	f.set(t, "dockerhub", "acme", "acme/platform", pushToken, "")
+	f.checked(dockerRegistry, okAt0, brokenAt0)
+	saved := f.expectChecksSaved()
 
 	if _, err := f.uc.CheckPlatformRegistry(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := parseCheck(t, saved.params.PullCheck); got != (imageRegistryModel.Check{}) {
+	if got := parseCheck(t, saved.PullCheck); got != (imageRegistryModel.Check{}) {
 		t.Fatalf("pull check must be cleared without a pull token: %+v", got)
 	}
-	if len(n.restored) != 0 {
-		t.Fatalf("a removed pull token is not a restore: %+v", n)
+	if len(n.restored) != 0 || strings.Join(n.closed, ",") != "platform_pull" {
+		t.Fatalf("the alert of a removed read key is closed without a word: %+v", n)
 	}
 }
 
-func TestCheckPlatformDropsAResultForReplacedSettings(t *testing.T) {
+// An alert about the keys of an earlier registry has no state to compare with: a first ok closes it quietly.
+func TestAFirstOKClosesTheAlertOfAnEarlierRegistry(t *testing.T) {
 	f, n := newCheckFixture(t)
-	f.reg.allow[pushToken] = false
-	f.stored(f.platformRow(t, okAt0, okAt0))
-	f.expectChecksSaved(0) // settings were saved again while the check ran
-
+	f.checked("ghcr.io/other/platform", brokenAt0, brokenAt0)
+	f.expectChecksSaved()
 	if _, err := f.uc.CheckPlatformRegistry(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if len(n.broken) != 0 {
-		t.Fatalf("a dropped result must not alert: %+v", n)
+	if len(n.broken)+len(n.restored) != 0 || strings.Join(n.closed, ",") != "platform_push,platform_pull" {
+		t.Fatalf("alerts %+v", n)
 	}
 }
 
 func TestCheckPlatformNotConfigured(t *testing.T) {
-	f, _ := newCheckFixture(t)
-	f.empty()
-	_, err := f.uc.CheckPlatformRegistry(context.Background())
-	if !errors.Is(err, imageRegistryModel.ErrRegistryNotConfigured.Err()) {
+	f := newFixture(t)
+	if _, err := f.uc.CheckPlatformRegistry(context.Background()); !errors.Is(err, imageRegistryModel.ErrRegistryNotConfigured.Err()) {
 		t.Fatalf("err %v", err)
 	}
 }
 
 // ---- the periodic pass ----
 
-func TestRunRegistryChecksChecksThePlatformTokens(t *testing.T) {
+func TestRunRegistryChecksChecksThePlatformKeys(t *testing.T) {
 	f, n := newCheckFixture(t)
 	f.reg.allow[pullToken] = false
-	f.stored(f.platformRow(t, okAt0, okAt0))
-	f.expectChecksSaved(1)
+	f.checked(dockerRegistry, okAt0, okAt0)
+	f.expectChecksSaved()
 
 	if err := f.uc.RunRegistryChecks(context.Background()); err != nil {
 		t.Fatal(err)
@@ -319,44 +304,18 @@ func TestRunRegistryChecksChecksThePlatformTokens(t *testing.T) {
 	}
 }
 
-func TestRunRegistryChecksWithoutCipherDoesNothing(t *testing.T) {
-	f := newFixture(t, false)
-	f.empty()
-	if err := f.uc.RunRegistryChecks(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// ---- saving verifies, clearing closes ----
-
-func TestSaveSettingsRecordsTheVerifiedTokensAndRestoresABrokenOne(t *testing.T) {
-	f, n := newCheckFixture(t)
-	f.stored(f.platformRow(t, brokenAt0, imageRegistryModel.Check{}))
-	var written postgres.UpsertImageRegistrySettingsParams
-	f.q.EXPECT().UpsertImageRegistrySettings(gomock.Any(), gomock.Any()).
-		DoAndReturn(func(_ context.Context, p postgres.UpsertImageRegistrySettingsParams) error { written = p; return nil })
-
-	if _, err := f.uc.SaveImageRegistrySettings(context.Background(), SaveSettingsInput{
-		Provider: "dockerhub", Account: "acme", Repository: "acme/platform", PushToken: pushToken, PullToken: pullToken,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	want := imageRegistryModel.Check{State: imageRegistryModel.CheckOK, CheckedAt: t0, AttemptedAt: t0}
-	if parseCheck(t, written.PushCheck) != want || parseCheck(t, written.PullCheck) != want {
-		t.Fatalf("written %s / %s", written.PushCheck, written.PullCheck)
-	}
-	if len(n.restored) != 1 || n.restored[0].Key != "platform_push" || len(n.broken) != 0 {
-		t.Fatalf("alerts %+v", n)
-	}
-}
-
-func TestClearingTheSettingsClosesTheOpenAlerts(t *testing.T) {
-	f, n := newCheckFixture(t)
-	f.q.EXPECT().DeleteImageRegistrySettings(gomock.Any()).Return(nil)
-	if err := f.uc.ClearImageRegistrySettings(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if strings.Join(n.closed, ",") != "platform_push,platform_pull" {
-		t.Fatalf("closed %v", n.closed)
+// A registry that is not set any more leaves no results and no open alerts.
+func TestRunRegistryChecksForgetsARegistryThatIsGone(t *testing.T) {
+	for _, had := range []int64{0, 1} {
+		f := newFixture(t)
+		n := &recordingNotifier{}
+		f.uc.SetCheckNotifier(n)
+		f.q.EXPECT().DeleteImageRegistryChecks(gomock.Any()).Return(had, nil)
+		if err := f.uc.RunRegistryChecks(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if len(n.closed) != int(had)*2 {
+			t.Fatalf("had %d: closed %v", had, n.closed)
+		}
 	}
 }

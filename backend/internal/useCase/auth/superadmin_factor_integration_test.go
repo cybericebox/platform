@@ -67,21 +67,21 @@ func (e *factorEnv) breakGlassUC() *auth.AuthUseCase {
 		Password: password.New(password.Config{HashCost: 4}),
 		Notifier: e.mail,
 		Sessions: testSessions(e.t),
-		Config:   config.AuthConfig{SessionIdleTTL: time.Hour, Hosts: testHosts("example.test"), SuperAdminEmail: e.email},
+		Config:   config.AuthConfig{SessionIdleTTL: time.Hour, Hosts: testHosts("example.test")},
 	})
 	uc.SetFactorJournal(secondFactorRepo.New(e.db.Queries))
 	uc.SetFactorUnitOfWork(postgres.NewUnitOfWorker[auth.IRepository](postgres.NewUoWFactory(e.db.Pool)))
 	return uc
 }
 
-// The break-glass command removes every factor and every session of the configured super administrator, writes the
+// The break-glass command removes every factor and every session of a super administrator, writes the
 // journal row, and the account has no factor on the very next request (no cached answer).
 func TestBreakGlassRemovesTheFactorsAndTheSessionsOfTheSuperAdmin(t *testing.T) {
 	e := newFactorEnv(t, true)
 	e.makeSuperAdmin()
 	e.enrol(e.ctx(), factorPass)
 
-	require.NoError(t, e.breakGlassUC().ResetSuperAdminSecondFactor(context.Background()))
+	require.NoError(t, e.breakGlassUC().ResetSuperAdminSecondFactor(context.Background(), e.email))
 
 	has, err := e.uc.HasSecondFactor(context.Background(), e.userID)
 	require.NoError(t, err)
@@ -99,7 +99,7 @@ func TestBreakGlassFailsAndChangesNothingWhenTheJournalCannotBeWritten(t *testin
 	_, err := e.db.Pool.Exec(context.Background(), `ALTER TABLE factor_journal ADD CONSTRAINT factor_journal_closed CHECK (false) NOT VALID`)
 	require.NoError(t, err)
 
-	require.Error(t, e.breakGlassUC().ResetSuperAdminSecondFactor(context.Background()))
+	require.Error(t, e.breakGlassUC().ResetSuperAdminSecondFactor(context.Background(), e.email))
 
 	has, err := e.uc.HasSecondFactor(context.Background(), e.userID)
 	require.NoError(t, err)
@@ -397,21 +397,22 @@ func TestBreakGlassDropsThePendingFactorAndMailsTheOwner(t *testing.T) {
 	e.makeSuperAdmin()
 	_, _, _, err := e.startTOTP(e.ctx())
 	require.NoError(t, err)
-	require.NoError(t, e.breakGlassUC().ResetSuperAdminSecondFactor(context.Background()))
+	require.NoError(t, e.breakGlassUC().ResetSuperAdminSecondFactor(context.Background(), e.email))
 	require.Zero(t, e.count(`SELECT count(*) FROM second_factor_pending WHERE user_id = $1`))
 	types := e.mail.types()
 	require.Equal(t, notificationTypes.NotificationTypeSecondFactorReset, types[len(types)-1])
 }
 
-// Only the super administrator of SUPER_ADMIN_EMAIL, and only one with a password.
+// Only an account that holds full access already; the command gives none.
 func TestBreakGlassRefusesOtherAccounts(t *testing.T) {
 	e := newFactorEnv(t, true)
-	uc := auth.NewAuthUseCase(auth.Dependencies{
-		Repo:     e.db.Queries,
-		Token:    token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"}),
-		Password: password.New(password.Config{HashCost: 4}),
-		Sessions: testSessions(t),
-		Config:   config.AuthConfig{SessionIdleTTL: time.Hour, Hosts: testHosts("example.test"), SuperAdminEmail: e.email},
-	})
-	require.ErrorIs(t, uc.ResetSuperAdminSecondFactor(context.Background()), auth.ErrBreakGlassNotSuperAdmin, "an ordinary user")
+	e.enrol(e.ctx(), factorPass)
+	uc := e.breakGlassUC()
+	for _, email := range []string{e.email, "nobody@example.test"} {
+		require.ErrorIs(t, uc.ResetSuperAdminSecondFactor(context.Background(), email), auth.ErrBreakGlassNotSuperAdmin, email)
+	}
+	has, err := e.uc.HasSecondFactor(context.Background(), e.userID)
+	require.NoError(t, err)
+	require.True(t, has, "a refusal changes nothing")
+	require.Zero(t, e.count(`SELECT count(*) FROM access_grants WHERE subject_id = $1`))
 }

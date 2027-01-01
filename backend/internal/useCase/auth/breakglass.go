@@ -15,24 +15,21 @@ import (
 )
 
 var (
-	// ErrBreakGlassNotSuperAdmin: the account of SUPER_ADMIN_EMAIL does not exist, is not active or is not a super_admin.
-	ErrBreakGlassNotSuperAdmin = errors.New("SUPER_ADMIN_EMAIL is not an active super administrator")
+	// ErrBreakGlassNotSuperAdmin: the address has no account in use that holds full access.
+	ErrBreakGlassNotSuperAdmin = errors.New("this address has no active account with full access")
 	// ErrBreakGlassNoPassword: the account has no password, so removing its passkeys could lock it out for good.
 	ErrBreakGlassNoPassword = errors.New("the account has no password; reset it by mail first")
 )
 
 // ResetSuperAdminSecondFactor is the break-glass of the mandatory second factor, for a super administrator who lost the
 // authenticator app, the passkeys and the recovery codes. It is an operator command (daemon admin-reset-factor): it
-// takes no address (only the account of SUPER_ADMIN_EMAIL, like the setup link), needs the database, and so the server
+// takes the address of an account that holds full access already (it gives none), needs the database, and so the server
 // access of the operator. It removes the authenticator app, every passkey and the recovery codes, clears the
 // step-ups and ends every session of the account. The password stays, so the next sign-in works and the person is
 // held only by the rights that need a factor, until a new one is added. The reset is logged by user
 // id only.
-func (u *AuthUseCase) ResetSuperAdminSecondFactor(ctx context.Context) error {
-	if u.cfg.SuperAdminEmail == "" {
-		return ErrAdminLinkNoSuperAdmin
-	}
-	emailAddr, err := parseEmail(u.cfg.SuperAdminEmail)
+func (u *AuthUseCase) ResetSuperAdminSecondFactor(ctx context.Context, rawEmail string) error {
+	emailAddr, err := parseEmail(rawEmail)
 	if err != nil {
 		return err
 	}

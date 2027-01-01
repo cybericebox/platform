@@ -19,7 +19,6 @@ export const CONFIRM_ACTIONS = [
   "mail.sender",
   "mail.server",
   "mail.check",
-  "registry.save",
   "registry.check",
   "module.delete",
   "module.owner",

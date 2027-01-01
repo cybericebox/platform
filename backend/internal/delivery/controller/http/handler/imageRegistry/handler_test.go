@@ -18,37 +18,17 @@ import (
 	imageRegistryUseCase "github.com/cybericebox/platform/backend/internal/useCase/imageRegistry"
 )
 
-const secretToken = "dckr_pat_fixed_secret"
-
 type fakeUseCase struct {
-	saved  imageRegistryUseCase.SaveSettingsInput
-	listed imageRegistryUseCase.ListRepositoriesInput
-	clears int
-
 	checks            int
 	availabilityEvent uuid.UUID
 }
 
 func (f *fakeUseCase) view() imageRegistryUseCase.SettingsView {
-	at := time.Date(2026, 10, 17, 9, 0, 0, 0, time.UTC)
-	return imageRegistryUseCase.SettingsView{
-		Configured: true, Provider: "dockerhub", Account: "acme", Repository: "acme/platform",
-		PushTokenSet: true, UpdatedAt: &at,
-	}
+	return imageRegistryUseCase.SettingsView{Configured: true, Provider: "dockerhub", Repository: "acme/platform"}
 }
 
 func (f *fakeUseCase) GetImageRegistrySettings(context.Context) (imageRegistryUseCase.SettingsView, error) {
 	return f.view(), nil
-}
-
-func (f *fakeUseCase) SaveImageRegistrySettings(_ context.Context, in imageRegistryUseCase.SaveSettingsInput) (imageRegistryUseCase.SettingsView, error) {
-	f.saved = in
-	return f.view(), nil
-}
-
-func (f *fakeUseCase) ListImageRegistryRepositories(_ context.Context, in imageRegistryUseCase.ListRepositoriesInput) ([]string, error) {
-	f.listed = in
-	return []string{"acme/platform"}, nil
 }
 
 func (f *fakeUseCase) CheckPlatformRegistry(context.Context) (imageRegistryUseCase.SettingsView, error) {
@@ -57,11 +37,6 @@ func (f *fakeUseCase) CheckPlatformRegistry(context.Context) (imageRegistryUseCa
 	at := time.Date(2026, 10, 18, 12, 0, 0, 0, time.UTC)
 	v.PushCheck = imageRegistryUseCase.CheckView{State: "broken", CheckedAt: &at, Reason: "unauthorized", AttemptedAt: &at, Failure: "unreachable"}
 	return v, nil
-}
-
-func (f *fakeUseCase) ClearImageRegistrySettings(context.Context) error {
-	f.clears++
-	return nil
 }
 
 // fakeProt grants a fixed permission set and refuses the rest with 403.
@@ -98,66 +73,40 @@ func do(engine *gin.Engine, method, path, body string) *httptest.ResponseRecorde
 }
 
 func TestRouteGates(t *testing.T) {
-	saveBody := `{"Provider":"dockerhub","Account":"acme","Repository":"acme/platform","PushToken":"` + secretToken + `"}`
-	listBody := `{"Provider":"dockerhub","Account":"acme","Token":"` + secretToken + `"}`
 	routes := []struct {
-		method, path, body string
-		perm               rbac.Permission
+		method, path string
+		perm         rbac.Permission
 	}{
-		{http.MethodGet, "/api/settings/image-registry", "", rbac.PermPlatformSettingsRead},
-		{http.MethodPut, "/api/settings/image-registry", saveBody, rbac.PermPlatformSettingsWrite},
-		{http.MethodDelete, "/api/settings/image-registry", "", rbac.PermPlatformSettingsWrite},
-		{http.MethodPost, "/api/settings/image-registry/repositories", listBody, rbac.PermPlatformSettingsWrite},
-		{http.MethodPost, "/api/settings/image-registry/check", "", rbac.PermPlatformSettingsWrite},
+		{http.MethodGet, "/api/settings/image-registry", rbac.PermPlatformSettingsRead},
+		{http.MethodPost, "/api/settings/image-registry/check", rbac.PermPlatformSettingsWrite},
 	}
 	for _, r := range routes {
-		if w := do(newEngine(&fakeUseCase{}), r.method, r.path, r.body); w.Code != http.StatusForbidden {
+		if w := do(newEngine(&fakeUseCase{}), r.method, r.path, ""); w.Code != http.StatusForbidden {
 			t.Errorf("%s %s without permission: %d", r.method, r.path, w.Code)
 		}
 		other := rbac.PermPlatformSettingsRead
 		if r.perm == rbac.PermPlatformSettingsRead {
 			other = rbac.PermPlatformSettingsWrite
 		}
-		if w := do(newEngine(&fakeUseCase{}, other), r.method, r.path, r.body); w.Code != http.StatusForbidden {
+		if w := do(newEngine(&fakeUseCase{}, other), r.method, r.path, ""); w.Code != http.StatusForbidden {
 			t.Errorf("%s %s with %s only: %d", r.method, r.path, other, w.Code)
 		}
-		if w := do(newEngine(&fakeUseCase{}, r.perm), r.method, r.path, r.body); w.Code != http.StatusOK {
+		if w := do(newEngine(&fakeUseCase{}, r.perm), r.method, r.path, ""); w.Code != http.StatusOK {
 			t.Errorf("%s %s with %s: %d %s", r.method, r.path, r.perm, w.Code, w.Body)
 		}
 	}
 }
 
-func TestResponsesNeverCarryTheToken(t *testing.T) {
-	uc := &fakeUseCase{}
-	engine := newEngine(uc, rbac.PermPlatformSettingsRead, rbac.PermPlatformSettingsWrite)
-
-	w := do(engine, http.MethodPut, "/api/settings/image-registry",
-		`{"Provider":"dockerhub","Account":"acme","Repository":"acme/platform","PushToken":"`+secretToken+`","PullToken":"`+secretToken+`-pull","ClearPullToken":false}`)
-	if w.Code != http.StatusOK || strings.Contains(w.Body.String(), secretToken) {
-		t.Fatalf("save: %d %s", w.Code, w.Body)
-	}
-	if uc.saved.PushToken != secretToken || uc.saved.PullToken != secretToken+"-pull" || uc.saved.Repository != "acme/platform" {
-		t.Fatalf("input %+v", uc.saved)
-	}
-	if !strings.Contains(w.Body.String(), `"PushTokenSet":true`) || !strings.Contains(w.Body.String(), `"SecretsKeyMissing":false`) {
-		t.Fatalf("save body %s", w.Body)
-	}
-
-	w = do(engine, http.MethodGet, "/api/settings/image-registry", "")
-	if w.Code != http.StatusOK || strings.Contains(w.Body.String(), secretToken) || strings.Contains(w.Body.String(), "Ciphertext") {
-		t.Fatalf("get: %d %s", w.Code, w.Body)
-	}
-
-	w = do(engine, http.MethodPost, "/api/settings/image-registry/repositories", `{"Provider":"ghcr","Account":"acme","Token":"`+secretToken+`"}`)
-	if w.Code != http.StatusOK || strings.Contains(w.Body.String(), secretToken) || !strings.Contains(w.Body.String(), "acme/platform") {
-		t.Fatalf("list: %d %s", w.Code, w.Body)
-	}
-	if uc.listed.Token != secretToken || uc.listed.Provider != "ghcr" {
-		t.Fatalf("list input %+v", uc.listed)
-	}
-
-	if w = do(engine, http.MethodDelete, "/api/settings/image-registry", ""); w.Code != http.StatusOK || uc.clears != 1 {
-		t.Fatalf("delete: %d clears %d", w.Code, uc.clears)
+// The registry is set by the environment only: no request can change it, ask with a key or remove it.
+func TestNoRouteChangesTheRegistry(t *testing.T) {
+	engine := newEngine(&fakeUseCase{}, rbac.PermPlatformSettingsRead, rbac.PermPlatformSettingsWrite)
+	for _, r := range [][2]string{
+		{http.MethodPut, "/api/settings/image-registry"}, {http.MethodDelete, "/api/settings/image-registry"},
+		{http.MethodPost, "/api/settings/image-registry"}, {http.MethodPost, "/api/settings/image-registry/repositories"},
+	} {
+		if w := do(engine, r[0], r[1], `{}`); w.Code != http.StatusNotFound {
+			t.Errorf("%s %s: %d", r[0], r[1], w.Code)
+		}
 	}
 }
 

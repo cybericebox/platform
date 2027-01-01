@@ -25,6 +25,11 @@ const (
 	ReasonUploadMissing Reason = "upload_missing"
 	// ReasonInvalidImage: the registry holds something that is not one image under the reference (an export).
 	ReasonInvalidImage Reason = "invalid_image"
+	// ReasonInvalidKey: the key is not in the form of its provider (a check of the registry keys).
+	ReasonInvalidKey Reason = "invalid_key"
+	// ReasonPasswordTooLong: the registry gives the key a password no laboratory takes (MaxPullPasswordBytes; AWS sets no
+	// limit on its length).
+	ReasonPasswordTooLong Reason = "password_too_long"
 )
 
 // Transient is true for a reason that may clear without any change to the
