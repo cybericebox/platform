@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import { fireEvent, render, screen } from "@testing-library/react"
-import { DateTimePicker, monthTitle, zoneLabel } from "./date-time-picker"
+import { monthTitle } from "@ui/time/monthTitle"
+import { DateTimePicker, zoneLabel } from "./date-time-picker"
 
 describe("DateTimePicker", () => {
   it("uses the shared placeholder color until a date is selected", () => {
@@ -35,7 +36,7 @@ describe("DateTimePicker", () => {
 
 describe("date picker labels", () => {
   it("capitalises only the first letter of the month title", () => {
-    expect(monthTitle(new Date(2026, 9, 1))).toMatch(/^Жовтень 2026 р\.$/)
+    expect(monthTitle(new Date(2026, 9, 1), "uk-UA")).toMatch(/^Жовтень 2026 р\.$/)
   })
 
   it("names Kyiv for the old Europe/Kiev id and writes the offset as GMT", () => {

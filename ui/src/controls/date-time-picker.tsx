@@ -8,6 +8,7 @@ import * as Popover from "@radix-ui/react-popover"
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@host/components/ui/button"
 import { HoverTooltip } from "@host/components/ui/hover-tooltip"
+import { monthTitle } from "../time/monthTitle"
 import { currentZone, zoneCity, zoneOffset } from "../time/zone"
 
 // Same picker as event-frontend's EventDateTimePicker (copied, not imported):
@@ -83,12 +84,6 @@ function timePart(raw: string, max: number): number | null {
 // The zone in our words: the translated city of Kyiv, the offset on that date.
 export function zoneLabel(at: Date = new Date(), zoneID: string = currentZone()): { zone: string; offset: string } {
   return { zone: zoneCity(zoneID) ?? t("ui.dateTime.zoneKyiv"), offset: zoneOffset(at, zoneID) }
-}
-
-// a Ukrainian month name with the year suffix, lower case → the same with a capital first letter: only the first letter of the line is a capital (CSS capitalize made the capital of the year suffix).
-export function monthTitle(month: Date, locale: string = getLocale()): string {
-  const text = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(month)
-  return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1)
 }
 
 export const DateTimePicker = React.forwardRef<HTMLButtonElement, Props>(function DateTimePicker({ value, onChange, allowClear, max, min, dateOnly, displayInstant, locale = getLocale(), wrapValue, describeValue, placeholder, onBlur, disabled, id, name, "aria-label": ariaLabel, "aria-describedby": describedBy, "aria-invalid": invalid, ...rest }, ref) {

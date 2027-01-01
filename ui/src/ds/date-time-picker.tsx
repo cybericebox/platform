@@ -5,6 +5,7 @@ import {getLocale} from "@host/lib/language";
 import {type AriaAttributes, useEffect, useId, useRef, useState, type KeyboardEvent} from "react";
 import * as Popover from "@radix-ui/react-popover";
 import {CalendarDays, ChevronLeft, ChevronRight} from "lucide-react";
+import {monthTitle} from "../time/monthTitle";
 import {zoneCity} from "../time/zone";
 import {calendarDays, datePart, formatLocal, monthStart, moveDay, parseLocal, parseLocalDate, stepTime, timePart, zoneLabel} from "./date-time-model";
 import {t} from "@host/i18n/t";
@@ -172,7 +173,7 @@ function DateTimePicker({value, onChange, disabled = false, ariaLabel, id, allow
                 onOpenAutoFocus={event => { event.preventDefault(); gridRef.current?.querySelector<HTMLButtonElement>("[tabindex='0']")?.focus(); }}>
                 <div className="event-date-picker__month">
                     <button type="button" aria-label={t("ui.datePicker.prevMonth")} onClick={() => changeMonth(-1)}><ChevronLeft size={17} aria-hidden="true" /></button>
-                    <strong aria-live="polite" id={`${calendarId}-month`}>{new Intl.DateTimeFormat(getLocale(), {month: "long", year: "numeric"}).format(month)}</strong>
+                    <strong aria-live="polite" id={`${calendarId}-month`}>{monthTitle(month, getLocale())}</strong>
                     <button type="button" aria-label={t("ui.datePicker.nextMonth")} onClick={() => changeMonth(1)}><ChevronRight size={17} aria-hidden="true" /></button>
                 </div>
                 <div className="event-date-picker__weekdays" aria-hidden="true">{weekdays().map(day => <span key={day}>{day}</span>)}</div>
