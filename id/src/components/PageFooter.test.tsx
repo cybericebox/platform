@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
-import { LegalLinks } from "./PageFooter"
+import { FooterLinks, LegalLinks } from "./PageFooter"
 
 afterEach(() => vi.unstubAllEnvs())
 
@@ -26,5 +26,19 @@ describe("LegalLinks", () => {
   it("never builds a link from the base domain", () => {
     const html = renderToStaticMarkup(<LegalLinks />)
     expect(html).not.toContain("cybericebox.local")
+  })
+})
+
+describe("FooterLinks", () => {
+  it("gives the legal links first, then the cookie settings and the feedback: the two columns in that order", () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPPORT_EMAIL", "support@example.org")
+    const html = renderToStaticMarkup(<FooterLinks />)
+    expect(html).toContain("cfg-footer-links")
+    const links = anchors(html)
+    expect(links).toHaveLength(4)
+    expect(links[0]).toContain("cfg-privacy")
+    expect(links[1]).toContain("cfg-terms")
+    expect(links[2]).toContain("cb-consent-link")
+    expect(links[3]).toContain("mailto:")
   })
 })

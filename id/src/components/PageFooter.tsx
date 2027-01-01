@@ -20,16 +20,33 @@ export function LegalLinks({ className }: { className?: string }) {
   )
 }
 
+// The four links of every footer: the legal ones in the left column, the cookie settings and the feedback in the right.
+// The column flow closes the place of a link that is hidden; without both legal links src/styles/cfg.css
+// (cfg-footer-links) puts the other two in one row. `className` says from which width there are two columns.
+export function FooterLinks({ className, linkClassName }: { className?: string; linkClassName?: string }) {
+  return (
+    <div className={cn("cfg-footer-links grid", className)}>
+      <LegalLinks className={linkClassName} />
+      <CookieSettingsLink className={linkClassName} />
+      <EmailOff><FeedbackLink className={linkClassName} /></EmailOff>
+    </div>
+  )
+}
+
 // The one footer of every ID page that has no brand panel (and of the narrow auth layout): legal links, cookie
 // settings, feedback, theme, language.
 export function PageFooter({ className }: { className?: string }) {
   return (
-    <footer className={cn("flex flex-col items-center gap-3 px-6 pb-5 pt-4 text-xs text-dim", className)}>
-      <LegalLinks className="ib-tap hover:text-ink" />
-      <CookieSettingsLink className="ib-tap hover:text-ink" />
-      <EmailOff><FeedbackLink className="ib-tap hover:text-ink" /></EmailOff>
-      <ThemeSwitch />
-      <LanguageSwitch />
+    <footer className={cn("flex flex-col items-center gap-4 px-3 pb-5 pt-4 text-xs text-dim", className)}>
+      {/* two columns from the width that holds the longest pair of texts */}
+      <FooterLinks
+        className="justify-items-center gap-3 min-[390px]:grid-flow-col min-[390px]:grid-rows-2 min-[390px]:justify-items-start min-[390px]:gap-x-4 sm:gap-x-10"
+        linkClassName="ib-tap hover:text-ink"
+      />
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-3">
+        <ThemeSwitch />
+        <LanguageSwitch />
+      </div>
     </footer>
   )
 }

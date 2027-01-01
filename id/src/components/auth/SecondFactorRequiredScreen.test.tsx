@@ -82,6 +82,9 @@ describe("SecondFactorRequiredScreen", () => {
     expect(post).toHaveBeenCalledWith("/api/auth/totp/finish", { Code: "123456" })
     expect(document.body.textContent).toContain(CODES[0])
     expect(assign).not.toHaveBeenCalled()
+    // activated at once (the first administrator, an ordinary account): not a word about a letter
+    expect(document.body.textContent).not.toContain(t("secondFactorRequired.pendingTitle"))
+    expect(document.body.textContent).not.toContain("root@example.test")
 
     await click(document.body.querySelector("#recovery-codes-saved") ?? undefined)
     await click(button(t("recoveryCodes.done")))

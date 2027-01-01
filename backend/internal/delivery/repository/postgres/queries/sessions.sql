@@ -1,8 +1,8 @@
 -- name: CreateSession :one
 -- All timestamps come from the domain factory (NewSession), not DB defaults —
 -- one source of truth for entity defaults.
-INSERT INTO sessions (id, user_id, expires_at, last_seen, created_at, metadata, event_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *;
+INSERT INTO sessions (id, user_id, expires_at, last_seen, created_at, metadata, event_id, first_factor_until)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *;
 
 -- name: GetEventSessionState :one
 -- What every request of an event-only session is checked against: the event (still there and not over), the person's

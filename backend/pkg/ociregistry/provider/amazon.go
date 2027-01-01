@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -85,11 +84,6 @@ func amazonTime(raw json.RawMessage) (time.Time, bool) {
 	}
 	var at time.Time
 	return at, json.Unmarshal(raw, &at) == nil && !at.IsZero()
-}
-
-// ListRepositories is not offered: the key of one repository may not list the registry, so the repository is typed.
-func (a *Amazon) ListRepositories(context.Context, string, string) ([]string, error) {
-	return nil, errors.ErrUnsupported
 }
 
 // DeleteTags removes the tags (BatchDeleteImage by tag). ECR deletes an image with its last tag.

@@ -138,7 +138,8 @@ export default async function RootLayout({
             <script nonce={nonce} dangerouslySetInnerHTML={{__html: THEME_BOOT_SCRIPT}} />
             {brandUnknown && <script nonce={nonce} dangerouslySetInnerHTML={{__html: FAVICON_BOOT_SCRIPT}} />}
         </head>
-        <body className="event-root">
+        {/* browser extensions put attributes of their own on the body; only the body is excused, not what is inside it */}
+        <body className="event-root" suppressHydrationWarning>
         <ChunkRecovery />
         <LanguageProvider lang={lang}>
         <Providers>

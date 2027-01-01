@@ -11,11 +11,11 @@ import (
 	"github.com/gofrs/uuid"
 
 	repositoryTools "github.com/cybericebox/platform/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/platform/backend/internal/delivery/repository/userRepo"
 	"github.com/cybericebox/platform/backend/internal/model"
 	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
 	dispatchModel "github.com/cybericebox/platform/backend/internal/model/notification/dispatch"
 	notificationPayloads "github.com/cybericebox/platform/backend/internal/model/notification/types/payloads"
-	"github.com/cybericebox/platform/backend/internal/model/rbac"
 	userModel "github.com/cybericebox/platform/backend/internal/model/user"
 	"github.com/cybericebox/platform/backend/pkg/tools"
 )
@@ -85,15 +85,20 @@ func (u *AuthUseCase) registerOrNotify(ctx context.Context, emailAddr, returnTo 
 // issueSetupLink issues a single-use setup token for an incomplete account living ttl (<= 0: the
 // default) and returns the setup link (with return_to when returnTo is non-empty). It sends nothing.
 func (u *AuthUseCase) issueSetupLink(ctx context.Context, userID uuid.UUID, ttl time.Duration, returnTo string) (string, error) {
-	setupToken, err := u.setupTokens.GenerateProvenSetupToken(ctx, userID, ttl)
+	setupToken, err := u.setupTokens.GenerateSetupToken(ctx, userID, ttl)
 	if err != nil {
 		return "", err
 	}
+	return u.setupURL(setupToken, returnTo), nil
+}
+
+// setupURL is the page that finishes a registration with the token.
+func (u *AuthUseCase) setupURL(setupToken, returnTo string) string {
 	link := u.cfg.Hosts.IDURL(fmt.Sprintf("/setup/?token=%s", setupToken))
 	if returnTo != "" {
 		link += "&return_to=" + url.QueryEscape(returnTo)
 	}
-	return link, nil
+	return link
 }
 
 // sendContinueRegistration issues a setup token for an incomplete account and
@@ -124,7 +129,7 @@ func (u *AuthUseCase) sendContinueRegistration(ctx context.Context, userID uuid.
 
 // GetSetupContext resolves a setup token to the registration-completion screen.
 func (u *AuthUseCase) GetSetupContext(ctx context.Context, setupToken string) (*SetupContext, error) {
-	userID, err := u.setupTokens.Verify(ctx, setupToken)
+	link, err := u.setupTokens.Verify(ctx, setupToken)
 	if err != nil {
 		// The letter opened again after the registration was finished: say so, not that the link is broken.
 		if u.finishedBy(ctx, setupToken) {
@@ -132,7 +137,7 @@ func (u *AuthUseCase) GetSetupContext(ctx context.Context, setupToken string) (*
 		}
 		return nil, err
 	}
-	user, err := u.users.GetByID(ctx, userID)
+	user, err := u.users.GetByID(ctx, link.UserID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
 			return nil, authModel.ErrInvalidToken.WithError(errors.New("setup-context: user behind setup token no longer exists")).Err()
@@ -142,7 +147,7 @@ func (u *AuthUseCase) GetSetupContext(ctx context.Context, setupToken string) (*
 	if user.Status != userModel.UserStatusIncomplete {
 		return nil, authModel.ErrSetupAlreadyComplete.Err()
 	}
-	hasProvider, err := u.hasLinkedProvider(ctx, userID)
+	hasProvider, err := u.hasLinkedProvider(ctx, link.UserID)
 	if err != nil {
 		return nil, err
 	}
@@ -195,10 +200,11 @@ func (u *AuthUseCase) CompleteRegistration(
 	redirect string,
 	meta authModel.SessionMetadata,
 ) (sessionCookie, code string, err error) {
-	userID, linkProven, err := u.setupTokens.VerifyWithProof(ctx, setupToken)
+	link, err := u.setupTokens.Verify(ctx, setupToken)
 	if err != nil {
 		return "", "", err
 	}
+	userID := link.UserID
 	var hashedPassword string
 	if plainPassword != "" {
 		if err = u.password.CheckPasswordComplexity(plainPassword); err != nil {
@@ -209,47 +215,32 @@ func (u *AuthUseCase) CompleteRegistration(
 		}
 	}
 
-	// The configured address is given full access only while nobody holds it.
-	held := false
-	if u.cfg.SuperAdminEmail != "" {
-		if held, err = u.fullAccessHeld(ctx); err != nil {
-			return "", "", err
-		}
-	}
-
 	// Setup speaks the anti-enumeration ErrInvalidToken (never reveal a user
 	// existed behind the token) for both a read miss and a lost-race re-read miss;
 	// a row still present on the re-read yields ErrUserModified from the helper.
 	// mutateUserReturning owns the optimistic lock (snapshot BEFORE the mutation),
 	// so the touches of CompleteSetup can't leak into the guard.
 	tokenUserGone := authModel.ErrInvalidToken.WithError(errors.New("complete-registration: user behind setup token no longer exists")).Err()
-	promote := false
-	user, err := u.mutateUserReturning(ctx, userID, tokenUserGone, func(user *userModel.User) error {
-		// The address was proven before this set-up (the provider verified it, an admin invited it) or the link itself proves it
-		// (it went to the mailbox); read before CompleteSetup, which confirms the address for any link.
-		addressProven := linkProven || user.EmailConfirmed
-		// Every setup invariant (already-complete, ToS, login method) lives on the
-		// entity; the provider lookup runs lazily only when no password was set.
-		if err := user.CompleteSetup(firstName, lastName, hashedPassword, acceptedDocuments, u.cfg.RequiredDocuments(), func() (bool, error) {
-			return u.hasLinkedProvider(ctx, userID)
-		}, time.Now()); err != nil {
-			return err
-		}
-		// The designated super admin role goes only with a proven address, whatever kind of link finished the set-up: a link that
-		// somebody else handed over proves nothing about the mailbox, and a role must never follow the address alone.
-		if addressProven && !held && u.isDesignatedSuperAdmin(user.Email) {
-			promote = true
-		}
-		return nil
-	})
+	finish := func(ctx context.Context, users *userRepo.Repository) (userModel.User, error) {
+		return mutateUserIn(ctx, users, userID, tokenUserGone, func(user *userModel.User) error {
+			// Every setup invariant (already-complete, ToS, login method) lives on the
+			// entity; the provider lookup runs lazily only when no password was set.
+			return user.CompleteSetup(firstName, lastName, hashedPassword, acceptedDocuments, u.cfg.RequiredDocuments(), func() (bool, error) {
+				return u.hasLinkedProvider(ctx, userID)
+			}, time.Now())
+		})
+	}
+	// Full access goes only with the link of the first administrator, never with an address.
+	var user userModel.User
+	step := firstStepSetup
+	if link.FirstAdmin {
+		step = firstStepAdminLink
+		user, err = u.finishFirstAdmin(ctx, link, finish)
+	} else {
+		user, err = finish(ctx, u.users)
+	}
 	if err != nil {
 		return "", "", err
-	}
-
-	if promote {
-		if err = u.users.SetPlatformRole(ctx, user.ID, rbac.RoleSuperAdmin); err != nil {
-			return "", "", model.ErrPlatform.WithError(err).WithMessage("Failed to give full access to the designated account").Err()
-		}
 	}
 
 	// The link is spent: a second use (or a stolen copy) finds nothing.
@@ -257,7 +248,7 @@ func (u *AuthUseCase) CompleteRegistration(
 		return "", "", err
 	}
 	safeRedirect := u.resolveRedirect(redirect)
-	cookie, err := u.firstStepPassed(ctx, user.ID, firstStepSetup, safeRedirect, meta)
+	cookie, err := u.firstStepPassed(ctx, user.ID, step, safeRedirect, meta)
 	if err != nil {
 		return "", "", err
 	}

@@ -9,7 +9,7 @@ import { FormCard } from "@ui/page/FormPage"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 
-/** Loads the image registry settings and shows their card; loading and load errors fill the block. */
+/** Loads the image registry and shows its card; loading and load errors fill the block. */
 export function ImageRegistrySection() {
   const t = useT()
   const canWrite = useRole().can("platform.settings.write")

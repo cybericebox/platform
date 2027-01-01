@@ -33,6 +33,12 @@ describe("EventDateTimePicker", () => {
         expect(onValue).toHaveBeenLastCalledWith("2026-09-30T14:30");
     });
 
+    it("writes the month with a capital first letter and the year suffix in lower case", () => {
+        render(<Controlled initial="2026-12-29T14:30" onValue={vi.fn()} />);
+        fireEvent.click(screen.getByRole("button", {name: "Від"}));
+        expect(screen.getByText(/2026 р\.$/).textContent).toBe("Грудень 2026 р.");
+    });
+
     it("lets the time be set before a day is chosen (today)", () => {
         const onValue = vi.fn();
         render(<Controlled onValue={onValue} />);

@@ -3,6 +3,7 @@
 import type en from "../../messages/en.json"
 import {createElement, Fragment, type ReactNode} from "react"
 import {getLocale} from "@/utils/language"
+import {glue} from "@ui/i18n/shortWords"
 import {keepBrand} from "./brand"
 import {activeCatalog, type Catalog} from "./catalogs"
 
@@ -12,7 +13,7 @@ export type MessageVars = Record<string, string | number>
 
 /** A key in one catalog; the key itself if unknown. `{name}` placeholders are filled from `vars`, others are left as is. */
 export function translate(catalog: Catalog, key: string, vars?: MessageVars): string {
-  const message = catalog.messages[key] ?? key
+  const message = glue(catalog.messages[key] ?? key)
   if (!vars) return keepBrand(message)
   return keepBrand(message.replace(/\{(\w+)\}/g, (match, name: string) =>
     name in vars ? String(vars[name]) : match))

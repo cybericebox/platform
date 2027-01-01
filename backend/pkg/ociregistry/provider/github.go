@@ -88,33 +88,6 @@ func ownerPaths(account string) []string {
 	return []string{"/orgs/" + a, "/users/" + a}
 }
 
-func (g *gitHub) ListRepositories(ctx context.Context, account, token string) ([]string, error) {
-	var lastErr error
-	for _, owner := range ownerPaths(account) {
-		var out []string
-		err := g.paged(ctx, "list packages", token, g.base+owner+"/packages?package_type=container&per_page=100", func(b []byte) error {
-			var items []struct {
-				Name string `json:"name"`
-			}
-			if err := decode("list packages", b, &items); err != nil {
-				return err
-			}
-			for _, it := range items {
-				out = append(out, strings.ToLower(account+"/"+it.Name))
-			}
-			return nil
-		})
-		if err == nil {
-			return out, nil
-		}
-		if !isNotFound(err) {
-			return nil, err
-		}
-		lastErr = err
-	}
-	return nil, lastErr
-}
-
 func isNotFound(err error) bool { return errors.Is(err, ociregistry.ErrNotFound) }
 
 // DeleteTags deletes the package versions that carry the tags. A version is deleted only when every tag it

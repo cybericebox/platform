@@ -1,9 +1,7 @@
-// Package imageRegistryRepo is the repository of the platform image registry
-// settings (platform_images.go: the record of each image pushed to the platform registry; blob_pushes.go: the state of
-// the background image blob pushes (credential check results: the narrow SaveChecks / SaveCheck writes, apart from the
-// whole-row writes, so a periodic check never rewrites tokens); event_images.go: the read-side list of the images
-// an event's exercises use): one row (id is always true) written whole in one statement. Tokens
-// arrive and leave sealed; this package never sees a plaintext token.
+// Package imageRegistryRepo is the repository of what the platform keeps about its image registry: the last results of
+// checking its keys (one row, no key in it), platform_images.go: the record of each image pushed to the platform registry;
+// blob_pushes.go: the state of the background image blob pushes; event_images.go: the read-side list of the images an
+// event's exercises use. The registry itself is set by the environment of the server.
 package imageRegistryRepo
 
 import (
@@ -19,10 +17,9 @@ import (
 
 // Queries is the narrow slice of the sqlc Querier this repository needs.
 type Queries interface {
-	GetImageRegistrySettings(ctx context.Context) (postgres.ImageRegistrySetting, error)
-	UpsertImageRegistrySettings(ctx context.Context, arg postgres.UpsertImageRegistrySettingsParams) error
-	UpdateImageRegistryChecks(ctx context.Context, arg postgres.UpdateImageRegistryChecksParams) (int64, error)
-	DeleteImageRegistrySettings(ctx context.Context) error
+	GetImageRegistryChecks(ctx context.Context) (postgres.ImageRegistryCheck, error)
+	SaveImageRegistryChecks(ctx context.Context, arg postgres.SaveImageRegistryChecksParams) error
+	DeleteImageRegistryChecks(ctx context.Context) (int64, error)
 
 	GetEventByID(ctx context.Context, id uuid.UUID) (postgres.Event, error)
 
@@ -48,66 +45,33 @@ func New(q Queries) *Repository {
 	return &Repository{q: q}
 }
 
-// Get loads the settings. Not found propagates the raw repo error for the
-// caller to classify (repositoryTools.IsObjectNotFoundError).
-func (r *Repository) Get(ctx context.Context) (imageRegistryModel.Settings, error) {
-	row, err := r.q.GetImageRegistrySettings(ctx)
+// GetChecks loads the last results. Not found propagates the raw repo error for the caller to classify
+// (repositoryTools.IsObjectNotFoundError).
+func (r *Repository) GetChecks(ctx context.Context) (imageRegistryModel.Checks, error) {
+	row, err := r.q.GetImageRegistryChecks(ctx)
 	if err != nil {
-		return imageRegistryModel.Settings{}, err
+		return imageRegistryModel.Checks{}, err
 	}
-	pushCheck, _ := imageRegistryModel.ParseCheck(row.PushCheck) // a corrupt value reads as never checked
-	pullCheck, _ := imageRegistryModel.ParseCheck(row.PullCheck)
-	return imageRegistryModel.Settings{
-		Provider:            imageRegistryModel.Provider(row.Provider),
-		Account:             row.Account,
-		Repository:          row.Repository,
-		PushTokenCiphertext: row.PushTokenCiphertext,
-		PullTokenCiphertext: row.PullTokenCiphertext,
-		UpdatedAt:           row.UpdatedAt,
-		PushCheck:           pushCheck,
-		PullCheck:           pullCheck,
-	}, nil
+	push, _ := imageRegistryModel.ParseCheck(row.PushCheck) // a corrupt value reads as never checked
+	pull, _ := imageRegistryModel.ParseCheck(row.PullCheck)
+	return imageRegistryModel.Checks{Registry: row.Registry, Push: push, Pull: pull}, nil
 }
 
-// Save writes the whole settings row (created or replaced).
-func (r *Repository) Save(ctx context.Context, s imageRegistryModel.Settings) error {
-	push, err := s.PushCheck.Marshal()
+// SaveChecks writes the results whole (created or replaced).
+func (r *Repository) SaveChecks(ctx context.Context, c imageRegistryModel.Checks) error {
+	push, err := c.Push.Marshal()
 	if err != nil {
 		return err
 	}
-	pull, err := s.PullCheck.Marshal()
+	pull, err := c.Pull.Marshal()
 	if err != nil {
 		return err
 	}
-	return r.q.UpsertImageRegistrySettings(ctx, postgres.UpsertImageRegistrySettingsParams{
-		Provider:            string(s.Provider),
-		Account:             s.Account,
-		Repository:          s.Repository,
-		PushTokenCiphertext: s.PushTokenCiphertext,
-		PullTokenCiphertext: s.PullTokenCiphertext,
-		UpdatedAt:           s.UpdatedAt,
-		PushCheck:           push,
-		PullCheck:           pull,
-	})
+	return r.q.SaveImageRegistryChecks(ctx, postgres.SaveImageRegistryChecksParams{Registry: c.Registry, PushCheck: push, PullCheck: pull})
 }
 
-// SaveChecks writes the check results of the settings that were checked (identified by their UpdatedAt); false:
-// the settings were replaced or removed meanwhile and the results are dropped. This is the one narrow write next to
-// the whole-row Save: a periodic check must not rewrite the tokens it read.
-func (r *Repository) SaveChecks(ctx context.Context, checkedAt time.Time, push, pull imageRegistryModel.Check) (bool, error) {
-	pushRaw, err := push.Marshal()
-	if err != nil {
-		return false, err
-	}
-	pullRaw, err := pull.Marshal()
-	if err != nil {
-		return false, err
-	}
-	n, err := r.q.UpdateImageRegistryChecks(ctx, postgres.UpdateImageRegistryChecksParams{PushCheck: pushRaw, PullCheck: pullRaw, UpdatedAt: checkedAt})
+// DeleteChecks drops the results (no registry is set any more) and says whether there were any.
+func (r *Repository) DeleteChecks(ctx context.Context) (bool, error) {
+	n, err := r.q.DeleteImageRegistryChecks(ctx)
 	return n > 0, err
-}
-
-// Delete removes the settings; deleting absent settings is not an error.
-func (r *Repository) Delete(ctx context.Context) error {
-	return r.q.DeleteImageRegistrySettings(ctx)
 }

@@ -43,7 +43,8 @@ export default function RootLayout({
         {/* eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml */}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
-      <body>
+      {/* browser extensions put attributes of their own on the body; only the body is excused, not what is inside it */}
+      <body suppressHydrationWarning>
         <ChunkRecovery />
         <SkipLink />
         <DocumentLanguage />

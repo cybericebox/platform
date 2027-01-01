@@ -61,51 +61,10 @@ func hubServer(t *testing.T, r *rec, h http.HandlerFunc) *httptest.Server {
 	return s
 }
 
-func TestDockerHubListPaginates(t *testing.T) {
-	r := &rec{}
-	var srv *httptest.Server
-	srv = hubServer(t, r, func(w http.ResponseWriter, q *http.Request) {
-		if q.URL.Query().Get("page") == "2" {
-			_, _ = w.Write([]byte(`{"next":null,"results":[{"name":"c","namespace":"acme"}]}`))
-			return
-		}
-		fmt.Fprintf(w, `{"next":%q,"results":[{"name":"a","namespace":"acme"},{"name":"b","namespace":"acme"}]}`,
-			srv.URL+"/v2/namespaces/acme/repositories?page=2&page_size=100")
-	})
-	got, err := NewDockerHub(srv.URL, srv.Client()).ListRepositories(context.Background(), "acme", tok)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Join(got, ",") != "acme/a,acme/b,acme/c" {
-		t.Fatalf("got %v", got)
-	}
-	r.noTokenInURL(t)
-}
-
-func TestDockerHubForeignNextNotFollowed(t *testing.T) {
-	r := &rec{}
-	evil := &rec{}
-	es := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) { evil.add(q) }))
-	defer es.Close()
-	srv := hubServer(t, r, func(w http.ResponseWriter, q *http.Request) {
-		fmt.Fprintf(w, `{"next":%q,"results":[{"name":"a","namespace":"acme"}]}`, es.URL+"/steal")
-	})
-	_, err := NewDockerHub(srv.URL, srv.Client()).ListRepositories(context.Background(), "acme", tok)
-	if err == nil {
-		t.Fatal("expected error")
-	}
-	if len(evil.reqs) != 0 {
-		t.Fatalf("foreign host contacted: %v", evil.reqs)
-	}
-	if strings.Contains(err.Error(), tok) {
-		t.Fatal("token in error")
-	}
-}
-
 func TestDockerHubUnauthorized(t *testing.T) {
 	r := &rec{}
 	srv := hubServer(t, r, func(w http.ResponseWriter, q *http.Request) {})
-	_, err := NewDockerHub(srv.URL, srv.Client()).ListRepositories(context.Background(), "acme", "wrong")
+	err := NewDockerHub(srv.URL, srv.Client()).DeleteTags(context.Background(), "acme", "wrong", "acme/app", []string{"v1"})
 	if !errors.Is(err, ociregistry.ErrUnauthorized) {
 		t.Fatalf("got %v", err)
 	}
@@ -114,13 +73,13 @@ func TestDockerHubUnauthorized(t *testing.T) {
 func TestDockerHubRateLimitedAndUnreachable(t *testing.T) {
 	r := &rec{}
 	srv := hubServer(t, r, func(w http.ResponseWriter, q *http.Request) { w.WriteHeader(429) })
-	_, err := NewDockerHub(srv.URL, srv.Client()).ListRepositories(context.Background(), "acme", tok)
+	err := NewDockerHub(srv.URL, srv.Client()).DeleteTags(context.Background(), "acme", tok, "acme/app", []string{"v1"})
 	if !errors.Is(err, ociregistry.ErrRateLimited) {
 		t.Fatalf("got %v", err)
 	}
 	url := srv.URL
 	srv.Close()
-	_, err = NewDockerHub(url, http.DefaultClient).ListRepositories(context.Background(), "acme", tok)
+	err = NewDockerHub(url, http.DefaultClient).DeleteTags(context.Background(), "acme", tok, "acme/app", []string{"v1"})
 	if !errors.Is(err, ociregistry.ErrUnreachable) || strings.Contains(err.Error(), tok) {
 		t.Fatalf("got %v", err)
 	}
@@ -164,46 +123,6 @@ func ghServer(t *testing.T, r *rec, h http.HandlerFunc) *httptest.Server {
 	return s
 }
 
-func TestGitHubListOrgPaginates(t *testing.T) {
-	r := &rec{}
-	var srv *httptest.Server
-	srv = ghServer(t, r, func(w http.ResponseWriter, q *http.Request) {
-		if q.URL.Path != "/orgs/Acme/packages" {
-			w.WriteHeader(404)
-			return
-		}
-		if q.URL.Query().Get("page") == "2" {
-			_, _ = w.Write([]byte(`[{"name":"Sub/Tool"}]`))
-			return
-		}
-		w.Header().Set("Link", fmt.Sprintf(`<%s/orgs/Acme/packages?package_type=container&per_page=100&page=2>; rel="next"`, srv.URL))
-		_, _ = w.Write([]byte(`[{"name":"App"}]`))
-	})
-	got, err := NewGitHub(srv.URL, srv.Client()).ListRepositories(context.Background(), "Acme", tok)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Join(got, ",") != "acme/app,acme/sub/tool" {
-		t.Fatalf("got %v", got)
-	}
-	r.noTokenInURL(t)
-}
-
-func TestGitHubUserFallback(t *testing.T) {
-	r := &rec{}
-	srv := ghServer(t, r, func(w http.ResponseWriter, q *http.Request) {
-		if strings.HasPrefix(q.URL.Path, "/users/bob/packages") {
-			_, _ = w.Write([]byte(`[{"name":"x"}]`))
-			return
-		}
-		w.WriteHeader(404)
-	})
-	got, err := NewGitHub(srv.URL, srv.Client()).ListRepositories(context.Background(), "bob", tok)
-	if err != nil || len(got) != 1 || got[0] != "bob/x" {
-		t.Fatalf("got %v %v", got, err)
-	}
-}
-
 func TestGitHubForeignNextNotFollowed(t *testing.T) {
 	r := &rec{}
 	evil := &rec{}
@@ -213,7 +132,7 @@ func TestGitHubForeignNextNotFollowed(t *testing.T) {
 		w.Header().Set("Link", `<`+es.URL+`/steal>; rel="next"`)
 		_, _ = w.Write([]byte(`[{"name":"a"}]`))
 	})
-	_, err := NewGitHub(srv.URL, srv.Client()).ListRepositories(context.Background(), "acme", tok)
+	err := NewGitHub(srv.URL, srv.Client()).DeleteTags(context.Background(), "acme", tok, "acme/app", []string{"v1"})
 	if err == nil || len(evil.reqs) != 0 {
 		t.Fatalf("err=%v evil=%v", err, evil.reqs)
 	}
@@ -222,12 +141,12 @@ func TestGitHubForeignNextNotFollowed(t *testing.T) {
 func TestGitHubUnauthorizedAndRateLimit(t *testing.T) {
 	r := &rec{}
 	srv := ghServer(t, r, func(w http.ResponseWriter, q *http.Request) {})
-	_, err := NewGitHub(srv.URL, srv.Client()).ListRepositories(context.Background(), "acme", "bad")
+	err := NewGitHub(srv.URL, srv.Client()).DeleteTags(context.Background(), "acme", "bad", "acme/app", []string{"v1"})
 	if !errors.Is(err, ociregistry.ErrUnauthorized) {
 		t.Fatalf("got %v", err)
 	}
 	srv2 := ghServer(t, r, func(w http.ResponseWriter, q *http.Request) { w.WriteHeader(429) })
-	_, err = NewGitHub(srv2.URL, srv2.Client()).ListRepositories(context.Background(), "acme", tok)
+	err = NewGitHub(srv2.URL, srv2.Client()).DeleteTags(context.Background(), "acme", tok, "acme/app", []string{"v1"})
 	if !errors.Is(err, ociregistry.ErrRateLimited) {
 		t.Fatalf("got %v", err)
 	}
@@ -350,7 +269,7 @@ func TestGitHubRateLimit403(t *testing.T) {
 		w.Header().Set("X-RateLimit-Remaining", "0")
 		w.WriteHeader(403)
 	})
-	_, err := NewGitHub(srv.URL, srv.Client()).ListRepositories(context.Background(), "acme", tok)
+	err := NewGitHub(srv.URL, srv.Client()).DeleteTags(context.Background(), "acme", tok, "acme/app", []string{"v1"})
 	if !errors.Is(err, ociregistry.ErrRateLimited) {
 		t.Fatalf("remaining=0: got %v", err)
 	}
@@ -358,7 +277,7 @@ func TestGitHubRateLimit403(t *testing.T) {
 		w.Header().Set("Retry-After", "30")
 		w.WriteHeader(403)
 	})
-	_, err = NewGitHub(srv2.URL, srv2.Client()).ListRepositories(context.Background(), "acme", tok)
+	err = NewGitHub(srv2.URL, srv2.Client()).DeleteTags(context.Background(), "acme", tok, "acme/app", []string{"v1"})
 	if !errors.Is(err, ociregistry.ErrRateLimited) {
 		t.Fatalf("retry-after: got %v", err)
 	}
@@ -372,14 +291,14 @@ func TestRedirectToOtherHostRefused(t *testing.T) {
 	gh := ghServer(t, r, func(w http.ResponseWriter, q *http.Request) {
 		http.Redirect(w, q, es.URL+"/steal", http.StatusTemporaryRedirect)
 	})
-	if _, err := NewGitHub(gh.URL, gh.Client()).ListRepositories(context.Background(), "acme", tok); err == nil {
+	if err := NewGitHub(gh.URL, gh.Client()).DeleteTags(context.Background(), "acme", tok, "acme/app", []string{"v1"}); err == nil {
 		t.Fatal("expected error")
 	}
 	hub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
 		http.Redirect(w, q, es.URL+"/steal", http.StatusTemporaryRedirect)
 	}))
 	defer hub.Close()
-	if _, err := NewDockerHub(hub.URL, hub.Client()).ListRepositories(context.Background(), "acme", tok); err == nil {
+	if err := NewDockerHub(hub.URL, hub.Client()).DeleteTags(context.Background(), "acme", tok, "acme/app", []string{"v1"}); err == nil {
 		t.Fatal("expected error")
 	}
 	if len(evil.reqs) != 0 {

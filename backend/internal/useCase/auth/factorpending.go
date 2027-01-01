@@ -27,7 +27,8 @@ import (
 	secondFactorModel "github.com/cybericebox/platform/backend/internal/model/secondFactor"
 )
 
-// The first second factor of a platform super administrator is confirmed out of band: after the person proved the
+// The first second factor of a platform super administrator is confirmed out of band (but for the first administrator, see
+// firstFactorProof): after the person proved the
 // factor (the authenticator code, the passkey) it is held pending (second_factor_pending), and a one-time link goes to
 // the address of the account. Only following the link, on the same session, activates the factor and issues the
 // recovery codes; until then the account is still held at enrolment. Every other factor is activated at once.
@@ -70,26 +71,69 @@ func newConfirmToken() (string, error) {
 	return hex.EncodeToString(buf), nil
 }
 
-// needsMailboxConfirmation reports that the factor being added is the first one of a person who holds a right that
-// sleeps without a second factor: whoever has only their password must not wake such rights with a factor of their own,
-// so the mailbox confirms it. Without mail it fails loudly: a first factor that cannot be confirmed is not activated.
-func (u *AuthUseCase) needsMailboxConfirmation(ctx context.Context, userID uuid.UUID, factorsBefore int) (bool, error) {
+// factorProof is what a factor being added needs besides its own proof (the code, the passkey).
+type factorProof int
+
+const (
+	// proofNone: nothing more, the factor is activated at once.
+	proofNone factorProof = iota
+	// proofMailbox: the link mailed to the address of the account.
+	proofMailbox
+	// proofAdminLink: given already, by the link of the server command that set this very session up.
+	proofAdminLink
+)
+
+// firstFactorProof decides what confirms the factor being added. The first one of a person who holds a right that sleeps
+// without a second factor needs the mailbox: whoever has only their password must not wake such rights with a factor of
+// their own. Without mail it fails loudly: a first factor that cannot be confirmed is not activated.
+//
+// The one exception is the first administrator: the session that finished the set-up by the link of the server command
+// (IssueFirstAdminLink) confirms the first factor itself, once, within FirstAdminFactorTTL. That link is a stronger proof
+// than a letter, and a new server may have no mail yet. The permission is taken in the transaction of the change, so a
+// later factor, another session or a reset by the operator needs the mailbox again.
+func (u *AuthUseCase) firstFactorProof(ctx context.Context, tx factorTx, userID uuid.UUID, factorsBefore int) (factorProof, error) {
 	if factorsBefore != 0 {
-		return false, nil
+		return proofNone, nil
 	}
 	if u.accounts != nil {
 		holds, err := u.accounts.HoldsSecondFactorRight(ctx, userID)
 		if err != nil {
-			return false, model.ErrPlatform.WithError(err).WithMessage("Failed to check the rights of the account").Err()
+			return proofNone, model.ErrPlatform.WithError(err).WithMessage("Failed to check the rights of the account").Err()
 		}
 		if !holds {
-			return false, nil
+			return proofNone, nil
 		}
 	}
-	if u.notifier == nil {
-		return false, model.ErrPlatform.WithMessage("The second factor of this account needs mail to confirm it").Err()
+	sessionID, err := currentSession(ctx)
+	if err != nil {
+		return proofNone, err
 	}
-	return true, nil
+	taken, err := tx.factors.TakeFirstFactor(ctx, userID, sessionID, time.Now())
+	if err != nil {
+		return proofNone, model.ErrPlatform.WithError(err).WithMessage("Failed to check the session of the set-up").Err()
+	}
+	if taken {
+		// A factor another session holds for the mailbox is over: this one is the first.
+		if err = tx.factors.DeletePending(ctx, userID); err != nil {
+			return proofNone, model.ErrPlatform.WithError(err).WithMessage("Failed to drop the pending factor").Err()
+		}
+		return proofAdminLink, nil
+	}
+	if u.notifier == nil {
+		return proofNone, model.ErrPlatform.WithMessage("The second factor of this account needs mail to confirm it").Err()
+	}
+	return proofMailbox, nil
+}
+
+// journalAdminLinkProof writes in the transaction of the change what confirmed the first factor of the first
+// administrator: no such factor without its trace.
+func journalAdminLinkProof(ctx context.Context, tx factorTx, action secondFactorModel.JournalAction, userID uuid.UUID, reason string) error {
+	if err := tx.journal.RecordFactorEvent(ctx, secondFactorModel.JournalEvent{
+		Action: action, UserID: userID, At: time.Now(), Reason: reason,
+	}); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to journal the confirmed factor").Err()
+	}
+	return nil
 }
 
 // holdFirstFactor stores the pending factor in the transaction of the enrolment and returns the token of its link.

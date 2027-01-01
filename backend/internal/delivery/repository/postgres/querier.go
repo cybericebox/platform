@@ -558,7 +558,7 @@ type Querier interface {
 	DeleteFileReferencesBatch(ctx context.Context, arg DeleteFileReferencesBatchParams) (int64, error)
 	DeleteGoogleLinkTicket(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteImageBlobPush(ctx context.Context, digest string) error
-	DeleteImageRegistrySettings(ctx context.Context) error
+	DeleteImageRegistryChecks(ctx context.Context) (int64, error)
 	DeleteInAppTemplate(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteInfrastructureAgent(ctx context.Context, id uuid.UUID) (int64, error)
 	// Drops an archive chunk that cannot be read (its rows go with it from event_lab_archived_rows, so the raw rows it held
@@ -604,6 +604,8 @@ type Querier interface {
 	// Every code of the type issued to the user (the payload names the user): a
 	// password reset revokes the reset links still in the mailbox.
 	DeleteTemporalCodesForUser(ctx context.Context, arg DeleteTemporalCodesForUserParams) (int64, error)
+	// Every code of the type, whoever it was issued to: one link for the first administrator lives at a time.
+	DeleteTemporalCodesOfType(ctx context.Context, type_ int32) (int64, error)
 	// Removes a canonical Lab that never reached the agent and nothing else holds on to (no binding, no archive, no
 	// pin), with its objectives. The main statement counts the Lab row.
 	DeleteUnbornEventTeamLab(ctx context.Context, id uuid.UUID) (int64, error)
@@ -1019,7 +1021,7 @@ type Querier interface {
 	GetFirstEventLiveScreen(ctx context.Context, eventID uuid.UUID) (EventLiveScreen, error)
 	GetGoogleLinkTicket(ctx context.Context, arg GetGoogleLinkTicketParams) (GoogleLinkTicket, error)
 	GetImageBlobPush(ctx context.Context, digest string) (ImageBlobPush, error)
-	GetImageRegistrySettings(ctx context.Context) (ImageRegistrySetting, error)
+	GetImageRegistryChecks(ctx context.Context) (ImageRegistryCheck, error)
 	// Caller has already checked ActionWrite and the archive freeze for this ID.
 	GetImportTargetContext(ctx context.Context, id uuid.UUID) (GetImportTargetContextRow, error)
 	GetInAppTemplate(ctx context.Context, id uuid.UUID) (NotificationInAppTemplate, error)
@@ -3127,6 +3129,8 @@ type Querier interface {
 	// published content and file references; a following content PUT preserves
 	// the edited metadata, including across a concurrent first-draft insert.
 	SaveExerciseDraftIdentity(ctx context.Context, arg SaveExerciseDraftIdentityParams) (SaveExerciseDraftIdentityRow, error)
+	// The last results of the registry keys are one row (id is always true), written whole.
+	SaveImageRegistryChecks(ctx context.Context, arg SaveImageRegistryChecksParams) error
 	// A chunk of late rows: stored with its row ids, the archive cursor stays where it is.
 	SaveLateLabObservationArchive(ctx context.Context, arg SaveLateLabObservationArchiveParams) error
 	// What the driver of the check knows of a task. Whether the solving run is removed, and what it cost, has its own query.
@@ -3295,6 +3299,9 @@ type Querier interface {
 	SupersedeEventExercise(ctx context.Context, arg SupersedeEventExerciseParams) (int64, error)
 	// A member who joins a team that has already answered a requirement of the team gets its state.
 	SyncEventFormDeliveryFromTeam(ctx context.Context, arg SyncEventFormDeliveryFromTeamParams) (int64, error)
+	// Takes the permission of the session that finished the set-up of the first administrator to confirm the first factor
+	// without a letter. It works once, for this person and session, until its time, and never for an account that had a factor.
+	TakeSessionFirstFactor(ctx context.Context, arg TakeSessionFirstFactorParams) (int64, error)
 	TearDownEventStandRollout(ctx context.Context, arg TearDownEventStandRolloutParams) error
 	// A time only. The write is skipped while the stored time is under a minute
 	// old, so a burst of requests costs one row update.
@@ -3388,10 +3395,6 @@ type Querier interface {
 	// The throttled progress write of a running import: a narrow write, so it never races the outcome write; a job that
 	// has ended or restarted (zero rows) keeps its outcome.
 	UpdateExerciseImportJobProgress(ctx context.Context, arg UpdateExerciseImportJobProgressParams) (int64, error)
-	// The periodic check result, written apart from the settings (the narrow-query exception, like the batched
-	// last_seen): only while the settings are still the ones that were checked (updated_at), so a result for a
-	// token that was replaced meanwhile is dropped.
-	UpdateImageRegistryChecks(ctx context.Context, arg UpdateImageRegistryChecksParams) (int64, error)
 	UpdateInAppTemplate(ctx context.Context, arg UpdateInAppTemplateParams) (NotificationInAppTemplate, error)
 	// What an admin may change after enrollment: the label, the order, the switch and the server CA. The
 	// endpoint identifies the agent (and its certificate), so it never changes.
@@ -3463,9 +3466,6 @@ type Querier interface {
 	UpsertFairplayFinding(ctx context.Context, arg UpsertFairplayFindingParams) (uuid.UUID, error)
 	// The whole push state of one blob in one statement (queued, failed).
 	UpsertImageBlobPush(ctx context.Context, arg UpsertImageBlobPushParams) error
-	// The settings are one row (id is always true): the whole entity is written in
-	// one statement. Timestamps come from the domain.
-	UpsertImageRegistrySettings(ctx context.Context, arg UpsertImageRegistrySettingsParams) error
 	// The addresses the laboratory saw participants at (web, console, vpn). sightings is [{user_id,surface,address,first_ms,last_ms}],
 	// one entry per (user, surface, address); the event and the team are the context of the whole call. A repeat only widens the
 	// seen interval, so a page that is read twice counts once. A person whose personal data is gone (or who is unknown) is skipped.

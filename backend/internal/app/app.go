@@ -112,6 +112,12 @@ func Run(cfg *config.Config) {
 	// The agents report what a node profile adds to a pod; the policy (shared by value) reads it.
 	resourcesPolicy.Overheads = resourcesModel.NewProfileOverheads()
 
+	// The image registry was validated with the configuration; whether its keys work is checked in the background.
+	imageRegistry, err := cfg.Infrastructure.ImageRegistry.Settings()
+	if err != nil {
+		log.Fatal().Err(err).Msg("Invalid image registry settings")
+	}
+
 	// ── sessions ──
 	// The cookie is the session: it is decrypted with this key and trusted while its session is not in the
 	// revocation set every replica polls. The set is loaded before the replica serves.
@@ -143,6 +149,7 @@ func Run(cfg *config.Config) {
 		Token:              cls.tokenClient,
 		Password:           cls.passwordClient,
 		AuthConfig:         cfg.Auth,
+		ImageRegistry:      imageRegistry,
 		Sessions:           sessions,
 		MediaConfig:        cfg.Media,
 		LabLifecycleConfig: cfg.LabLifecycle,
@@ -302,10 +309,6 @@ func Run(cfg *config.Config) {
 
 	if err := startupdefaults.Seed(ctx, repo.Queries); err != nil {
 		log.Error().Err(err).Msg("Failed to seed the startup notification defaults")
-	}
-	// ── bootstrap: promote designated super-admin if the account already exists ──
-	if err := ucs.PromoteSuperAdminIfDesignated(ctx); err != nil {
-		log.Error().Err(err).Msg("Failed to promote designated super admin")
 	}
 	// job worker registry
 	wr := jobsRegistry.NewWorkerRegistry(ucs, true, cfg.Exercise.LabSweepInterval, cfg.LabLifecycle.Interval)

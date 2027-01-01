@@ -23,7 +23,7 @@ const (
 // CollectUnusedTags removes the platform registry tags no exercise version (draft, published, any status)
 // references and that were uploaded more than a day ago, then drops their records; the registry collects the
 // unused layers itself. It also drops the blob push states older than a week. It returns how many tags it
-// removed. Not configured (no settings, no cipher): nothing to do. A provider failure keeps that row for the next
+// removed. No registry set, or a write key that is no key: nothing to do. A provider failure keeps that row for the next
 // pass and does not stop the others; the tags of one digest are removed together, and a package version that
 // also carries tags of other rows waits until those go too. A digest with a tag that another digest's row also maps
 // is never collected (the list, the re-check and the conditional row delete all skip it): its tags are not sent to
@@ -35,11 +35,8 @@ func (u *ImageRegistryUseCase) CollectUnusedTags(ctx context.Context, now time.T
 		log.Debug().Int64("count", n).Msg("image registry: dropped stale blob push states")
 	}
 
-	s, token, err := u.platformToken(ctx, true)
-	if err != nil {
-		return 0, err
-	}
-	if token == "" {
+	s := u.settings
+	if !s.Configured() || s.PushKey.Malformed() {
 		return 0, nil
 	}
 	adapter := u.adapter(s.Provider)
@@ -83,7 +80,7 @@ func (u *ImageRegistryUseCase) CollectUnusedTags(ctx context.Context, now time.T
 			continue
 		}
 		// A row can exist whose tag was never pushed (the record precedes the manifest push): an absent tag is gone.
-		derr := adapter.DeleteTags(ctx, s.Account, token, s.Repository, tags[digest])
+		derr := adapter.DeleteTags(ctx, s.Account, s.PushKey.Reveal(), s.Repository, tags[digest])
 		switch {
 		case derr == nil, errors.Is(derr, ociregistry.ErrNotFound):
 		case errors.Is(derr, provider.ErrTagShared):

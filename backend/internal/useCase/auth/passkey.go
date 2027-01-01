@@ -344,6 +344,7 @@ func (u *AuthUseCase) FinishPasskeyRegistration(
 	var stored passkeyModel.Passkey
 	var codes []string
 	var pendingToken string
+	var proof factorProof
 	// One transaction with the account row locked: "first factor" is decided where the key is inserted, so two
 	// concurrent registrations cannot both think they are first (or both skip the recovery codes).
 	err = u.inFactorChange(ctx, userID, func(ctx context.Context, tx factorTx) error {
@@ -366,11 +367,11 @@ func (u *AuthUseCase) FinishPasskeyRegistration(
 			Name:           name,
 			CreatedAt:      time.Now(),
 		}
-		mailbox, sErr := u.needsMailboxConfirmation(ctx, userID, factorsBefore)
-		if sErr != nil {
+		var sErr error
+		if proof, sErr = u.firstFactorProof(ctx, tx, userID, factorsBefore); sErr != nil {
 			return sErr
 		}
-		if mailbox {
+		if proof == proofMailbox {
 			// The first factor of a super administrator waits for the confirmation from the mailbox; it is stored
 			// only when the link is followed.
 			stored = key
@@ -402,6 +403,10 @@ func (u *AuthUseCase) FinishPasskeyRegistration(
 				return sErr
 			}
 		}
+		if proof == proofAdminLink {
+			return journalAdminLinkProof(ctx, tx, secondFactorModel.ActionPasskeyAdded, userID,
+				stored.ID.String()+"; "+secondFactorModel.ReasonFirstAdminPasskey)
+		}
 		return nil
 	})
 	if err != nil {
@@ -414,7 +419,9 @@ func (u *AuthUseCase) FinishPasskeyRegistration(
 		}
 		return stored, nil, view, nil
 	}
-	u.journal(ctx, secondFactorModel.ActionPasskeyAdded, userID, stored.ID.String())
+	if proof != proofAdminLink { // journaled with the change
+		u.journal(ctx, secondFactorModel.ActionPasskeyAdded, userID, stored.ID.String())
+	}
 	u.noticeFactorChange(ctx, userID, factorAdded)
 	return stored, codes, nil, nil
 }

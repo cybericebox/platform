@@ -10,7 +10,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/useCase/keyrotation"
 )
 
-const usage = "usage: daemon [admin-link | admin-reset-factor | recompute-lab-telemetry <event id or tag> [--force] | erase-lab-telemetry <user id> | keys status [--strict] | keys check [<family> <key id>] | keys reencrypt <family> [--dry-run] [--yes] [--expect-key <id>]]"
+const usage = "usage: daemon [admin-link <e-mail> | admin-reset-factor <e-mail> | recompute-lab-telemetry <event id or tag> [--force] | erase-lab-telemetry <user id> | keys status [--strict] | keys check [<family> <key id>] | keys reencrypt <family> [--dry-run] [--yes] [--expect-key <id>]]"
 
 func main() {
 	args := os.Args[1:]
@@ -21,17 +21,17 @@ func main() {
 		return
 	}
 	switch {
-	case len(args) == 1 && args[0] == "admin-link":
+	case len(args) == 2 && args[0] == "admin-link":
 		cfg := config.MustGetConfig()
 		config.SetupLogger(cfg)
-		if err := app.RunAdminLink(context.Background(), cfg, os.Stdout); err != nil {
+		if err := app.RunAdminLink(context.Background(), cfg, args[1], os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "admin-link:", err)
 			os.Exit(1)
 		}
-	case len(args) == 1 && args[0] == "admin-reset-factor":
+	case len(args) == 2 && args[0] == "admin-reset-factor":
 		cfg := config.MustGetConfig()
 		config.SetupLogger(cfg)
-		if err := app.RunAdminResetFactor(context.Background(), cfg, os.Stdout); err != nil {
+		if err := app.RunAdminResetFactor(context.Background(), cfg, args[1], os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "admin-reset-factor:", err)
 			os.Exit(1)
 		}

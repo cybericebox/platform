@@ -1,6 +1,6 @@
 "use client"
 
-// The state pictures of every frontend (404, no access, server unavailable, load failed, mail sent, confirm it is you, empty section, nothing found).
+// The state pictures of every frontend (404, no access, server unavailable, load failed, dead link, mail sent, confirm it is you, empty section, nothing found).
 // Decorative thin-line drawings: each moving part is its own <svg> layer and all motion is in state-pictures.css
 // (transform / opacity / stroke-dashoffset). No text, no dependencies, no inline styles.
 
@@ -212,6 +212,40 @@ export function LoadErrorPicture({ small = false, className }: { small?: boolean
         </Ly>
         <Ly className="got">{bars.map((w, i) => <rect key={w} x={132} y={146 + i * 17} width={w} height={6} rx={3} className="gotbar" />)}</Ly>
       </div>
+    </Picture>
+  )
+}
+
+/* A link that no longer works (invalid, used, expired): a chain torn in the middle, the last link of one half is open.
+   The halves come together, touch and spring back. A load that failed is the torn page, never this.
+   A link seen from the front and a link seen from its edge take turns, each drawn from its own left end. */
+const FRONT_LINK = "M22-22H56a22 22 0 0 1 0 44H22a22 22 0 0 1 0-44ZM22-12a12 12 0 0 0 0 24H56a12 12 0 0 0 0-24Z"
+const OPEN_LINK = "M22-22H56a22 22 0 0 1 0 44H22C12 22 4 19.5-5 15.5L-1.5 5.9C5 9.1 13 12 22 12H56a12 12 0 0 0 0-24H22C13-12 5-9.1-1.5-5.9L-5-15.5C4-19.5 12-22 22-22Z"
+const EDGE_LINK = "M9.5-9.5H54.5a9.5 9.5 0 0 1 0 19H9.5a9.5 9.5 0 0 1 0-19ZM9.5-3a3 3 0 0 0 0 6H54.5a3 3 0 0 0 0-6Z"
+const SPARKS = ["M-1-27v-12M-15-24l-6-10M13-24l6-10", "M-1 27v12M-15 24l-6 10M13 24l6 10"]
+const ALONG = "translate(180 115) rotate(-24)"
+
+const Link = ({ x, d }: { x: number; d: string }) => <path transform={`translate(${x} 0)`} d={d} className="body" fillRule="evenodd" />
+
+/* One half, from the break outwards. A front link passes through the edge links: over their far side and under the near
+   one, which is drawn once more on top, cut to itself by its own viewport. */
+function ChainHalf({ front, open, edges }: { front?: number; open?: boolean; edges: number[] }) {
+  return (
+    <>
+      {edges.map((x) => <Link key={x} x={x} d={EDGE_LINK} />)}
+      {open && <Link x={11} d={OPEN_LINK} />}
+      {front !== undefined && <Link x={front} d={FRONT_LINK} />}
+      {edges.map((x) => <svg key={x} x={x - 2} y={2.35} width={68} height={9} viewBox="-2 2.35 68 9"><path d={EDGE_LINK} className="body" fillRule="evenodd" /></svg>)}
+    </>
+  )
+}
+
+export function DeadLinkPicture({ className }: { className?: string }) {
+  return (
+    <Picture name="deadlink" className={className}>
+      <Ly className="chain c0"><g transform={`${ALONG} scale(-1 1)`}><ChainHalf edges={[11, 122.4]} front={59.7} /></g></Ly>
+      <Ly className="chain c1"><g transform={ALONG}><ChainHalf open edges={[73.7]} front={122.4} /></g></Ly>
+      <Ly className="sparks"><g transform={ALONG}>{SPARKS.map((d) => <path key={d} d={d} className="red" />)}</g></Ly>
     </Picture>
   )
 }

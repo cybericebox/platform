@@ -23,4 +23,10 @@ describe("AuthSidePanel footer line", () => {
     expect(html).toContain("cfg-privacy")
     expect(html).toContain("cfg-terms")
   })
+
+  it("ends with the copyright, under the links and the switches", () => {
+    const at = (part: string) => html.indexOf(part)
+    expect(at("cfg-footer-links")).toBeLessThan(at('role="radiogroup"'))
+    expect(at('role="radiogroup"')).toBeLessThan(at("cfg-ice-support-off"))
+  })
 })

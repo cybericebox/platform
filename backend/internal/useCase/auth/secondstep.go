@@ -33,6 +33,8 @@ const (
 	firstStepPassword = "password"
 	firstStepGoogle   = "google"
 	firstStepSetup    = "setup"
+	// firstStepAdminLink is the set-up finished by the link of the first administrator (IssueFirstAdminLink).
+	firstStepAdminLink = "admin-link"
 )
 
 // SecondStepRequired is how a first step answers for an account with a second factor: no session yet.
@@ -72,6 +74,11 @@ func (u *AuthUseCase) firstStepPassed(
 		return "", err
 	}
 	if !has {
+		if firstStep == firstStepAdminLink {
+			// Only this session, and only for a short time, confirms the first factor without a letter.
+			cookie, _, sErr := u.openSession(ctx, userID, meta, secondFactorModel.FirstAdminFactorTTL)
+			return cookie, sErr
+		}
 		return u.createSession(ctx, userID, meta)
 	}
 	mark, err := u.createTemporalCodeTTL(ctx, temporalCodeModel.SignInSecondStepCodeType,

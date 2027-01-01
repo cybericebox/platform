@@ -1,5 +1,7 @@
 "use client";
 
+import { ownEscape } from "@ui/controls/own-escape";
+import { unglue } from "@ui/i18n/shortWords";
 import { SearchInput } from "@ui/table/search-input"
 import { useT } from "@host/i18n/useT"
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
@@ -59,7 +61,7 @@ export function VariablePickerMenu({ variables, onSelect, onClose, values, initi
     const needle = query.trim().toLowerCase();
     if (!needle) return entries;
     return entries.filter(({ variable, label }) =>
-      [label, variable.name, variable.description ?? ""].some((text) => text.toLowerCase().includes(needle)),
+      [label, variable.name, variable.description ?? ""].some((text) => unglue(text).toLowerCase().includes(needle)),
     );
   }, [entries, query]);
 
@@ -90,6 +92,7 @@ export function VariablePickerMenu({ variables, onSelect, onClose, values, initi
 
   return (
     <div
+      {...ownEscape}
       className={cn(
         "z-(--ib-z-popover,50) flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-xl border border-(--ib-control) bg-(--ib-raised) p-2 text-(--ib-ink)",
         className,

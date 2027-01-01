@@ -27,8 +27,6 @@ func TestBuildersGiveTheStringsTheStoredDataWasSealedWith(t *testing.T) {
 		"smtp":            {secretctx.SMTPPassword(id), "mail.smtp:00000000-0000-4000-8000-000000000001"},
 		"agent key":       {secretctx.AgentSecret(id, "key"), "infra.agent:00000000-0000-4000-8000-000000000001:key"},
 		"agent access":    {secretctx.AgentSecret(id, "access"), "infra.agent:00000000-0000-4000-8000-000000000001:access"},
-		"registry push":   {[]byte(secretctx.RegistryPush), "image-registry:push"},
-		"registry pull":   {[]byte(secretctx.RegistryPull), "image-registry:pull"},
 		"vpn event":       {secretctx.VPNConfig(user, "event", uuid.NullUUID{UUID: ref, Valid: true}), "vpn-config:00000000-0000-4000-8000-000000000004:event:00000000-0000-4000-8000-000000000005"},
 		"vpn test":        {secretctx.VPNConfig(user, "test", uuid.NullUUID{}), "vpn-config:00000000-0000-4000-8000-000000000004:test:"},
 		"exercise env":    {secretctx.ExerciseEnv(id, "web", "DB_PASS"), "exercise-env:00000000-0000-4000-8000-000000000001:web:DB_PASS"},
@@ -66,10 +64,6 @@ func contextOf(t *testing.T, name string, in map[string]string) []byte {
 		return secretctx.AgentSecret(id("id"), "key")
 	case "agent-access":
 		return secretctx.AgentSecret(id("id"), "access")
-	case "registry-push":
-		return []byte(secretctx.RegistryPush)
-	case "registry-pull":
-		return []byte(secretctx.RegistryPull)
 	case "vpn-event":
 		return secretctx.VPNConfig(id("user"), in["scope"], uuid.NullUUID{UUID: id("ref"), Valid: true})
 	case "vpn-test":
@@ -99,7 +93,7 @@ func TestCiphertextsSealedBeforeTheMoveOpenWithTheBuilders(t *testing.T) {
 	var file fixtureFile
 	require.NoError(t, json.Unmarshal(raw, &file))
 	require.Equal(t, "485211d9", file.GeneratedFrom)
-	require.GreaterOrEqual(t, len(file.Fixtures), 13)
+	require.GreaterOrEqual(t, len(file.Fixtures), 11)
 	cipher, err := secret.New(file.Key)
 	require.NoError(t, err)
 
@@ -111,7 +105,7 @@ func TestCiphertextsSealedBeforeTheMoveOpenWithTheBuilders(t *testing.T) {
 		require.Equal(t, f.Plaintext, string(plain), f.Name)
 	}
 	// every builder of the package is covered by a fixture
-	for _, name := range []string{"smtp", "agent-key", "agent-access", "registry-push", "registry-pull", "vpn-event",
+	for _, name := range []string{"smtp", "agent-key", "agent-access", "vpn-event",
 		"vpn-test", "exercise-env", "notify-payload", "auth-delivery", "archive-import-password", "archive-export-password", "session-ticket"} {
 		require.True(t, seen[name], "no fixture for %s", name)
 	}

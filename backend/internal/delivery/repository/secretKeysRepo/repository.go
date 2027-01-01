@@ -109,18 +109,6 @@ WHERE client_key_ciphertext <> '' OR access_private_key_ciphertext <> ''`,
 		})
 }
 
-// RegistrySettings visits the sealed push and pull tokens of the image registry settings (one row at most).
-func (r *Repository) RegistrySettings(ctx context.Context, visit func(push, pull string) error) error {
-	return r.each(ctx, `SELECT push_token_ciphertext, pull_token_ciphertext FROM image_registry_settings`,
-		func(row interface{ Scan(...any) error }) error {
-			var push, pull string
-			if err := row.Scan(&push, &pull); err != nil {
-				return err
-			}
-			return visit(push, pull)
-		})
-}
-
 // VPNConfigs visits the sealed VPN client configs (user_vpn_configs.config).
 func (r *Repository) VPNConfigs(ctx context.Context, visit func(userID uuid.UUID, scope string, scopeRef uuid.NullUUID, ciphertext string) error) error {
 	return r.each(ctx, `SELECT user_id, scope, scope_ref, config FROM user_vpn_configs WHERE config <> ''`,

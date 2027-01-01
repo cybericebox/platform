@@ -56,6 +56,6 @@ html[data-cfg-cookies-url=""] .cb-consent__short{display:none}
 html:not([data-cfg-cookies-url]) .cb-consent__full,
 html[data-cfg-cookies-url=""] .cb-consent__full{display:inline}
 
-/* "Cookie settings": a button that reads as a footer link */
-.cb-consent-link{padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+/* "Cookie settings": reads as the footer links beside it */
+.cb-consent-link{padding:0;border:0;background:none;font:inherit;cursor:pointer}
 .cb-consent-link:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px}

@@ -55,7 +55,6 @@ DELETE /api/notifications/templates/email/:id
 DELETE /api/notifications/templates/email/block-presets/:id
 DELETE /api/notifications/templates/inapp/:id
 DELETE /api/settings/archive-limits
-DELETE /api/settings/image-registry
 DELETE /api/settings/node-profiles
 DELETE /api/settings/retention
 DELETE /api/settings/test-runs
@@ -374,7 +373,6 @@ PUT /api/notifications/templates/email/block-presets/:id
 PUT /api/notifications/templates/inapp/:id
 PUT /api/settings/:key
 PUT /api/settings/archive-limits
-PUT /api/settings/image-registry
 PUT /api/settings/node-profiles
 PUT /api/settings/retention
 PUT /api/settings/test-runs

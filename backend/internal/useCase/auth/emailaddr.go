@@ -28,10 +28,3 @@ func parseEmail(raw string) (string, error) {
 	}
 	return email, nil
 }
-
-// isDesignatedSuperAdmin reports whether email is the configured
-// SUPER_ADMIN_EMAIL, compared on the normalized spelling.
-func (u *AuthUseCase) isDesignatedSuperAdmin(email string) bool {
-	designated := normalizeEmail(u.cfg.SuperAdminEmail)
-	return designated != "" && normalizeEmail(email) == designated
-}

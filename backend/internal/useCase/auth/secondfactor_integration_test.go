@@ -87,13 +87,15 @@ type factorEnv struct {
 	session uuid.UUID
 }
 
-func (e *factorEnv) newUC() *auth.AuthUseCase {
+func (e *factorEnv) newUC() *auth.AuthUseCase { return e.newUCWith(e.mail) }
+
+func (e *factorEnv) newUCWith(notifier auth.INotifier) *auth.AuthUseCase {
 	uc := auth.NewAuthUseCase(auth.Dependencies{
 		Repo:     e.db.Queries,
 		Accounts: rights.NewAccounts(rights.NewChecker(rightsRepo.New(e.db.Queries), rights.FactorsOff, nil), rightsRepo.New(e.db.Queries)),
 		Token:    token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"}),
 		Password: password.New(password.Config{HashCost: 4}),
-		Notifier: e.mail,
+		Notifier: notifier,
 		Sessions: testSessions(e.t),
 		Config: config.AuthConfig{
 			SessionIdleTTL: time.Hour, TemporalCodeTTL: time.Hour, SignupSetupTokenTTL: time.Hour,

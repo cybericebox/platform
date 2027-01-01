@@ -8,7 +8,9 @@ import (
 
 // Error-code convention: see internal/model/auth/errors.go. Enforced by
 // `mise run lint:errors`. Vars without a call site yet are used by the later
-// image-registry layers (settings, upload, availability use cases).
+// image-registry layers (upload, availability use cases).
+//
+// Retired with the settings form, never to be used again: 4, 8, 11, 12, 13, 34, 35, 36.
 //
 // ImageRegistryObjectCode — next free detail code: 37
 var (
@@ -20,25 +22,12 @@ var (
 	// ErrImagesUnavailable: deploy refusal when an image cannot be pulled.
 	ErrImagesUnavailable = err.ErrConflict.WithObjectCode(model.ImageRegistryObjectCode).
 				WithMessage("Image unavailable").WithDetailCode(3)
-	ErrInvalidSettings = err.ErrInvalidData.WithObjectCode(model.ImageRegistryObjectCode).
-				WithMessage("Invalid image registry settings").WithDetailCode(4)
 	ErrInvalidPlatformRef = err.ErrInvalidData.WithObjectCode(model.ImageRegistryObjectCode).
 				WithMessage("Invalid platform image reference").WithDetailCode(5)
-	// ErrSecretsKeyMissing: PlatformCipher is unset, so the platform registry tokens cannot be sealed.
-	ErrSecretsKeyMissing = err.ErrConflict.WithObjectCode(model.ImageRegistryObjectCode).
-				WithMessage("Secret storage is not configured: registry tokens cannot be saved").WithDetailCode(8)
 	ErrInvalidImageArchive = err.ErrInvalidData.WithObjectCode(model.ImageRegistryObjectCode).
 				WithMessage("Invalid image archive").WithDetailCode(9)
 	ErrImageTooLarge = err.ErrInvalidData.WithObjectCode(model.ImageRegistryObjectCode).
 				WithMessage("The image archive is too large").WithDetailCode(10)
-	// ErrPushTokenRequired: the first save (or a new provider account) needs a push token.
-	ErrPushTokenRequired = err.ErrInvalidData.WithObjectCode(model.ImageRegistryObjectCode).
-				WithMessage("Enter the registry token").WithDetailCode(11)
-	ErrInvalidRepositoryListing = err.ErrInvalidData.WithObjectCode(model.ImageRegistryObjectCode).
-					WithMessage("Choose the provider and enter the account name").WithDetailCode(12)
-	// ErrConflictingPullToken: a new pull token and "remove the pull token" in one save.
-	ErrConflictingPullToken = err.ErrInvalidData.WithObjectCode(model.ImageRegistryObjectCode).
-				WithMessage("Either enter a new pull token or remove it, not both").WithDetailCode(13)
 	// ErrBlobDigestMismatch: the upload's size is not the blob's the client named; nothing is pushed (a wrong
 	// sha256 is found by the background push: state failed, reason digest_mismatch).
 	ErrBlobDigestMismatch = err.ErrInvalidData.WithObjectCode(model.ImageRegistryObjectCode).
@@ -86,28 +75,16 @@ var (
 	ErrDeviceImageInvalid = err.ErrInvalidData.WithObjectCode(model.ImageRegistryObjectCode).
 				WithMessage("The device image is not a valid image reference").WithDetailCode(31)
 	// ErrRegistryAccessDenied: the registry answered, but refused the platform token (401/403 on the token or the
-	// repository). Not an outage: retrying cannot help until an admin fixes the token in the platform panel. The
-	// public context "token" names which token was refused ("push" or "pull"), never its value; "reason" is
+	// repository). Not an outage: retrying cannot help until the key in the environment of the server is replaced. The
+	// public context "token" names which key was refused ("push" or "pull"), never its value; "reason" is
 	// "unauthorized" (the same Reason the availability checks use).
 	ErrRegistryAccessDenied = err.ErrConflict.WithObjectCode(model.ImageRegistryObjectCode).
-				WithMessage("The image registry refused the platform token: check the registry token in the platform panel").WithDetailCode(32)
+				WithMessage("The image registry refused the key of the platform: check the key set for the server").WithDetailCode(32)
 	// ErrImagePinFailed: an import could not fix an image reference by digest, because its registry did not give the
 	// digest of the manifest. Public context "image" (the reference as written) and "reason" (not_found,
 	// unauthorized, unreachable, unsupported: the Service* reasons of the image checks).
 	ErrImagePinFailed = err.ErrConflict.WithObjectCode(model.ImageRegistryObjectCode).
 				WithMessage("The image cannot be fixed by its digest: the registry did not return it").WithDetailCode(33)
-	// ErrInvalidServiceAccountKey: a token of the Google provider is not the JSON key of a service account. Public
-	// context "token" names which one ("push" or "pull"), never its value.
-	ErrInvalidServiceAccountKey = err.ErrInvalidData.WithObjectCode(model.ImageRegistryObjectCode).
-					WithMessage("The key is not the JSON key of a service account").WithDetailCode(34)
-	// ErrInvalidAccessKey: a token of the Amazon provider is not a long-term access key with its secret. Public context
-	// "token" names which one, as above.
-	ErrInvalidAccessKey = err.ErrInvalidData.WithObjectCode(model.ImageRegistryObjectCode).
-				WithMessage("The key is not an AWS access key ID with its secret access key").WithDetailCode(35)
-	// ErrPullPasswordTooLong: the registry gives the pull key a password no lab would take (MaxPullPasswordBytes; AWS sets
-	// no limit on its length).
-	ErrPullPasswordTooLong = err.ErrConflict.WithObjectCode(model.ImageRegistryObjectCode).
-				WithMessage("The registry gives this key a password longer than the laboratory accepts").WithDetailCode(36)
 )
 
 // ContextReason is the public error context of ErrRegistryUnavailable naming

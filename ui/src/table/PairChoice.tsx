@@ -2,6 +2,7 @@
 
 // One field that takes values in and out at the same time (tags): a click takes a value in, the second excludes it, the
 // third clears. The state is said in words for a screen reader, the mark is for the eye.
+import { unglue } from "@ui/i18n/shortWords"
 import { HoverTooltip } from "@ui/controls/hover-tooltip"
 import { Segmented } from "@ui/controls/segmented"
 import { useState } from "react"
@@ -24,7 +25,7 @@ export function PairChoice({ label, options, value, onChange, emptyText, state: 
   const [said, setSaid] = useState("")  // What was chosen before the list opened stands first; a click never moves a row.
   const [first] = useState(() => new Set([...include, ...exclude]))
   const needle = find.trim().toLowerCase()
-  const fitting = options.filter((option) => option.label.toLowerCase().includes(needle)).sort((a, b) => Number(first.has(b.value)) - Number(first.has(a.value)))
+  const fitting = options.filter((option) => unglue(option.label).toLowerCase().includes(needle)).sort((a, b) => Number(first.has(b.value)) - Number(first.has(a.value)))
   const long = options.length > SHORT_LIST
   const shown = long ? fitting.slice(0, Math.max(SHORT_LIST, needle ? SEARCHED_LIST : first.size)) : fitting
   const stateOf = (item: string) => include.includes(item) ? "in" : exclude.includes(item) ? "out" : "none"

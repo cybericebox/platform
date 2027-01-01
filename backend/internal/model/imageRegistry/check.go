@@ -81,6 +81,12 @@ func (c *Check) Apply(o Outcome, now time.Time) Transition {
 	return TransitionNone
 }
 
+// Checks are the last results of both keys of one registry (Settings.Reference). Without a read key Pull is empty.
+type Checks struct {
+	Registry   string
+	Push, Pull Check
+}
+
 func (c Check) Marshal() ([]byte, error) { return json.Marshal(c) }
 
 // ParseCheck reads a stored check. A missing or unreadable value is the unknown state: stored rows are forgiven.

@@ -1,5 +1,6 @@
 "use client";
 
+import {unglue} from "@ui/i18n/shortWords";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type MutableRefObject} from "react";
 import * as Popover from "@radix-ui/react-popover";
@@ -74,7 +75,7 @@ export function InPlaceBar({catalog, target, missing, onAdd}: {catalog: ContentV
     const t = useT()
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState("");
-    const found = catalog.filter(variable => `${variable.label} ${variable.name}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+    const found = catalog.filter(variable => unglue(`${variable.label} ${variable.name}`).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
     return <div className="event-in-place__bar" data-in-place-bar>
         {/* More than two would not stand in one line. */}
         {missing.length > 2

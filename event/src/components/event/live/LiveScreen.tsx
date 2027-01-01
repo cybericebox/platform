@@ -53,8 +53,8 @@ export function LiveFailure({event, message, error, retryIn, onRetry}: {event?: 
 // platform's neutral error page (crest in the footer) instead of a half-themed one.
 export function LiveLinkClosed({event}: {event?: PublicEventInfo | null}) {
     const t = useT()
-    if (!event) return <LiveNeutralPage code={403} title={t("live.link.closedTitle")} text={t("live.link.closedText")} />;
-    return <LiveState event={event}><ErrorPage mode="block" role="alert" code={403} title={t("live.link.closedTitle")} text={t("live.link.closedText")} /></LiveState>;
+    if (!event) return <LiveNeutralPage deadLink code={403} title={t("live.link.closedTitle")} text={t("live.link.closedText")} />;
+    return <LiveState event={event}><ErrorPage mode="block" role="alert" deadLink code={403} title={t("live.link.closedTitle")} text={t("live.link.closedText")} /></LiveState>;
 }
 
 // The link answers «not found»: the event does not exist or is not published
@@ -65,10 +65,10 @@ export function LiveLinkNotFound() {
     return <LiveNeutralPage code={404} title={[t("live.link.notFound.line1"), t("live.link.notFound.line2")]} text={t("live.link.notFound.body")} />;
 }
 
-function LiveNeutralPage({code, title, text}: {code: number; title: string | [string, string]; text: string}) {
+function LiveNeutralPage({code, title, text, deadLink}: {code: number; title: string | [string, string]; text: string; deadLink?: boolean}) {
     const documentTitle = typeof title === "string" ? title : title.join(" ");
     useEffect(() => {document.title = documentTitle;}, [documentTitle]);
-    return <div className="live-neutral"><PlatformFrame><ErrorPage mode="frame" role="alert" platformBrand code={code} title={title} text={text} /></PlatformFrame></div>;
+    return <div className="live-neutral"><PlatformFrame><ErrorPage mode="frame" role="alert" platformBrand deadLink={deadLink} code={code} title={title} text={text} /></PlatformFrame></div>;
 }
 
 const wakeLabel = (state: WakeLockState) => t(`live.wake.${state}`);

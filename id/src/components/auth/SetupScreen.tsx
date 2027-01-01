@@ -1,5 +1,5 @@
 "use client"
-import { LoadErrorPicture } from "@ui/state-pictures/StatePicture"
+import { DeadLinkPicture } from "@ui/state-pictures/StatePicture"
 
 import { useRouter } from "next/navigation"
 import { appPath } from "@/lib/language"
@@ -28,6 +28,7 @@ import { LoadingArea } from "@/components/ui/spinner"
 import { ErrorFrame } from "@/components/ErrorFrame"
 import { ErrorScreen } from "@/components/ErrorPage"
 import { AuthLayout } from "./AuthLayout"
+import { DEAD_LINK_PANEL } from "./AuthSidePanel"
 import { useOneShotParam } from "@/lib/useOneShotParam"
 import { useUrlParams } from "@/lib/useUrlParams"
 import { forgetUrlToken, useUrlToken } from "@/lib/useUrlToken"
@@ -102,9 +103,9 @@ function ErrorCard({
 }) {
   const t = useT()
   return (
-    <AuthLayout reversed={true} variant="setup">
-      <AuthPane>
-        <LoadErrorPicture />
+    <AuthLayout reversed={true} variant={DEAD_LINK_PANEL}>
+      <AuthPane state>
+        <DeadLinkPicture />
         <AuthHeading title={title} subtitle={description} />
         <AuthSwitch text={t("register.haveAccount")} href="/sign-in" action={t("common.signIn")} />
         <AuthSwitch href="/sign-up" action={t("setup.startOver")} />
@@ -119,7 +120,7 @@ function RegisteredCard({ returnTo }: { returnTo: string }) {
   const router = useRouter()
   const query = returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""
   return (
-    <AuthLayout reversed={true} variant="setup">
+    <AuthLayout reversed={true} variant={DEAD_LINK_PANEL}>
       <AuthPane>
         <AuthHeading title={t("setup.alreadyTitle")} />
         <Button className="w-full" onClick={() => router.push(`/sign-in${query}`)}>{t("common.signIn")}</Button>
@@ -145,9 +146,9 @@ function DeadLinkCard({ token, returnTo }: { token: string; returnTo: string }) 
     }
   }
   return (
-    <AuthLayout reversed={true} variant="setup">
-      <AuthPane>
-        <LoadErrorPicture />
+    <AuthLayout reversed={true} variant={DEAD_LINK_PANEL}>
+      <AuthPane state>
+        <DeadLinkPicture />
         <AuthHeading title={t("setup.invalidToken")} />
         <FormError message={formError} />
         {state === "sent"

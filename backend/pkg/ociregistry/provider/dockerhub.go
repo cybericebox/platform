@@ -43,53 +43,6 @@ func (d *dockerHub) login(ctx context.Context, account, token string) (string, e
 	return r.AccessToken, nil
 }
 
-func (d *dockerHub) ListRepositories(ctx context.Context, account, token string) ([]string, error) {
-	bearer, err := d.login(ctx, account, token)
-	if err != nil {
-		return nil, err
-	}
-	hdr := map[string]string{"Authorization": "Bearer " + bearer, "Accept": "application/json"}
-	next := d.base + "/v2/namespaces/" + url.PathEscape(account) + "/repositories?page_size=100"
-	var out []string
-	for page := 0; next != ""; page++ {
-		if page >= maxPages {
-			return nil, fmt.Errorf("list repositories: %w: too many pages", ociregistry.ErrUnreachable)
-		}
-		if !sameHost(d.base, next) {
-			return nil, fmt.Errorf("list repositories: %w", errCrossHost)
-		}
-		code, h, b, err := call(ctx, d.hc, "list repositories", http.MethodGet, next, hdr, nil)
-		if err != nil {
-			return nil, err
-		}
-		if code != http.StatusOK {
-			return nil, statusErr("list repositories", code, h)
-		}
-		var r struct {
-			Next    *string `json:"next"`
-			Results []struct {
-				Name      string `json:"name"`
-				Namespace string `json:"namespace"`
-			} `json:"results"`
-		}
-		if err := decode("list repositories", b, &r); err != nil {
-			return nil, err
-		}
-		for _, it := range r.Results {
-			ns := it.Namespace
-			if ns == "" {
-				ns = account
-			}
-			out = append(out, ns+"/"+it.Name)
-		}
-		next = ""
-		if r.Next != nil {
-			next = *r.Next
-		}
-	}
-	return out, nil
-}
-
 // DeleteTags deletes each tag on its own (Docker Hub tags are independent); the first failure is returned
 // after the other tags were tried.
 func (d *dockerHub) DeleteTags(ctx context.Context, account, token, repository string, tags []string) error {

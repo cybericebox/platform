@@ -67,6 +67,7 @@ describe("ConfirmSecondFactorScreen", () => {
     await render()
     await act(async () => { button(t("confirmSecondFactor.confirm"))!.click() })
     expect(document.body.textContent).toContain(t("confirmSecondFactor.restart"))
+    expect(document.querySelector('[data-state-picture="deadlink"]')).not.toBeNull()
   })
 
   it("a dead session goes to sign-in and comes back to this link", async () => {

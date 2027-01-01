@@ -59,6 +59,7 @@ import (
 	"github.com/cybericebox/platform/backend/internal/delivery/repository/waitDetailRepo"
 	authModel "github.com/cybericebox/platform/backend/internal/model/auth"
 	exerciseModel "github.com/cybericebox/platform/backend/internal/model/exercise"
+	imageRegistryModel "github.com/cybericebox/platform/backend/internal/model/imageRegistry"
 	infraModel "github.com/cybericebox/platform/backend/internal/model/infrastructure"
 	jobsModel "github.com/cybericebox/platform/backend/internal/model/jobs"
 	mailModel "github.com/cybericebox/platform/backend/internal/model/mail"
@@ -170,6 +171,8 @@ type (
 		Token      *token.Client
 		Password   *password.Client
 		AuthConfig config.AuthConfig
+		// ImageRegistry is the registry of the images of the modules; the zero value: none is set.
+		ImageRegistry imageRegistryModel.Settings
 		// Sessions is the cookie codec, the revoked-session set and the last_seen batching of this replica.
 		Sessions           *session.Runtime
 		MediaConfig        config.MediaConfig
@@ -185,7 +188,7 @@ type (
 		// One cipher per secret family (separate keys); each nil when its key is unset.
 		ExerciseCipher *secret.Cipher // exercise secret env vars
 		VPNCipher      *secret.Cipher // VPN client configs
-		PlatformCipher *secret.Cipher // platform settings secrets (SMTP, image registry tokens)
+		PlatformCipher *secret.Cipher // platform settings secrets (SMTP, agents)
 		FilesCipher    *secret.Cipher // wraps the per-file keys of the files bucket
 		// LabAgent is the infrastructure port, the agent fleet; nil in tests without infrastructure.
 		LabAgent infrastructureUseCase.Agent
@@ -476,15 +479,14 @@ func NewUseCase(deps Dependencies) *UseCase {
 	}
 
 	var agentSealer infrastructureUseCase.AgentSealer
-	// The registry settings work without a cipher (saving tokens is refused); a nil *Cipher must not become a
-	// non-nil interface.
-	var registrySealer secret.Sealer
+	// A nil *Cipher must not become a non-nil interface.
+	var archiveSealer secret.Sealer
 	if deps.PlatformCipher != nil {
 		agentSealer = deps.PlatformCipher
-		registrySealer = deps.PlatformCipher
+		archiveSealer = deps.PlatformCipher
 	}
 	imageRegistryUC := imageRegistryUseCase.New(imageRegistryUseCase.Dependencies{
-		Repo: deps.Repo, Cipher: registrySealer, Media: mediaUC, QueueBlobPush: blobPushQueue(deps.EnqueuerFactory.NewEnqueuer()),
+		Repo: deps.Repo, Settings: deps.ImageRegistry, Media: mediaUC, QueueBlobPush: blobPushQueue(deps.EnqueuerFactory.NewEnqueuer()),
 		Configs:         imageRegistryRepo.NewImageConfigs(deps.Repo.Pool()),
 		ExternalConfigs: imageRegistryRepo.NewExternalImageConfigs(deps.Repo.Pool()),
 	})
@@ -497,11 +499,11 @@ func NewUseCase(deps Dependencies) *UseCase {
 	// Task archives naming device image files import in the background: images pushed through the registry use
 	// case, the archive read where it lies, the password sealed with the platform cipher.
 	exerciseUC.SetArchiveImport(exerciseUseCase.ArchiveImportDependencies{
-		Images: imageRegistryUC, Sources: mediaUC, Queue: importQueue(deps.EnqueuerFactory.NewEnqueuer()), Sealer: registrySealer,
+		Images: imageRegistryUC, Sources: mediaUC, Queue: importQueue(deps.EnqueuerFactory.NewEnqueuer()), Sealer: archiveSealer,
 	})
 	// Exports "with images" run in the background too: images read from the registry, the zip stored as a media file.
 	exerciseUC.SetArchiveExport(exerciseUseCase.ArchiveExportDependencies{
-		Images: imageExporter{uc: imageRegistryUC}, Files: mediaUC, Queue: exportQueue(deps.EnqueuerFactory.NewEnqueuer()), Sealer: registrySealer,
+		Images: imageExporter{uc: imageRegistryUC}, Files: mediaUC, Queue: exportQueue(deps.EnqueuerFactory.NewEnqueuer()), Sealer: archiveSealer,
 	})
 	eventUC.SetImageAccess(imageRegistryUC)
 	agentsUC := infrastructureUseCase.NewAgentsUseCase(infrastructureUseCase.AgentsDependencies{

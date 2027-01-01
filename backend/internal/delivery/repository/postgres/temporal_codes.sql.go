@@ -105,6 +105,21 @@ func (q *Queries) DeleteTemporalCodesForUser(ctx context.Context, arg DeleteTemp
 	return result.RowsAffected(), nil
 }
 
+const deleteTemporalCodesOfType = `-- name: DeleteTemporalCodesOfType :execrows
+DELETE
+FROM temporal_codes
+WHERE type = $1
+`
+
+// Every code of the type, whoever it was issued to: one link for the first administrator lives at a time.
+func (q *Queries) DeleteTemporalCodesOfType(ctx context.Context, type_ int32) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteTemporalCodesOfType, type_)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getTemporalCodeByCode = `-- name: GetTemporalCodeByCode :one
 SELECT id, code, type, data, expires_at, created_at
 FROM temporal_codes

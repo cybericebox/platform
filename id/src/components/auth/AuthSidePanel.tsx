@@ -21,10 +21,7 @@ import {
 import { Logo } from "@/components/brand/Logo"
 import { ThemeSwitch } from "@/components/ThemeToggle"
 import { LanguageSwitch } from "@/components/LanguageSwitch"
-import { FeedbackLink } from "@/components/FeedbackLink"
-import { EmailOff } from "@/components/EmailOff"
-import { LegalLinks } from "@/components/PageFooter"
-import { CookieSettingsLink } from "@/components/CookieSettingsLink"
+import { FooterLinks } from "@/components/PageFooter"
 import { Tooltip } from "@/components/ui/tooltip"
 import { cn } from "@/utils/cn"
 import { BRAND_HEAD, BRAND_TAIL } from "@/i18n/brand"
@@ -45,6 +42,9 @@ const PARTNER_ICE_NURE_URL = "https://ice.nure.ua/ua/"
 const PARTNER_NURE_URL = "https://nure.ua"
 
 type Item = { icon: React.ComponentType<{ size?: number; className?: string }>; key: string }
+
+// A page that says its link no longer works takes the general copy: the panel never invites to what cannot be done there.
+export const DEAD_LINK_PANEL: AuthVariant = "signup"
 
 // Three strengths of the platform on every page, different on each. Titles are two lines: authPanel.<variant>.title1 / title2.
 const PANELS: Record<AuthVariant, Item[]> = {
@@ -102,7 +102,7 @@ function PanelArt() {
 }
 
 // The decorative half of the auth split layout — per-page copy on the brand
-// mass (ds-v2 .ib-mass): crest, page copy, legal line. Hidden below lg.
+// mass (ds-v2 .ib-mass): crest, page copy, links, legal line. Hidden below lg.
 export function AuthSidePanel({
   className,
   variant = "signin",
@@ -117,7 +117,7 @@ export function AuthSidePanel({
       <PanelArt />
       {/* wide screens only: crest, per-page copy, legal line */}
       {/* A short window: the panel closes its gaps so that the page does not scroll for its decoration. */}
-      <div className="mx-auto flex h-full max-w-xl flex-col px-12 py-14 [@media(max-height:850px)]:py-6">
+      <div className="mx-auto flex h-full max-w-xl flex-col px-10 py-14 xl:px-12 [@media(max-height:850px)]:py-6">
         <div className="flex flex-col items-start gap-4 [@media(max-height:850px)]:gap-2 [@media(max-height:850px)]:[&>:first-child]:!h-16 [@media(max-height:850px)]:[&>:first-child]:!w-16">
           <Logo size={104} />
           <span className="whitespace-nowrap text-lg font-semibold tracking-tight text-on-brand">
@@ -140,7 +140,16 @@ export function AuthSidePanel({
           </ul>
         </div>
 
-        <footer className="flex flex-col items-start gap-3 border-t border-brand-line pt-5 text-xs leading-relaxed text-on-brand-3 [@media(max-height:850px)]:gap-1.5 [@media(max-height:850px)]:pt-3">
+        <footer className="flex flex-col items-start gap-4 border-t border-brand-line pt-5 text-xs leading-relaxed text-on-brand-3 [@media(max-height:850px)]:gap-2.5 [@media(max-height:850px)]:pt-3">
+          <FooterLinks
+            className="w-full auto-cols-[minmax(max-content,1fr)] grid-flow-col grid-rows-2 justify-items-start gap-x-6 gap-y-3 text-2xs xl:text-xs [@media(max-height:850px)]:gap-y-1.5"
+            linkClassName="ib-tap text-on-brand-2 hover:text-on-brand"
+          />
+          {/* bottom-left: the reCAPTCHA badge occupies the bottom-right corner */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <ThemeSwitch onMass />
+            <LanguageSwitch onMass />
+          </div>
           <p className="auth-legal text-2xs xl:text-xs">
             <span className="cfg-ice-support-off">{t("authPanel.legalPlain", { year: YEAR })}</span>
             <span className="cfg-ice-support">{tSegments("authPanel.legal", {
@@ -161,14 +170,6 @@ export function AuthSidePanel({
               ),
             }, { groupFrom: 1 })}</span>
           </p>
-          <LegalLinks className="ib-tap text-on-brand-2 hover:text-on-brand" />
-          <CookieSettingsLink className="ib-tap text-on-brand-2 hover:text-on-brand" />
-          <EmailOff><FeedbackLink className="ib-tap text-on-brand-2 hover:text-on-brand" /></EmailOff>
-          {/* bottom-left: the reCAPTCHA badge occupies the bottom-right corner */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <ThemeSwitch onMass className="-ml-1.5" />
-            <LanguageSwitch onMass />
-          </div>
         </footer>
       </div>
     </aside>

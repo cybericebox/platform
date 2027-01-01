@@ -54,8 +54,8 @@ func (u *AuthUseCase) GetGoogleSetupURL(
 	setupToken, redirect string,
 ) (string, string, error) {
 	hint := ""
-	if userID, verifyErr := u.setupTokens.Verify(ctx, setupToken); verifyErr == nil {
-		if user, getErr := u.users.GetByID(ctx, userID); getErr == nil {
+	if link, verifyErr := u.setupTokens.Verify(ctx, setupToken); verifyErr == nil {
+		if user, getErr := u.users.GetByID(ctx, link.UserID); getErr == nil {
 			hint = user.Email
 		}
 	}
@@ -334,11 +334,11 @@ func (u *AuthUseCase) FinishSetupWithGoogle(
 	if returnTo, err = u.LinkGoogleToSetupFromOAuth(ctx, setupToken, code, state); err != nil {
 		return "", "", returnTo, err
 	}
-	userID, err := u.setupTokens.Verify(ctx, setupToken)
+	link, err := u.setupTokens.Verify(ctx, setupToken)
 	if err != nil {
 		return "", "", returnTo, err
 	}
-	user, err := u.users.GetByID(ctx, userID)
+	user, err := u.users.GetByID(ctx, link.UserID)
 	if err != nil {
 		return "", "", returnTo, model.ErrPlatform.WithError(err).WithMessage("Failed to get user for setup").Err()
 	}
@@ -402,10 +402,11 @@ func (u *AuthUseCase) linkGoogleToSetup(
 	googleUser *oauth.GoogleUser,
 ) error {
 	googleProviderID, googleEmail := googleUser.GoogleID, googleUser.Email
-	userID, err := u.setupTokens.Verify(ctx, setupToken)
+	link, err := u.setupTokens.Verify(ctx, setupToken)
 	if err != nil {
 		return err
 	}
+	userID := link.UserID
 	user, err := u.users.GetByID(ctx, userID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
@@ -545,5 +546,5 @@ func (u *AuthUseCase) setupResult(ctx context.Context, userID uuid.UUID, returnT
 
 func (u *AuthUseCase) issueSetupToken(ctx context.Context, userID uuid.UUID) (string, error) {
 	// Someone who came through Google signs up themselves: the short lifetime.
-	return u.setupTokens.GenerateProvenSetupToken(ctx, userID, u.cfg.SignupSetupTokenTTL)
+	return u.setupTokens.GenerateSetupToken(ctx, userID, u.cfg.SignupSetupTokenTTL)
 }

@@ -63,34 +63,30 @@ func (u *ImageRegistryUseCase) InspectImageArchive(ctx context.Context, archive 
 	return ArchiveImageInspection{Reference: ref.String(), Digest: manifest.Digest, Reused: found && have == manifest.Digest}, nil
 }
 
-// inspectManifest reads the digest the platform registry serves under tag, with the pull token (the push token when
-// none is set). An import that goes on pushes with the push token, so a pull token the registry refuses is retried
-// with the push token: the preview answers what the push will see. A refusal of the token that was used last is
+// inspectManifest reads the digest the platform registry serves under tag, with the read key (the write key when
+// none is set). An import that goes on pushes with the write key, so a read key the registry refuses is retried
+// with the write key: the preview answers what the push will see. A refusal of the key that was used last is
 // ErrRegistryAccessDenied naming it; an outage stays ErrRegistryUnavailable. The cause is logged (it never carries
-// a token): the HTTP answer of a 409 does not reach the server log otherwise.
+// a key): the HTTP answer of a 409 does not reach the server log otherwise.
 func (u *ImageRegistryUseCase) inspectManifest(ctx context.Context, ref imageRegistryModel.PlatformRef) (string, bool, error) {
 	tag := ref.Tag()
-	s, pullToken, err := u.platformToken(ctx, false)
-	if err != nil {
-		return "", false, err
-	}
-	if pullToken == "" {
+	s := u.settings
+	if !s.Configured() {
 		return "", false, imageRegistryModel.ErrRegistryNotConfigured.Err()
 	}
-	type attempt struct{ name, token string }
-	pushToken := u.open(s.PushTokenCiphertext, PushContext)
-	attempts := []attempt{{pushTokenName, pushToken}}
-	if pullToken != pushToken {
-		// a pull token is set: it reads first, the push token is the fallback
-		attempts = []attempt{{pullTokenName, pullToken}}
-		if pushToken != "" {
-			attempts = append(attempts, attempt{pushTokenName, pushToken})
-		}
+	type attempt struct {
+		name string
+		key  imageRegistryModel.Key
+	}
+	attempts := []attempt{{pushTokenName, s.PushKey}}
+	if s.PullKey.Set() {
+		// the read key reads first, the write key is the fallback
+		attempts = []attempt{{pullTokenName, s.PullKey}, {pushTokenName, s.PushKey}}
 	}
 	var cause error
 	var used string
 	for _, a := range attempts {
-		client, _, headErr := u.client(ctx, s, a.token, false)
+		client, _, headErr := u.client(ctx, a.key, false)
 		if headErr == nil {
 			var have string
 			var found bool
@@ -149,7 +145,7 @@ func (u *ImageRegistryUseCase) PushImageArchive(ctx context.Context, in PushArch
 	if _, err := imageRegistryModel.BuildManifest(image.Config, image.Layers); err != nil {
 		return CreateImageResult{}, err
 	}
-	client, _, err := u.PlatformRegistryClient(ctx, true)
+	client, err := u.PlatformRegistryClient(ctx, true)
 	if err != nil {
 		return CreateImageResult{}, err
 	}

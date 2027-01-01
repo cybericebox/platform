@@ -1,4 +1,5 @@
 "use client"
+import { unglue } from "@ui/i18n/shortWords"
 import { useT } from "@/i18n/useT"
 import { useState } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -15,7 +16,7 @@ export function RolePicker({ value, onChange }: { value: readonly string[]; onCh
   const { roles, held, rights } = useAccess()
   const [search, setSearch] = useState("")
   const needle = search.trim().toLocaleLowerCase()
-  const shown = sortRoles(roles.filter((role) => givenOnEverything(role) && mayGive(role, held, rights))).filter((role) => roleName(role.Key, role.Name).toLocaleLowerCase().includes(needle))
+  const shown = sortRoles(roles.filter((role) => givenOnEverything(role) && mayGive(role, held, rights))).filter((role) => unglue(roleName(role.Key, role.Name)).toLocaleLowerCase().includes(needle))
   const kinds = [...new Set(shown.map((role) => role.Kind))]
   return <TableWrap fill label={t("admin.nav.roles")} toolbar={<SearchInput value={search} onChange={setSearch} label={t("admin.access.roles.search")} />}
     footer={<span className="text-sm text-muted-foreground">{t("ui.table.selection.count", { count: value.length })}</span>}>

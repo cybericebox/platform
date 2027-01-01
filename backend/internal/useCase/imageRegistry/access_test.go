@@ -160,10 +160,8 @@ func newAccessFixtureOn(t *testing.T, configured bool, platformProvider string, 
 	base := &fixture{reg: newFakeRegistry(t), adapter: &fakeAdapter{}}
 	base.q = postgresMocks.NewMockQuerier(ctrl)
 	f := &accessFixture{fixture: base, now: t0, hosts: map[string]string{}}
-	base.cipher = testCipher(t)
 	deps := Dependencies{
 		Repo:      base.q,
-		Cipher:    base.cipher,
 		NewClient: base.reg.newClient,
 		Adapter:   func(imageRegistryModel.Provider) provider.Adapter { return base.adapter },
 		Now:       func() time.Time { f.mu.Lock(); defer f.mu.Unlock(); return f.now },
@@ -182,12 +180,7 @@ func newAccessFixtureOn(t *testing.T, configured bool, platformProvider string, 
 	}
 	base.uc = New(deps)
 	if configured {
-		base.stored(postgres.ImageRegistrySetting{
-			ID: true, Provider: platformProvider, Account: "acme", Repository: "acme/tasks",
-			PushTokenCiphertext: base.seal(t, pushToken, "push"), PullTokenCiphertext: base.seal(t, pullToken, "pull"), UpdatedAt: t0,
-		})
-	} else {
-		base.empty()
+		base.set(t, platformProvider, "acme", "acme/tasks", pushToken, pullToken)
 	}
 	return f
 }
@@ -478,7 +471,7 @@ func TestEventImagesAvailability(t *testing.T) {
 func TestDefaultExternalClientRefusesInternalAddresses(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
-	uc := New(Dependencies{Repo: q, Cipher: testCipher(t), Now: func() time.Time { return t0 }})
+	uc := New(Dependencies{Repo: q, Now: func() time.Time { return t0 }})
 	pub := newTestRegistry(t, "", "")
 	img := pub.host() + "/library/nginx:1"
 	av, err := uc.CheckImageAvailability(context.Background(), []string{img})

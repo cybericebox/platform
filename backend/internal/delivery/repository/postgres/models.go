@@ -1050,16 +1050,11 @@ type ImageBlobPush struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-type ImageRegistrySetting struct {
-	ID                  bool      `json:"id"`
-	Provider            string    `json:"provider"`
-	Account             string    `json:"account"`
-	Repository          string    `json:"repository"`
-	PushTokenCiphertext string    `json:"push_token_ciphertext"`
-	PullTokenCiphertext string    `json:"pull_token_ciphertext"`
-	UpdatedAt           time.Time `json:"updated_at"`
-	PushCheck           []byte    `json:"push_check"`
-	PullCheck           []byte    `json:"pull_check"`
+type ImageRegistryCheck struct {
+	ID        bool   `json:"id"`
+	Registry  string `json:"registry"`
+	PushCheck []byte `json:"push_check"`
+	PullCheck []byte `json:"pull_check"`
 }
 
 type InfrastructureAgent struct {
@@ -1446,15 +1441,16 @@ type SecondFactorStart struct {
 }
 
 type Session struct {
-	ID           uuid.UUID          `json:"id"`
-	UserID       uuid.UUID          `json:"user_id"`
-	ExpiresAt    time.Time          `json:"expires_at"`
-	LastSeen     time.Time          `json:"last_seen"`
-	Metadata     []byte             `json:"metadata"`
-	CreatedAt    time.Time          `json:"created_at"`
-	StepUpAt     pgtype.Timestamptz `json:"step_up_at"`
-	StepUpMethod pgtype.Text        `json:"step_up_method"`
-	EventID      uuid.NullUUID      `json:"event_id"`
+	ID               uuid.UUID          `json:"id"`
+	UserID           uuid.UUID          `json:"user_id"`
+	ExpiresAt        time.Time          `json:"expires_at"`
+	LastSeen         time.Time          `json:"last_seen"`
+	Metadata         []byte             `json:"metadata"`
+	CreatedAt        time.Time          `json:"created_at"`
+	StepUpAt         pgtype.Timestamptz `json:"step_up_at"`
+	StepUpMethod     pgtype.Text        `json:"step_up_method"`
+	EventID          uuid.NullUUID      `json:"event_id"`
+	FirstFactorUntil pgtype.Timestamptz `json:"first_factor_until"`
 }
 
 type SessionRevocation struct {

@@ -13,7 +13,7 @@ import (
 type Purpose string
 
 const (
-	PurposePlatform Purpose = "platform" // SMTP passwords, agent keys, registry tokens, queued payloads, archive passwords
+	PurposePlatform Purpose = "platform" // SMTP passwords, agent keys, queued payloads, archive passwords
 	PurposeVPN      Purpose = "vpn"      // stored VPN client configs
 	PurposeExercise Purpose = "exercise" // secret env vars of exercises
 	PurposeSession  Purpose = "session"  // the session cookie, and the seed of the event-render signing keys

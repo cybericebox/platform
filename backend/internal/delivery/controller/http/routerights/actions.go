@@ -62,10 +62,7 @@ var actions = map[string]string{
 	"POST /mail/settings/providers/:providerId/test":     "mail.check",
 	"POST /mail/settings/providers/test":                 "mail.check",
 
-	"DELETE /settings/image-registry":            "registry.save",
-	"PUT /settings/image-registry":               "registry.save",
-	"POST /settings/image-registry/repositories": "registry.check",
-	"POST /settings/image-registry/check":        "registry.check",
+	"POST /settings/image-registry/check": "registry.check",
 
 	"DELETE /exercises/:id":                 "module.delete",
 	"PUT /exercises/:id/owner":              "module.owner",

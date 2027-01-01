@@ -4,6 +4,7 @@
 // a switch. messages/en.json and messages/uk.json carry the same keys (catalogParity.test).
 import type en from "../../messages/en.json"
 import { getLocale } from "@/lib/language"
+import { glue } from "@ui/i18n/shortWords"
 import { keepBrand } from "./brand"
 import { activeCatalog, loadedCatalogs } from "./catalogs"
 
@@ -16,7 +17,7 @@ export type MessageVars = Record<string, string | number>
  * `{{variable}}` template tokens and placeholders without a matching var are left as they are.
  */
 export function t(key: MessageKey | string, vars?: MessageVars): string {
-  const msg = activeCatalog().messages[key] ?? key
+  const msg = glue(activeCatalog().messages[key] ?? key)
   if (!vars) return keepBrand(msg)
   return keepBrand(msg.replace(/(?<!\{)\{(\w+)\}(?!\})/g, (m, name: string) => (name in vars ? said(key, vars[name]) : m)))
 }
@@ -28,6 +29,6 @@ function said(key: string, value: string | number): string {
 
 /** A tab title written by the build in either language (app/layout metadata), in the active one. Others stay. */
 export function retitle(title: string): string {
-  const ours = loadedCatalogs().some((catalog) => keepBrand(catalog.messages["meta.title"] ?? "") === title)
+  const ours = loadedCatalogs().some((catalog) => keepBrand(glue(catalog.messages["meta.title"] ?? "")) === title)
   return ours ? t("meta.title") : title
 }

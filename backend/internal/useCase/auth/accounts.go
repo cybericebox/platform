@@ -67,23 +67,6 @@ func (u *AuthUseCase) requireMayGive(ctx context.Context, actorID uuid.UUID, rol
 	return nil
 }
 
-// designatedMayHaveFullAccess: the configured address is given full access while nobody holds it, and keeps the setup
-// link and the break-glass while it is one of the holders.
-func (u *AuthUseCase) designatedMayHaveFullAccess(ctx context.Context, userID uuid.UUID) (bool, error) {
-	held, err := u.fullAccessHeld(ctx)
-	if err != nil || !held {
-		return !held, err
-	}
-	if u.accounts == nil || userID == uuid.Nil {
-		return false, nil
-	}
-	ok, err := u.accounts.HoldsFullAccess(ctx, userID)
-	if err != nil {
-		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to check the access").Err()
-	}
-	return ok, nil
-}
-
 // staffRights reports whether something is given to the person anywhere: an entry code signs in plain participants only.
 func (u *AuthUseCase) staffRights(ctx context.Context, userID uuid.UUID) (bool, error) {
 	if u.accounts == nil {

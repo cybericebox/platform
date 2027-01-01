@@ -67,7 +67,6 @@ var readingPosts = []string{
 	"/api/notifications/broadcasts/audience-count",
 	"/api/notifications/templates/email/preview",
 	"/api/settings/image-registry/check",
-	"/api/settings/image-registry/repositories",
 }
 
 // An entry keeps the right the route asked, not the name of the sign-in gate in front of it.

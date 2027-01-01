@@ -18,6 +18,9 @@ type Session struct {
 	Metadata  SessionMetadata
 	// EventID limits the session to one event (sign-in with an entry code); uuid.Nil: a normal session.
 	EventID uuid.UUID
+	// FirstFactorUntil is set only on the session that finished the set-up of the first administrator: until then it may
+	// confirm the first second factor of the account without a letter. The zero time: never.
+	FirstFactorUntil time.Time
 }
 
 type SessionMetadata struct {

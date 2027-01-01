@@ -1,5 +1,6 @@
 import {configure} from "@testing-library/dom";
 import {afterEach} from "vitest";
+import "../ui/test/plainSpaces";
 import {forgetRememberedState} from "./src/utils/rememberedState";
 
 // jsdom has no matchMedia; components that read hover or motion

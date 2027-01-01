@@ -1,4 +1,5 @@
 "use client"
+import { unglue } from "@ui/i18n/shortWords"
 import { getLocale } from "@/lib/language"
 import { useT } from "@/i18n/useT"
 import { useState } from "react"
@@ -37,7 +38,7 @@ export function RightsPicker({ kind, catalogue, chosen, held, readOnly, onChange
 
   const needle = search.trim().toLocaleLowerCase(getLocale())
   const filtering = !!needle || factorOnly
-  const shown = fitting.filter((r) => (!factorOnly || r.SecondFactor) && (!needle || rightLabel(r.Right).toLocaleLowerCase(getLocale()).includes(needle)))
+  const shown = fitting.filter((r) => (!factorOnly || r.SecondFactor) && (!needle || unglue(rightLabel(r.Right)).toLocaleLowerCase(getLocale()).includes(needle)))
   const found = (c: ObjectClass) => shown.filter((r) => r.Object === c).length
   // A search that finds nothing on this tab shows the tab where it does.
   const current = filtering && !found(tab) ? classes.find(found) ?? tab : tab

@@ -103,8 +103,23 @@ func (u *AuthUseCase) createSessionWithID(
 	userID uuid.UUID,
 	meta authModel.SessionMetadata,
 ) (string, uuid.UUID, error) {
+	return u.openSession(ctx, userID, meta, 0)
+}
+
+// openSession creates the session. firstFactorFor is how long it may confirm the first second factor without a letter: zero
+// for every session but the one of the first administrator's set-up.
+func (u *AuthUseCase) openSession(
+	ctx context.Context,
+	userID uuid.UUID,
+	meta authModel.SessionMetadata,
+	firstFactorFor time.Duration,
+) (string, uuid.UUID, error) {
 	now := time.Now()
-	session, err := u.sessions.Create(ctx, authModel.NewSession(userID, meta, u.cfg.SessionIdleTTL, now))
+	draft := authModel.NewSession(userID, meta, u.cfg.SessionIdleTTL, now)
+	if firstFactorFor > 0 {
+		draft.FirstFactorUntil = now.Add(firstFactorFor)
+	}
+	session, err := u.sessions.Create(ctx, draft)
 	if err != nil {
 		return "", uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to create session").Err()
 	}

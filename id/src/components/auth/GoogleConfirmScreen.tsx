@@ -1,5 +1,5 @@
 "use client"
-import { LoadErrorPicture } from "@ui/state-pictures/StatePicture"
+import { DeadLinkPicture } from "@ui/state-pictures/StatePicture"
 
 import { useRouter } from "next/navigation"
 import { appPath } from "@/lib/language"
@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label"
 import { PasswordInput } from "@/components/ui/password-input"
 import { FormError, fieldErrorMessage } from "@/components/ui/form-error"
 import { AuthLayout } from "./AuthLayout"
+import { DEAD_LINK_PANEL } from "./AuthSidePanel"
 import { AuthHeading, AuthPane, AuthSwitch } from "./parts"
 import { ResendMail, CaptchaError } from "./ResendMail"
 import { executeCaptcha } from "@/lib/captcha"
@@ -146,9 +147,9 @@ export function GoogleConfirmScreen() {
 
   if (pending === "none") {
     return (
-      <AuthLayout reversed={false} variant="signin">
-        <AuthPane>
-          <LoadErrorPicture />
+      <AuthLayout reversed={false} variant={DEAD_LINK_PANEL}>
+        <AuthPane state>
+          <DeadLinkPicture />
           <AuthHeading title={t("googleConfirm.missingTitle")} subtitle={t("googleConfirm.missingBody")} />
           <AuthSwitch href={signInHref} action={t("forgotPassword.backToSignIn")} />
         </AuthPane>

@@ -8,7 +8,7 @@ import crest from "@/styles/assets/crest.webp";
 import {BRAND} from "@/i18n/brand";
 import {FeedbackLink} from "@/components/FeedbackLink";
 import {EventBrandLogo, useEventBrandName, useEventBrandUnknown} from "./EventBrandLogo";
-import {LoadErrorPicture, NoAccessPicture, NotFoundPicture} from "@ui/state-pictures/StatePicture";
+import {DeadLinkPicture, LoadErrorPicture, NoAccessPicture, NotFoundPicture} from "@ui/state-pictures/StatePicture";
 import {PageOutline} from "@ui/page-outline/PageOutline";
 import "@/styles/error-page.css";
 
@@ -32,7 +32,7 @@ export function MainSiteLink({className, children}: {className?: string; childre
     return <a className={className ? `${className} cfg-main-only` : "cfg-main-only"} href={process.env.NEXT_PUBLIC_MAIN_SITE_URL}>{children}</a>;
 }
 
-export function ErrorPage({mode, code, title, text, children, refCode, ticket, report, role, platformBrand = false, homeHref, platformHome = false}: {
+export function ErrorPage({mode, code, title, text, children, refCode, ticket, report, role, platformBrand = false, homeHref, platformHome = false, deadLink = false}: {
     mode: "page" | "frame" | "block";
     code: number;
     title: string | [string, string];
@@ -47,13 +47,15 @@ export function ErrorPage({mode, code, title, text, children, refCode, ticket, r
     homeHref?: string;
     // The caller's own "home" action leads to the main site and is already decided by it; the footer follows it even on an event page.
     platformHome?: boolean;
+    // The reason is a link that no longer works: its picture stands instead of the picture of the status.
+    deadLink?: boolean;
 }) {
     const t = useT()
     const lines = typeof title === "string" ? title : title.map((line, i) => <Fragment key={line}>{i > 0 && " "}<span className="ib-error__line">{line}</span></Fragment>);
     const Heading = mode === "block" ? "h2" : "h1";
     const column = <>
-        {code === 404 ? <NotFoundPicture /> : code === 403 ? <NoAccessPicture /> : <LoadErrorPicture />}
-        <PageOutline kind={code === 403 ? "shield" : "network"} />
+        {deadLink ? <DeadLinkPicture /> : code === 404 ? <NotFoundPicture /> : code === 403 ? <NoAccessPicture /> : <LoadErrorPicture />}
+        <PageOutline kind={code === 403 && !deadLink ? "shield" : "network"} />
         <Heading className="ib-error__title">{lines}</Heading>
         {text && <p className="ib-error__text">{text}</p>}
         {children && <div className="ib-error__actions">{children}</div>}

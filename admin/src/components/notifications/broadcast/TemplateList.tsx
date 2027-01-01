@@ -1,4 +1,5 @@
 "use client"
+import { unglue } from "@ui/i18n/shortWords"
 import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { TableWrap } from "@ui/table/DsTable"
@@ -36,7 +37,7 @@ export function TemplateList({ channels, value, onPick }: { channels: { email: b
 
   const needle = search.trim().toLocaleLowerCase()
   const fitting = (templates ?? []).filter((template) => (!channels.email || template.email) && (!channels.inApp || template.inApp))
-  const shown = fitting.filter((template) => template.label.toLocaleLowerCase().includes(needle))
+  const shown = fitting.filter((template) => unglue(template.label).toLocaleLowerCase().includes(needle))
   const row = (key: string, label: string, template: BroadcastTemplate | null) => <li key={key}>
     <button type="button" role="radio" aria-checked={value === key} onClick={() => onPick(template)}
       className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none">

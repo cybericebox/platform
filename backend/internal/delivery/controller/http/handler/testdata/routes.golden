@@ -817,11 +817,8 @@ GET    /api/settings/:key/value | gate: platform.settings.read | layers: - | key
 DELETE /api/settings/archive-limits | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
 GET    /api/settings/archive-limits | gate: platform.settings.read | layers: - | keys: platform.settings.read @ platform
 PUT    /api/settings/archive-limits | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
-DELETE /api/settings/image-registry | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
 GET    /api/settings/image-registry | gate: platform.settings.read | layers: - | keys: platform.settings.read @ platform
-PUT    /api/settings/image-registry | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
 POST   /api/settings/image-registry/check | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
-POST   /api/settings/image-registry/repositories | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
 DELETE /api/settings/node-profiles | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform
 GET    /api/settings/node-profiles | gate: platform.settings.read | layers: - | keys: platform.settings.read @ platform
 PUT    /api/settings/node-profiles | gate: platform.settings.write | layers: - | keys: platform.settings.update @ platform

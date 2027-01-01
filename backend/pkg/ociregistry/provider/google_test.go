@@ -64,9 +64,3 @@ func TestGoogleRefusedDeleteIsReported(t *testing.T) {
 		t.Fatal(err)
 	}
 }
-
-func TestGoogleDoesNotList(t *testing.T) {
-	if _, err := Default("google").ListRepositories(context.Background(), "_json_key", tok); !errors.Is(err, errors.ErrUnsupported) {
-		t.Fatal(err)
-	}
-}

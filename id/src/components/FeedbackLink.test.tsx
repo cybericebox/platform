@@ -40,9 +40,12 @@ describe("FeedbackLink", () => {
 
   it("lives in both auth footers and the account menu, not in the root layout", () => {
     const read = (f: string) => readFileSync(join(__dirname, "..", f), "utf8")
-    for (const f of ["components/PageFooter.tsx", "components/auth/AuthSidePanel.tsx", "components/profile/AccountMenu.tsx"]) {
+    for (const f of ["components/PageFooter.tsx", "components/profile/AccountMenu.tsx"]) {
       expect(read(f)).toContain("<FeedbackLink")
     }
+    // the panel and the footer share the links
+    expect(read("components/auth/AuthSidePanel.tsx")).toContain("<FooterLinks")
+    expect(read("components/PageFooter.tsx")).toContain("<FooterLinks")
     expect(read("app/layout.tsx")).not.toContain("FeedbackLink")
   })
 })

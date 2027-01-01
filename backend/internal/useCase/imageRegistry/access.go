@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -238,7 +237,7 @@ func (u *ImageRegistryUseCase) fillImageServices(ctx context.Context, original e
 // returns the attachments that have unavailable images; none means all can be
 // pulled.
 func (u *ImageRegistryUseCase) EventImagesAvailability(ctx context.Context, eventID uuid.UUID) ([]EventExerciseImages, error) {
-	rows, err := u.settings.EventExerciseImages(ctx, eventID)
+	rows, err := u.records.EventExerciseImages(ctx, eventID)
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to load the event's exercise images").Err()
 	}
@@ -275,7 +274,7 @@ func agentRefuses(username, password string) bool {
 }
 
 // checkImages checks the distinct non-empty images, at most parallelChecks at
-// once, within the call timeout. The error is a failure to read the settings, or the caller's own context error; registry answers
+// once, within the call timeout. The error is the caller's own context error; registry answers
 // (including running out of time) are results.
 func (u *ImageRegistryUseCase) checkImages(parent context.Context, images []string) (map[string]checkResult, error) {
 	ctx, cancel := context.WithTimeout(parent, u.callTimeout)
@@ -295,17 +294,10 @@ func (u *ImageRegistryUseCase) checkImages(parent context.Context, images []stri
 		}
 	}
 	c := &imageChecker{u: u}
-	if needPlatform {
-		s, token, err := u.platformToken(ctx, false)
-		if err != nil {
-			return nil, contextErr(parent, err)
-		}
-		c.platform, c.platformToken = s, token
-		if token != "" {
-			// once for all images of the call: the same password travels with each
-			if c.client, c.login, c.loginErr = u.client(ctx, s, token, false); c.loginErr != nil {
-				log.Warn().Err(c.loginErr).Msg("image registry: signing in failed")
-			}
+	if needPlatform && u.settings.Configured() {
+		// once for all images of the call: the same password travels with each
+		if c.client, c.login, c.loginErr = u.client(ctx, u.settings.ReadKey(), false); c.loginErr != nil {
+			log.Warn().Err(c.loginErr).Msg("image registry: signing in failed")
 		}
 	}
 	results := make([]checkResult, len(distinct))
@@ -331,23 +323,13 @@ func (u *ImageRegistryUseCase) checkImages(parent context.Context, images []stri
 	return out, nil
 }
 
-// contextErr prefers the caller's context error over a failure it caused.
-func contextErr(parent context.Context, err error) error {
-	if perr := parent.Err(); perr != nil {
-		return perr
-	}
-	return err
-}
-
-// imageChecker checks images with the settings read up front; check is safe for concurrent use.
+// imageChecker checks images with one sign-in for all of them; check is safe for concurrent use.
 type imageChecker struct {
 	u *ImageRegistryUseCase
 
-	platform      imageRegistryModel.Settings
-	platformToken string
-	client        *ociregistry.Client
-	login         registryLogin
-	loginErr      error
+	client   *ociregistry.Client
+	login    registryLogin
+	loginErr error
 }
 
 type checkResult struct {
@@ -384,10 +366,10 @@ func (c *imageChecker) check(ctx context.Context, image string) checkResult {
 }
 
 func (c *imageChecker) checkPlatform(ctx context.Context, image string, ref imageRegistryModel.PlatformRef) checkResult {
-	if c.platformToken == "" {
+	s := c.u.settings
+	if !s.Configured() {
 		return unavailableResult(image, imageRegistryModel.ReasonNotConfigured)
 	}
-	s := c.platform
 	if c.loginErr != nil {
 		return unavailableResult(image, ReasonOf(c.loginErr))
 	}
@@ -395,7 +377,7 @@ func (c *imageChecker) checkPlatform(ctx context.Context, image string, ref imag
 		return unavailableResult(image, imageRegistryModel.ReasonUnauthorized)
 	}
 	host, path := s.Provider.Address(s.Repository)
-	identity := "platform:" + string(s.Provider) + "/" + s.Account + "/" + s.Repository + "@" + strconv.FormatInt(s.UpdatedAt.UnixNano(), 10)
+	identity := "platform:" + string(s.Provider) + "/" + s.Account + "/" + s.Repository
 	r := c.manifest(ctx, image, identity, ref.Digest, c.client, false)
 	r.rewritten = host + "/" + path + "@" + ref.Digest
 	r.credential = &infraModel.RegistryCredential{Registry: host, Username: c.login.username, Password: c.login.password}

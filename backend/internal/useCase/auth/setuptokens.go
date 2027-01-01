@@ -38,66 +38,68 @@ func NewSetupTokenStore(codes temporalCodeRepo.Queries, signer ISetupTokenSigner
 	return &SetupTokenStore{signer: signer, codes: temporalCodeRepo.New(codes)}
 }
 
-// GenerateSetupToken issues a setup link token for userID living ttl (<= 0: the default). The token does NOT vouch for the
-// address of the account: whoever holds it may finish the set-up, but the finish may not give the designated super-admin role
-// (see CompleteRegistration). Callers outside the auth use case (the event invitations) use this one.
+// setupLink is a live setup link: whom it was issued to, its stored code, and whether it is the link of the first
+// administrator, the only kind that gives full access.
+type setupLink struct {
+	UserID, CodeID uuid.UUID
+	FirstAdmin     bool
+}
+
+// GenerateSetupToken issues a setup link token for userID living ttl (<= 0: the default). It replaces the user's earlier
+// ones, but never the link of the first administrator: whoever signs up with that address cannot end it.
 func (s *SetupTokenStore) GenerateSetupToken(ctx context.Context, userID uuid.UUID, ttl time.Duration) (string, error) {
-	return s.generate(ctx, userID, ttl, false)
+	if err := s.revoke(ctx, temporalCodeModel.SetupLinkCodeType, userID); err != nil {
+		return "", err
+	}
+	return s.generate(ctx, userID, ttl, temporalCodeModel.SetupLinkCodeType)
 }
 
-// GenerateProvenSetupToken is GenerateSetupToken for the flows of the auth use case that prove the address themselves: the link
-// goes to the mailbox of the address (sign-up, continue-registration, platform invitation), or the provider has verified it
-// (Google), or the operator issued it on purpose (the bootstrap link of a platform without mail). Only such a token may
-// finish a set-up that gives the designated super-admin role.
-func (s *SetupTokenStore) GenerateProvenSetupToken(ctx context.Context, userID uuid.UUID, ttl time.Duration) (string, error) {
-	return s.generate(ctx, userID, ttl, true)
+// generateFirstAdminToken issues the token of the operator command (IssueFirstAdminLink). It replaces every earlier one
+// and the ordinary links of the user.
+func (s *SetupTokenStore) generateFirstAdminToken(ctx context.Context, userID uuid.UUID, ttl time.Duration) (string, error) {
+	if _, err := s.codes.DeleteOfType(ctx, temporalCodeModel.FirstAdminLinkCodeType); err != nil {
+		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to revoke the setup links").Err()
+	}
+	if err := s.revoke(ctx, temporalCodeModel.SetupLinkCodeType, userID); err != nil {
+		return "", err
+	}
+	return s.generate(ctx, userID, ttl, temporalCodeModel.FirstAdminLinkCodeType)
 }
 
-func (s *SetupTokenStore) generate(ctx context.Context, userID uuid.UUID, ttl time.Duration, proven bool) (string, error) {
+func (s *SetupTokenStore) generate(ctx context.Context, userID uuid.UUID, ttl time.Duration, codeType int32) (string, error) {
 	signed, id, expiresAt, err := s.signer.IssueSetupToken(userID, ttl)
 	if err != nil {
 		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to generate setup token").Err()
 	}
-	if err = s.revoke(ctx, userID); err != nil {
-		return "", err
-	}
-	data, err := json.Marshal(temporalCodeModel.TemporalSetupLinkCodeData{UserID: userID, AddressProven: proven})
+	data, err := json.Marshal(temporalCodeModel.TemporalSetupLinkCodeData{UserID: userID})
 	if err != nil {
 		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to marshal setup link data").Err()
 	}
-	if err = s.codes.Create(ctx, temporalCodeModel.NewCode(tools.NewUUIDv7(), hashTemporalCode(id), temporalCodeModel.SetupLinkCodeType, data, expiresAt)); err != nil {
+	if err = s.codes.Create(ctx, temporalCodeModel.NewCode(tools.NewUUIDv7(), hashTemporalCode(id), codeType, data, expiresAt)); err != nil {
 		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to store the setup link").Err()
 	}
 	return signed, nil
 }
 
-// Verify resolves a setup token to its user: the signature and expiry must hold AND the link must
+// Verify resolves a setup token to its link: the signature and expiry must hold AND the link must
 // still be live (not replaced, not used).
-func (s *SetupTokenStore) Verify(ctx context.Context, token string) (uuid.UUID, error) {
-	userID, _, err := s.VerifyWithProof(ctx, token)
-	return userID, err
-}
-
-// VerifyWithProof is Verify that also says whether the link vouches for the address (GenerateProvenSetupToken).
-func (s *SetupTokenStore) VerifyWithProof(ctx context.Context, token string) (uuid.UUID, bool, error) {
+func (s *SetupTokenStore) Verify(ctx context.Context, token string) (setupLink, error) {
 	userID, id, err := s.signer.ParseSetupTokenID(token)
 	if err != nil {
-		return uuid.Nil, false, authModel.ErrInvalidToken.WithError(fmt.Errorf("setup token: %w", err)).Err()
+		return setupLink{}, authModel.ErrInvalidToken.WithError(fmt.Errorf("setup token: %w", err)).Err()
 	}
 	code, err := s.codes.GetByCode(ctx, hashTemporalCode(id))
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
-			return uuid.Nil, false, authModel.ErrInvalidToken.WithError(errors.New("setup token: link revoked, used or never issued")).Err()
+			return setupLink{}, authModel.ErrInvalidToken.WithError(errors.New("setup token: link revoked, used or never issued")).Err()
 		}
-		return uuid.Nil, false, model.ErrPlatform.WithError(err).WithMessage("Failed to read the setup link").Err()
+		return setupLink{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the setup link").Err()
 	}
-	if code.Type != temporalCodeModel.SetupLinkCodeType || time.Now().After(code.ExpiresAt) {
-		return uuid.Nil, false, authModel.ErrInvalidToken.WithError(errors.New("setup token: not a live setup link")).Err()
+	firstAdmin := code.Type == temporalCodeModel.FirstAdminLinkCodeType
+	if (code.Type != temporalCodeModel.SetupLinkCodeType && !firstAdmin) || time.Now().After(code.ExpiresAt) {
+		return setupLink{}, authModel.ErrInvalidToken.WithError(errors.New("setup token: not a live setup link")).Err()
 	}
-	var data temporalCodeModel.TemporalSetupLinkCodeData
-	// A row that cannot be read is not proven.
-	proven := json.Unmarshal(code.Data, &data) == nil && data.AddressProven
-	return userID, proven, nil
+	return setupLink{UserID: userID, CodeID: code.ID, FirstAdmin: firstAdmin}, nil
 }
 
 // IssuedFor says whom a link of ours was issued for, also when it is spent, replaced or past its time. It gives no
@@ -107,13 +109,16 @@ func (s *SetupTokenStore) IssuedFor(token string) (uuid.UUID, bool) {
 	return userID, err == nil
 }
 
-// Revoke kills every live setup link of the user (the setup is finished, or a new link replaces them).
+// Revoke kills every live setup link of the user, of either kind (the setup is finished).
 func (s *SetupTokenStore) Revoke(ctx context.Context, userID uuid.UUID) error {
-	return s.revoke(ctx, userID)
+	if err := s.revoke(ctx, temporalCodeModel.FirstAdminLinkCodeType, userID); err != nil {
+		return err
+	}
+	return s.revoke(ctx, temporalCodeModel.SetupLinkCodeType, userID)
 }
 
-func (s *SetupTokenStore) revoke(ctx context.Context, userID uuid.UUID) error {
-	if _, err := s.codes.DeleteForUser(ctx, temporalCodeModel.SetupLinkCodeType, userID); err != nil {
+func (s *SetupTokenStore) revoke(ctx context.Context, codeType int32, userID uuid.UUID) error {
+	if _, err := s.codes.DeleteForUser(ctx, codeType, userID); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to revoke the setup links").Err()
 	}
 	return nil

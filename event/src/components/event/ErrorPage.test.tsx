@@ -17,6 +17,12 @@ describe("ErrorPage", () => {
         expect(html).toContain(">Надіслати відгук<");
     });
 
+    it("a link that no longer works has its own picture whatever the status", () => {
+        const html = renderToStaticMarkup(<ErrorPage mode="block" deadLink code={403} title="x" />);
+        expect(html).toContain('data-state-picture="deadlink"');
+        expect(html).not.toContain('data-state-picture="noaccess"');
+    });
+
     it("block mode: the column only, no footer, no brand", () => {
         const html = renderToStaticMarkup(<ErrorPage mode="block" code={500} title="Помилка"><button type="button">Дія</button></ErrorPage>);
         expect(html).toContain("ib-error--block");

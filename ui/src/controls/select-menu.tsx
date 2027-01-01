@@ -1,5 +1,6 @@
 "use client"
 
+import {unglue} from "@ui/i18n/shortWords"
 import type { SignKind } from "./empty-sign"
 import { useCallback, useId, useRef, useState, type ReactNode } from "react"
 import { ChevronDown } from "lucide-react"
@@ -91,7 +92,7 @@ export function SelectMenu({ value, onChange, options, disabled, placeholder, cl
     }, 0)
   }, [searching])
   const wanted = query.trim().toLocaleLowerCase()
-  const listed = search && wanted ? options.filter((o) => o.label.toLocaleLowerCase().includes(wanted)) : options
+  const listed = search && wanted ? options.filter((o) => unglue(o.label).toLocaleLowerCase().includes(wanted)) : options
   // The name stays the field label; the chosen option is announced as the description (an aria-label alone would hide it).
   const described = [describedBy, selected ? valueId : undefined].filter(Boolean).join(" ") || undefined
   return (

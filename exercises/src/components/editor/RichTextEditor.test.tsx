@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { describe, it, expect, vi, onTestFinished } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { $getHtmlContent, $getLexicalContent } from '@lexical/clipboard'
@@ -23,6 +24,79 @@ import {
 // active editor context. Tests that directly instantiate nodes must use
 // createEditor() + editor.update() to provide that context.
 
+describe('links the participant sees as plain text', () => {
+  const text = (url: string) => ({ root: { children: [{ children: [{ children: [{ detail: 0, format: 0, mode: 'normal', style: '', text: 'guide', type: 'text', version: 1 }], direction: null, format: '', indent: 0, type: 'link', version: 1, rel: null, target: null, title: null, url }], direction: null, format: '', indent: 0, type: 'paragraph', version: 1, textFormat: 0, textStyle: '' }], direction: null, format: '', indent: 0, type: 'root', version: 1 } }) as never
+
+  it.each(['http://example.com/a', 'mailto:a@example.com'])('refuses to add %s and says why beside the field', (address) => {
+    render(<RichTextEditor value={null} onChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Вставити посилання' }))
+    const input = screen.getByRole('textbox', { name: 'Вставити посилання' })
+    fireEvent.change(input, { target: { value: address } })
+    fireEvent.click(screen.getByRole('button', { name: 'Додати' }))
+    expect(input).toHaveAccessibleDescription(/https:\/\//)
+  })
+
+  it('names one that is already in the text, as the description of the field', async () => {
+    render(<RichTextEditor ariaLabel="text" value={text('http://example.com/a')} onChange={vi.fn()} />)
+    expect(await screen.findByText(/http:\/\/example\.com\/a/)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'text' })).toHaveAccessibleDescription(/http:\/\/example\.com\/a/)
+  })
+
+  it('says nothing about an https link', async () => {
+    render(<RichTextEditor ariaLabel="text" value={text('https://example.com/a')} onChange={vi.fn()} />)
+    await screen.findByText('guide')
+    expect(screen.getByRole('textbox', { name: 'text' })).not.toHaveAttribute('aria-describedby')
+  })
+})
+
+describe('Esc in an editor that stands in a dialog', () => {
+  const inDialog = () => {
+    const onOpenChange = vi.fn()
+    render(<Dialog open onOpenChange={onOpenChange}><DialogContent aria-describedby={undefined}><DialogTitle>dialog</DialogTitle>
+      <RichTextEditor value={null} onChange={vi.fn()} variables={[{ name: 'flag', description: '' } as never]} /></DialogContent></Dialog>)
+    return onOpenChange
+  }
+
+  it('closes the link row, then the dialog', () => {
+    const onOpenChange = inDialog()
+    fireEvent.click(screen.getByRole('button', { name: 'Вставити посилання' }))
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Вставити посилання' }), { key: 'Escape' })
+    expect(screen.queryByRole('textbox', { name: 'Вставити посилання' })).toBeNull()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('closes the list of variables alone', () => {
+    const onOpenChange = inDialog()
+    fireEvent.click(screen.getByRole('button', { name: 'Вставити змінну' }))
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('links of a text that is only read', () => {
+  const value = { root: { children: [{ children: [{ children: [{ detail: 0, format: 0, mode: 'normal', style: '', text: 'guide', type: 'text', version: 1 }], direction: null, format: '', indent: 0, type: 'link', version: 1, rel: null, target: null, title: null, url: 'https://example.com/guide' }], direction: null, format: '', indent: 0, type: 'paragraph', version: 1, textFormat: 0, textStyle: '' }], direction: null, format: '', indent: 0, type: 'root', version: 1 } }
+
+  it('open in a new tab and leave the page where it is', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    onTestFinished(() => open.mockRestore())
+    render(<RichTextEditor ariaLabel="text" value={value as never} onChange={() => {}} disabled />)
+    // false: the browser's own navigation was prevented
+    expect(fireEvent.click(await screen.findByText('guide'))).toBe(false)
+    expect(open).toHaveBeenCalledWith('https://example.com/guide', '_blank', 'noopener,noreferrer')
+  })
+
+  it('do nothing of their own while the text is edited', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    onTestFinished(() => open.mockRestore())
+    render(<RichTextEditor ariaLabel="text" value={value as never} onChange={() => {}} />)
+    fireEvent.click(await screen.findByText('guide'))
+    expect(open).not.toHaveBeenCalled()
+  })
+})
+
 describe('RichTextEditor', () => {
   it('does not report a change when it only loads its value (viewing is not editing)', async () => {
     const onChange = vi.fn()
@@ -44,7 +118,7 @@ describe('RichTextEditor', () => {
     expect(input).toHaveAttribute('placeholder', 'https://')
     fireEvent.change(input, { target: { value: 'abc' } })
     fireEvent.click(screen.getByRole('button', { name: 'Додати' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Адреса має починатися з http://, https:// або mailto:.')
+    expect(screen.getByRole('alert')).toHaveTextContent('Адреса має починатися з https://. Інше посилання учасник побачить як звичайний текст.')
     expect(input).toHaveAttribute('aria-invalid', 'true')
     fireEvent.change(input, { target: { value: 'https://example.com' } })
     expect(screen.queryByRole('alert')).toBeNull()

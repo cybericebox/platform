@@ -7,38 +7,35 @@ package postgres
 
 import (
 	"context"
-	"time"
 
 	"github.com/gofrs/uuid"
 )
 
-const deleteImageRegistrySettings = `-- name: DeleteImageRegistrySettings :exec
+const deleteImageRegistryChecks = `-- name: DeleteImageRegistryChecks :execrows
 DELETE
-FROM image_registry_settings
+FROM image_registry_checks
 `
 
-func (q *Queries) DeleteImageRegistrySettings(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, deleteImageRegistrySettings)
-	return err
+func (q *Queries) DeleteImageRegistryChecks(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteImageRegistryChecks)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
-const getImageRegistrySettings = `-- name: GetImageRegistrySettings :one
-SELECT id, provider, account, repository, push_token_ciphertext, pull_token_ciphertext, updated_at, push_check, pull_check
-FROM image_registry_settings
+const getImageRegistryChecks = `-- name: GetImageRegistryChecks :one
+SELECT id, registry, push_check, pull_check
+FROM image_registry_checks
 WHERE id
 `
 
-func (q *Queries) GetImageRegistrySettings(ctx context.Context) (ImageRegistrySetting, error) {
-	row := q.db.QueryRow(ctx, getImageRegistrySettings)
-	var i ImageRegistrySetting
+func (q *Queries) GetImageRegistryChecks(ctx context.Context) (ImageRegistryCheck, error) {
+	row := q.db.QueryRow(ctx, getImageRegistryChecks)
+	var i ImageRegistryCheck
 	err := row.Scan(
 		&i.ID,
-		&i.Provider,
-		&i.Account,
-		&i.Repository,
-		&i.PushTokenCiphertext,
-		&i.PullTokenCiphertext,
-		&i.UpdatedAt,
+		&i.Registry,
 		&i.PushCheck,
 		&i.PullCheck,
 	)
@@ -97,69 +94,23 @@ func (q *Queries) ListEventExerciseImages(ctx context.Context, eventID uuid.UUID
 	return items, nil
 }
 
-const updateImageRegistryChecks = `-- name: UpdateImageRegistryChecks :execrows
-UPDATE image_registry_settings
-SET push_check = $1,
-    pull_check = $2
-WHERE id
-  AND updated_at = $3
-`
-
-type UpdateImageRegistryChecksParams struct {
-	PushCheck []byte    `json:"push_check"`
-	PullCheck []byte    `json:"pull_check"`
-	UpdatedAt time.Time `json:"updated_at"`
-}
-
-// The periodic check result, written apart from the settings (the narrow-query exception, like the batched
-// last_seen): only while the settings are still the ones that were checked (updated_at), so a result for a
-// token that was replaced meanwhile is dropped.
-func (q *Queries) UpdateImageRegistryChecks(ctx context.Context, arg UpdateImageRegistryChecksParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateImageRegistryChecks, arg.PushCheck, arg.PullCheck, arg.UpdatedAt)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const upsertImageRegistrySettings = `-- name: UpsertImageRegistrySettings :exec
-INSERT INTO image_registry_settings (id, provider, account, repository, push_token_ciphertext, pull_token_ciphertext, updated_at,
-                                     push_check, pull_check)
-VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8)
+const saveImageRegistryChecks = `-- name: SaveImageRegistryChecks :exec
+INSERT INTO image_registry_checks (id, registry, push_check, pull_check)
+VALUES (true, $1, $2, $3)
 ON CONFLICT (id) DO UPDATE
-    SET provider              = EXCLUDED.provider,
-        account               = EXCLUDED.account,
-        repository            = EXCLUDED.repository,
-        push_token_ciphertext = EXCLUDED.push_token_ciphertext,
-        pull_token_ciphertext = EXCLUDED.pull_token_ciphertext,
-        updated_at            = EXCLUDED.updated_at,
-        push_check            = EXCLUDED.push_check,
-        pull_check            = EXCLUDED.pull_check
+    SET registry   = EXCLUDED.registry,
+        push_check = EXCLUDED.push_check,
+        pull_check = EXCLUDED.pull_check
 `
 
-type UpsertImageRegistrySettingsParams struct {
-	Provider            string    `json:"provider"`
-	Account             string    `json:"account"`
-	Repository          string    `json:"repository"`
-	PushTokenCiphertext string    `json:"push_token_ciphertext"`
-	PullTokenCiphertext string    `json:"pull_token_ciphertext"`
-	UpdatedAt           time.Time `json:"updated_at"`
-	PushCheck           []byte    `json:"push_check"`
-	PullCheck           []byte    `json:"pull_check"`
+type SaveImageRegistryChecksParams struct {
+	Registry  string `json:"registry"`
+	PushCheck []byte `json:"push_check"`
+	PullCheck []byte `json:"pull_check"`
 }
 
-// The settings are one row (id is always true): the whole entity is written in
-// one statement. Timestamps come from the domain.
-func (q *Queries) UpsertImageRegistrySettings(ctx context.Context, arg UpsertImageRegistrySettingsParams) error {
-	_, err := q.db.Exec(ctx, upsertImageRegistrySettings,
-		arg.Provider,
-		arg.Account,
-		arg.Repository,
-		arg.PushTokenCiphertext,
-		arg.PullTokenCiphertext,
-		arg.UpdatedAt,
-		arg.PushCheck,
-		arg.PullCheck,
-	)
+// The last results of the registry keys are one row (id is always true), written whole.
+func (q *Queries) SaveImageRegistryChecks(ctx context.Context, arg SaveImageRegistryChecksParams) error {
+	_, err := q.db.Exec(ctx, saveImageRegistryChecks, arg.Registry, arg.PushCheck, arg.PullCheck)
 	return err
 }

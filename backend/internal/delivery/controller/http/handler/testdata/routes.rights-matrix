@@ -652,11 +652,8 @@ GET /settings/:key/value | settings.view | all: admin_viewer,super_admin,sysadmi
 DELETE /settings/archive-limits | settings.edit | all: super_admin,sysadmin | 2fa
 GET /settings/archive-limits | settings.view | all: admin_viewer,super_admin,sysadmin
 PUT /settings/archive-limits | settings.edit | all: super_admin,sysadmin | 2fa
-DELETE /settings/image-registry | settings.edit | all: super_admin,sysadmin | 2fa
 GET /settings/image-registry | settings.view | all: admin_viewer,super_admin,sysadmin
-PUT /settings/image-registry | settings.edit | all: super_admin,sysadmin | 2fa
 POST /settings/image-registry/check | settings.edit | all: super_admin,sysadmin | 2fa
-POST /settings/image-registry/repositories | settings.edit | all: super_admin,sysadmin | 2fa
 DELETE /settings/node-profiles | settings.edit | all: super_admin,sysadmin | 2fa
 GET /settings/node-profiles | settings.view | all: admin_viewer,super_admin,sysadmin
 PUT /settings/node-profiles | settings.edit | all: super_admin,sysadmin | 2fa

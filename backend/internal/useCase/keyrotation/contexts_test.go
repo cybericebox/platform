@@ -19,8 +19,6 @@ func TestContextsAreTheBuildersOfSecretctx(t *testing.T) {
 	require.Equal(t, secretctx.SMTPPassword(id), c.SMTP(id))
 	require.Equal(t, secretctx.AgentSecret(id, "key"), c.AgentKey(id))
 	require.Equal(t, secretctx.AgentSecret(id, "access"), c.AgentAccess(id))
-	require.Equal(t, []byte(secretctx.RegistryPush), c.RegistryPush)
-	require.Equal(t, []byte(secretctx.RegistryPull), c.RegistryPull)
 	require.Equal(t, secretctx.VPNConfig(user, "event", uuid.NullUUID{UUID: ref, Valid: true}), c.VPN(user, "event", uuid.NullUUID{UUID: ref, Valid: true}))
 	require.Equal(t, secretctx.ExerciseEnv(id, "web", "A"), c.ExerciseEnv(id, "web", "A"))
 }
