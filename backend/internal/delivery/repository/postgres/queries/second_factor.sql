@@ -145,6 +145,19 @@ SET step_up_at     = NULL,
 WHERE user_id = $1
   AND step_up_at IS NOT NULL;
 
+-- name: TakeSessionFirstFactor :execrows
+-- Takes the permission of the session that finished the set-up of the first administrator to confirm the first factor
+-- without a letter. It works once, for this person and session, until its time, and never for an account that had a factor.
+UPDATE sessions
+SET first_factor_until = NULL
+WHERE sessions.id = sqlc.arg(id)
+  AND sessions.user_id = sqlc.arg(user_id)
+  AND sessions.first_factor_until > sqlc.arg(now)::timestamptz
+  AND NOT EXISTS (SELECT 1
+                  FROM factor_journal
+                  WHERE factor_journal.user_id = sqlc.arg(user_id)
+                    AND factor_journal.action IN ('factor.totp-enrolled', 'factor.passkey-added', 'factor.break-glass-reset'));
+
 -- name: LockUserForFactorChange :one
 -- Serializes the factor changes of one person (the last-factor guard and its write are one decision).
 SELECT id

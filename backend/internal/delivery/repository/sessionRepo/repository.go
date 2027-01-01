@@ -225,13 +225,14 @@ func (r *Repository) Create(ctx context.Context, s authModel.Session) (authModel
 		return authModel.Session{}, err
 	}
 	row, err := r.q.CreateSession(ctx, postgres.CreateSessionParams{
-		ID:        s.ID,
-		UserID:    s.UserID,
-		ExpiresAt: s.ExpiresAt,
-		LastSeen:  s.LastSeen,
-		CreatedAt: s.CreatedAt,
-		Metadata:  metaBytes,
-		EventID:   uuid.NullUUID{UUID: s.EventID, Valid: s.EventID != uuid.Nil},
+		ID:               s.ID,
+		UserID:           s.UserID,
+		ExpiresAt:        s.ExpiresAt,
+		LastSeen:         s.LastSeen,
+		CreatedAt:        s.CreatedAt,
+		Metadata:         metaBytes,
+		EventID:          uuid.NullUUID{UUID: s.EventID, Valid: s.EventID != uuid.Nil},
+		FirstFactorUntil: pgtype.Timestamptz{Time: s.FirstFactorUntil, Valid: !s.FirstFactorUntil.IsZero()},
 	})
 	if err != nil {
 		return authModel.Session{}, err
@@ -276,5 +277,7 @@ func toDomain(row postgres.Session) authModel.Session {
 		CreatedAt: row.CreatedAt,
 		Metadata:  meta,
 		EventID:   row.EventID.UUID,
+
+		FirstFactorUntil: row.FirstFactorUntil.Time,
 	}
 }

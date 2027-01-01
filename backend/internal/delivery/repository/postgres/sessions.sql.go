@@ -14,18 +14,19 @@ import (
 )
 
 const createSession = `-- name: CreateSession :one
-INSERT INTO sessions (id, user_id, expires_at, last_seen, created_at, metadata, event_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, user_id, expires_at, last_seen, metadata, created_at, step_up_at, step_up_method, event_id
+INSERT INTO sessions (id, user_id, expires_at, last_seen, created_at, metadata, event_id, first_factor_until)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, user_id, expires_at, last_seen, metadata, created_at, step_up_at, step_up_method, event_id, first_factor_until
 `
 
 type CreateSessionParams struct {
-	ID        uuid.UUID     `json:"id"`
-	UserID    uuid.UUID     `json:"user_id"`
-	ExpiresAt time.Time     `json:"expires_at"`
-	LastSeen  time.Time     `json:"last_seen"`
-	CreatedAt time.Time     `json:"created_at"`
-	Metadata  []byte        `json:"metadata"`
-	EventID   uuid.NullUUID `json:"event_id"`
+	ID               uuid.UUID          `json:"id"`
+	UserID           uuid.UUID          `json:"user_id"`
+	ExpiresAt        time.Time          `json:"expires_at"`
+	LastSeen         time.Time          `json:"last_seen"`
+	CreatedAt        time.Time          `json:"created_at"`
+	Metadata         []byte             `json:"metadata"`
+	EventID          uuid.NullUUID      `json:"event_id"`
+	FirstFactorUntil pgtype.Timestamptz `json:"first_factor_until"`
 }
 
 // All timestamps come from the domain factory (NewSession), not DB defaults —
@@ -39,6 +40,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 		arg.CreatedAt,
 		arg.Metadata,
 		arg.EventID,
+		arg.FirstFactorUntil,
 	)
 	var i Session
 	err := row.Scan(
@@ -51,6 +53,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 		&i.StepUpAt,
 		&i.StepUpMethod,
 		&i.EventID,
+		&i.FirstFactorUntil,
 	)
 	return i, err
 }
@@ -149,7 +152,7 @@ func (q *Queries) GetEventSessionState(ctx context.Context, arg GetEventSessionS
 }
 
 const getSessionByID = `-- name: GetSessionByID :one
-SELECT id, user_id, expires_at, last_seen, metadata, created_at, step_up_at, step_up_method, event_id
+SELECT id, user_id, expires_at, last_seen, metadata, created_at, step_up_at, step_up_method, event_id, first_factor_until
 FROM sessions
 WHERE id = $1
 `
@@ -167,12 +170,13 @@ func (q *Queries) GetSessionByID(ctx context.Context, id uuid.UUID) (Session, er
 		&i.StepUpAt,
 		&i.StepUpMethod,
 		&i.EventID,
+		&i.FirstFactorUntil,
 	)
 	return i, err
 }
 
 const getSessionsByUser = `-- name: GetSessionsByUser :many
-SELECT id, user_id, expires_at, last_seen, metadata, created_at, step_up_at, step_up_method, event_id
+SELECT id, user_id, expires_at, last_seen, metadata, created_at, step_up_at, step_up_method, event_id, first_factor_until
 FROM sessions
 WHERE user_id = $1
 ORDER BY last_seen DESC
@@ -197,6 +201,7 @@ func (q *Queries) GetSessionsByUser(ctx context.Context, userID uuid.UUID) ([]Se
 			&i.StepUpAt,
 			&i.StepUpMethod,
 			&i.EventID,
+			&i.FirstFactorUntil,
 		); err != nil {
 			return nil, err
 		}

@@ -128,7 +128,7 @@ error or journal entry carries a key.
 | Variable | Required | Meaning |
 |---|---|---|
 | `IMAGE_REGISTRY_PROVIDER` | yes | `dockerhub`, `ghcr` (GitHub), `google` (Artifact Registry) or `amazon` (ECR) |
-| `IMAGE_REGISTRY_REPOSITORY` | yes | `<owner>/<name>` without a host for `dockerhub` and `ghcr`; `<location>-docker.pkg.dev/<project>/<repository>/<image>` for `google`; `<account id>.dkr.ecr.<region>.amazonaws.com/<repository>` for `amazon` (the repository must exist) |
+| `IMAGE_REGISTRY_REPOSITORY` | yes | `<owner>/<name>` without a host for `dockerhub` and `ghcr`; `<location>-docker.pkg.dev/<project>/<repository>/<image>` for `google`; `<account id>.dkr.ecr.<region>.amazonaws.com/<repository>` for `amazon` (the repository must exist). On AWS the password a lab pulls with lives 12 hours: a stand older than that may not be able to fetch an image again. Until this is solved, load the images beforehand or do not plan longer runs |
 | `IMAGE_REGISTRY_ACCOUNT` | `dockerhub`, `ghcr` | The user name in the registry. Not read for `google` and `amazon`, which have one fixed name |
 | `IMAGE_REGISTRY_PUSH_KEY` | yes, secret | The write key; it also deletes the tags no module uses. `dockerhub`, `ghcr`: an access token. `google`: the JSON key of a service account, in base64 on one line (recommended) or as it is. `amazon`: `<access key id>:<secret access key>` of an IAM user (`AKIA…`; temporary keys are refused) |
 | `IMAGE_REGISTRY_PULL_KEY` | no, secret | A key of the same form that may only read: labs pull with it. Empty: labs pull with the write key, which is less safe |
@@ -140,7 +140,6 @@ error or journal entry carries a key.
 - A key that the registry refuses, or that is not in the form of its provider, does not stop the server: the panel shows that
   it does not work, the error journal gets an entry and the administrators a message. The keys are checked at start, every
   6 hours and with the button in the panel.
-- Amazon gives a lab a password for 12 hours: a stand that runs longer cannot restart its devices.
 - A module names its images by digest, not by registry. After a change of the registry the images that are not in the new one
   are reported as not found: copy them, or upload them again.
 
@@ -154,8 +153,10 @@ and its database:
 | `daemon admin-link <e-mail>` | Makes the account of the first administrator (or takes one whose set-up is not finished) and prints a one-time link that works for 30 minutes. Full access comes as the set-up is finished by this link. Works only while nobody holds full access, and only for an address without a finished account. A new link ends the earlier one |
 | `daemon admin-reset-factor <e-mail>` | For an administrator who lost every second factor: removes the authenticator app, the passkeys and the recovery codes and ends the sessions. Works only for an account that holds full access already; the password stays |
 
-The second factor stays mandatory: until the administrator adds one (confirmed by a letter to the address, so mail has to
-work), the rights that need it sleep. The server must have started once before, so that the database schema is current.
+The second factor stays mandatory: until the administrator adds one, the rights that need it sleep. The first one is confirmed
+without a letter, by the code of the application or the passkey itself, so the server needs no mail yet: only in the session
+that finished the set-up by the link, only once and within 30 minutes. Everything else is confirmed by a letter to the address
+and needs working mail: another session, a longer delay, a new factor after `admin-reset-factor`, any other person with such rights. The server must have started once before, so that the database schema is current.
 
 ## Second factor and key rotation
 

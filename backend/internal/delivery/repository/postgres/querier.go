@@ -3299,6 +3299,9 @@ type Querier interface {
 	SupersedeEventExercise(ctx context.Context, arg SupersedeEventExerciseParams) (int64, error)
 	// A member who joins a team that has already answered a requirement of the team gets its state.
 	SyncEventFormDeliveryFromTeam(ctx context.Context, arg SyncEventFormDeliveryFromTeamParams) (int64, error)
+	// Takes the permission of the session that finished the set-up of the first administrator to confirm the first factor
+	// without a letter. It works once, for this person and session, until its time, and never for an account that had a factor.
+	TakeSessionFirstFactor(ctx context.Context, arg TakeSessionFirstFactorParams) (int64, error)
 	TearDownEventStandRollout(ctx context.Context, arg TearDownEventStandRolloutParams) error
 	// A time only. The write is skipped while the stored time is under a minute
 	// old, so a burst of requests costs one row update.
