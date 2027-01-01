@@ -38,6 +38,7 @@ export function AdminShell({ children, failure }: { children?: React.ReactNode; 
   // The phone menu opens under the header: its top is the bottom edge of the top bar (banners included), read when it
   // opens and on resize (the page behind does not scroll while it is open, so the header cannot move otherwise).
   const topBarRef = useRef<HTMLElement>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
   const [menuTop, setMenuTop] = useState(0)
   const measureMenuTop = () => setMenuTop(Math.max(0, Math.round(topBarRef.current?.getBoundingClientRect().bottom ?? 0)))
   useEffect(() => {
@@ -94,9 +95,9 @@ export function AdminShell({ children, failure }: { children?: React.ReactNode; 
         <div className="flex min-h-0 flex-1">
           <a className="ib-skip" href="#main">{t("admin.shell.skip")}</a>
           {desktop && <Sidebar account />}
-          {!desktop && <MobileDrawer open={menuOpen} onOpenChange={setMenuOpen} top={menuTop} />}
+          {!desktop && <MobileDrawer open={menuOpen} onOpenChange={setMenuOpen} onReturnFocus={() => menuButtonRef.current?.focus()} top={menuTop} />}
           <div className="flex min-w-0 flex-1 flex-col">
-            {!desktop && <TopBar ref={topBarRef} crumbs={crumbs} menuOpen={menuOpen} onMenuClick={() => { measureMenuTop(); setMenuOpen((open) => !open) }} />}
+            {!desktop && <TopBar ref={topBarRef} menuRef={menuButtonRef} crumbs={crumbs} menuOpen={menuOpen} onMenuClick={() => { measureMenuTop(); setMenuOpen((open) => !open) }} />}
             <main key={identity} id="main" tabIndex={-1} data-admin-scroll-root className="relative min-h-0 flex-1 overflow-auto p-4 md:px-6 md:py-4">{failure ?? sessionFailure ?? <PageGate>{children}</PageGate>}</main>
           </div>
         </div>

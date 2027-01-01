@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { act, fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { AdminShell } from "./AdminShell"
 import { usePageMeta } from "./PageTitle"
 
@@ -11,7 +11,7 @@ vi.mock("@/lib/origins", async (importOriginal) => ({ ...(await importOriginal<t
 vi.mock("@/api/client", () => ({ apiPost: vi.fn() }))
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 vi.mock("@/components/brand/Logo", () => ({ Logo: () => <span>crest</span>, CREST_SRC: "/crest.png" }))
-vi.mock("./TopBar", () => ({ TopBar: ({ crumbs = [], onMenuClick, menuOpen }: { crumbs?: { label: string }[]; onMenuClick?: () => void; menuOpen?: boolean }) => <><button onClick={onMenuClick} aria-expanded={!!menuOpen}>menu</button><p data-testid="bar-title">{crumbs.map((crumb) => crumb.label).join(" > ")}</p></> }))
+vi.mock("./TopBar", () => ({ TopBar: ({ crumbs = [], onMenuClick, menuOpen, menuRef }: { crumbs?: { label: string }[]; onMenuClick?: () => void; menuOpen?: boolean; menuRef?: React.Ref<HTMLButtonElement> }) => <><button ref={menuRef} onClick={onMenuClick} aria-expanded={!!menuOpen}>menu</button><p data-testid="bar-title">{crumbs.map((crumb) => crumb.label).join(" > ")}</p></> }))
 vi.mock("./Sidebar", async (importOriginal) => ({ navGroupLabel: (await importOriginal<typeof import("./Sidebar")>()).navGroupLabel, Sidebar: ({ onClose }: { onClose?: () => void }) => <aside aria-label="sidebar">{onClose && <button onClick={onClose}>admin.shell.closeMenu</button>}</aside> }))
 vi.mock("./SiteBanner", () => ({ SiteBannerBar: () => <div data-testid="site-banners" /> }))
 
@@ -87,6 +87,14 @@ describe("admin shell", () => {
     // A modal layer acts on the press once its click is through.
     await act(async () => {})
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  })
+
+  it("gives the focus back to the menu button when the drawer closes", async () => {
+    media.matches = false
+    render(<AdminShell><span>content</span></AdminShell>)
+    fireEvent.click(screen.getByRole("button", { name: "menu" }))
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    await waitFor(() => expect(screen.getByRole("button", { name: "menu" })).toHaveFocus())
   })
 
   it("opens the drawer under the header, not over it, with no close button of its own", () => {
