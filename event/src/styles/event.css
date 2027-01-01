@@ -13,8 +13,8 @@ body.event-root{display:block;min-height:100dvh;background:transparent!important
 /* Fullscreen Live owns its overflow, including the tiny burn-in shift. */
 body.event-root main:not(.live-fullscreen){overflow-x:visible}
 .event-guest-shell{display:flex;min-height:100dvh;flex-direction:column}
-/* An organizer's own page stays as it was made. */
-.event-guest-shell:has(.ib-block:not(.ib-block-results)){background:var(--ib-surface)}
+/* A page of blocks the organisers built stays as it was made; a page of text is a sheet on the ground of the site. */
+.event-guest-shell:has(.ib-block:not(.ib-block-results)):not(:has(.event-sheet)){background:var(--ib-surface)}
 .event-guest-main{flex:1;min-width:0}
 .event-navbar .ib-navbar__bar{max-width:1280px;gap:var(--ib-3);padding-inline:var(--ib-6)}
 /* A long event name gives way to the sections: it is cut with an ellipsis, the sections stay in the bar. */

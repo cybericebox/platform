@@ -1,11 +1,13 @@
 import * as React from "react"
 import Link from "next/link"
 
+import { cn } from "@/utils/cn"
+
 // Shared building blocks of the auth screens (ds-v2 auth-split form side).
 
-// Form column content: fixed width, vertical rhythm.
-export function AuthPane({ children }: { children: React.ReactNode }) {
-  return <div className="flex min-w-0 w-full max-w-[420px] flex-col gap-4">{children}</div>
+// Form column content: fixed width, vertical rhythm. `state`: a picture with what happened under it, all on one axis.
+export function AuthPane({ state = false, children }: { state?: boolean; children: React.ReactNode }) {
+  return <div data-state-pane={state || undefined} className={cn("group flex min-w-0 w-full max-w-[420px] flex-col gap-4", state && "text-center")}>{children}</div>
 }
 
 export function AuthHeading({ title, subtitle }: { title: string; subtitle?: React.ReactNode }) {

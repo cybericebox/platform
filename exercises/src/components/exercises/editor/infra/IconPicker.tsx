@@ -1,5 +1,6 @@
 "use client"
 
+import { unglue } from "@ui/i18n/shortWords"
 import { SearchInput } from "@ui/table/search-input"
 import { useT } from "@/i18n/useT"
 import { useState } from "react"
@@ -28,7 +29,7 @@ export function IconPicker({ value, onChange, disabled, ariaLabel, id }: {
   const [query, setQuery] = useState("")
   const wanted = query.trim().toLocaleLowerCase()
   const groups = TOPOLOGY_ICON_GROUPS
-    .map((group) => ({ id: group.id, keys: (group.keys as readonly TopologyIconKey[]).filter((key) => !wanted || nameOf(key).toLocaleLowerCase().includes(wanted) || key.includes(wanted)) }))
+    .map((group) => ({ id: group.id, keys: (group.keys as readonly TopologyIconKey[]).filter((key) => !wanted || unglue(nameOf(key)).toLocaleLowerCase().includes(wanted) || key.includes(wanted)) }))
     .filter((group) => group.keys.length > 0)
 
   return <Popover open={open} onOpenChange={(next) => { setOpen(next); if (next) setQuery("") }}>

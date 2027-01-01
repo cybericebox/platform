@@ -11,12 +11,12 @@ import { ShellAccount } from "./ShellAccount"
 // On a phone the menu button opens the menu under the bar and, while it is open, shows «×» (the menu closes on any tap
 // outside it, this button included).
 // brand: a screen without the side menu shows the logo link where the menu button and the path stand.
-export function TopBar({ crumbs = [], onMenuClick, menuOpen = false, brand = false, ref }: { crumbs?: readonly Crumb[]; onMenuClick?: () => void; menuOpen?: boolean; brand?: boolean; ref?: React.Ref<HTMLElement> }) {
+export function TopBar({ crumbs = [], onMenuClick, menuOpen = false, brand = false, menuRef, ref }: { crumbs?: readonly Crumb[]; onMenuClick?: () => void; menuOpen?: boolean; brand?: boolean; menuRef?: React.Ref<HTMLButtonElement>; ref?: React.Ref<HTMLElement> }) {
   const t = useT()
   return (
     <header ref={ref} className="ib-topbar sticky top-0 z-40 justify-between max-md:px-4!">
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        {brand ? <Wordmark size="sm" /> : <button type="button" aria-label={t(menuOpen ? "admin.shell.closeMenu" : "admin.shell.openMenu")} aria-expanded={menuOpen} onClick={onMenuClick} className="admin-tap shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-accent md:hidden">{menuOpen ? <X aria-hidden="true" className="h-5 w-5" /> : <Menu aria-hidden="true" className="h-5 w-5" />}</button>}
+        {brand ? <Wordmark size="sm" /> : <button ref={menuRef} type="button" aria-label={t(menuOpen ? "admin.shell.closeMenu" : "admin.shell.openMenu")} aria-expanded={menuOpen} onClick={onMenuClick} className="admin-tap shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-accent md:hidden">{menuOpen ? <X aria-hidden="true" className="h-5 w-5" /> : <Menu aria-hidden="true" className="h-5 w-5" />}</button>}
         <Breadcrumbs items={crumbs} className="min-w-0" />
       </div>
       <div className="flex shrink-0 items-center gap-3"><ShellAccount place="bar" /></div>

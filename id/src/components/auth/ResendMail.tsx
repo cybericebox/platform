@@ -85,7 +85,7 @@ export function ResendMail({
   return (
     <div className="flex flex-col gap-3">
       <FormError message={error} />
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 group-data-state-pane:justify-center">
         <Button
           type="button"
           variant="outline"

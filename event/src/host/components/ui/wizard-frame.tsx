@@ -5,6 +5,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
 import { EventButton } from "@/components/ui/EventButton"
 import { useT } from "@/i18n/useT"
+import { escapeIsOwned } from "@ui/controls/own-escape"
 import "@/components/event/manage/eventModal.css"
 import "./wizard-frame.css"
 
@@ -23,8 +24,7 @@ export function WizardFrame({ title, nav, size, busy, onClose, children }: { tit
           onInteractOutside={(event) => event.preventDefault()}
           onEscapeKeyDown={(event) => {
             const nested = event.target instanceof Element ? event.target.closest("dialog[open]") : null
-            // The variable list under the caret closes by itself.
-            if (!nested && !document.querySelector("[data-typeahead-menu]")) return
+            if (!nested && !escapeIsOwned(event)) return
             event.preventDefault()
             nested?.dispatchEvent(new Event("cancel", { cancelable: true }))
           }}>

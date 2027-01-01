@@ -1,5 +1,6 @@
 "use client";
 
+import { ownEscape } from "@ui/controls/own-escape";
 import { useLang, useT } from "@host/i18n/useT"
 import { Button } from "@host/components/ui/button"
 import { Input } from "@host/components/ui/input"
@@ -512,6 +513,12 @@ function ToolbarPlugin({
     onInsertVariable((name, formats) => insertVariableAtSavedSelection(editor, savedSelection, name, formats), initialFormats);
   };
 
+  const closeLinkRow = () => {
+    setShowLinkInput(false);
+    setLinkUrl("");
+    editor.focus();
+  };
+
   const handleLinkInsert = () => {
     if (!showLinkInput) {
       rememberSelection();
@@ -705,7 +712,7 @@ function ToolbarPlugin({
       </div>
 
       {showLinkInput && (
-        <div className="flex gap-2 px-3 py-2 border-t border-(--ib-control)">
+        <div {...ownEscape} onKeyDown={(e) => { if (e.key === "Escape") closeLinkRow(); }} className="flex gap-2 px-3 py-2 border-t border-(--ib-control)">
           <Input
             ref={linkInputRef}
             type="url"
@@ -716,10 +723,6 @@ function ToolbarPlugin({
               if (e.key === "Enter") {
                 e.preventDefault();
                 handleLinkInsert();
-              }
-              if (e.key === "Escape") {
-                setShowLinkInput(false);
-                setLinkUrl("");
               }
             }}
             placeholder="https://…"

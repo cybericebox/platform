@@ -8,6 +8,10 @@ import {isTextPage, PageSheet} from "./PageSheet";
 
 const FrameContext = createContext(false);
 
+const TitleContext = createContext(false);
+// Whether the page already stands under its own h1 on every screen: the blocks then add no hidden one.
+export const usePageTitled = () => useContext(TitleContext);
+
 // What stands inside the side menu.
 export function InFrame({children}: {children: ReactNode}) {
     return <FrameContext.Provider value={true}>{children}</FrameContext.Provider>;
@@ -19,8 +23,8 @@ export function PageColumn({title, document, children, foot}: {title: string; do
     const framed = useContext(FrameContext);
     const path = usePathname() ?? "";
     if (!isOrganiserPage(path)) return <>{children}{foot}</>;
-    if (isTextPage(document)) return <PageSheet title={title} foot={foot} outside={!framed}>{children}</PageSheet>;
+    if (isTextPage(document)) return <PageSheet title={title} foot={foot} outside={!framed}><TitleContext.Provider value>{children}</TitleContext.Provider></PageSheet>;
     const banner = document.blocks[0]?.type === "hero";
-    if (framed) return <div className="event-organiser-page">{!banner && <h1>{title}</h1>}{children}{foot}</div>;
+    if (framed) return <div className="event-organiser-page">{!banner && <h1>{title}</h1>}<TitleContext.Provider value={!banner}>{children}</TitleContext.Provider>{foot}</div>;
     return <>{!banner && <h1 className="event-page-title event-page-title--phone">{title}</h1>}{children}{foot}</>;
 }

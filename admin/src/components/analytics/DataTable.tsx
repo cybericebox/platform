@@ -1,5 +1,6 @@
 "use client"
 
+import { unglue } from "@ui/i18n/shortWords"
 import { useT } from "@/i18n/useT"
 import Link from "next/link"
 import { Fragment, useMemo, useRef, useState, type ReactNode } from "react"
@@ -123,7 +124,7 @@ export function DataTable<Row>({ columns: all, rows: given, rowKey, rowHref, loa
   }
   const sorted = useMemo(() => {
     if (!given) return []
-    const rows = given.filter((row) => (!needle || !search || search.text(row).toLocaleLowerCase().includes(needle)) && Object.entries(bag).every(([key, cond]) => {
+    const rows = given.filter((row) => (!needle || !search || unglue(search.text(row)).toLocaleLowerCase().includes(needle)) && Object.entries(bag).every(([key, cond]) => {
       const column = all.find((c) => c.key === key)
       return column?.filterValues ? matchChoice(column.filterValues(row).map((option) => option.value), cond) : matchNumber(Number(column?.sortValue?.(row) ?? 0), cond)
     }))

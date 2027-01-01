@@ -1,4 +1,5 @@
 import type {LiveLayout, LiveScene, LiveWidget} from "@/api/manageLive";
+import {unglue} from "@ui/i18n/shortWords";
 import {t} from "@/i18n/t";
 import {liveSceneLayout, withLiveScene, type LiveSceneKey} from "./liveScenes";
 
@@ -8,7 +9,9 @@ import {liveSceneLayout, withLiveScene, type LiveSceneKey} from "./liveScenes";
 // “Results” at once.
 
 function widget(type: LiveWidget["type"], x: number, y: number, w: number, h: number, props: LiveWidget["props"] = {}): LiveWidget {
-    return {id: crypto.randomUUID(), type, x, y, w, h, props};
+    // The texts become the organisers' own: plain spaces, as if they were typed.
+    const own = Object.fromEntries(Object.entries(props).map(([key, value]) => [key, typeof value === "string" ? unglue(value) : value])) as LiveWidget["props"];
+    return {id: crypto.randomUUID(), type, x, y, w, h, props: own};
 }
 
 const grid = {cols: 12, rows: 8};

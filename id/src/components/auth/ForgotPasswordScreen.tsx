@@ -108,7 +108,7 @@ export function ForgotPasswordScreen() {
   if (submittedEmail !== null) {
     return (
       <AuthLayout reversed={true} variant="recover">
-        <AuthPane>
+        <AuthPane state>
           <MailPicture />
           <AuthHeading title={t("forgotPassword.checkEmailTitle")} subtitle={t("forgotPassword.checkEmailBody")} />
           <ResendMail resend={() => sendResetMail(submittedEmail)} onChangeAddress={() => setSubmittedEmail(null)} />

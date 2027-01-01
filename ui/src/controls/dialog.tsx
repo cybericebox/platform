@@ -4,6 +4,7 @@ import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 
 import { cn } from "@host/utils/cn"
+import { escapeIsOwned } from "./own-escape"
 
 const Dialog = DialogPrimitive.Root
 
@@ -43,7 +44,7 @@ function RememberOpener({ onNote }: { onNote: (element: HTMLElement | null) => v
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { onOverlayPointerDown?: React.PointerEventHandler<HTMLDivElement> }
->(({ className, children, onOverlayPointerDown, onCloseAutoFocus, ...props }, ref) => {
+>(({ className, children, onOverlayPointerDown, onCloseAutoFocus, onEscapeKeyDown, ...props }, ref) => {
   // A dialog opened from state (not through DialogTrigger) has no trigger for Radix to return focus to:
   // remember the element that had focus when the content mounted and give focus back to it on close.
   const opener = React.useRef<HTMLElement | null>(null)
@@ -61,6 +62,10 @@ const DialogContent = React.forwardRef<
         if (event.defaultPrevented) return
         const target = opener.current
         if (target?.isConnected) { event.preventDefault(); target.focus() }
+      }}
+      onEscapeKeyDown={(event) => {
+        onEscapeKeyDown?.(event)
+        if (escapeIsOwned(event)) event.preventDefault()
       }}
       {...props}
     >
