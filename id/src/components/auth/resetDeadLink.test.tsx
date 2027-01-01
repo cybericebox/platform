@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A reset link that turns out to be used or expired is said as a state with a way to a new one, not as an error of the form.
 import { act } from "react"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const post = vi.hoisted(() => vi.fn())
@@ -13,33 +13,45 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/reset-password/", useRo
 import { ApiError } from "@/api/client"
 import { ResetPasswordScreen } from "./ResetPasswordScreen"
 
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+let container: HTMLElement
+let root: ReturnType<typeof createRoot>
+
 beforeEach(() => {
   window.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
   window.history.replaceState(null, "", "/reset-password/?token=abc")
+  container = document.body.appendChild(document.createElement("div"))
+  root = createRoot(container)
 })
-afterEach(() => { cleanup(); post.mockReset(); sessionStorage.clear() })
+afterEach(() => { act(() => root.unmount()); container.remove(); post.mockReset(); sessionStorage.clear() })
 
 async function send(failure: unknown) {
   post.mockRejectedValue(failure)
-  const { container } = render(<ResetPasswordScreen />)
-  for (const field of container.querySelectorAll<HTMLInputElement>('input[autocomplete="new-password"]')) fireEvent.change(field, { target: { value: "Str0ng-pass-word!" } })
-  await act(async () => { fireEvent.submit(container.querySelector("form")!) })
-  await vi.waitFor(() => expect(post).toHaveBeenCalled())
-  return container
+  await act(async () => { root.render(<ResetPasswordScreen />) })
+  await act(async () => {
+    for (const field of container.querySelectorAll<HTMLInputElement>('input[autocomplete="new-password"]')) {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "Str0ng-pass-word!")
+      field.dispatchEvent(new Event("input", { bubbles: true }))
+    }
+  })
+  await act(async () => { container.querySelector("form")!.requestSubmit() })
+  // the validation of the form is asynchronous
+  await act(async () => { await vi.waitFor(() => expect(post).toHaveBeenCalled()) })
 }
 
 it.each([20501, 20502])("a dead link (%i) takes the place of the form", async (code) => {
-  const container = await send(new ApiError(400, null, "", undefined, code))
-  await vi.waitFor(() => expect(container.querySelector('[data-state-picture="deadlink"]')).not.toBeNull())
+  await send(new ApiError(400, null, "", undefined, code))
+  expect(container.querySelector('[data-state-picture="deadlink"]')).not.toBeNull()
   expect(container.querySelector("form")).toBeNull()
   // the panel does not ask for a new password any more
   expect(container.querySelector("aside h2")?.textContent).toMatch(/^Платформа практичної\sкібербезпеки$/)
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Посилання вже не\sдіє/)
+  expect(container.querySelector("h1")?.textContent).toMatch(/Посилання вже не\sдіє/)
   expect(container.querySelector('a[href="/forgot-password"]')).not.toBeNull()
 })
 
 it("any other failure keeps the form", async () => {
-  const container = await send(new ApiError(503, null))
+  await send(new ApiError(503, null))
   expect(container.querySelector("form")).not.toBeNull()
   expect(container.querySelector("aside h2")?.textContent).toMatch(/^Встановіть\sновий\sпароль$/)
   expect(container.querySelector("[data-state-picture]")).toBeNull()
