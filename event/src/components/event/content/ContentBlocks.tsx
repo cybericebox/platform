@@ -2,6 +2,7 @@ import { useT } from "@/i18n/useT"
 import {getLocale} from "@/utils/language";
 import {BlockContent} from "./BlockContent";
 import {blockLayoutProps} from "./blockLayout";
+import {usePageTitled} from "./PageColumn";
 import type {ContentImageDimensions} from "@/types/contentImages";
 import {Plus} from "lucide-react";
 import {EmptyState} from "@/components/ui/EmptyState";
@@ -105,7 +106,7 @@ function bannerImageURL(source: string | undefined): string | undefined {
     return source;
 }
 
-// `title` is never shown: it is a visually hidden h1 used only when no block has a heading.
+// `title` is never shown: it is a visually hidden h1 used only when neither the page nor a block has a heading.
 export function ContentBlocks({document, variables, title, selectedBlockId, coverImage, eventID, page, preview, previewViewer, imageDimensions, initialNow, editing}: {
     document: ContentDocument;
     variables: Record<string, Value>;
@@ -123,12 +124,13 @@ export function ContentBlocks({document, variables, title, selectedBlockId, cove
     editing?: BlockEditing;
 }) {
     const t = useT()
+    const titled = usePageTitled();
     const blocks = editing ? document.blocks : document.blocks.filter(block => contentBlockVisible(block, variables));
     const primaryID = headingBlockID(blocks, coverImage);
     // The team confirmation prompt shows once, under the first block that carries the join button.
     const joinPromptBlockID = blocks.find(block => block.type === "cta" && [block.action, block.secondaryAction].some(action => action?.kind === "join_event"))?.id;
     return <div className="ib-blocks">
-        {!primaryID && title && <h1 className="ib-visually-hidden">{title}</h1>}
+        {!titled && !primaryID && title && <h1 className="ib-visually-hidden">{title}</h1>}
         {!preview && !blocks.length && <EmptyState picture="cards" message={t("content.page.empty")} />}
         {blocks.map((block, blockIndex) => {
             const node = (() => {
