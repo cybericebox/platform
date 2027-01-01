@@ -28,7 +28,8 @@ export function ErrorFrame({ children }: { children: React.ReactNode }) {
   }, [])
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    // under 1024px the outline of the page would run under the links of a guest's footer
+    <div className={cn("flex min-h-dvh flex-col", !account && "max-lg:[&_[data-page-outline]]:hidden")}>
       {/* until the answer the bar keeps the places of the bell and the avatar */}
       <ProfileBar>
         {account === undefined ? undefined : account === null ? <></> : (
