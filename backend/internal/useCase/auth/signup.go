@@ -232,7 +232,9 @@ func (u *AuthUseCase) CompleteRegistration(
 	}
 	// Full access goes only with the link of the first administrator, never with an address.
 	var user userModel.User
+	step := firstStepSetup
 	if link.FirstAdmin {
+		step = firstStepAdminLink
 		user, err = u.finishFirstAdmin(ctx, link, finish)
 	} else {
 		user, err = finish(ctx, u.users)
@@ -246,7 +248,7 @@ func (u *AuthUseCase) CompleteRegistration(
 		return "", "", err
 	}
 	safeRedirect := u.resolveRedirect(redirect)
-	cookie, err := u.firstStepPassed(ctx, user.ID, firstStepSetup, safeRedirect, meta)
+	cookie, err := u.firstStepPassed(ctx, user.ID, step, safeRedirect, meta)
 	if err != nil {
 		return "", "", err
 	}

@@ -30,6 +30,7 @@ type Queries interface {
 	GetSecondFactorStarts(ctx context.Context, userID uuid.UUID) (postgres.SecondFactorStart, error)
 	GetSecondFactorPending(ctx context.Context, userID uuid.UUID) (postgres.SecondFactorPending, error)
 	ClaimSecondFactorPending(ctx context.Context, arg postgres.ClaimSecondFactorPendingParams) (postgres.SecondFactorPending, error)
+	TakeSessionFirstFactor(ctx context.Context, arg postgres.TakeSessionFirstFactorParams) (int64, error)
 	RenewSecondFactorPending(ctx context.Context, arg postgres.RenewSecondFactorPendingParams) (int64, error)
 	DeleteSecondFactorPending(ctx context.Context, userID uuid.UUID) error
 	UserTOTPExists(ctx context.Context) (bool, error)
@@ -305,6 +306,13 @@ func (r *Repository) RenewPending(ctx context.Context, userID, sessionID uuid.UU
 		UserID: userID, SessionID: sessionID, TokenHash: tokenHash, ExpiresAt: expiresAt, Now: now,
 		SentNotAfter: sentNotAfter, MaxSends: int32(maxSends), //nolint:gosec // a small constant
 	})
+	return n == 1, err
+}
+
+// TakeFirstFactor takes the permission of the first administrator's set-up session to confirm the first factor without a
+// letter; false for any other person or session, after its time, once it was used or when the account ever had a factor.
+func (r *Repository) TakeFirstFactor(ctx context.Context, userID, sessionID uuid.UUID, now time.Time) (bool, error) {
+	n, err := r.q.TakeSessionFirstFactor(ctx, postgres.TakeSessionFirstFactorParams{ID: sessionID, UserID: userID, Now: now})
 	return n == 1, err
 }
 

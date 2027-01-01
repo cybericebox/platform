@@ -1441,15 +1441,16 @@ type SecondFactorStart struct {
 }
 
 type Session struct {
-	ID           uuid.UUID          `json:"id"`
-	UserID       uuid.UUID          `json:"user_id"`
-	ExpiresAt    time.Time          `json:"expires_at"`
-	LastSeen     time.Time          `json:"last_seen"`
-	Metadata     []byte             `json:"metadata"`
-	CreatedAt    time.Time          `json:"created_at"`
-	StepUpAt     pgtype.Timestamptz `json:"step_up_at"`
-	StepUpMethod pgtype.Text        `json:"step_up_method"`
-	EventID      uuid.NullUUID      `json:"event_id"`
+	ID               uuid.UUID          `json:"id"`
+	UserID           uuid.UUID          `json:"user_id"`
+	ExpiresAt        time.Time          `json:"expires_at"`
+	LastSeen         time.Time          `json:"last_seen"`
+	Metadata         []byte             `json:"metadata"`
+	CreatedAt        time.Time          `json:"created_at"`
+	StepUpAt         pgtype.Timestamptz `json:"step_up_at"`
+	StepUpMethod     pgtype.Text        `json:"step_up_method"`
+	EventID          uuid.NullUUID      `json:"event_id"`
+	FirstFactorUntil pgtype.Timestamptz `json:"first_factor_until"`
 }
 
 type SessionRevocation struct {

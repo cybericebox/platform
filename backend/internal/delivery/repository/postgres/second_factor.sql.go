@@ -594,6 +594,34 @@ func (q *Queries) StartUserTOTP(ctx context.Context, arg StartUserTOTPParams) (i
 	return result.RowsAffected(), nil
 }
 
+const takeSessionFirstFactor = `-- name: TakeSessionFirstFactor :execrows
+UPDATE sessions
+SET first_factor_until = NULL
+WHERE sessions.id = $1
+  AND sessions.user_id = $2
+  AND sessions.first_factor_until > $3::timestamptz
+  AND NOT EXISTS (SELECT 1
+                  FROM factor_journal
+                  WHERE factor_journal.user_id = $2
+                    AND factor_journal.action IN ('factor.totp-enrolled', 'factor.passkey-added', 'factor.break-glass-reset'))
+`
+
+type TakeSessionFirstFactorParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"user_id"`
+	Now    time.Time `json:"now"`
+}
+
+// Takes the permission of the session that finished the set-up of the first administrator to confirm the first factor
+// without a letter. It works once, for this person and session, until its time, and never for an account that had a factor.
+func (q *Queries) TakeSessionFirstFactor(ctx context.Context, arg TakeSessionFirstFactorParams) (int64, error) {
+	result, err := q.db.Exec(ctx, takeSessionFirstFactor, arg.ID, arg.UserID, arg.Now)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const useUserRecoveryCode = `-- name: UseUserRecoveryCode :execrows
 UPDATE user_recovery_codes
 SET used_at = $1::timestamptz

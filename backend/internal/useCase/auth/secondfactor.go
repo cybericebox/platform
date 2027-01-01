@@ -315,16 +315,16 @@ func (u *AuthUseCase) FinishTOTPEnrolment(ctx context.Context, userID uuid.UUID,
 	}
 	var codes []string
 	var pendingToken string
+	var proof factorProof
 	err = u.inFactorChange(ctx, userID, func(ctx context.Context, tx factorTx) error {
 		n, cErr := countFactors(ctx, tx.factors, userID)
 		if cErr != nil {
 			return cErr
 		}
-		pending, cErr := u.needsMailboxConfirmation(ctx, userID, n)
-		if cErr != nil {
+		if proof, cErr = u.firstFactorProof(ctx, tx, userID, n); cErr != nil {
 			return cErr
 		}
-		if pending {
+		if proof == proofMailbox {
 			// The first factor of a super administrator waits for the confirmation from the mailbox.
 			pendingToken, cErr = u.holdFirstFactor(ctx, tx, userID, secondFactorModel.PendingTOTP, pendingTOTPPayload{Sealed: t.SealedSecret, Step: step})
 			return cErr
@@ -341,6 +341,11 @@ func (u *AuthUseCase) FinishTOTPEnrolment(ctx context.Context, userID uuid.UUID,
 				return cErr
 			}
 		}
+		if proof == proofAdminLink {
+			if cErr = journalAdminLinkProof(ctx, tx, secondFactorModel.ActionTOTPEnrolled, userID, secondFactorModel.ReasonFirstAdminTOTP); cErr != nil {
+				return cErr
+			}
+		}
 		return afterFactorChange(ctx, tx, userID)
 	})
 	if err != nil {
@@ -351,7 +356,9 @@ func (u *AuthUseCase) FinishTOTPEnrolment(ctx context.Context, userID uuid.UUID,
 		view, hErr := u.mailPending(ctx, userID, pendingToken)
 		return nil, view, hErr
 	}
-	u.journal(ctx, secondFactorModel.ActionTOTPEnrolled, userID, "")
+	if proof != proofAdminLink { // journaled with the change
+		u.journal(ctx, secondFactorModel.ActionTOTPEnrolled, userID, "")
+	}
 	u.noticeFactorChange(ctx, userID, factorAdded)
 	return codes, nil, nil
 }

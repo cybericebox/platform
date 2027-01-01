@@ -84,6 +84,16 @@ type Status struct {
 	StepUp *StepUp
 }
 
+// FirstAdminFactorTTL is how long after the set-up by the link of the server command the first administrator may confirm
+// the first factor without a letter, in the same session.
+const FirstAdminFactorTTL = 30 * time.Minute
+
+// The journal reasons of a first factor confirmed without a letter: what confirmed it.
+const (
+	ReasonFirstAdminTOTP    = "first administrator: confirmed by the authenticator code in the set-up session, no letter"
+	ReasonFirstAdminPasskey = "first administrator: confirmed by the passkey itself in the set-up session, no letter"
+)
+
 // SecondFactorConfirmTTL is how long the mailbox confirmation link of a first factor works.
 const SecondFactorConfirmTTL = 15 * time.Minute
 
