@@ -1,5 +1,6 @@
 "use client";
 
+import { ownEscape } from "@ui/controls/own-escape";
 import { unglue } from "@ui/i18n/shortWords";
 import { SearchInput } from "@ui/table/search-input";
 import { useT } from "@/i18n/useT"
@@ -90,6 +91,7 @@ export function VariablePickerMenu({ variables, onSelect, onClose, values, initi
 
   return (
     <div
+      {...ownEscape}
       className={cn(
         "z-(--ib-z-popover) flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-lg border border-input bg-popover p-2 text-foreground",
         className,

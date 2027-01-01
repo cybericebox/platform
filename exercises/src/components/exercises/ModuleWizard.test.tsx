@@ -60,6 +60,31 @@ describe("ModuleWizard: the ways", () => {
   })
 })
 
+describe("ModuleWizard: leaving with something typed", () => {
+  const esc = (target: Element) => fireEvent.keyDown(target, { key: "Escape" })
+  function open() {
+    const onClose = vi.fn()
+    render(<ModuleWizard access={access} eventId={null} userId="u1" brain={false} canImport={false} onImport={vi.fn()} onClose={onClose} />)
+    return onClose
+  }
+
+  it("asks on Esc and keeps what is typed", () => {
+    const onClose = open()
+    type(/admin\.ex\.field\.name/, "Web basics")
+    esc(screen.getByRole("textbox", { name: /admin\.ex\.field\.name/ }))
+    expect(screen.getByText("ui.wizard.discard.title")).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: "confirm.cancel" }))
+    expect(screen.getByRole("textbox", { name: /admin\.ex\.field\.name/ })).toHaveValue("Web basics")
+  })
+
+  it("closes at once when nothing is typed", () => {
+    const onClose = open()
+    esc(screen.getByRole("textbox", { name: /admin\.ex\.field\.name/ }))
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+})
+
 describe("ModuleWizard: the first task", () => {
   it("is saved with its text and flag, and the module opens for editing", async () => {
     toTask()

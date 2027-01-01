@@ -166,7 +166,7 @@ function SlashMenu({ actions }: { actions: InsertActions }) {
       actions.choose(option.item.kind)
     }}
     menuRenderFn={(anchor, { selectedIndex, selectOptionAndCleanUp, setHighlightedIndex }) => anchor.current && options.length ? createPortal(
-      <ul role="listbox" aria-label={t("ed.b.insert.add")} className="theory-slash">
+      <ul role="listbox" data-typeahead-menu="" aria-label={t("ed.b.insert.add")} className="theory-slash">
         {options.map((option, index) => <li key={option.key} id={`typeahead-item-${index}`} ref={option.setRefElement} role="option" aria-selected={selectedIndex === index}
           className={cn("theory-slash__item", selectedIndex === index && "is-active")}
           onMouseEnter={() => setHighlightedIndex(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => selectOptionAndCleanUp(option)}>

@@ -1,5 +1,6 @@
 "use client";
 
+import {escapeIsOwned} from "@ui/controls/own-escape";
 import { useT } from "@/i18n/useT"
 import {useEffect, useState, type FormEvent, type ReactNode} from "react";
 import {openerOf} from "@ui/controls/opener";
@@ -45,7 +46,7 @@ export function ManageDialog({open, onOpenChange, title, subject, description, f
         <DialogPrimitive.Portal>
             <DialogPrimitive.Overlay className="ib-modal-backdrop event-modal-backdrop">
                 <DialogPrimitive.Content data-event-modal="" className={`ib-modal event-modal${size === "sm" ? " ib-modal--sm" : ""}${drag.active ? " is-file-over" : ""}`} {...(description ? {} : {"aria-describedby": undefined})} {...drag.handlers} onCloseAutoFocus={handBack}
-                    onEscapeKeyDown={event => {if (drag.active) {event.preventDefault(); drag.hide();}}}>
+                    onEscapeKeyDown={event => {if (drag.active) {event.preventDefault(); drag.hide();} else if (escapeIsOwned(event)) event.preventDefault();}}>
                     <header className="ib-modal__head">
                         <div><DialogPrimitive.Title className="ib-modal__title">{title}</DialogPrimitive.Title>{description ? <DialogPrimitive.Description className="ib-modal__desc">{description}</DialogPrimitive.Description> : null}</div>
                         <DialogPrimitive.Close className="ib-icon-btn ib-icon-btn--sm ib-modal__close" aria-label={t("common.close")}><X size={16} /></DialogPrimitive.Close>

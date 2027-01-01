@@ -1,5 +1,6 @@
 "use client";
 
+import { ownEscape } from "@ui/controls/own-escape";
 import { useLang, useT } from "@/i18n/useT"
 import { useId,
   createContext,
@@ -692,6 +693,13 @@ function ToolbarPlugin({
     onInsertVariable((name, formats) => insertVariableAtSavedSelection(editor, savedSelection, name, formats), initialFormats);
   };
 
+  const closeLinkRow = () => {
+    setShowLinkInput(false);
+    setLinkUrl("");
+    setLinkInvalid(false);
+    editor.focus();
+  };
+
   const handleLinkInsert = () => {
     if (!showLinkInput) {
       rememberSelection();
@@ -873,7 +881,7 @@ function ToolbarPlugin({
       </div>
 
       {showLinkInput && (
-        <div className="border-t border-border px-3 py-2">
+        <div {...ownEscape} onKeyDown={(e) => { if (e.key === "Escape") closeLinkRow(); }} className="border-t border-border px-3 py-2">
         <div className="flex gap-2">
           <input
             ref={linkInputRef}
@@ -887,11 +895,6 @@ function ToolbarPlugin({
               if (e.key === "Enter") {
                 e.preventDefault();
                 handleLinkInsert();
-              }
-              if (e.key === "Escape") {
-                setShowLinkInput(false);
-                setLinkUrl("");
-                setLinkInvalid(false);
               }
             }}
             placeholder={t("editor.linkPlaceholder")}
@@ -998,6 +1001,7 @@ function VariablePlugin({ variables }: VariablePluginProps): JSX.Element | null 
     return createPortal(
       <div
         {...keepOwnScroll({})}
+        data-typeahead-menu=""
         className="fixed z-(--ib-z-popover) overflow-y-auto overscroll-contain break-words py-1 rounded-lg bg-popover border border-input"
         style={{
           width: menuWidth,

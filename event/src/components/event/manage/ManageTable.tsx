@@ -1,5 +1,6 @@
 "use client";
 
+import {ownEscape} from "@ui/controls/own-escape";
 import { useT } from "@/i18n/useT"
 import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode} from "react";
 import {EventLoadError} from "@/components/event/EventLoadError";
@@ -37,7 +38,7 @@ export function useCursorPages(initialPageSize = MANAGE_PAGE_SIZES[0]) {
 export function ManageTableSearch({value, onChange, label}: {value: string; onChange: (value: string) => void; label: string}) {
     return <label className="ib-input-wrap ib-input-wrap--search event-manage-table__search">
         <Search aria-hidden="true" />
-        <input className="ib-input" type="search" placeholder={label} aria-label={label} autoComplete="off" value={value} maxLength={100}
+        <input {...(value ? ownEscape : {})} className="ib-input" type="search" placeholder={label} aria-label={label} autoComplete="off" value={value} maxLength={100}
             onChange={event => onChange(event.target.value)}
             onKeyDown={event => {if (event.key === "Escape" && value) {event.stopPropagation(); onChange("");}}} />
     </label>;

@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { describe, it, expect, vi, onTestFinished } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { $getHtmlContent, $getLexicalContent } from '@lexical/clipboard'
@@ -45,6 +46,33 @@ describe('links the participant sees as plain text', () => {
     render(<RichTextEditor ariaLabel="text" value={text('https://example.com/a')} onChange={vi.fn()} />)
     await screen.findByText('guide')
     expect(screen.getByRole('textbox', { name: 'text' })).not.toHaveAttribute('aria-describedby')
+  })
+})
+
+describe('Esc in an editor that stands in a dialog', () => {
+  const inDialog = () => {
+    const onOpenChange = vi.fn()
+    render(<Dialog open onOpenChange={onOpenChange}><DialogContent aria-describedby={undefined}><DialogTitle>dialog</DialogTitle>
+      <RichTextEditor value={null} onChange={vi.fn()} variables={[{ name: 'flag', description: '' } as never]} /></DialogContent></Dialog>)
+    return onOpenChange
+  }
+
+  it('closes the link row, then the dialog', () => {
+    const onOpenChange = inDialog()
+    fireEvent.click(screen.getByRole('button', { name: 'Вставити посилання' }))
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Вставити посилання' }), { key: 'Escape' })
+    expect(screen.queryByRole('textbox', { name: 'Вставити посилання' })).toBeNull()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('closes the list of variables alone', () => {
+    const onOpenChange = inDialog()
+    fireEvent.click(screen.getByRole('button', { name: 'Вставити змінну' }))
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    expect(onOpenChange).not.toHaveBeenCalled()
   })
 })
 

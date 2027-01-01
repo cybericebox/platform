@@ -1,5 +1,6 @@
 "use client"
 
+import { ownEscape } from "@ui/controls/own-escape"
 import { useT } from "@/i18n/useT"
 import { useId, useState, useRef, useLayoutEffect, type Ref } from "react"
 import { createPortal } from "react-dom"
@@ -118,6 +119,7 @@ export function TagInput({
         ref={inputRef}
         value={draft}
         disabled={disabled}
+        {...(showSuggestions ? ownEscape : {})}
         role={suggestions ? "combobox" : undefined}
         aria-autocomplete={suggestions ? "list" : undefined}
         aria-expanded={suggestions ? showSuggestions : undefined}
