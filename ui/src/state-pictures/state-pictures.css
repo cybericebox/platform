@@ -109,8 +109,10 @@
 @keyframes sp-pull-small{0%{transform:translateY(0)}8%,11%{transform:translateY(-9%)}17%{transform:translateY(5%)}22%{transform:translateY(-3%)}26%,100%{transform:translateY(0)}}
 .state-pic--torn-small .tearline{animation:sp-hit 8s .3s infinite}
 
-/* dead link (7 s): the two links come together, touch, the sparks fly and they spring back */
-.state-pic .c0{--dx:2.1%;--dy:-1.5%}.state-pic .c1{--dx:-2.1%;--dy:1.5%}
+/* dead link (7 s): the two halves of the chain come together, touch, the sparks fly and they spring back */
+.state-pic .c0{--dx:2.1%;--dy:-1.5%;--out:66deg}.state-pic .c1{--dx:-2.1%;--dy:1.5%;--out:246deg}
+/* the chain goes on: each half dissolves at its outer end */
+.state-pic .chain{mask-image:linear-gradient(var(--out),transparent 9%,#000 33%)}
 .state-pic .chain{animation:sp-chain 7s .3s infinite}
 @keyframes sp-chain{0%{transform:none;animation-timing-function:cubic-bezier(.5,0,.8,.4)}9%,12%{transform:translate(var(--dx),var(--dy));animation-timing-function:cubic-bezier(.3,.8,.5,1)}18%{transform:translate(calc(var(--dx)*-.7),calc(var(--dy)*-.7))}23%{transform:translate(calc(var(--dx)*.25),calc(var(--dy)*.25))}28%,100%{transform:none}}
 .state-pic .sparks{transform-origin:50% 50%;animation:sp-sparks 7s .3s infinite}
