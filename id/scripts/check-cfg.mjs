@@ -102,9 +102,13 @@ for (const [own, { base, lang }] of Object.entries(otherOf)) {
   for (const file of holding) if (initial.has(file)) report(`${relative(file, OUT)}: the ${lang} catalog is loaded with the ${own} pages`)
   if (own !== "en") continue
   const lazy = new Set(holding)
+  // the rule of short words (ui/src/i18n/shortWords.ts) names Ukrainian words in its patterns: a switch in place needs it
+  // here too, and nobody reads it. Exactly these patterns are let through.
+  const rule = [...readFileSync(join(ROOT, "../ui/src/i18n/shortWords.ts"), "utf8").matchAll(/^(?:const \w+ = | +)\/(.+)\/u?\.source/gm)].map((m) => m[1])
+  if (rule.length === 0) report("the patterns of ui/src/i18n/shortWords.ts are not found")
   for (const file of textFiles(english)) {
     if (lazy.has(file)) continue
-    const text = readFileSync(file, "utf8").replaceAll("Українська", "").replaceAll("https://тест", "").replaceAll("https://a#б", "")
+    const text = rule.reduce((left, pattern) => left.replaceAll(pattern, ""), readFileSync(file, "utf8")).replaceAll("Українська", "").replaceAll("https://тест", "").replaceAll("https://a#б", "")
     const found = /.{0,30}[\u0400-\u04ff].{0,30}/.exec(text)
     if (found) report(`en/${relative(file, english)}: Ukrainian text in the English export: ${found[0]}`)
   }
