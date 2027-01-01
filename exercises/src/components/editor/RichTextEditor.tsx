@@ -1,7 +1,7 @@
 "use client";
 
 import { useLang, useT } from "@/i18n/useT"
-import {
+import { useId,
   createContext,
   useCallback,
   useContext,
@@ -37,6 +37,7 @@ import {
   type Klass,
   FORMAT_ELEMENT_COMMAND,
   FORMAT_TEXT_COMMAND,
+  $nodesOfType,
   SELECTION_CHANGE_COMMAND,
   TextNode,
   type DOMConversionMap,
@@ -101,6 +102,7 @@ import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { ListPlugin } from "@lexical/react/LexicalListPlugin";
 import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin";
+import { taskLinkHref } from "@/lib/taskLink";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import {
   LexicalTypeaheadMenuPlugin,
@@ -703,7 +705,7 @@ function ToolbarPlugin({
         linkInputRef.current?.focus();
         return;
       }
-      withSavedSelection(() => editor.dispatchCommand(TOGGLE_LINK_COMMAND, linkUrl));
+      withSavedSelection(() => editor.dispatchCommand(TOGGLE_LINK_COMMAND, linkUrl.trim()));
     }
     setShowLinkInput(false);
     setLinkUrl("");
@@ -1136,6 +1138,22 @@ function EditableSync({ editable }: { editable: boolean }): null {
 }
 
 // ---------------------------------------------------------------------------
+// UnopenedLinksPlugin — the addresses of links the participant sees as plain text (pasted ones, or of an older text)
+// ---------------------------------------------------------------------------
+
+function UnopenedLinksPlugin({ onFound }: { onFound: (addresses: string[]) => void }): null {
+  const [editor] = useLexicalComposerContext();
+  useEffect(() => {
+    const look = (state: EditorState) => onFound(state.read(() => [...new Set($nodesOfType(LinkNode).map((node) => node.getURL()).filter((url) => taskLinkHref(url) === null))]));
+    look(editor.getEditorState());
+    return editor.registerUpdateListener(({ editorState, dirtyElements, dirtyLeaves }) => {
+      if (dirtyElements.size > 0 || dirtyLeaves.size > 0) look(editorState);
+    });
+  }, [editor, onFound]);
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // ReadOnlyLinksPlugin — a link of a text that is only read opens in a new tab, as the participant's does, so the
 // catalog stays where it was. While the text is edited a click only places the caret.
 // ---------------------------------------------------------------------------
@@ -1273,13 +1291,9 @@ const editorTheme = {
 // RichTextEditor — main exported component
 // ---------------------------------------------------------------------------
 
-/** A link address the editor accepts: a web address or a mail address with its scheme. */
+/** A link address the editor accepts: a whole address that the participant's view opens (lib/taskLink). */
 function isLinkAddress(value: string): boolean {
-  try {
-    return ["http:", "https:", "mailto:"].includes(new URL(value.trim()).protocol);
-  } catch {
-    return false;
-  }
+  return taskLinkHref(value.trim())?.startsWith("https://") ?? false;
 }
 
 export function RichTextEditor({
@@ -1304,9 +1318,14 @@ export function RichTextEditor({
   extraNodes = [],
   contentChildren,
 }: RichTextEditorProps): JSX.Element {
-  useLang()
+  const t = useT()
   const [highlightVariables, setHighlightVariables] = useState(!onInsertVariable);
   const lastEmitted = useRef<string | null>(null);
+  const unopenedId = useId();
+  const [unopened, setUnopened] = useState<string[]>([]);
+  const foundUnopened = useCallback((next: string[]) => setUnopened((now) => now.join("\n") === next.join("\n") ? now : next), []);
+  const warned = !disabled && unopened.length > 0;
+  const describedBy = [ariaDescribedBy, warned ? unopenedId : ""].filter(Boolean).join(" ") || undefined;
   const initialConfig = {
     namespace: "RichTextEditor",
     theme: editorTheme,
@@ -1361,7 +1380,7 @@ export function RichTextEditor({
               <div className="editor-scroll__body">{placeholder ? (
                 <ContentEditable
                   className="px-4 py-3 text-sm text-foreground outline-none"
-                  aria-label={ariaLabel} aria-describedby={ariaDescribedBy} data-field-name={fieldName}
+                  aria-label={ariaLabel} aria-describedby={describedBy} data-field-name={fieldName}
                   aria-invalid={invalid || undefined}
                   aria-placeholder={placeholder}
                   placeholder={() => (
@@ -1371,7 +1390,7 @@ export function RichTextEditor({
                   )}
                 />
               ) : (
-                <ContentEditable className="px-4 py-3 text-sm text-foreground outline-none" aria-label={ariaLabel} aria-describedby={ariaDescribedBy} data-field-name={fieldName} aria-invalid={invalid || undefined} />
+                <ContentEditable className="px-4 py-3 text-sm text-foreground outline-none" aria-label={ariaLabel} aria-describedby={describedBy} data-field-name={fieldName} aria-invalid={invalid || undefined} />
               )}{contentChildren}</div>
             }
             ErrorBoundary={LexicalErrorBoundary}
@@ -1384,6 +1403,7 @@ export function RichTextEditor({
         <ListPlugin />
         <LinkPlugin />
         <ReadOnlyLinksPlugin />
+        <UnopenedLinksPlugin onFound={foundUnopened} />
         <VariablePlugin variables={variables} />
         <MarkdownPastePlugin variables={variables} />
         <MarkdownTypingPlugin />
@@ -1391,6 +1411,7 @@ export function RichTextEditor({
         <EditableSync editable={!disabled} />
         <ExternalStateSync value={value} lastEmittedRef={lastEmitted} />
       </div>
+      {warned && <p id={unopenedId} role="status" className="mt-1 text-xs text-[var(--ib-warn)] [overflow-wrap:anywhere]">{t("editor.linksUnopened", { links: unopened.join(", ") })}</p>}
     </LexicalComposer>
     </VariablePreviewContext.Provider>
   );

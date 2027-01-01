@@ -7,6 +7,7 @@ import { Check, Copy } from "lucide-react"
 import { CopyActionTooltip } from "./CopyActionTooltip"
 
 import type { ExternalTarget } from "@/lib/placeholderResolve"
+import { taskLinkHref } from "@/lib/taskLink"
 import { cn } from "@/utils/cn"
 
 type Node = Record<string, unknown>
@@ -30,15 +31,6 @@ function CodeText({ children }: { children: ReactNode }) {
       </button>
     </CopyActionTooltip></span>
   </div>
-}
-
-function safeHref(href: unknown): string | null {
-  if (typeof href !== "string" || !href || /[\\\r\n\t]/.test(href) || href.startsWith("//")) return null
-  if (href.startsWith("/") || href.startsWith("#")) return href
-  try {
-    const url = new URL(href)
-    return url.protocol === "https:" && !url.username && !url.password ? url.href : null
-  } catch { return null }
 }
 
 // A lab address may be plain http (reached over the VPN), so a variable link has its own check.
@@ -161,7 +153,7 @@ export function TaskRichTextView({ value, variables = {}, links = {}, external =
       case "listitem": return <li key={key} className="my-0.5">{children}</li>
       case "link":
       case "autolink": {
-        const href = safeHref(node.url)
+        const href = taskLinkHref(node.url)
         if (!href) return <span key={key}>{children}</span>
         const outside = href.startsWith("https://")
         return <a key={key} className="text-primary underline underline-offset-2" href={href} target={outside ? "_blank" : undefined} rel={outside ? "noopener noreferrer" : undefined}>{children}</a>

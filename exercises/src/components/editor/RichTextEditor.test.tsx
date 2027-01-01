@@ -23,6 +23,31 @@ import {
 // active editor context. Tests that directly instantiate nodes must use
 // createEditor() + editor.update() to provide that context.
 
+describe('links the participant sees as plain text', () => {
+  const text = (url: string) => ({ root: { children: [{ children: [{ children: [{ detail: 0, format: 0, mode: 'normal', style: '', text: 'guide', type: 'text', version: 1 }], direction: null, format: '', indent: 0, type: 'link', version: 1, rel: null, target: null, title: null, url }], direction: null, format: '', indent: 0, type: 'paragraph', version: 1, textFormat: 0, textStyle: '' }], direction: null, format: '', indent: 0, type: 'root', version: 1 } }) as never
+
+  it.each(['http://example.com/a', 'mailto:a@example.com'])('refuses to add %s and says why beside the field', (address) => {
+    render(<RichTextEditor value={null} onChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Вставити посилання' }))
+    const input = screen.getByRole('textbox', { name: 'Вставити посилання' })
+    fireEvent.change(input, { target: { value: address } })
+    fireEvent.click(screen.getByRole('button', { name: 'Додати' }))
+    expect(input).toHaveAccessibleDescription(/https:\/\//)
+  })
+
+  it('names one that is already in the text, as the description of the field', async () => {
+    render(<RichTextEditor ariaLabel="text" value={text('http://example.com/a')} onChange={vi.fn()} />)
+    expect(await screen.findByText(/http:\/\/example\.com\/a/)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'text' })).toHaveAccessibleDescription(/http:\/\/example\.com\/a/)
+  })
+
+  it('says nothing about an https link', async () => {
+    render(<RichTextEditor ariaLabel="text" value={text('https://example.com/a')} onChange={vi.fn()} />)
+    await screen.findByText('guide')
+    expect(screen.getByRole('textbox', { name: 'text' })).not.toHaveAttribute('aria-describedby')
+  })
+})
+
 describe('links of a text that is only read', () => {
   const value = { root: { children: [{ children: [{ children: [{ detail: 0, format: 0, mode: 'normal', style: '', text: 'guide', type: 'text', version: 1 }], direction: null, format: '', indent: 0, type: 'link', version: 1, rel: null, target: null, title: null, url: 'https://example.com/guide' }], direction: null, format: '', indent: 0, type: 'paragraph', version: 1, textFormat: 0, textStyle: '' }], direction: null, format: '', indent: 0, type: 'root', version: 1 } }
 
@@ -65,7 +90,7 @@ describe('RichTextEditor', () => {
     expect(input).toHaveAttribute('placeholder', 'https://')
     fireEvent.change(input, { target: { value: 'abc' } })
     fireEvent.click(screen.getByRole('button', { name: 'Додати' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Адреса має починатися з http://, https:// або mailto:.')
+    expect(screen.getByRole('alert')).toHaveTextContent('Адреса має починатися з https://. Інше посилання учасник побачить як звичайний текст.')
     expect(input).toHaveAttribute('aria-invalid', 'true')
     fireEvent.change(input, { target: { value: 'https://example.com' } })
     expect(screen.queryByRole('alert')).toBeNull()
