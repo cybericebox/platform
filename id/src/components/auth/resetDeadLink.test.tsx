@@ -32,6 +32,8 @@ it.each([20501, 20502])("a dead link (%i) takes the place of the form", async (c
   const container = await send(new ApiError(400, null, "", undefined, code))
   await vi.waitFor(() => expect(container.querySelector('[data-state-picture="deadlink"]')).not.toBeNull())
   expect(container.querySelector("form")).toBeNull()
+  // the panel does not ask for a new password any more
+  expect(container.querySelector("aside h2")?.textContent).toMatch(/^Платформа практичної\sкібербезпеки$/)
   expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Посилання вже не\sдіє/)
   expect(container.querySelector('a[href="/forgot-password"]')).not.toBeNull()
 })
@@ -39,5 +41,6 @@ it.each([20501, 20502])("a dead link (%i) takes the place of the form", async (c
 it("any other failure keeps the form", async () => {
   const container = await send(new ApiError(503, null))
   expect(container.querySelector("form")).not.toBeNull()
+  expect(container.querySelector("aside h2")?.textContent).toMatch(/^Встановіть\sновий\sпароль$/)
   expect(container.querySelector("[data-state-picture]")).toBeNull()
 })

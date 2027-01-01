@@ -25,6 +25,7 @@ import { useGuestOnly } from "@/lib/useGuestOnly"
 import { isDeadLink } from "@/lib/deadLink"
 import { forgetUrlToken, useUrlToken } from "@/lib/useUrlToken"
 import { AuthLayout } from "./AuthLayout"
+import { DEAD_LINK_PANEL } from "./AuthSidePanel"
 import { AuthHeading, AuthPane, AuthSwitch } from "./parts"
 import { deferText } from "@/i18n/t"
 import { apiPost } from "@/api/client"
@@ -124,7 +125,7 @@ export function ResetPasswordScreen() {
   // ---------------------------------------------------------------------------
   if (linkDead || (params !== null && !code)) {
     return (
-      <AuthLayout reversed={false} variant="reset">
+      <AuthLayout reversed={false} variant={DEAD_LINK_PANEL}>
         <AuthPane state>
           <DeadLinkPicture />
           <AuthHeading

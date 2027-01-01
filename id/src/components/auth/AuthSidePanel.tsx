@@ -43,6 +43,9 @@ const PARTNER_NURE_URL = "https://nure.ua"
 
 type Item = { icon: React.ComponentType<{ size?: number; className?: string }>; key: string }
 
+// A page that says its link no longer works takes the general copy: the panel never invites to what cannot be done there.
+export const DEAD_LINK_PANEL: AuthVariant = "signup"
+
 // Three strengths of the platform on every page, different on each. Titles are two lines: authPanel.<variant>.title1 / title2.
 const PANELS: Record<AuthVariant, Item[]> = {
   signin: [
