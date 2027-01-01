@@ -1,5 +1,6 @@
 "use client";
 
+import {unglue} from "@ui/i18n/shortWords";
 import {useMemo, useRef, useState, type KeyboardEvent} from "react";
 import {ChevronLeft} from "lucide-react";
 import {useT} from "@/i18n/useT";
@@ -57,7 +58,7 @@ export function BlockPicker({open, types, landing, variables, coverImage, previe
     const listRef = useRef<HTMLDivElement>(null);
     const labels = new Map(blockPalette().map(item => [item.type, item.label]));
     const needle = query.trim().toLowerCase();
-    const shownGroups = groups.map(group => ({key: group.key, types: group.types.filter(type => types.includes(type) && (!needle || `${labels.get(type)} ${t(`manage.blocks.picker.${type}.about`)}`.toLowerCase().includes(needle)))})).filter(group => group.types.length);
+    const shownGroups = groups.map(group => ({key: group.key, types: group.types.filter(type => types.includes(type) && (!needle || unglue(`${labels.get(type)} ${t(`manage.blocks.picker.${type}.about`)}`).toLowerCase().includes(needle)))})).filter(group => group.types.length);
     const order = shownGroups.flatMap(group => group.types);
     const current = chosen && order.includes(chosen) ? chosen : order[0];
     const options = current ? blockVariants(current) : [];

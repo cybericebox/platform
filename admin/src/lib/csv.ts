@@ -1,5 +1,9 @@
+import { unglue } from "@ui/i18n/shortWords"
+
 // A CSV of what a table shows. A cell that a spreadsheet would run as a formula is kept as text.
-function cell(value: string): string {
+function cell(shown: string): string {
+  // The no-break spaces of the interface are for lines on a screen: in a file they only hide a text from a search.
+  const value = unglue(shown)
   const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
   return /[",\n\r]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
 }

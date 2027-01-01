@@ -1,5 +1,6 @@
 "use client";
 
+import {unglue} from "@ui/i18n/shortWords";
 import { useLang, useT } from "@/i18n/useT"
 import {getLocale} from "@/utils/language";
 import {useCallback, useEffect, useRef, useState, type JSX} from "react";
@@ -199,7 +200,7 @@ function Toolbar({variables, onInsertVariable, onEditLink, minimal, lists, compa
         {(variables.length > 0 || onInsertVariable) && <span className="event-lexical__group event-lexical__group--end"><Tool label={t("manage.editor.toolbar.insertVariable")} active={variableOpen} onClick={() => {remember(); if (onInsertVariable) onInsertVariable(insertVar); else setVariableOpen(!variableOpen);}} icon={<Braces size={16} />} /></span>}
     </div>
     {linkOpen && <div className="event-lexical__link-input"><input aria-label={t("manage.editor.linkAddress")} value={link} placeholder={t("manage.editor.linkPlaceholder")} onChange={event => setLink(event.target.value)} onKeyDown={event => {if (event.key === "Enter") insertLink(link);}} /><button type="button" disabled={!validHref(link)} onClick={() => insertLink(link)}>{t("common.add")}</button></div>}
-    {variableOpen && !onInsertVariable && <div className="event-lexical__picker"><input aria-label={t("manage.editor.findVariable")} placeholder={t("manage.editor.findVariable")} value={search} onChange={event => setSearch(event.target.value)} />{variables.filter(variable => `${variable.label} ${variable.name}`.toLocaleLowerCase(getLocale()).includes(search.toLocaleLowerCase(getLocale()))).map(variable => <button type="button" key={variable.name} onClick={() => insertVar(variable.name)}><strong>{variable.label}</strong><code>{variable.name}</code></button>)}</div>}
+    {variableOpen && !onInsertVariable && <div className="event-lexical__picker"><input aria-label={t("manage.editor.findVariable")} placeholder={t("manage.editor.findVariable")} value={search} onChange={event => setSearch(event.target.value)} />{variables.filter(variable => unglue(`${variable.label} ${variable.name}`).toLocaleLowerCase(getLocale()).includes(search.toLocaleLowerCase(getLocale()))).map(variable => <button type="button" key={variable.name} onClick={() => insertVar(variable.name)}><strong>{variable.label}</strong><code>{variable.name}</code></button>)}</div>}
     </div>;
 }
 export function EventRichTextEditor({value, onChange, variables, values, onInsertVariable, onEditLink, dateDisplays, disabled = false, placeholder = t("manage.editor.placeholder"), ariaLabel, minimal, lists = true, toolbarHost, compact}: EventRichTextEditorProps) {

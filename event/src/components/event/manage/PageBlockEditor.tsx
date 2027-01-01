@@ -1,5 +1,6 @@
 "use client";
 
+import {unglue} from "@ui/i18n/shortWords";
 import { useT } from "@/i18n/useT"
 import {getLocale} from "@/utils/language";
 import {useEffect, useId, useRef, useState, type ChangeEvent} from "react";
@@ -121,7 +122,7 @@ function EditorTextField({label, value, placeholder, multiline, compact, require
     const given = useRef(value);
     const [variableOpen, setVariableOpen] = useState(false);
     const [variableSearch, setVariableSearch] = useState("");
-    const filteredVariables = catalog.filter(variable => insertableContentVariable(variable) && (!variableFormats || variableFormats.includes(variable.format)) && (!variableNames || variableNames.includes(variable.name)) && `${variable.label} ${variable.name}`.toLocaleLowerCase(getLocale()).includes(variableSearch.toLocaleLowerCase(getLocale())));
+    const filteredVariables = catalog.filter(variable => insertableContentVariable(variable) && (!variableFormats || variableFormats.includes(variable.format)) && (!variableNames || variableNames.includes(variable.name)) && unglue(`${variable.label} ${variable.name}`).toLocaleLowerCase(getLocale()).includes(variableSearch.toLocaleLowerCase(getLocale())));
     useEffect(() => {
         if (!inputRef.current || value === lastEmitted.current) return;
         renderBadges(inputRef.current, value);

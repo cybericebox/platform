@@ -1,5 +1,6 @@
 "use client"
 
+import { unglue } from "@ui/i18n/shortWords"
 import { useT } from "@/i18n/useT"
 import { useEffect, useState } from "react"
 import { createEvent, getInfrastructureAvailable, type EventRow } from "@/api/events/catalog"
@@ -65,7 +66,7 @@ export function EventWizard({ onClose, onCreated }: { onClose: () => void; onCre
     // A date that has passed is not copied: the field stays empty.
     const ahead = (iso: string | null) => iso && Date.parse(iso) > Date.now() ? isoToLocal(iso) : ""
     clear("AvailableFrom", "ArchiveAt")
-    setDraft((current) => ({ ...current, Name: current.Name || t("admin.events.create.copyName", { name: next.Name || next.Tag }), AvailableFrom: ahead(next.AvailableFrom), ArchiveAt: ahead(next.ArchiveAt) }))
+    setDraft((current) => ({ ...current, Name: current.Name || unglue(t("admin.events.create.copyName", { name: next.Name || next.Tag })), AvailableFrom: ahead(next.AvailableFrom), ArchiveAt: ahead(next.ArchiveAt) }))
     if (next.InfrastructureAllowed !== undefined) setInfrastructure(next.InfrastructureAllowed)
   }
 

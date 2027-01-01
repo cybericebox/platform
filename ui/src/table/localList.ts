@@ -1,4 +1,5 @@
 // The search, filters, order and pages of an index table whose rows the server gives all at once, pure.
+import { unglue } from "@ui/i18n/shortWords"
 import { getLocale } from "@host/lib/language"
 import type { Cond, FilterBag, FilterDef } from "./filters"
 import type { ListPage, ListQuery } from "./useIndexList"
@@ -40,7 +41,7 @@ export function localPage<Row>(rows: readonly Row[], query: ListQuery, spec: Loc
   const locale = getLocale()
   const needle = query.search.trim().toLocaleLowerCase(locale)
   const by = spec.sort[query.sortBy]
-  const found = rows.filter((row) => (!needle || spec.search(row).toLocaleLowerCase(locale).includes(needle)) && fits(row, query.bag, spec))
+  const found = rows.filter((row) => (!needle || unglue(spec.search(row)).toLocaleLowerCase(locale).includes(needle)) && fits(row, query.bag, spec))
   if (by) {
     const sign = query.sortDir === "asc" ? 1 : -1
     found.sort((a, b) => { const x = by(a), y = by(b); return sign * (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), locale)) })

@@ -1,4 +1,5 @@
 "use client"
+import { unglue } from "@ui/i18n/shortWords"
 import { useT } from "@/i18n/useT"
 import { useRef, useState } from "react"
 import { createRole, giveRole, type AccessRole, type RoleKind } from "@/api/access"
@@ -20,7 +21,7 @@ export const ROLE_NAME_TAKEN = 44203
 export function RoleWizard({ source, onClose, onCreated }: { source?: AccessRole; onClose: () => void; onCreated: (key: string) => void }) {
   const t = useT()
   const { rights, held, has } = useAccess()
-  const [name, setName] = useState(() => source ? t("admin.access.roles.copyName", { name: roleName(source.Key, source.Name) }) : "")
+  const [name, setName] = useState(() => source ? unglue(t("admin.access.roles.copyName", { name: roleName(source.Key, source.Name) })) : "")
   const [nameError, setNameError] = useState("")
   const [kind, setKind] = useState<RoleKind>(source?.Kind ?? "platform")
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(source?.Rights ?? []))
@@ -67,6 +68,6 @@ export function RoleWizard({ source, onClose, onCreated }: { source?: AccessRole
     ...(has("roles.grant") && has("users.view") ? [{ key: "people", title: t("admin.access.roles.holders"), content: <div data-wizard-fit><UserPicker side="top" value={people} onChange={setPeople} /></div> }] : []),
   ]
   return <Wizard title={t("admin.access.roles.newTitle")} steps={steps} submitLabel={t("admin.access.roles.create")} busy={busy} busyLabel={t("busy.creating")} error={error}
-    dirty={name !== (source ? t("admin.access.roles.copyName", { name: roleName(source.Key, source.Name) }) : "") || kind !== (source?.Kind ?? "platform") || people.length > 0 || chosen.size !== (source?.Rights.length ?? 0) || !!source?.Rights.some((right) => !chosen.has(right))}
+    dirty={name !== (source ? unglue(t("admin.access.roles.copyName", { name: roleName(source.Key, source.Name) })) : "") || kind !== (source?.Kind ?? "platform") || people.length > 0 || chosen.size !== (source?.Rights.length ?? 0) || !!source?.Rights.some((right) => !chosen.has(right))}
     onSubmit={create} onClose={() => { if (done.current.key) onCreated(done.current.key); else onClose() }} />
 }

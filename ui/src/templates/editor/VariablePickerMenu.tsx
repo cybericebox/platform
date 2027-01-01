@@ -1,5 +1,6 @@
 "use client";
 
+import { unglue } from "@ui/i18n/shortWords";
 import { SearchInput } from "@ui/table/search-input"
 import { useT } from "@host/i18n/useT"
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
@@ -59,7 +60,7 @@ export function VariablePickerMenu({ variables, onSelect, onClose, values, initi
     const needle = query.trim().toLowerCase();
     if (!needle) return entries;
     return entries.filter(({ variable, label }) =>
-      [label, variable.name, variable.description ?? ""].some((text) => text.toLowerCase().includes(needle)),
+      [label, variable.name, variable.description ?? ""].some((text) => unglue(text).toLowerCase().includes(needle)),
     );
   }, [entries, query]);
 

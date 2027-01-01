@@ -5,6 +5,7 @@
 import { createElement, Fragment, type ReactNode } from "react"
 import { BUILD_LANG, getLang, type Lang } from "@/lib/language"
 import type en from "../../messages/en.json"
+import { glue } from "@ui/i18n/shortWords"
 import { keepBrand } from "./brand"
 import { loadOther, own } from "@/i18n/own"
 import type { Catalog } from "./types"
@@ -37,7 +38,7 @@ type MessageKey = keyof typeof en
 
 /** Translate a key to the active language; the key itself if unknown. `{name}` placeholders are filled from `vars`. */
 export function t(key: MessageKey | string, vars?: Record<string, string | number>): string {
-  const msg = activeCatalog().messages[key] ?? key
+  const msg = glue(activeCatalog().messages[key] ?? key)
   if (!vars) return keepBrand(msg)
   return keepBrand(msg.replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m)))
 }
@@ -53,7 +54,7 @@ const isTitleKey = (key: string) => key.startsWith("meta.") || key === "signIn.t
 /** A tab title written in either language, in the active one. A title that is not ours stays. */
 export function retitle(title: string): string {
   const forms = (messages: Record<string, string>, key: string) => {
-    const text = keepBrand(messages[key] ?? "")
+    const text = keepBrand(glue(messages[key] ?? ""))
     return [keepBrand(messages["meta.titleTemplate"] ?? "%s").replace("%s", () => text), text]
   }
   for (const catalog of Object.values(catalogs)) {

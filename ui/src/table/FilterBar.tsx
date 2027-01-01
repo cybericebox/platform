@@ -1,5 +1,6 @@
 "use client"
 
+import { unglue } from "@ui/i18n/shortWords"
 import { NumberField } from "@ui/controls/number-field"
 import { useT } from "@host/i18n/useT"
 import { useEffect, useId, useMemo, useRef, useState } from "react"
@@ -78,7 +79,7 @@ function Editor({ def, cond, bag, facets, onChange }: { def: FilterDef; cond: Co
   // What was chosen before the list opened stands first, so it is seen without a search; a click never moves a row.
   const [first] = useState(() => new Set(values))
   const needle = find.trim().toLowerCase()
-  const fitting = orderFacetOptions(def.options ?? [], counts).filter((option) => option.label.toLowerCase().includes(needle)).sort((a, b) => Number(first.has(b.value)) - Number(first.has(a.value)))
+  const fitting = orderFacetOptions(def.options ?? [], counts).filter((option) => unglue(option.label).toLowerCase().includes(needle)).sort((a, b) => Number(first.has(b.value)) - Number(first.has(a.value)))
   const options = long ? fitting.slice(0, Math.max(SHORT_LIST, needle ? SEARCHED_LIST : first.size)) : fitting
   const apply = (next: Cond | undefined) => onChange(next && isComplete(next) ? next : undefined)
   return <div className="flex w-72 max-w-full flex-col gap-3">
@@ -139,7 +140,7 @@ export function FilterBar({ defs, bag, onChange, pinned, onPinned, facets }: {
   const chipKeys = [...new Set([...pinned, ...Object.keys(bag), ...pending].map(ownerOf))].filter((key) => byKey.has(key))
   const shownDefs = defs.filter((d) => !d.hidden)
   const unadded = shownDefs.filter((d) => !chipKeys.includes(d.key))
-  const addable = unadded.filter((d) => d.label.toLowerCase().includes(search.trim().toLowerCase()))
+  const addable = unadded.filter((d) => unglue(d.label).toLowerCase().includes(search.trim().toLowerCase()))
 
   function set(def: FilterDef, cond: Cond | undefined) {
     const next = { ...bag }

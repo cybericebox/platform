@@ -1,6 +1,7 @@
 import { afterEach, vi } from "vitest"
 import { clearPageCache } from "@/lib/pageCache"
 import "@testing-library/jest-dom/vitest"
+import "../../../ui/test/plainSpaces"
 import { configure } from "@testing-library/react"
 
 // waitFor / findBy wait for a condition, not for a time: the limit only has to outlast a loaded machine (the default 1 s fails when many test files run at once).

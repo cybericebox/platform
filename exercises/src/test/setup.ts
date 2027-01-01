@@ -1,5 +1,6 @@
 import { afterEach } from "vitest"
 import "@testing-library/jest-dom/vitest"
+import "../../../ui/test/plainSpaces"
 import { clearPageCache } from "@/lib/pageCache"
 import { configure } from "@testing-library/react"
 

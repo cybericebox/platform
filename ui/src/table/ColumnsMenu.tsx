@@ -1,5 +1,6 @@
 "use client"
 
+import { unglue } from "@ui/i18n/shortWords"
 import { SearchInput } from "./search-input"
 import { useT } from "@host/i18n/useT"
 import { HoverTooltip } from "@host/components/ui/hover-tooltip"
@@ -30,7 +31,7 @@ export function ColumnsMenu({ cols, allKeys, identity, label, onChange, onReset,
   const rows = useRef(new Map<string, HTMLLIElement>())
   const list = columnsMenuList(cols, allKeys, identity)
   const needle = search.trim().toLowerCase()
-  const shown = needle ? list.filter((entry) => label(entry.key).toLowerCase().includes(needle)) : list
+  const shown = needle ? list.filter((entry) => unglue(label(entry.key)).toLowerCase().includes(needle)) : list
   const shownKeys = list.filter((entry) => entry.on).map((entry) => entry.key)
 
   function rects() {

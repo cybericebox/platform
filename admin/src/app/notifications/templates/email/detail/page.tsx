@@ -18,6 +18,7 @@
  *   (new)       → editable; Save button; type selector visible
  */
 
+import {unglue} from "@ui/i18n/shortWords"
 import {NumberField, PlainNumberField} from "@ui/controls/number-field"
 import { OnChange } from "@ui/page/OnChange"
 import { useT } from "@/i18n/useT"
@@ -325,7 +326,7 @@ function Detail({ id, initialType = "" }: { id: string; initialType?: string }) 
   }
 
   async function handleCreateFooter(name: string, blocks: EmailBodyBlock[]) {
-    const created = await createBlockPreset({ Name: name, Description: t("admin.notif.editor.footer"), Blocks: blocks })
+    const created = await createBlockPreset({ Name: name, Description: unglue(t("admin.notif.editor.footer")), Blocks: blocks })
     setPresets((current) => [...current, created])
     setBody([...bodyContent, { type: "preset", preset_id: created.ID, name: created.Name, placement: "footer" }])
   }
