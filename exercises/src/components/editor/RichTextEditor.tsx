@@ -1136,6 +1136,31 @@ function EditableSync({ editable }: { editable: boolean }): null {
 }
 
 // ---------------------------------------------------------------------------
+// ReadOnlyLinksPlugin — a link of a text that is only read opens in a new tab, as the participant's does, so the
+// catalog stays where it was. While the text is edited a click only places the caret.
+// ---------------------------------------------------------------------------
+
+function ReadOnlyLinksPlugin(): null {
+  const [editor] = useLexicalComposerContext();
+  useEffect(() => {
+    const open = (event: MouseEvent) => {
+      if (editor.isEditable() || event.defaultPrevented || event.button !== 0) return;
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!link || !/^https?:$/.test(link.protocol)) return;
+      event.preventDefault();
+      window.open(link.href, "_blank", "noopener,noreferrer");
+    };
+    return editor.registerRootListener((root, previous) => {
+      previous?.removeEventListener("click", open);
+      // Lexical calls this with no root when the plugin leaves, so the listener goes by the line above.
+      // eslint-disable-next-line @eslint-react/web-api-no-leaked-event-listener
+      root?.addEventListener("click", open);
+    });
+  }, [editor]);
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // MarkdownPastePlugin — pasted Markdown becomes formatted content
 // ---------------------------------------------------------------------------
 
@@ -1358,6 +1383,7 @@ export function RichTextEditor({
         <HistoryPlugin />
         <ListPlugin />
         <LinkPlugin />
+        <ReadOnlyLinksPlugin />
         <VariablePlugin variables={variables} />
         <MarkdownPastePlugin variables={variables} />
         <MarkdownTypingPlugin />

@@ -23,6 +23,27 @@ import {
 // active editor context. Tests that directly instantiate nodes must use
 // createEditor() + editor.update() to provide that context.
 
+describe('links of a text that is only read', () => {
+  const value = { root: { children: [{ children: [{ children: [{ detail: 0, format: 0, mode: 'normal', style: '', text: 'guide', type: 'text', version: 1 }], direction: null, format: '', indent: 0, type: 'link', version: 1, rel: null, target: null, title: null, url: 'https://example.com/guide' }], direction: null, format: '', indent: 0, type: 'paragraph', version: 1, textFormat: 0, textStyle: '' }], direction: null, format: '', indent: 0, type: 'root', version: 1 } }
+
+  it('open in a new tab and leave the page where it is', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    onTestFinished(() => open.mockRestore())
+    render(<RichTextEditor ariaLabel="text" value={value as never} onChange={() => {}} disabled />)
+    // false: the browser's own navigation was prevented
+    expect(fireEvent.click(await screen.findByText('guide'))).toBe(false)
+    expect(open).toHaveBeenCalledWith('https://example.com/guide', '_blank', 'noopener,noreferrer')
+  })
+
+  it('do nothing of their own while the text is edited', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    onTestFinished(() => open.mockRestore())
+    render(<RichTextEditor ariaLabel="text" value={value as never} onChange={() => {}} />)
+    fireEvent.click(await screen.findByText('guide'))
+    expect(open).not.toHaveBeenCalled()
+  })
+})
+
 describe('RichTextEditor', () => {
   it('does not report a change when it only loads its value (viewing is not editing)', async () => {
     const onChange = vi.fn()
