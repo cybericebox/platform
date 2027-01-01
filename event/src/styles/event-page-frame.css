@@ -58,6 +58,13 @@
 .ib-footer__signature a{color:var(--ib-ink);font-weight:var(--ib-w-medium);text-decoration:underline;text-underline-offset:3px}
 @media (hover:hover) and (pointer:fine){.ib-footer__signature a:hover{color:var(--ib-accent)}}
 .ib-footer__signature a:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px}
+/* The plain copyright is one piece, and on a tablet the whole footer is one line. */
+.ib-footer__credit .cfg-ice-support-off{white-space:nowrap}
+@container ib-footer (min-width:640px) and (max-width:960px){
+  html:not([data-cfg-ice-support="true"]) .ib-footer--event .ib-footer__row:has(.ib-footer__credit){gap:var(--ib-4)}
+  html:not([data-cfg-ice-support="true"]) .ib-footer--event .ib-footer__row:has(.ib-footer__credit) :is(.ib-footer__end,.ib-footer__links){flex-wrap:nowrap;gap:var(--ib-4);white-space:nowrap}
+  html:not([data-cfg-ice-support="true"]) .ib-footer--event .ib-footer__row:has(.ib-footer__credit) :is(.ib-footer__links a,.ib-footer__lang){font-size:var(--ib-fs-13)}
+}
 @container ib-footer (max-width:639px){
   .ib-footer--event .ib-footer__org>span{margin:0}
   .ib-footer--event .ib-footer__end{justify-content:flex-start;gap:var(--ib-3)}
